@@ -23,3 +23,6 @@ desktop.ini
 
 # Claude Code: personal settings stay local
 .claude/settings.local.json
+
+# Enfusion MCP Workbench handlers: local development tool, never committed or published
+**/Scripts/WorkbenchGame/EnfusionMCP/
