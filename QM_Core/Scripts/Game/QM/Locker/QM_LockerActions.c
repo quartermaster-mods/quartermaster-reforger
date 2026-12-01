@@ -27,6 +27,19 @@ class QM_CaptureLoadoutAction : ScriptedUserAction
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// M1 diagnostics: shows whether the engine starts and finishes the action
+	override void OnActionStart(IEntity pUserEntity)
+	{
+		QM_Log.Info("Capture", "QM_Diag_ActionStart", string.Format("capture, user=%1", pUserEntity));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnActionCanceled(IEntity pOwnerEntity, IEntity pUserEntity)
+	{
+		QM_Log.Info("Capture", "QM_Diag_ActionCanceled", string.Format("capture, user=%1", pUserEntity));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
 		outName = "QM test: capture current gear";
@@ -56,6 +69,19 @@ class QM_LockerSlotAction : ScriptedUserAction
 			QM_Log.Info("Locker", "QM_Locker_Apply", report);
 		else
 			QM_Log.Warn("Locker", "QM_Locker_ApplyFailed", report);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// M1 diagnostics: shows whether the engine starts and finishes the action
+	override void OnActionStart(IEntity pUserEntity)
+	{
+		QM_Log.Info("Locker", "QM_Diag_ActionStart", string.Format("apply, user=%1", pUserEntity));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnActionCanceled(IEntity pOwnerEntity, IEntity pUserEntity)
+	{
+		QM_Log.Info("Locker", "QM_Diag_ActionCanceled", string.Format("apply, user=%1", pUserEntity));
 	}
 
 	//------------------------------------------------------------------------------------------------
