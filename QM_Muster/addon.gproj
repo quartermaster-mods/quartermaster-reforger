@@ -1,7 +1,7 @@
 GameProject {
  ID "QMMuster"
  GUID "6B036E8CE0976D25"
- TITLE "QM_Muster"
+ TITLE "Quartermaster - Muster"
  Dependencies {
   "58D0FB3206B6F859" "6B036E23C9D5EFD9"
  }
