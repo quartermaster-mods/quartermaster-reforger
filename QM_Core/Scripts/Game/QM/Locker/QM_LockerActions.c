@@ -96,7 +96,7 @@ class QM_CaptureLoadoutAction : QM_LockerActionBase
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = "Save loadout (QM test)";
+		outName = "Capture loadout (QM test)";
 		return true;
 	}
 }
@@ -122,7 +122,7 @@ class QM_LockerSlotAction : QM_LockerActionBase
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = "Get loadout (QM test)";
+		outName = "Take loadout (QM test)";
 		return true;
 	}
 }
