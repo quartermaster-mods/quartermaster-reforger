@@ -1,0 +1,24 @@
+GenericEntity : "{59E846445A56B65C}Prefabs/Props/Military/AmmoBoxes/US/EquipmentBoxWooden_Equipment_01_US.et" {
+ ID "F0DBA538AC2A0552"
+ components {
+  ActionsManagerComponent "{5476B36C403D4CC0}" {
+   Enabled 1
+   additionalActions {
+    QM_LockerSlotAction "{6B0374D5FFBA454D}" {
+     ParentContextList {
+      "default"
+     }
+    }
+    QM_CaptureLoadoutAction "{6B0374D5F9077BA5}" {
+     ParentContextList {
+      "default"
+     }
+    }
+   }
+  }
+  RplComponent "{5476B36C54387F41}" {
+   Enabled 1
+  }
+ }
+ coords 2048 0 2048
+}
