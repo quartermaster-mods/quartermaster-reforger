@@ -1,9 +1,9 @@
 GenericEntity QM_Test_ArsenalEquipment : "{0FC1D6E9B592F75D}Prefabs/Props/Military/Arsenal/AmmoBoxes/US/AmmoBoxArsenal_Equipment_US.et" {
- coords 1026 51 1407
+ coords 980.767 32.601 1407
 }
 GenericEntity QM_Test_ArsenalWeapons : "{377EB906F591E4BA}Prefabs/Props/Military/Arsenal/AmmoBoxes/US/AmmoBoxArsenal_Weapons_US.et" {
- coords 1023 51 1407
+ coords 977.767 32.096 1407
 }
 GenericEntity QM_Test_Locker : "{5CB9B2942AEB610F}Prefabs/QM_Locker.et" {
- coords 1020 51 1407
+ coords 974.767 31.737 1407
 }

@@ -8,11 +8,13 @@ GenericEntity : "{59E846445A56B65C}Prefabs/Props/Military/AmmoBoxes/US/Equipment
      ParentContextList {
       "default"
      }
+     Duration 1
     }
     QM_CaptureLoadoutAction "{6B0374D5F9077BA5}" {
      ParentContextList {
       "default"
      }
+     Duration 1
     }
    }
   }
