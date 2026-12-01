@@ -45,7 +45,7 @@ class QM_LoadoutApplier
 	//! \return true if ApplyLoadoutString reported success
 	static bool Apply(notnull IEntity character, string loadout, out string report)
 	{
-		if (!Replication.IsServer())
+		if (!QM_Authority.IsAuthority())
 		{
 			report = "not called on the server";
 			return false;

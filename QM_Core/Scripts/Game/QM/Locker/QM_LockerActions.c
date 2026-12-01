@@ -7,7 +7,8 @@ class QM_CaptureLoadoutAction : ScriptedUserAction
 	//------------------------------------------------------------------------------------------------
 	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
 	{
-		if (!Replication.IsServer() || !pUserEntity)
+		QM_Log.Info("Capture", "QM_Capture_Start", string.Format("authority=%1, user=%2", QM_Authority.IsAuthority(), pUserEntity));
+		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
 		string loadout = QM_LoadoutApplier.Capture(pUserEntity);
@@ -45,7 +46,8 @@ class QM_LockerSlotAction : ScriptedUserAction
 	//------------------------------------------------------------------------------------------------
 	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
 	{
-		if (!Replication.IsServer() || !pUserEntity)
+		QM_Log.Info("Locker", "QM_Locker_Start", string.Format("authority=%1, user=%2", QM_Authority.IsAuthority(), pUserEntity));
+		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
 		string report;
