@@ -1,0 +1,26 @@
+# Normalize text files to LF in the repository.
+# Workbench via Proton reads LF files (checked on the Silence PVE add-ons, 1 December 2026).
+* text=auto
+
+# Enfusion text formats
+*.c       text
+*.conf    text
+*.et      text
+*.layout  text
+*.meta    text
+*.gproj   text
+*.st      text
+*.json    text
+*.csv     text
+*.md      text
+
+# Binary assets
+*.edds    binary
+*.dds     binary
+*.xob     binary
+*.fbx     binary
+*.png     binary
+*.jpg     binary
+*.tga     binary
+*.pak     binary
+*.rdb     binary

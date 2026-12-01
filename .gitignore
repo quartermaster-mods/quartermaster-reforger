@@ -1,0 +1,25 @@
+# Workbench rebuilds this database when a project is opened or closed
+resourceDatabase.rdb
+
+# Local reference copies of vanilla or third-party scripts.
+# They belong to their authors (e.g. Bohemia Interactive) and are never committed.
+ref/
+
+# Logs, crash dumps and local test profiles
+*.log
+*.dmp
+logs/
+profile/
+
+# Local server test data (config and slot lists with real Identity IDs)
+testdata/
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json

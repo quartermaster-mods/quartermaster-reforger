@@ -1,0 +1,22 @@
+GameProject {
+ ID "QMMuster"
+ GUID "6B036E8CE0976D25"
+ TITLE "QM_Muster"
+ Dependencies {
+  "58D0FB3206B6F859" "6B036E23C9D5EFD9"
+ }
+ Configurations {
+  GameProjectConfig PC {
+  }
+  GameProjectConfig XBOX_ONE {
+  }
+  GameProjectConfig XBOX_SERIES {
+  }
+  GameProjectConfig PS4 {
+  }
+  GameProjectConfig PS5 {
+  }
+  GameProjectConfig HEADLESS {
+  }
+ }
+}
