@@ -52,7 +52,7 @@ class QM_LockerSlotAction : ScriptedUserAction
 		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
-		QM_LockerService.Take(pUserEntity, m_iSlot);
+		QM_LockerService.Take(pUserEntity, pOwnerEntity, m_iSlot);
 	}
 
 	//------------------------------------------------------------------------------------------------

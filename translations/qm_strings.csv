@@ -8,6 +8,7 @@ QM_Locker_Cooldown,Please wait %1 seconds.,Bitte %1 Sekunden warten.
 QM_Locker_NotFound,This loadout is no longer available.,Diese Ausrüstung ist nicht mehr verfügbar.
 QM_Locker_ApplyMismatch,Some items of the loadout could not be equipped.,Einige Teile der Ausrüstung konnten nicht angelegt werden.
 QM_Locker_ApplyFailed,The loadout could not be equipped.,Die Ausrüstung konnte nicht angelegt werden.
+QM_Cost_NotEnoughSupplies,"Not enough supplies: %1 needed, %2 available.","Nicht genug Nachschub: %1 nötig, %2 vorhanden."
 QM_Capture_Saved,Loadout saved: %1,Ausrüstung gespeichert: %1
 QM_Capture_NotAllowed,You may not capture loadouts.,Du darfst keine Ausrüstung aufnehmen.
 QM_Capture_Failed,Your gear could not be read.,Deine Ausrüstung konnte nicht gelesen werden.

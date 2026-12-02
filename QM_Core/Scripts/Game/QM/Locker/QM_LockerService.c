@@ -5,8 +5,6 @@ class QM_LockerService
 	//! playerId -> world time (ms) from which the next loadout may be taken. Lives until the server restarts.
 	protected static ref map<int, float> s_mNextAllowedAt;
 
-	protected static bool s_bConflictCostWarned;
-
 	//------------------------------------------------------------------------------------------------
 	static int GetPlayerId(IEntity user)
 	{
@@ -93,7 +91,7 @@ class QM_LockerService
 
 	//------------------------------------------------------------------------------------------------
 	//! Applies the loadout in the given slot of the user's offer
-	static void Take(IEntity user, int slot)
+	static void Take(IEntity user, IEntity locker, int slot)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
@@ -116,7 +114,7 @@ class QM_LockerService
 			return;
 		}
 
-		if (!PayCost(user, loadout))
+		if (!PayCost(user, locker, loadout, playerId))
 			return;
 
 		string report;
@@ -146,25 +144,29 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Cost modes of 9.0.0: free, and auto (Conflict detected: vanilla supply cost, otherwise free).
 	//! \return false if the loadout must not be applied (the player was notified)
-	protected static bool PayCost(IEntity user, QM_Loadout loadout)
+	protected static bool PayCost(IEntity user, IEntity locker, QM_Loadout loadout, int playerId)
 	{
-		if (QM_Config.Get().m_sCostMode == "free")
+		if (!QM_CostService.IsCharging())
 			return true;
 
-		// auto
-		if (!SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
-			return true;
+		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(user);
+		SCR_Faction faction;
+		if (character)
+			faction = SCR_Faction.Cast(character.GetFaction());
 
-		// TODO(M2): Conflict supply cost (SCR_PlayerArsenalLoadout.ComputeSuppliesCost, taken from the base stock)
-		if (!s_bConflictCostWarned)
+		int cost = QM_CostService.ComputeCost(loadout.m_sData, faction);
+		int needed;
+		int available;
+		if (QM_CostService.TryPay(locker, cost, needed, available))
 		{
-			s_bConflictCostWarned = true;
-			QM_Log.Warn("Cost", "QM_Cost_NotImplemented", "Conflict detected; the supply cost of the auto mode is not implemented yet, loadouts are free");
+			QM_Log.Info("Cost", "QM_Cost_Paid", string.Format("player %1, loadout %2: %3 supplies", playerId, loadout.m_sId, needed));
+			return true;
 		}
 
-		return true;
+		QM_Log.Info("Cost", "QM_Cost_NotEnoughSupplies", string.Format("player %1, loadout %2: %3 needed, %4 available", playerId, loadout.m_sId, needed, available));
+		Notify(playerId, "QM_Cost_NotEnoughSupplies", needed.ToString(), available.ToString());
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
