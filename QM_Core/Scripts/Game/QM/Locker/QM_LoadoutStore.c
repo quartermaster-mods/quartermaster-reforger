@@ -187,7 +187,8 @@ class QM_LoadoutStore
 			return false;
 		}
 
-		JsonSaveContext context = new JsonSaveContext();
+		PrettyJsonSaveContext context = new PrettyJsonSaveContext();
+		context.SetIndent(" ", 2);
 		context.WriteValue("version", VERSION);
 		context.WriteValue("gameVersion", GetGame().GetBuildVersion());
 

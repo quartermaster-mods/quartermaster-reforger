@@ -111,7 +111,8 @@ class QM_Config
 			return false;
 		}
 
-		JsonSaveContext context = new JsonSaveContext();
+		PrettyJsonSaveContext context = new PrettyJsonSaveContext();
+		context.SetIndent(" ", 2);
 		context.WriteValue("version", VERSION);
 
 		context.StartObject("cost");
