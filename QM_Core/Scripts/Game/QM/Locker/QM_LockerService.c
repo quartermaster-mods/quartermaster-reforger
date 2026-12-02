@@ -158,10 +158,17 @@ class QM_LockerService
 		int cost = QM_CostService.ComputeCost(loadout.m_sData, faction);
 		int needed;
 		int available;
-		if (QM_CostService.TryPay(locker, cost, needed, available))
+		if (QM_CostService.TryPay(locker, faction, cost, needed, available))
 		{
 			QM_Log.Info("Cost", "QM_Cost_Paid", string.Format("player %1, loadout %2: %3 supplies", playerId, loadout.m_sId, needed));
 			return true;
+		}
+
+		if (available < 0)
+		{
+			QM_Log.Info("Cost", "QM_Cost_NoStock", string.Format("player %1, loadout %2: the locker is not in a base of the player's faction and has no own stock", playerId, loadout.m_sId));
+			Notify(playerId, "QM_Cost_NoStock");
+			return false;
 		}
 
 		QM_Log.Info("Cost", "QM_Cost_NotEnoughSupplies", string.Format("player %1, loadout %2: %3 needed, %4 available", playerId, loadout.m_sId, needed, available));

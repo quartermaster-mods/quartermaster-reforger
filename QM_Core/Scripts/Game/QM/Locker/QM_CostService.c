@@ -37,28 +37,56 @@ class QM_CostService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Takes the cost from the supply stock in range of the locker, like an arsenal crate does.
+	//! Supply stock the locker pays from: its own consumer if it has one (added by an admin or another mod),
+	//! otherwise in Conflict the base whose radius the locker stands in, if it belongs to the player's faction.
+	//! The base consumer is the one its arsenals use (SCR_CampaignMilitaryBaseComponent.GetSupplies, .c:2009).
+	static SCR_ResourceConsumer FindStock(IEntity locker, Faction playerFaction)
+	{
+		if (!locker)
+			return null;
+
+		SCR_ResourceComponent own = SCR_ResourceComponent.FindResourceComponent(locker);
+		if (own)
+		{
+			SCR_ResourceConsumer ownConsumer = own.GetConsumer(EResourceGeneratorID.DEFAULT, EResourceType.SUPPLIES);
+			if (ownConsumer)
+				return ownConsumer;
+		}
+
+		SCR_GameModeCampaign campaign = SCR_GameModeCampaign.Cast(GetGame().GetGameMode());
+		if (!campaign || !campaign.GetBaseManager())
+			return null;
+
+		SCR_CampaignMilitaryBaseComponent base = campaign.GetBaseManager().FindClosestBase(locker.GetOrigin());
+		if (!base)
+			return null;
+
+		if (vector.Distance(locker.GetOrigin(), base.GetOwner().GetOrigin()) > base.GetRadius())
+			return null;
+
+		if (playerFaction && base.GetFaction() != playerFaction)
+			return null;
+
+		SCR_ResourceComponent baseResources = base.GetResourceComponent();
+		if (!baseResources)
+			return null;
+
+		return baseResources.GetConsumer(EResourceGeneratorID.DEFAULT, EResourceType.SUPPLIES);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Takes the cost from the supply stock of the locker (FindStock).
 	//! \param[out] needed the cost after the stock's buy multiplier
-	//! \param[out] available the stock in range
+	//! \param[out] available the stock in range, -1 if the locker has no stock at all
 	//! \return true if the cost was paid
-	static bool TryPay(IEntity locker, int cost, out int needed, out int available)
+	static bool TryPay(IEntity locker, Faction playerFaction, int cost, out int needed, out int available)
 	{
 		needed = cost;
-		available = 0;
+		available = -1;
 
-		SCR_ResourceComponent resourceComponent;
-		if (locker)
-			resourceComponent = SCR_ResourceComponent.FindResourceComponent(locker);
-
-		SCR_ResourceConsumer consumer;
-		if (resourceComponent)
-			consumer = resourceComponent.GetConsumer(EResourceGeneratorID.DEFAULT, EResourceType.SUPPLIES);
-
+		SCR_ResourceConsumer consumer = FindStock(locker, playerFaction);
 		if (!consumer)
-		{
-			QM_Log.Error("Cost", "QM_Cost_NoStock", "the locker has no supply consumer; the loadout is free. Use the QM_Locker prefab or add a SCR_ResourceComponent with a consumer.");
-			return true;
-		}
+			return false;
 
 		needed = Math.Ceil(cost * consumer.GetBuyMultiplier());
 		available = consumer.GetAggregatedResourceValue();

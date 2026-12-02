@@ -28,6 +28,7 @@ class QM_Text
 			case "QM_Locker_ApplyMismatch": return "Some items of the loadout could not be equipped.";
 			case "QM_Locker_ApplyFailed": return "The loadout could not be equipped.";
 			case "QM_Cost_NotEnoughSupplies": return "Not enough supplies: %1 needed, %2 available.";
+			case "QM_Cost_NoStock": return "No supplies here: this locker is not in a base of your faction.";
 			case "QM_Capture_Saved": return "Loadout saved: %1";
 			case "QM_Capture_NotAllowed": return "You may not capture loadouts.";
 			case "QM_Capture_Failed": return "Your gear could not be read.";
