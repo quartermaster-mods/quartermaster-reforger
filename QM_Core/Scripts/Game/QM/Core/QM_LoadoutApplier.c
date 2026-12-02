@@ -42,8 +42,9 @@ class QM_LoadoutApplier
 	//------------------------------------------------------------------------------------------------
 	//! Applies a loadout string to a character. Server only.
 	//! \param[out] report short description of the result for the log
+	//! \param[in] playerId if set, the player is notified when the actual gear differs from the loadout
 	//! \return true if ApplyLoadoutString reported success
-	static bool Apply(notnull IEntity character, string loadout, out string report)
+	static bool Apply(notnull IEntity character, string loadout, out string report, int playerId = 0)
 	{
 		if (!QM_Authority.IsAuthority())
 		{
@@ -107,7 +108,7 @@ class QM_LoadoutApplier
 		if (!samePrefab)
 			report += string.Format(", captured on %1, applied on %2", capturedOn, currentPrefab);
 
-		GetGame().GetCallqueue().CallLater(VerifyResult, VERIFY_DELAY_MS, false, character, loadout);
+		GetGame().GetCallqueue().CallLater(VerifyResult, VERIFY_DELAY_MS, false, character, loadout, playerId);
 		return applied;
 	}
 
@@ -134,7 +135,7 @@ class QM_LoadoutApplier
 
 	//------------------------------------------------------------------------------------------------
 	//! Compares the item prefabs of the loadout with the gear the character actually carries and logs the difference.
-	protected static void VerifyResult(IEntity character, string loadout)
+	protected static void VerifyResult(IEntity character, string loadout, int playerId)
 	{
 		if (!character)
 			return;
@@ -168,7 +169,10 @@ class QM_LoadoutApplier
 			return;
 		}
 
-		QM_Log.Warn(AREA, "QM_Locker_ApplyMismatch", string.Format("%1 missing, %2 extra", missing.Count(), actual.Count()));
+		QM_Log.Warn(AREA, "QM_Locker_ApplyMismatch", string.Format("player %1: %2 missing, %3 extra", playerId, missing.Count(), actual.Count()));
+		if (playerId > 0)
+			QM_LockerService.Notify(playerId, "QM_Locker_ApplyMismatch");
+
 		foreach (string prefab : missing)
 		{
 			QM_Log.Warn(AREA, "QM_Locker_ApplyMismatch", "missing " + prefab);

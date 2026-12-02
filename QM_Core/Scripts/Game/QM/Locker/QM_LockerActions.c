@@ -1,63 +1,58 @@
-//! M1 prototype: locker actions in the action menu (design: Loadout locker).
-//! The work runs on the authority only; names are fixed English test texts until the string table exists (M2).
+//! Locker actions in the action menu (design: Loadout locker). Each locker prefab holds 12 slot actions
+//! (m_iSlot 0-11) and one capture action; slots without a loadout are hidden.
+//! The decision runs on the authority; the client only shows what the server offered (QM_ClientState).
 
-//! Shared base with M1 diagnostics: logs when the engine asks whether the action may be shown or performed,
-//! and when the interaction handler starts or cancels it (SCR_InteractionHandlerComponent.c:176-231).
-class QM_LockerActionBase : ScriptedUserAction
+//! Takes the loadout in slot m_iSlot of the player's offer: "Take loadout: <name>"
+class QM_LockerSlotAction : ScriptedUserAction
 {
-	protected int m_iLastShown = -1;
-	protected int m_iLastPerformable = -1;
-
-	//------------------------------------------------------------------------------------------------
-	protected string DiagName()
-	{
-		return ClassName();
-	}
+	[Attribute("0", desc: "Slot index, 0 to 11: shows the n-th loadout offered to the player's faction", params: "0 11 1")]
+	protected int m_iSlot;
 
 	//------------------------------------------------------------------------------------------------
 	override bool CanBeShownScript(IEntity user)
 	{
-		bool shown = super.CanBeShownScript(user);
-		int state = 0;
-		if (shown)
-			state = 1;
-
-		if (state != m_iLastShown)
+		// The authority (dedicated server, host or single player) decides with its own data
+		if (QM_Authority.IsAuthority())
 		{
-			m_iLastShown = state;
-			QM_Log.Info("Locker", "QM_Diag_CanBeShown", string.Format("%1 = %2", DiagName(), shown));
+			array<QM_Loadout> offer = {};
+			return QM_LockerService.GetOffer(user, offer) > m_iSlot;
 		}
 
-		return shown;
+		QM_ClientState.EnsureOffer();
+		return QM_ClientState.GetOfferCount() > m_iSlot;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override bool CanBePerformedScript(IEntity user)
 	{
-		bool performable = super.CanBePerformedScript(user);
-		int state = 0;
-		if (performable)
-			state = 1;
+		// The server answers a cooldown with a notification; the client greys the entry out and shows the time
+		if (QM_Authority.IsAuthority() && !IsLocalUser(user))
+			return true;
 
-		if (state != m_iLastPerformable)
+		int left = QM_ClientState.GetCooldownLeftSec();
+		if (left > 0)
 		{
-			m_iLastPerformable = state;
-			QM_Log.Info("Locker", "QM_Diag_CanBePerformed", string.Format("%1 = %2, reason '%3'", DiagName(), performable, GetCannotPerformReason()));
+			SetCannotPerformReason(QM_Text.Get("QM_Locker_Cooldown", left.ToString()));
+			return false;
 		}
 
-		return performable;
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override void OnActionStart(IEntity pUserEntity)
+	override bool GetActionNameScript(out string outName)
 	{
-		QM_Log.Info("Locker", "QM_Diag_ActionStart", string.Format("%1, user=%2", DiagName(), pUserEntity));
+		outName = QM_Text.Get("QM_Locker_TakeName", QM_ClientState.GetOfferName(m_iSlot));
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override void OnActionCanceled(IEntity pOwnerEntity, IEntity pUserEntity)
+	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
 	{
-		QM_Log.Info("Locker", "QM_Diag_ActionCanceled", string.Format("%1, user=%2", DiagName(), pUserEntity));
+		if (!QM_Authority.IsAuthority() || !pUserEntity)
+			return;
+
+		QM_LockerService.Take(pUserEntity, m_iSlot);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -65,64 +60,46 @@ class QM_LockerActionBase : ScriptedUserAction
 	{
 		return false;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool IsLocalUser(IEntity user)
+	{
+		return user && user == SCR_PlayerController.GetLocalControlledEntity();
+	}
 }
 
-//! Saves the user's current gear as the test loadout and writes the string to the log.
-//! From M2 on this is the admin capture action; players only see the take actions.
-class QM_CaptureLoadoutAction : QM_LockerActionBase
+//! Saves the user's current gear as a new loadout (capture.allowed in config.json decides who sees it)
+class QM_CaptureLoadoutAction : ScriptedUserAction
 {
 	//------------------------------------------------------------------------------------------------
-	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
+	override bool CanBeShownScript(IEntity user)
 	{
-		QM_Log.Info("Capture", "QM_Capture_Start", string.Format("authority=%1, user=%2", QM_Authority.IsAuthority(), pUserEntity));
-		if (!QM_Authority.IsAuthority() || !pUserEntity)
-			return;
+		if (QM_Authority.IsAuthority())
+			return QM_LockerService.CanCapture(QM_LockerService.GetPlayerId(user));
 
-		string loadout = QM_LoadoutApplier.Capture(pUserEntity);
-		if (loadout.IsEmpty())
-		{
-			QM_Log.Warn("Capture", "QM_Capture_Failed", "could not read the current gear");
-			return;
-		}
-
-		QM_TestLoadoutStore.Set(loadout);
-
-		array<string> prefabs = {};
-		QM_LoadoutApplier.ExtractPrefabs(loadout, prefabs);
-		QM_Log.Info("Capture", "QM_Capture_Saved", string.Format("%1 items, captured on %2", prefabs.Count() - 1, SCR_ResourceNameUtils.GetPrefabName(pUserEntity)));
-		QM_Log.Info("Capture", "QM_Capture_String", loadout);
+		QM_ClientState.EnsureOffer();
+		return QM_ClientState.CanCapture();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = "Capture loadout (QM test)";
+		outName = QM_Text.Get("QM_Locker_CaptureName");
 		return true;
 	}
-}
 
-//! Gives the user the stored test loadout.
-class QM_LockerSlotAction : QM_LockerActionBase
-{
 	//------------------------------------------------------------------------------------------------
 	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
 	{
-		QM_Log.Info("Locker", "QM_Locker_Start", string.Format("authority=%1, user=%2", QM_Authority.IsAuthority(), pUserEntity));
 		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
-		string report;
-		bool applied = QM_LoadoutApplier.Apply(pUserEntity, QM_TestLoadoutStore.Get(), report);
-		if (applied)
-			QM_Log.Info("Locker", "QM_Locker_Apply", report);
-		else
-			QM_Log.Warn("Locker", "QM_Locker_ApplyFailed", report);
+		QM_LockerService.Capture(pUserEntity);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override bool GetActionNameScript(out string outName)
+	override bool CanBroadcastScript()
 	{
-		outName = "Take loadout (QM test)";
-		return true;
+		return false;
 	}
 }

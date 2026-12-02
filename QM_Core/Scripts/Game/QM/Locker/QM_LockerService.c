@@ -1,0 +1,213 @@
+//! Server logic of the loadout locker (design: Loadout locker and cost modes). All checks run here;
+//! the client only shows what the server offered.
+class QM_LockerService
+{
+	//! playerId -> world time (ms) from which the next loadout may be taken. Lives until the server restarts.
+	protected static ref map<int, float> s_mNextAllowedAt;
+
+	protected static bool s_bConflictCostWarned;
+
+	//------------------------------------------------------------------------------------------------
+	static int GetPlayerId(IEntity user)
+	{
+		if (!user)
+			return 0;
+
+		return GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(user);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string GetFactionKey(IEntity user)
+	{
+		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(user);
+		if (!character || !character.GetFaction())
+			return string.Empty;
+
+		return character.GetFaction().GetFactionKey();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Faction filter: a player is only offered loadouts of the own faction
+	static int GetOffer(IEntity user, notnull array<QM_Loadout> outLoadouts)
+	{
+		return QM_LoadoutStore.Get().GetForFaction(GetFactionKey(user), QM_Config.Get().m_iLockerSlots, outLoadouts);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int GetCooldownLeftSec(int playerId)
+	{
+		if (!s_mNextAllowedAt)
+			return 0;
+
+		float nextAllowedAt;
+		if (!s_mNextAllowedAt.Find(playerId, nextAllowedAt))
+			return 0;
+
+		float left = nextAllowedAt - GetGame().GetWorld().GetWorldTime();
+		if (left <= 0)
+			return 0;
+
+		return Math.Ceil(left / 1000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! capture.allowed from config.json. Game Master rights follow in M6; until then "gm" and "both" accept admins.
+	static bool CanCapture(int playerId)
+	{
+		string allowed = QM_Config.Get().m_sCaptureAllowed;
+		if (allowed == "everyone")
+			return true;
+
+		return GetGame().GetPlayerManager().HasPlayerRole(playerId, EPlayerRole.ADMINISTRATOR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void Notify(int playerId, string key, string p1 = string.Empty, string p2 = string.Empty)
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (controller)
+			controller.QM_Notify(key, p1, p2);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Answer to QM_RequestOffer: the names of the offered loadouts, in slot order
+	static void SendOffer(notnull SCR_PlayerController controller)
+	{
+		int playerId = controller.GetPlayerId();
+		array<QM_Loadout> offer = {};
+		IEntity user = controller.GetControlledEntity();
+		if (user)
+			GetOffer(user, offer);
+
+		string names;
+		foreach (int i, QM_Loadout loadout : offer)
+		{
+			if (i > 0)
+				names += "\n";
+
+			names += loadout.m_sName;
+		}
+
+		controller.QM_SendOffer(names, GetCooldownLeftSec(playerId), CanCapture(playerId));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Applies the loadout in the given slot of the user's offer
+	static void Take(IEntity user, int slot)
+	{
+		int playerId = GetPlayerId(user);
+		if (playerId <= 0)
+			return;
+
+		array<QM_Loadout> offer = {};
+		GetOffer(user, offer);
+		if (slot < 0 || slot >= offer.Count())
+		{
+			Notify(playerId, "QM_Locker_NotFound");
+			return;
+		}
+
+		QM_Loadout loadout = offer[slot];
+
+		int cooldownLeft = GetCooldownLeftSec(playerId);
+		if (cooldownLeft > 0)
+		{
+			Notify(playerId, "QM_Locker_Cooldown", cooldownLeft.ToString());
+			return;
+		}
+
+		if (!PayCost(user, loadout))
+			return;
+
+		string report;
+		bool applied = QM_LoadoutApplier.Apply(user, loadout.m_sData, report, playerId);
+		if (!applied)
+		{
+			QM_Log.Warn("Locker", "QM_Locker_ApplyFailed", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
+			Notify(playerId, "QM_Locker_ApplyFailed");
+			return;
+		}
+
+		QM_Log.Info("Locker", "QM_Locker_Applied", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
+
+		int cooldownSec = loadout.m_iCooldownSec;
+		if (cooldownSec < 0)
+			cooldownSec = QM_Config.Get().m_iLockerCooldownSec;
+
+		if (cooldownSec > 0)
+		{
+			if (!s_mNextAllowedAt)
+				s_mNextAllowedAt = new map<int, float>();
+
+			s_mNextAllowedAt.Set(playerId, GetGame().GetWorld().GetWorldTime() + cooldownSec * 1000);
+		}
+
+		Notify(playerId, "QM_Locker_Applied", loadout.m_sName);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Cost modes of 9.0.0: free, and auto (Conflict detected: vanilla supply cost, otherwise free).
+	//! \return false if the loadout must not be applied (the player was notified)
+	protected static bool PayCost(IEntity user, QM_Loadout loadout)
+	{
+		if (QM_Config.Get().m_sCostMode == "free")
+			return true;
+
+		// auto
+		if (!SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
+			return true;
+
+		// TODO(M2): Conflict supply cost (SCR_PlayerArsenalLoadout.ComputeSuppliesCost, taken from the base stock)
+		if (!s_bConflictCostWarned)
+		{
+			s_bConflictCostWarned = true;
+			QM_Log.Warn("Cost", "QM_Cost_NotImplemented", "Conflict detected; the supply cost of the auto mode is not implemented yet, loadouts are free");
+		}
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Saves the user's current gear as a new loadout of the user's faction
+	static void Capture(IEntity user)
+	{
+		int playerId = GetPlayerId(user);
+		if (playerId <= 0)
+			return;
+
+		if (!CanCapture(playerId))
+		{
+			Notify(playerId, "QM_Capture_NotAllowed");
+			return;
+		}
+
+		string data = QM_LoadoutApplier.Capture(user);
+		string factionKey = GetFactionKey(user);
+		if (data.IsEmpty() || factionKey.IsEmpty())
+		{
+			QM_Log.Warn("Capture", "QM_Capture_Failed", string.Format("player %1: could not read the gear", playerId));
+			Notify(playerId, "QM_Capture_Failed");
+			return;
+		}
+
+		// The vanilla loadout (role) the player spawned with gives the name; the admin can rename it in loadouts.json
+		string name = "Loadout";
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		if (loadoutManager)
+		{
+			SCR_BasePlayerLoadout playerLoadout = loadoutManager.GetPlayerLoadout(playerId);
+			if (playerLoadout && !playerLoadout.GetLoadoutName().IsEmpty())
+				name = playerLoadout.GetLoadoutName();
+		}
+
+		QM_Loadout loadout = QM_LoadoutStore.Get().Add(name, factionKey, SCR_ResourceNameUtils.GetPrefabName(user), data);
+		if (!loadout)
+		{
+			Notify(playerId, "QM_Capture_Failed");
+			return;
+		}
+
+		QM_Log.Info("Capture", "QM_Capture_Saved", string.Format("player %1 saved '%2' as %3 (%4)", playerId, loadout.m_sName, loadout.m_sId, factionKey));
+		Notify(playerId, "QM_Capture_Saved", loadout.m_sName);
+	}
+}
