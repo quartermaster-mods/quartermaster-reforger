@@ -1,3 +1,21 @@
+SCR_AIWorld QM_Test_AIWorld : "{E0A05C76552E7F58}Prefabs/AI/SCR_AIWorld.et" {
+ coords 1190 2 3288
+}
+PerceptionManager QM_Test_PerceptionManager : "{028DAEAD63E056BE}Prefabs/World/Game/PerceptionManager.et" {
+ coords 1190 2 3300
+}
+SCR_FactionManager QM_Test_FactionManager : "{589540B35EBA8CDC}Prefabs/MP/Managers/Factions/FactionManager_USxUSSR.et" {
+ coords 1190 2 3291
+}
+RadioManagerEntity QM_Test_RadioManager : "{B8E09FAB91C4ECCD}Prefabs/Systems/Radio/RadioManager.et" {
+ coords 1190 2 3297
+}
+SCR_BaseGameMode QM_Test_GameMode : "{ECEEDB2D3737204B}Prefabs/Systems/ScenarioFramework/GameModeSF.et" {
+ coords 1190 2 3285
+}
+ScriptedChatEntity QM_Test_Chat : "{F69BC912AC8236F9}Prefabs/MP/ScriptedChatEntity.et" {
+ coords 1190 2 3303
+}
 GenericEntity QM_Test_ArsenalEquipment : "{0FC1D6E9B592F75D}Prefabs/Props/Military/Arsenal/AmmoBoxes/US/AmmoBoxArsenal_Equipment_US.et" {
  coords 1172 1.125 3288
 }
@@ -9,4 +27,7 @@ SCR_SpawnPoint QM_Test_SpawnUS : "{5A2220DD0C16958B}Prefabs/MP/Spawning/SpawnPoi
 }
 GenericEntity QM_Test_Locker : "{5CB9B2942AEB610F}Prefabs/QM_Locker.et" {
  coords 1172 1.125 3282
+}
+SCR_LoadoutManager QM_Test_LoadoutManager : "{97EF4C1A41F63DDB}Prefabs/MP/Managers/Loadouts/LoadoutManager_USxUSSR.et" {
+ coords 1190 2 3294
 }
