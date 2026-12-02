@@ -1,0 +1,289 @@
+//! One loadout from loadouts.json (design: Data files and schemas).
+class QM_Loadout
+{
+	string m_sId;
+	string m_sName;
+	string m_sFaction;
+	string m_sCharacterPrefab;
+
+	//! Seconds; -1 = use locker.defaultCooldownSec from config.json
+	int m_iCooldownSec = -1;
+
+	//! Only used in the Fixed cost mode (9.1.0)
+	int m_iCost;
+
+	//! Vanilla loadout string (SCR_PlayerArsenalLoadout format, see QM_LoadoutApplier)
+	string m_sData;
+}
+
+//! Server-side store of $profile:Quartermaster/loadouts.json. Loaded at game start, written after a capture.
+//! The file stays the admin's: QM keeps unknown order and only appends.
+class QM_LoadoutStore
+{
+	protected static ref QM_LoadoutStore s_Instance;
+
+	protected static const int VERSION = 1;
+	protected static const int MAX_ID_LENGTH = 32;
+
+	protected ref array<ref QM_Loadout> m_aLoadouts = {};
+
+	//------------------------------------------------------------------------------------------------
+	//! Server only. Loads the file on first use.
+	static QM_LoadoutStore Get()
+	{
+		if (!s_Instance)
+		{
+			s_Instance = new QM_LoadoutStore();
+			s_Instance.Load();
+		}
+
+		return s_Instance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Count()
+	{
+		return m_aLoadouts.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Loadouts of one faction in file order, at most maxCount. Slot n of a locker is index n of this list.
+	int GetForFaction(string factionKey, int maxCount, notnull array<QM_Loadout> outLoadouts)
+	{
+		outLoadouts.Clear();
+		foreach (QM_Loadout loadout : m_aLoadouts)
+		{
+			if (outLoadouts.Count() >= maxCount)
+				break;
+
+			if (loadout.m_sFaction == factionKey)
+				outLoadouts.Insert(loadout);
+		}
+
+		return outLoadouts.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Adds a loadout with a unique ID derived from its name and writes the file.
+	//! \return the stored loadout or null if the file could not be written
+	QM_Loadout Add(string name, string factionKey, string characterPrefab, string data)
+	{
+		QM_Loadout loadout = new QM_Loadout();
+		loadout.m_sId = MakeUniqueId(name, factionKey);
+		loadout.m_sName = name;
+		loadout.m_sFaction = factionKey;
+		loadout.m_sCharacterPrefab = characterPrefab;
+		loadout.m_sData = data;
+		m_aLoadouts.Insert(loadout);
+
+		if (!Save())
+		{
+			m_aLoadouts.RemoveItem(loadout);
+			return null;
+		}
+
+		return loadout;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Load()
+	{
+		m_aLoadouts.Clear();
+
+		if (!FileIO.FileExists(QM_Paths.LOADOUTS))
+		{
+			if (Save())
+				QM_Log.Info("Locker", "QM_Loadouts_Created", QM_Paths.LOADOUTS);
+
+			return;
+		}
+
+		JsonLoadContext context = new JsonLoadContext();
+		if (!context.LoadFromFile(QM_Paths.LOADOUTS))
+		{
+			QM_Log.Error("Locker", "QM_Config_Invalid", "loadouts.json is not valid JSON, no loadouts are offered");
+			return;
+		}
+
+		int version;
+		if (context.ReadValue("version", version) && version > VERSION)
+		{
+			QM_Log.Error("Locker", "QM_Config_Invalid", string.Format("loadouts.json version %1 is newer than this QM version (%2), no loadouts are offered", version, VERSION));
+			return;
+		}
+
+		int count;
+		if (!context.StartArray("loadouts", count))
+		{
+			QM_Log.Warn("Locker", "QM_Config_Invalid", "loadouts.json has no 'loadouts' list");
+			return;
+		}
+
+		set<string> ids = new set<string>();
+		for (int i = 0; i < count; i++)
+		{
+			if (!context.StartObject())
+				break;
+
+			QM_Loadout loadout = new QM_Loadout();
+			context.ReadValue("id", loadout.m_sId);
+			context.ReadValue("name", loadout.m_sName);
+			context.ReadValue("faction", loadout.m_sFaction);
+			context.ReadValue("characterPrefab", loadout.m_sCharacterPrefab);
+			context.ReadValue("data", loadout.m_sData);
+
+			int number;
+			if (context.ReadValue("cooldownSec", number))
+				loadout.m_iCooldownSec = number;
+
+			if (context.ReadValue("cost", number))
+				loadout.m_iCost = number;
+
+			context.EndObject();
+
+			string problem = Validate(loadout, ids);
+			if (!problem.IsEmpty())
+			{
+				QM_Log.Warn("Locker", "QM_Config_Invalid", string.Format("loadouts.json entry %1 skipped: %2", i + 1, problem));
+				continue;
+			}
+
+			ids.Insert(loadout.m_sId);
+			m_aLoadouts.Insert(loadout);
+		}
+
+		context.EndArray();
+		QM_Log.Info("Locker", "QM_Loadouts_Loaded", string.Format("%1 loadouts", m_aLoadouts.Count()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return empty if valid, otherwise the reason
+	protected string Validate(QM_Loadout loadout, set<string> knownIds)
+	{
+		if (!IsValidId(loadout.m_sId))
+			return string.Format("id '%1' must use a-z, 0-9, _ and -, up to %2 characters", loadout.m_sId, MAX_ID_LENGTH);
+
+		if (knownIds.Contains(loadout.m_sId))
+			return string.Format("id '%1' is used twice", loadout.m_sId);
+
+		if (loadout.m_sName.IsEmpty())
+			return string.Format("'%1' has no name", loadout.m_sId);
+
+		if (loadout.m_sFaction.IsEmpty())
+			return string.Format("'%1' has no faction", loadout.m_sId);
+
+		if (loadout.m_sData.IsEmpty())
+			return string.Format("'%1' has no data", loadout.m_sId);
+
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Save()
+	{
+		if (!QM_Paths.EnsureDirectory())
+		{
+			QM_Log.Error("Locker", "QM_Config_Invalid", "cannot create " + QM_Paths.DIRECTORY);
+			return false;
+		}
+
+		JsonSaveContext context = new JsonSaveContext();
+		context.WriteValue("version", VERSION);
+		context.WriteValue("gameVersion", GetGame().GetBuildVersion());
+
+		int count = m_aLoadouts.Count();
+		context.StartArray("loadouts", count);
+		foreach (QM_Loadout loadout : m_aLoadouts)
+		{
+			context.StartObject();
+			context.WriteValue("id", loadout.m_sId);
+			context.WriteValue("name", loadout.m_sName);
+			context.WriteValue("faction", loadout.m_sFaction);
+			context.WriteValue("characterPrefab", loadout.m_sCharacterPrefab);
+			context.WriteValue("cooldownSec", loadout.m_iCooldownSec);
+			context.WriteValue("cost", loadout.m_iCost);
+			context.WriteValue("data", loadout.m_sData);
+			context.EndObject();
+		}
+
+		context.EndArray();
+
+		if (!context.SaveToFile(QM_Paths.LOADOUTS))
+		{
+			QM_Log.Error("Locker", "QM_Config_Invalid", "cannot write " + QM_Paths.LOADOUTS);
+			return false;
+		}
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string MakeUniqueId(string name, string factionKey)
+	{
+		string baseId = Slug(factionKey + "_" + name);
+		if (baseId.IsEmpty())
+			baseId = "loadout";
+
+		string id = baseId;
+		int suffix = 2;
+		while (HasId(id))
+		{
+			string tail = "_" + suffix.ToString();
+			id = baseId.Substring(0, Math.Min(baseId.Length(), MAX_ID_LENGTH - tail.Length())) + tail;
+			suffix++;
+		}
+
+		return id;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool HasId(string id)
+	{
+		foreach (QM_Loadout loadout : m_aLoadouts)
+		{
+			if (loadout.m_sId == id)
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Lowercase, a-z 0-9 _ -, other characters become _, at most MAX_ID_LENGTH
+	protected static string Slug(string text)
+	{
+		text.ToLower();
+		string result;
+		for (int i = 0; i < text.Length() && result.Length() < MAX_ID_LENGTH; i++)
+		{
+			string c = text.Get(i);
+			if (IsIdCharacter(c))
+				result += c;
+			else if (!result.IsEmpty() && result.Get(result.Length() - 1) != "_")
+				result += "_";
+		}
+
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsValidId(string id)
+	{
+		if (id.IsEmpty() || id.Length() > MAX_ID_LENGTH)
+			return false;
+
+		for (int i = 0; i < id.Length(); i++)
+		{
+			if (!IsIdCharacter(id.Get(i)))
+				return false;
+		}
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsIdCharacter(string c)
+	{
+		return "abcdefghijklmnopqrstuvwxyz0123456789_-".Contains(c);
+	}
+}

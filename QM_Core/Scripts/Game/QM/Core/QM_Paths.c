@@ -1,0 +1,17 @@
+//! Server files live in $profile:Quartermaster/ and never leave the server (design: Data files and schemas).
+class QM_Paths
+{
+	static const string DIRECTORY = "$profile:Quartermaster";
+	static const string CONFIG = "$profile:Quartermaster/config.json";
+	static const string LOADOUTS = "$profile:Quartermaster/loadouts.json";
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true if the directory exists or was created
+	static bool EnsureDirectory()
+	{
+		if (FileIO.FileExists(DIRECTORY))
+			return true;
+
+		return FileIO.MakeDirectory(DIRECTORY);
+	}
+}
