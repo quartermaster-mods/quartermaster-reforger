@@ -86,6 +86,13 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Reads loadouts.json again (after an admin edited it, or in the self-test)
+	void Reload()
+	{
+		Load();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Load()
 	{
 		m_aLoadouts.Clear();

@@ -14,5 +14,6 @@ modded class SCR_BaseGameMode
 		QM_Config.Get();
 		QM_LoadoutStore.Get();
 		QM_LoadoutApplier.EnsureStorageTypes();
+		QM_SelfTest.RunIfRequested();
 	}
 }
