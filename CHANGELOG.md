@@ -7,6 +7,17 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-02 (M1 prototype)
+
+### Added
+- Loadout applier: captures and applies vanilla loadout strings on the server over the current gear, with faction check, character prefab check, role label reset and a target/actual comparison.
+- Test locker prefab with "Capture loadout" and "Take loadout" (1 second hold).
+- Server-side take check in the arsenal (`RpcAsk_ArsenalRequestItem_`), M1 test rule: no machine guns.
+- Test scenario "QM test (Arland)" for a local dedicated server.
+
+### Verified
+- Gate 1 passed on a local dedicated server with a real client: a loadout captured on one character prefab applies to another with all items; the take check refuses on the server.
+
 ### Added
 - Repository scaffold: README, license notice, disclaimer, changelog, Git settings, CLAUDE.md, translation table.
 - Design 1.1 in docs/DESIGN.md (1.0 frozen 1 December 2026; 1.1 adds console-first usability, the API review against the vanilla scripts and the release scope 9.0.0 = M1 to M5).
