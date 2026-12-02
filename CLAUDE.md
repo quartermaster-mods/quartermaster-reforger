@@ -42,7 +42,7 @@
 
 ## Localization
 
-Source of truth: `translations/qm_strings.csv` (UTF-8, columns `key,en_us,de_de`). English first, German second. No hardcoded user-facing text in scripts. The `.st` string table is generated from the CSV at build time.
+Source of truth: `translations/qm_strings.csv` (UTF-8, one column per game language, the 13 languages Arma Reforger offers; rules in `translations/README.md`). English is the source, German is reviewed, the others are drafts until a native speaker reviews them. No hardcoded user-facing text in scripts. The `.st` string table is generated from the CSV at build time.
 
 ## Token economy
 
