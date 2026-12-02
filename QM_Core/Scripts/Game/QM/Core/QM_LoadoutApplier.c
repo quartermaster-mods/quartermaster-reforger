@@ -93,8 +93,9 @@ class QM_LoadoutApplier
 		if (!target.IsEmpty())
 			capturedOn = target[0];
 
+		// The loadout string stores prefabs as bare GUIDs; compare GUID to GUID
 		string currentPrefab = SCR_ResourceNameUtils.GetPrefabName(character);
-		bool samePrefab = capturedOn == currentPrefab;
+		bool samePrefab = ToGuid(capturedOn) == ToGuid(currentPrefab);
 
 		bool applied = SCR_PlayerArsenalLoadout.ApplyLoadoutString(character, context);
 
@@ -108,6 +109,16 @@ class QM_LoadoutApplier
 
 		GetGame().GetCallqueue().CallLater(VerifyResult, VERIFY_DELAY_MS, false, character, loadout);
 		return applied;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "{61DA6CADADBEFF80}Prefabs/..." and "61DA6CADADBEFF80" both become "61DA6CADADBEFF80"
+	static string ToGuid(string prefab)
+	{
+		if (prefab.IndexOf("{") == 0 && prefab.Length() >= 18)
+			return prefab.Substring(1, 16);
+
+		return prefab;
 	}
 
 	//------------------------------------------------------------------------------------------------
