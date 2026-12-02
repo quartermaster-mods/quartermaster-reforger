@@ -9,6 +9,8 @@ class QM_SelfTest
 
 	//! Conflict role prefabs: the grenadier overrides a storage that the light anti-tank soldier does not (failed in the M2 test)
 	protected static const ResourceName CAMPAIGN_GRENADIER = "{3E18CC9634468249}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_GL.et";
+	protected static const ResourceName LOCKER = "{5CB9B2942AEB610F}Prefabs/QM_Locker.et";
+
 	protected static const ResourceName CAMPAIGN_ANTI_TANK = "{9F4976C06FD1C839}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_LAT.et";
 
 	//------------------------------------------------------------------------------------------------
@@ -80,6 +82,50 @@ class QM_SelfTest
 		QM_Log.Info("Test", "QM_SelfTest_Apply", string.Format("applied to the MG gunner: %1 (%2); the target/actual check follows", applied, report));
 
 		RunCrossPrefabCase(CAMPAIGN_GRENADIER, CAMPAIGN_ANTI_TANK, Vector(1175, 2, 3280));
+
+		// Conflict bases get their factions a few seconds after the start
+		if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
+			GetGame().GetCallqueue().CallLater(RunConflictCostCase, 15000, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Cost mode auto in Conflict: a locker inside a US base pays from the base stock; a locker outside every base pays nothing and refuses
+	protected static void RunConflictCostCase()
+	{
+		SCR_GameModeCampaign campaign = SCR_GameModeCampaign.Cast(GetGame().GetGameMode());
+		Faction us = GetGame().GetFactionManager().GetFactionByKey("US");
+		array<SCR_CampaignMilitaryBaseComponent> bases = {};
+		if (!campaign || !campaign.GetBaseManager() || campaign.GetBaseManager().GetBases(bases, us) == 0)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "Conflict cost case: no US base found");
+			return;
+		}
+
+		SCR_CampaignMilitaryBaseComponent base = bases[0];
+		vector basePosition = base.GetOwner().GetOrigin();
+		IEntity locker = Spawn(LOCKER, basePosition + Vector(5, 0, 5));
+		IEntity soldier = Spawn(RIFLEMAN, basePosition + Vector(8, 0, 5));
+		if (!locker || !soldier)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "Conflict cost case: could not spawn locker or soldier");
+			return;
+		}
+
+		int cost = QM_CostService.ComputeCost(QM_LoadoutApplier.Capture(soldier), SCR_Faction.Cast(us));
+		float before = base.GetSupplies();
+		int needed;
+		int available;
+		bool paid = QM_CostService.TryPay(locker, us, cost, needed, available);
+		float after = base.GetSupplies();
+		QM_Log.Info("Test", "QM_SelfTest_ConflictCost", string.Format("base %1 (radius %2): paid=%3, cost %4, needed %5, stock %6 -> %7", base.GetBaseName(), base.GetRadius(), paid, cost, needed, before, after));
+
+		float beforeTooExpensive = base.GetSupplies();
+		bool paidTooExpensive = QM_CostService.TryPay(locker, us, 100000, needed, available);
+		QM_Log.Info("Test", "QM_SelfTest_ConflictTooExpensive", string.Format("cost 100000: paid=%1, stock %2 -> %3 (expected false, unchanged)", paidTooExpensive, beforeTooExpensive, base.GetSupplies()));
+
+		IEntity farLocker = Spawn(LOCKER, Vector(50, 0, 50));
+		bool paidFar = QM_CostService.TryPay(farLocker, us, cost, needed, available);
+		QM_Log.Info("Test", "QM_SelfTest_ConflictNoStock", string.Format("locker outside every base: paid=%1, available=%2 (expected false, -1)", paidFar, available));
 	}
 
 	//------------------------------------------------------------------------------------------------
