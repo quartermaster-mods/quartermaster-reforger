@@ -5,7 +5,7 @@ GenericEntity QM_Test_ArsenalWeapons : "{377EB906F591E4BA}Prefabs/Props/Military
  coords 977.767 32.096 1407
 }
 SCR_SpawnPoint QM_Test_SpawnUS : "{5A2220DD0C16958B}Prefabs/MP/Spawning/SpawnPoint_US.et" {
- coords 970 31.7 1412
+ coords 976.5 31.304 1411.004
 }
 GenericEntity QM_Test_Locker : "{5CB9B2942AEB610F}Prefabs/QM_Locker.et" {
  coords 974.767 31.737 1407
