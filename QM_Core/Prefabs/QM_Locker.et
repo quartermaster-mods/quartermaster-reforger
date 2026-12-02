@@ -34,6 +34,83 @@ GenericEntity : "{42894F191BC9EDE1}Prefabs/Props/Core/AmmoBox_Base.et" {
      }
      Duration 1
     }
+    QM_LockerSlotAction "{6B0501C2F57B624F}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 1
+    }
+    QM_LockerSlotAction "{6B0501C2F6F95688}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 2
+    }
+    QM_LockerSlotAction "{6B0501C2F08513E8}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 3
+    }
+    QM_LockerSlotAction "{6B0501C2F21F4FB7}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 4
+    }
+    QM_LockerSlotAction "{6B0501C2F3AE1AC8}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 5
+    }
+    QM_LockerSlotAction "{6B0501C2FD24F9BD}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 6
+    }
+    QM_LockerSlotAction "{6B0501C2FEAA7399}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 7
+    }
+    QM_LockerSlotAction "{6B0501C2F83E27C7}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 8
+    }
+    QM_LockerSlotAction "{6B0501C2F9CA9D09}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 9
+    }
+    QM_LockerSlotAction "{6B0501C2FB96B903}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 10
+    }
+    QM_LockerSlotAction "{6B0501C2C4CBEACB}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 11
+    }
    }
   }
  }
