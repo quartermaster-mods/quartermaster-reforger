@@ -7,6 +7,17 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 
 ## [Unreleased]
 
+### Added (M2 locker MVP, in progress)
+- `config.json` and `loadouts.json` in `$profile:Quartermaster/`, created with defaults on first start, written indented.
+- Locker with up to 12 slots: "Take loadout: <name>" offers the loadouts of the player's faction; "Capture loadout" saves the current gear to `loadouts.json` (who may capture: `capture.allowed`).
+- Cooldown per player (`locker.defaultCooldownSec`, or `cooldownSec` per loadout).
+- Cost modes Auto and Free: Auto charges the vanilla supply cost in Conflict from the stock in range of the locker.
+- Player notifications as hints, texts in English and German.
+- `-qmSelfTest` startup parameter: server-side self-test without players.
+
+### Removed
+- M1 test rule that refused machine guns in arsenals.
+
 ## [0.1.0] - 2026-12-02 (M1 prototype)
 
 ### Added
