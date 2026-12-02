@@ -15,6 +15,9 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 - Player notifications as hints, texts in English and German.
 - `-qmSelfTest` startup parameter: server-side self-test without players.
 
+### Fixed
+- Taking a loadout of another role (grenadier on a light anti-tank soldier) stopped halfway and left the character half dressed. QM now removes unlisted items before adding new ones, names the failing slot in the log, and restores the previous gear if a step fails.
+
 ### Removed
 - M1 test rule that refused machine guns in arsenals.
 
