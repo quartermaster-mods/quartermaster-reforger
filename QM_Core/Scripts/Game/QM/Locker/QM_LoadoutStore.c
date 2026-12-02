@@ -228,7 +228,16 @@ class QM_LoadoutStore
 	//------------------------------------------------------------------------------------------------
 	protected string MakeUniqueId(string name, string factionKey)
 	{
-		string baseId = Slug(factionKey + "_" + name);
+		// Names from the game are string table keys such as "#AR-Role_Grenadier"; the ID uses the last part
+		string readable = name;
+		if (name.IndexOf("#") == 0)
+		{
+			int lastUnderscore = name.LastIndexOf("_");
+			if (lastUnderscore >= 0 && lastUnderscore < name.Length() - 1)
+				readable = name.Substring(lastUnderscore + 1, name.Length() - lastUnderscore - 1);
+		}
+
+		string baseId = Slug(factionKey + "_" + readable);
 		if (baseId.IsEmpty())
 			baseId = "loadout";
 

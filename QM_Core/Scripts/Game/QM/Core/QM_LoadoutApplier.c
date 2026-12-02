@@ -60,8 +60,19 @@ class QM_LoadoutApplier
 
 		EnsureStorageTypes();
 
+		// Character prefabs of the same faction can define the same storage in different prefabs, which changes
+		// the storage ID vanilla matches by. Map the IDs to this character first; if a storage class is missing,
+		// refuse before ApplyLoadoutString touches anything (it would stop halfway and leave the character half dressed).
+		string problem;
+		string remapped = RemapCharacterStorages(loadout, character, problem);
+		if (remapped.IsEmpty())
+		{
+			report = "character not compatible: " + problem;
+			return false;
+		}
+
 		JsonLoadContext context = new JsonLoadContext();
-		if (!context.LoadFromString(loadout))
+		if (!context.LoadFromString(remapped))
 		{
 			report = "loadout string is not readable";
 			return false;
@@ -98,18 +109,186 @@ class QM_LoadoutApplier
 		string currentPrefab = SCR_ResourceNameUtils.GetPrefabName(character);
 		bool samePrefab = ToGuid(capturedOn) == ToGuid(currentPrefab);
 
-		bool applied = SCR_PlayerArsenalLoadout.ApplyLoadoutString(character, context);
+		// Snapshot of the current gear: if the loadout fails halfway, the old gear is put back
+		string snapshot = Capture(character);
+
+		string failure;
+		bool applied = QM_LoadoutWriter.Apply(character, context, failure);
+		bool restored;
+		if (!applied && !snapshot.IsEmpty())
+			restored = Restore(character, snapshot);
 
 		// The string carries the labels of the captured character (ROLE_MEDIC etc.). Reset the instance labels,
 		// so only the labels of the character prefab remain. From M3 on, the role sets them.
 		ResetRoleLabels(character);
 
 		report = string.Format("applied=%1, same character prefab=%2, items in loadout=%3", applied, samePrefab, target.Count() - 1);
+		if (!applied)
+			report += string.Format(", failed at %1, previous gear restored=%2", failure, restored);
 		if (!samePrefab)
 			report += string.Format(", captured on %1, applied on %2", capturedOn, currentPrefab);
 
-		GetGame().GetCallqueue().CallLater(VerifyResult, VERIFY_DELAY_MS, false, character, loadout, playerId);
+		if (applied)
+			GetGame().GetCallqueue().CallLater(VerifyResult, VERIFY_DELAY_MS, false, character, loadout, playerId);
+
 		return applied;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Puts a snapshot taken by Capture back on the same character
+	protected static bool Restore(notnull IEntity character, string snapshot)
+	{
+		JsonLoadContext context = new JsonLoadContext();
+		if (!context.LoadFromString(snapshot))
+			return false;
+
+		string factionKey;
+		context.ReadValue(SCR_PlayerArsenalLoadout.ARSENALLOADOUT_FACTION_KEY, factionKey);
+
+		string failure;
+		bool restored = QM_LoadoutWriter.Apply(character, context, failure);
+		if (!restored)
+			QM_Log.Error(AREA, "QM_Locker_ApplyFailed", "could not restore the previous gear: " + failure);
+
+		return restored;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Storage ID as vanilla builds it: class name plus the GUID of the prefab that defines the component
+	//! (SCR_PlayerArsenalLoadout.GetComponentIdentifier, SCR_PlayerArsenalLoadout.c:375)
+	static string GetStorageId(notnull IEntity owner, notnull BaseInventoryStorageComponent storage)
+	{
+		BaseContainer source = storage.GetComponentSource(owner);
+		if (!source)
+			return storage.ClassName();
+
+		return storage.ClassName() + ":" + SCR_ResourceNameUtils.GetPrefabGUID(source.GetResourceName());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Rewrites the character-level storage IDs of a loadout string to the IDs of the target character,
+	//! matched by class name (in order when a class occurs more than once).
+	//! \param[out] problem the reason when the loadout does not fit
+	//! \return the rewritten string, or empty if a storage class of the loadout is missing on the target
+	static string RemapCharacterStorages(string loadout, notnull IEntity target, out string problem)
+	{
+		// Target storages that loadouts read and write (same filter as SCR_PlayerArsenalLoadout.ShouldSaveStorage)
+		set<BaseInventoryStorageComponent> candidates = new set<BaseInventoryStorageComponent>();
+		SCR_PlayerArsenalLoadout.FindStorageComponents(target, candidates);
+
+		array<string> targetIds = {};
+		foreach (BaseInventoryStorageComponent candidate : candidates)
+		{
+			foreach (typename storageType : SCR_PlayerArsenalLoadout.ARSENALLOADOUT_COMPONENTS_TO_CHECK)
+			{
+				if (candidate.Type() == storageType)
+				{
+					targetIds.Insert(GetStorageId(target, candidate));
+					break;
+				}
+			}
+		}
+
+		array<int> starts = {};
+		array<int> lengths = {};
+		FindCharacterStorageIds(loadout, starts, lengths);
+
+		array<string> replacements = {};
+		foreach (int i, int start : starts)
+		{
+			string id = loadout.Substring(start, lengths[i]);
+			string className = ClassOfId(id);
+			string match;
+			foreach (int t, string targetId : targetIds)
+			{
+				if (ClassOfId(targetId) == className)
+				{
+					match = targetId;
+					targetIds.Remove(t);
+					break;
+				}
+			}
+
+			if (match.IsEmpty())
+			{
+				problem = string.Format("the character has no storage of class %1", className);
+				return string.Empty;
+			}
+
+			replacements.Insert(match);
+		}
+
+		// Replace from the end, so earlier positions stay valid
+		string result = loadout;
+		for (int i = starts.Count() - 1; i >= 0; i--)
+		{
+			int start = starts[i];
+			int end = start + lengths[i];
+			result = result.Substring(0, start) + replacements[i] + result.Substring(end, result.Length() - end);
+		}
+
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string ClassOfId(string id)
+	{
+		int colon = id.IndexOf(":");
+		if (colon < 0)
+			return id;
+
+		return id.Substring(0, colon);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Finds the values of the "id" keys of the character's own storages: objects at brace depth 3
+	//! (root {, "arsenalLoadout" {, "storages" [ { ). Item storages sit deeper (slots { "n" { storages [ { ).
+	protected static void FindCharacterStorageIds(string loadout, notnull array<int> starts, notnull array<int> lengths)
+	{
+		const string KEY = "\"id\":\"";
+		int depth = 0;
+		bool inString = false;
+		bool escaped = false;
+		int count = loadout.Length();
+		for (int i = 0; i < count; i++)
+		{
+			string c = loadout.Get(i);
+			if (inString)
+			{
+				if (escaped)
+					escaped = false;
+				else if (c == "\\")
+					escaped = true;
+				else if (c == "\"")
+					inString = false;
+
+				continue;
+			}
+
+			if (c == "\"")
+			{
+				if (depth == 3 && i + KEY.Length() <= count && loadout.Substring(i, KEY.Length()) == KEY)
+				{
+					int valueStart = i + KEY.Length();
+					int valueEnd = loadout.IndexOfFrom(valueStart, "\"");
+					if (valueEnd > valueStart)
+					{
+						starts.Insert(valueStart);
+						lengths.Insert(valueEnd - valueStart);
+					}
+				}
+
+				inString = true;
+			}
+			else if (c == "{")
+			{
+				depth++;
+			}
+			else if (c == "}")
+			{
+				depth--;
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

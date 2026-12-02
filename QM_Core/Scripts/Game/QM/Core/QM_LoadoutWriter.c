@@ -1,0 +1,283 @@
+//! Applies a loadout string to a character. Same steps as the vanilla SCR_PlayerArsenalLoadout.ApplyLoadoutString
+//! (SCR_PlayerArsenalLoadout.c:383-591), rebuilt from public calls so QM can name the step that fails:
+//! vanilla only returns false, after it may already have replaced part of the gear.
+class QM_LoadoutWriter
+{
+	//------------------------------------------------------------------------------------------------
+	//! \param[out] failure path and reason of the first failed step, empty on success
+	static bool Apply(notnull IEntity owner, notnull LoadContext context, out string failure)
+	{
+		if (!context.StartObject(SCR_PlayerArsenalLoadout.ARSENALLOADOUT_KEY))
+		{
+			failure = "no arsenalLoadout object";
+			return false;
+		}
+
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(owner.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+		{
+			failure = "character has no InventoryStorageManagerComponent";
+			return false;
+		}
+
+		if (!ApplyEntity(owner, context, manager, null, -1, "character", failure))
+			return false;
+
+		if (!ApplyCharacterData(owner, context))
+		{
+			failure = "character data (labels, active weapon) not readable";
+			return false;
+		}
+
+		return context.EndObject();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool ApplyEntity(IEntity owner, LoadContext context, InventoryStorageManagerComponent manager, BaseInventoryStorageComponent parentStorage, int slotId, string path, out string failure)
+	{
+		if (parentStorage && slotId != -1)
+		{
+			ResourceName prefab;
+			if (!context.Read(prefab))
+			{
+				failure = path + ": prefab not readable";
+				return false;
+			}
+
+			ResourceName currentPrefab = SCR_ResourceNameUtils.GetPrefabName(owner);
+			if (prefab != currentPrefab)
+			{
+				if (owner && !manager.TryDeleteItem(owner))
+				{
+					failure = string.Format("%1: could not delete %2", path, FilePath.StripPath(currentPrefab));
+					return false;
+				}
+
+				if (!manager.TrySpawnPrefabToStorage(prefab, parentStorage, slotId))
+				{
+					IEntity stillThere = parentStorage.Get(slotId);
+					failure = string.Format("%1: could not spawn %2 into slot %3 of %4 (slot after delete: %5)", path, prefab, slotId, parentStorage.ClassName(), stillThere);
+					return false;
+				}
+
+				owner = parentStorage.Get(slotId);
+				if (!owner)
+				{
+					failure = string.Format("%1: slot %2 of %3 is empty after spawning %4", path, slotId, parentStorage.ClassName(), prefab);
+					return false;
+				}
+			}
+		}
+
+		return ApplyStorages(owner, context, manager, path, failure);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool ApplyStorages(IEntity owner, LoadContext context, InventoryStorageManagerComponent manager, string path, out string failure)
+	{
+		int storageCount;
+		context.StartArray("storages", storageCount);
+		if (storageCount == 0)
+			return true;
+
+		set<BaseInventoryStorageComponent> candidates = new set<BaseInventoryStorageComponent>();
+		SCR_PlayerArsenalLoadout.FindStorageComponents(owner, candidates);
+
+		for (int nStorage = 0; nStorage < storageCount; ++nStorage)
+		{
+			if (!context.StartObject())
+			{
+				failure = path + ": storage object not readable";
+				return false;
+			}
+
+			string id;
+			if (!context.Read(id))
+			{
+				failure = path + ": storage id not readable";
+				return false;
+			}
+
+			BaseInventoryStorageComponent storage;
+			foreach (BaseInventoryStorageComponent candidate : candidates)
+			{
+				if (QM_LoadoutApplier.GetStorageId(owner, candidate) == id)
+				{
+					storage = candidate;
+					break;
+				}
+			}
+
+			if (!storage)
+			{
+				failure = string.Format("%1: no storage %2", path, id);
+				return false;
+			}
+
+			map<int, IEntity> slottedItems = new map<int, IEntity>();
+			array<InventoryItemComponent> ownedItems = {};
+			storage.GetOwnedItems(ownedItems, false);
+			foreach (InventoryItemComponent item : ownedItems)
+			{
+				slottedItems.Insert(item.GetParentSlot().GetID(), item.GetOwner());
+			}
+
+			int slotCount;
+			if (!context.StartMap("slots", slotCount))
+			{
+				failure = string.Format("%1/%2: slots not readable", path, id);
+				return false;
+			}
+
+			// Read all slot keys first, so items the loadout does not list can be removed before anything is added.
+			// Vanilla removes them at the end, which can exceed the character's weight or volume limit midway
+			// (example: a heavy rocket backpack still on the character while a grenadier vest is added).
+			array<string> slotKeys = {};
+			for (int i = 0; i < slotCount; ++i)
+			{
+				string slotKey;
+				if (!context.ReadMapKey(i, slotKey))
+				{
+					failure = string.Format("%1/%2: slot key %3 not readable", path, id, i);
+					return false;
+				}
+
+				if (slotKey.ToInt(-1) == -1)
+				{
+					failure = string.Format("%1/%2: slot key '%3' is not a number", path, id, slotKey);
+					return false;
+				}
+
+				slotKeys.Insert(slotKey);
+			}
+
+			set<int> listedSlots = new set<int>();
+			foreach (string listedKey : slotKeys)
+			{
+				listedSlots.Insert(listedKey.ToInt());
+			}
+
+			array<int> leftoverSlots = {};
+			foreach (int leftoverSlot, IEntity leftoverEntity : slottedItems)
+			{
+				if (!listedSlots.Contains(leftoverSlot))
+					leftoverSlots.Insert(leftoverSlot);
+			}
+
+			foreach (int leftoverSlot : leftoverSlots)
+			{
+				IEntity leftover;
+				slottedItems.Take(leftoverSlot, leftover);
+				if (leftover && !manager.TryDeleteItem(leftover))
+				{
+					failure = string.Format("%1/%2[%3]: could not delete %4", path, ClassOf(id), leftoverSlot, FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(leftover)));
+					return false;
+				}
+			}
+
+			foreach (string slotKey : slotKeys)
+			{
+				int childSlotId = slotKey.ToInt();
+				IEntity existing;
+				slottedItems.Take(childSlotId, existing);
+
+				if (!context.StartObject(slotKey))
+				{
+					failure = string.Format("%1/%2[%3]: slot object not readable", path, id, slotKey);
+					return false;
+				}
+
+				string childPath = string.Format("%1/%2[%3]", path, ClassOf(id), slotKey);
+				if (!ApplyEntity(existing, context, manager, storage, childSlotId, childPath, failure))
+					return false;
+
+				if (!context.EndObject())
+				{
+					failure = childPath + ": slot object not closed";
+					return false;
+				}
+			}
+
+			if (!context.EndMap())
+			{
+				failure = string.Format("%1/%2: slots not closed", path, id);
+				return false;
+			}
+
+			if (!context.EndObject())
+			{
+				failure = string.Format("%1/%2: storage object not closed", path, id);
+				return false;
+			}
+		}
+
+		return context.EndArray();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Same as vanilla ApplyCharacterDataLoadoutString: labels, then the active weapon
+	protected static bool ApplyCharacterData(IEntity owner, LoadContext context)
+	{
+		SCR_EditableCharacterComponent editable = SCR_EditableCharacterComponent.Cast(owner.FindComponent(SCR_EditableCharacterComponent));
+		if (editable)
+		{
+			// The key in the string is the variable name vanilla wrote it with: "loadoutLabels"
+			array<EEditableEntityLabel> loadoutLabels = {};
+			if (!context.Read(loadoutLabels))
+				return false;
+
+			editable.SetCustomCharacterLabels_S(loadoutLabels);
+		}
+
+		int activeWeaponIdx;
+		context.ReadDefault(activeWeaponIdx, -1);
+		BaseWeaponManagerComponent weaponManager = BaseWeaponManagerComponent.Cast(owner.FindComponent(BaseWeaponManagerComponent));
+		CharacterControllerComponent characterController = CharacterControllerComponent.Cast(owner.FindComponent(CharacterControllerComponent));
+		if (!weaponManager || !characterController)
+			return true;
+
+		if (activeWeaponIdx == -1)
+		{
+			characterController.TryEquipRightHandItem(null, EEquipItemType.EEquipTypeUnarmedDeliberate, true);
+			return true;
+		}
+
+		array<WeaponSlotComponent> slots = {};
+		if (!weaponManager.GetWeaponsSlots(slots))
+			return true;
+
+		WeaponSlotComponent desiredSlot;
+		WeaponSlotComponent fallbackSlot;
+		foreach (WeaponSlotComponent slot : slots)
+		{
+			int slotIdx = slot.GetWeaponSlotIndex();
+			if (slotIdx == activeWeaponIdx)
+			{
+				desiredSlot = slot;
+				break;
+			}
+
+			if (!fallbackSlot && slotIdx < 3 && slot.GetWeaponEntity())
+				fallbackSlot = slot;
+		}
+
+		IEntity weaponEntity;
+		if (desiredSlot)
+			weaponEntity = desiredSlot.GetWeaponEntity();
+		else if (fallbackSlot)
+			weaponEntity = fallbackSlot.GetWeaponEntity();
+
+		characterController.TryEquipRightHandItem(weaponEntity, EEquipItemType.EEquipTypeWeapon, true);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string ClassOf(string id)
+	{
+		int colon = id.IndexOf(":");
+		if (colon < 0)
+			return id;
+
+		return id.Substring(0, colon);
+	}
+}

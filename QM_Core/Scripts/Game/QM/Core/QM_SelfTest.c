@@ -7,6 +7,10 @@ class QM_SelfTest
 	protected static const ResourceName RIFLEMAN = "{26A9756790131354}Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et";
 	protected static const ResourceName MACHINE_GUNNER = "{1623EA3AEFACA0E4}Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_MG.et";
 
+	//! Conflict role prefabs: the grenadier overrides a storage that the light anti-tank soldier does not (failed in the M2 test)
+	protected static const ResourceName CAMPAIGN_GRENADIER = "{3E18CC9634468249}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_GL.et";
+	protected static const ResourceName CAMPAIGN_ANTI_TANK = "{9F4976C06FD1C839}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_LAT.et";
+
 	//------------------------------------------------------------------------------------------------
 	static void RunIfRequested()
 	{
@@ -74,6 +78,43 @@ class QM_SelfTest
 		string report;
 		bool applied = QM_LoadoutApplier.Apply(target, reloaded.m_sData, report);
 		QM_Log.Info("Test", "QM_SelfTest_Apply", string.Format("applied to the MG gunner: %1 (%2); the target/actual check follows", applied, report));
+
+		RunCrossPrefabCase(CAMPAIGN_GRENADIER, CAMPAIGN_ANTI_TANK, Vector(1175, 2, 3280));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Capture on one character prefab, apply to another, without the file
+	protected static void RunCrossPrefabCase(ResourceName sourcePrefab, ResourceName targetPrefab, vector position)
+	{
+		IEntity source = Spawn(sourcePrefab, position);
+		IEntity target = Spawn(targetPrefab, position + Vector(3, 0, 0));
+		if (!source || !target)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "could not spawn the cross-prefab characters");
+			return;
+		}
+
+		string data = QM_LoadoutApplier.Capture(source);
+		DumpToFile("$profile:Quartermaster/selftest_source.json", data);
+		DumpToFile("$profile:Quartermaster/selftest_target_before.json", QM_LoadoutApplier.Capture(target));
+		string problem;
+		string remapped = QM_LoadoutApplier.RemapCharacterStorages(data, target, problem);
+		QM_Log.Info("Test", "QM_SelfTest_Remap", string.Format("%1 -> %2: remap %3 %4", FilePath.StripPath(sourcePrefab), FilePath.StripPath(targetPrefab), !remapped.IsEmpty(), problem));
+
+		string report;
+		bool applied = QM_LoadoutApplier.Apply(target, data, report);
+		QM_Log.Info("Test", "QM_SelfTest_Apply", string.Format("cross-prefab apply: %1 (%2); the target/actual check follows", applied, report));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void DumpToFile(string path, string content)
+	{
+		FileHandle file = FileIO.OpenFile(path, FileMode.WRITE);
+		if (!file)
+			return;
+
+		file.Write(content);
+		file.Close();
 	}
 
 	//------------------------------------------------------------------------------------------------
