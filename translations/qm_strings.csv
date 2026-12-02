@@ -1,15 +1,15 @@
-key,en_us,de_de
-QM_Locker_Title,Quartermaster,Quartiermeister
-QM_Locker_Name,Loadout locker,Ausrüstungskiste
-QM_Locker_TakeName,Take loadout: %1,Ausrüstung nehmen: %1
-QM_Locker_CaptureName,Capture loadout,Ausrüstung aufnehmen
-QM_Locker_Applied,Loadout equipped: %1,Ausrüstung angelegt: %1
-QM_Locker_Cooldown,Please wait %1 seconds.,Bitte %1 Sekunden warten.
-QM_Locker_NotFound,This loadout is no longer available.,Diese Ausrüstung ist nicht mehr verfügbar.
-QM_Locker_ApplyMismatch,Some items of the loadout could not be equipped.,Einige Teile der Ausrüstung konnten nicht angelegt werden.
-QM_Locker_ApplyFailed,The loadout could not be equipped.,Die Ausrüstung konnte nicht angelegt werden.
-QM_Cost_NotEnoughSupplies,"Not enough supplies: %1 needed, %2 available.","Nicht genug Nachschub: %1 nötig, %2 vorhanden."
-QM_Capture_Saved,Loadout saved: %1,Ausrüstung gespeichert: %1
-QM_Capture_NotAllowed,You may not capture loadouts.,Du darfst keine Ausrüstung aufnehmen.
-QM_Capture_Failed,Your gear could not be read.,Deine Ausrüstung konnte nicht gelesen werden.
-QM_Role_Reserve,Reserve,Reserve
+key,en_us,de_de,fr_fr
+QM_Locker_Title,Quartermaster,Quartiermeister,Intendant
+QM_Locker_Name,Loadout locker,Ausrüstungskiste,Casier d'équipement
+QM_Locker_TakeName,Take loadout: %1,Ausrüstung nehmen: %1,Prendre l'équipement : %1
+QM_Locker_CaptureName,Capture loadout,Ausrüstung aufnehmen,Enregistrer l'équipement
+QM_Locker_Applied,Loadout equipped: %1,Ausrüstung angelegt: %1,Équipement pris : %1
+QM_Locker_Cooldown,Please wait %1 seconds.,Bitte %1 Sekunden warten.,Veuillez patienter %1 secondes.
+QM_Locker_NotFound,This loadout is no longer available.,Diese Ausrüstung ist nicht mehr verfügbar.,Cet équipement n'est plus disponible.
+QM_Locker_ApplyMismatch,Some items of the loadout could not be equipped.,Einige Teile der Ausrüstung konnten nicht angelegt werden.,Certains éléments de l'équipement n'ont pas pu être équipés.
+QM_Locker_ApplyFailed,The loadout could not be equipped.,Die Ausrüstung konnte nicht angelegt werden.,L'équipement n'a pas pu être équipé.
+QM_Cost_NotEnoughSupplies,"Not enough supplies: %1 needed, %2 available.","Nicht genug Nachschub: %1 nötig, %2 vorhanden.","Ravitaillement insuffisant : %1 requis, %2 disponibles."
+QM_Capture_Saved,Loadout saved: %1,Ausrüstung gespeichert: %1,Équipement enregistré : %1
+QM_Capture_NotAllowed,You may not capture loadouts.,Du darfst keine Ausrüstung aufnehmen.,Vous n'êtes pas autorisé à enregistrer des équipements.
+QM_Capture_Failed,Your gear could not be read.,Deine Ausrüstung konnte nicht gelesen werden.,Votre équipement n'a pas pu être lu.
+QM_Role_Reserve,Reserve,Reserve,Réserve
