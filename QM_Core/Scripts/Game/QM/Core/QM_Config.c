@@ -34,6 +34,9 @@ class QM_Config
 	//! Radio backpack spawns: QM_SpawnRules.RADIO_OFF, RADIO_GROUP or RADIO_FACTION
 	int m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_GROUP;
 
+	//! After an applied base kit or loadout and after a group change, tune the radio to the group frequencies again
+	bool m_bRadioRetuneAfterLoadout = true;
+
 	//------------------------------------------------------------------------------------------------
 	//! Server only. Loads the file on first use.
 	static QM_Config Get()
@@ -153,7 +156,18 @@ class QM_Config
 			context.EndObject();
 		}
 
-		QM_Log.Info("Config", "QM_Config_Loaded", string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack)));
+		if (context.StartObject("radio"))
+		{
+			bool retune;
+			if (context.ReadValue("retuneAfterLoadout", retune))
+				m_bRadioRetuneAfterLoadout = retune;
+
+			context.EndObject();
+		}
+
+		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
+		summary += string.Format(", radio.retuneAfterLoadout=%1", m_bRadioRetuneAfterLoadout);
+		QM_Log.Info("Config", "QM_Config_Loaded", summary);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -208,6 +222,10 @@ class QM_Config
 		context.WriteValue("respawnPoints", m_aSpawnRespawnPoints);
 		context.WriteValue("joinPoints", m_aSpawnJoinPoints);
 		context.WriteValue("radioBackpack", QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
+		context.EndObject();
+
+		context.StartObject("radio");
+		context.WriteValue("retuneAfterLoadout", m_bRadioRetuneAfterLoadout);
 		context.EndObject();
 
 		return context.SaveToFile(QM_Paths.CONFIG);

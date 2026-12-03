@@ -320,6 +320,9 @@ class QM_LoadoutApplier
 		if (!character)
 			return;
 
+		// The loadout may have brought a new radio; by now its gadget is registered
+		QM_Radio.RetuneAfterLoadout(character, playerId);
+
 		array<string> target = {};
 		array<string> actual = {};
 		ExtractPrefabs(loadout, target);
