@@ -18,6 +18,7 @@ modded class SCR_BaseGameMode
 		QM_Radio.Init();
 		QM_LoadoutApplier.EnsureStorageTypes();
 		QM_SelfTest.RunIfRequested();
+		QM_Probe.ScanCatalogs();
 	}
 
 	//------------------------------------------------------------------------------------------------
