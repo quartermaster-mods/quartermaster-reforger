@@ -18,9 +18,10 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 ### Added (M3 roles and spawn rules, in progress)
 - `roles.json` in `$profile:Quartermaster/`, created with the default catalog (squad leader, team leader, rifleman, MG gunner, grenadier, medic, radio operator, engineer, anti-tank, marksman; faction `*` = every playable faction).
 - QM roles replace the vanilla loadouts of a faction in the deploy menu, also for players in a group in Conflict. Up to 64 role slots; names use the vanilla role texts, so they show in every game language.
-- Base kit on spawn: `baseKit` (a loadout string) per role in `roles.json`, otherwise automatic: top, trousers, shoes, radio, map and compass of the spawned character; everything else is removed.
+- Base kit on spawn: `baseKits` (a loadout string per faction) per role in `roles.json`, otherwise automatic: top, trousers, shoes, radio, map and compass of the spawned character; everything else is removed.
 - Role labels: `vanillaRole` gives the character the vanilla specialist label (medic: `ROLE_MEDIC`, engineer: `ROLE_SAPPER`), also after taking a loadout from the locker.
 - Deploy menu icons per role from the faction's character catalog (`iconLabel`).
+- Locker action "Save as base kit: <role>": admins (`capture.allowed`) save their current gear as the base kit of their role for their faction.
 
 ### Fixed
 - Taking a loadout of another role (grenadier on a light anti-tank soldier) stopped halfway and left the character half dressed. QM now removes unlisted items before adding new ones, names the failing slot in the log, and restores the previous gear if a step fails.

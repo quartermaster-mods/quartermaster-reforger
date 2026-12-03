@@ -86,7 +86,12 @@ class QM_LockerService
 			names += loadout.m_sName;
 		}
 
-		controller.QM_SendOffer(names, GetCooldownLeftSec(playerId), CanCapture(playerId));
+		string roleName;
+		QM_Role role = QM_RoleService.GetRole(playerId);
+		if (role)
+			roleName = role.m_sName;
+
+		controller.QM_SendOffer(names, GetCooldownLeftSec(playerId), CanCapture(playerId), roleName);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -218,5 +223,47 @@ class QM_LockerService
 
 		QM_Log.Info("Capture", "QM_Capture_Saved", string.Format("player %1 saved '%2' as %3 (%4)", playerId, loadout.m_sName, loadout.m_sId, factionKey));
 		Notify(playerId, "QM_Capture_Saved", loadout.m_sName);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Saves the user's current gear as the base kit of the user's role for the user's faction (roles.json)
+	static void CaptureBaseKit(IEntity user)
+	{
+		int playerId = GetPlayerId(user);
+		if (playerId <= 0)
+			return;
+
+		if (!CanCapture(playerId))
+		{
+			Notify(playerId, "QM_Capture_NotAllowed");
+			return;
+		}
+
+		QM_Role role = QM_RoleService.GetRole(playerId);
+		if (!role)
+		{
+			Notify(playerId, "QM_BaseKit_NoRole");
+			return;
+		}
+
+		string data = QM_LoadoutApplier.Capture(user);
+		string factionKey = GetFactionKey(user);
+		if (data.IsEmpty() || factionKey.IsEmpty())
+		{
+			QM_Log.Warn("Capture", "QM_Capture_Failed", string.Format("player %1: could not read the gear", playerId));
+			Notify(playerId, "QM_Capture_Failed");
+			return;
+		}
+
+		ResourceName prefab = SCR_ResourceNameUtils.GetPrefabName(user);
+		role.SetBaseKit(factionKey, prefab, data);
+		if (!QM_RoleStore.Get().Save())
+		{
+			Notify(playerId, "QM_Capture_Failed");
+			return;
+		}
+
+		QM_Log.Info("Capture", "QM_BaseKit_Saved", string.Format("player %1 saved the base kit of role %2 for %3 (%4)", playerId, role.m_sId, factionKey, FilePath.StripPath(prefab)));
+		Notify(playerId, "QM_BaseKit_Saved", role.m_sName);
 	}
 }

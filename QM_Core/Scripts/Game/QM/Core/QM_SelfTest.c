@@ -29,6 +29,7 @@ class QM_SelfTest
 	{
 		RunRoleCase();
 		RunBaseKitCase();
+		RunCapturedBaseKitCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
@@ -165,6 +166,54 @@ class QM_SelfTest
 		}
 
 		QM_Log.Info("Test", "QM_SelfTest_BaseKit", string.Format("%1: applied=%2, %3 -> %4 items (%5); left:%6; labels:%7", FilePath.StripPath(prefab), applied, before, items.Count(), report, names, labelNames));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Captured base kit: the gear of a rifleman is saved as the medic's US base kit, goes through roles.json
+	//! and is applied to a fresh medic. The medic's kit list is restored afterwards.
+	protected static void RunCapturedBaseKitCase()
+	{
+		QM_Role medic = QM_RoleStore.Get().Find("medic");
+		Faction us = GetGame().GetFactionManager().GetFactionByKey("US");
+		if (!medic || !us)
+			return;
+
+		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3295));
+		string data = QM_LoadoutApplier.Capture(source);
+		if (data.IsEmpty())
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "captured base kit case: capture returned an empty string");
+			return;
+		}
+
+		array<ref QM_BaseKitEntry> kept = {};
+		foreach (QM_BaseKitEntry entry : medic.m_aBaseKits)
+		{
+			kept.Insert(entry);
+		}
+
+		medic.SetBaseKit("US", SCR_ResourceNameUtils.GetPrefabName(source), data);
+		QM_RoleStore.Get().Save();
+		QM_RoleStore.Get().Reload();
+		medic = QM_RoleStore.Get().Find("medic");
+
+		QM_BaseKitEntry reloaded = medic.FindBaseKit("US");
+		bool sameData = reloaded && reloaded.m_sData == data;
+
+		ResourceName prefab = QM_RoleService.ResolvePrefab(medic, us, GetGame().GetLoadoutManager());
+		IEntity character = Spawn(prefab, Vector(1178, 2, 3295));
+		string report;
+		bool applied = QM_BaseKit.Apply(character, medic, 0, report);
+
+		medic.m_aBaseKits.Clear();
+		foreach (QM_BaseKitEntry entry : kept)
+		{
+			medic.m_aBaseKits.Insert(entry);
+		}
+
+		QM_RoleStore.Get().Save();
+
+		QM_Log.Info("Test", "QM_SelfTest_CapturedBaseKit", string.Format("round trip=%1, applied=%2, source %3 items, medic %4 items (%5)", sameData, applied, CountItems(source), CountItems(character), report));
 	}
 
 	//------------------------------------------------------------------------------------------------

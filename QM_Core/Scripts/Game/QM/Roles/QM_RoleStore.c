@@ -1,3 +1,15 @@
+//! Base kit of a role for one faction: a loadout string, captured at the locker or written by hand
+class QM_BaseKitEntry
+{
+	//! Faction key, or "*" for every faction without its own entry
+	string m_sFaction;
+
+	//! Character prefab the kit was captured on (information for the admin; the applier checks compatibility)
+	ResourceName m_sCharacterPrefab;
+
+	string m_sData;
+}
+
 //! One role from roles.json (design: Data files and schemas, roles.json).
 class QM_Role
 {
@@ -28,10 +40,49 @@ class QM_Role
 	//! EEditableEntityLabel of the deploy menu icon, for example ROLE_MEDIC (see QM_RoleService.ResolveIconPrefab)
 	string m_sIconLabel;
 
-	//! Base kit as loadout string; empty: the automatic base kit
-	string m_sBaseKit;
+	//! Base kits per faction; none for the character's faction: the automatic base kit
+	ref array<ref QM_BaseKitEntry> m_aBaseKits = {};
 
 	bool m_bActive = true;
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the base kit for the faction, else the "*" entry, else null
+	QM_BaseKitEntry FindBaseKit(string factionKey)
+	{
+		QM_BaseKitEntry any;
+		foreach (QM_BaseKitEntry entry : m_aBaseKits)
+		{
+			if (entry.m_sFaction == factionKey)
+				return entry;
+
+			if (entry.m_sFaction == QM_RoleStore.ANY_FACTION)
+				any = entry;
+		}
+
+		return any;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Replaces the faction's own entry (never the "*" entry) or adds one
+	void SetBaseKit(string factionKey, ResourceName characterPrefab, string data)
+	{
+		QM_BaseKitEntry target;
+		foreach (QM_BaseKitEntry entry : m_aBaseKits)
+		{
+			if (entry.m_sFaction == factionKey)
+				target = entry;
+		}
+
+		if (!target)
+		{
+			target = new QM_BaseKitEntry();
+			target.m_sFaction = factionKey;
+			m_aBaseKits.Insert(target);
+		}
+
+		target.m_sCharacterPrefab = characterPrefab;
+		target.m_sData = data;
+	}
 }
 
 //! Server-side store of $profile:Quartermaster/roles.json. A missing file is written with the default catalog.
@@ -131,7 +182,6 @@ class QM_RoleStore
 			context.ReadValue("whitelist", role.m_sWhitelist);
 			context.ReadValue("vanillaRole", role.m_sVanillaRole);
 			context.ReadValue("characterPrefab", role.m_sCharacterPrefab);
-			context.ReadValue("baseKit", role.m_sBaseKit);
 			context.ReadValue("iconLabel", role.m_sIconLabel);
 			context.ReadValue("aliases", role.m_aAliases);
 			if (!role.m_aAliases)
@@ -144,6 +194,8 @@ class QM_RoleStore
 			bool active;
 			if (context.ReadValue("active", active))
 				role.m_bActive = active;
+
+			ReadBaseKits(context, role);
 
 			context.EndObject();
 
@@ -160,6 +212,37 @@ class QM_RoleStore
 
 		context.EndArray();
 		QM_Log.Info("Roles", "QM_Roles_Loaded", string.Format("%1 roles", m_aRoles.Count()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "baseKits": [ { "faction", "characterPrefab", "data" } ]; entries without faction or data are skipped
+	protected void ReadBaseKits(JsonLoadContext context, QM_Role role)
+	{
+		int count;
+		if (!context.StartArray("baseKits", count))
+			return;
+
+		for (int i = 0; i < count; i++)
+		{
+			if (!context.StartObject())
+				break;
+
+			QM_BaseKitEntry entry = new QM_BaseKitEntry();
+			context.ReadValue("faction", entry.m_sFaction);
+			context.ReadValue("characterPrefab", entry.m_sCharacterPrefab);
+			context.ReadValue("data", entry.m_sData);
+			context.EndObject();
+
+			if (entry.m_sFaction.IsEmpty() || entry.m_sData.IsEmpty())
+			{
+				QM_Log.Warn("Roles", "QM_Config_Invalid", string.Format("role %1: base kit %2 skipped, it needs faction and data", role.m_sId, i + 1));
+				continue;
+			}
+
+			role.m_aBaseKits.Insert(entry);
+		}
+
+		context.EndArray();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -221,7 +304,8 @@ class QM_RoleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool Save()
+	//! Writes roles.json (after a base kit capture). Server only.
+	bool Save()
 	{
 		if (!QM_Paths.EnsureDirectory())
 		{
@@ -248,7 +332,18 @@ class QM_RoleStore
 			context.WriteValue("aliases", role.m_aAliases);
 			context.WriteValue("vanillaRole", role.m_sVanillaRole);
 			context.WriteValue("characterPrefab", role.m_sCharacterPrefab);
-			context.WriteValue("baseKit", role.m_sBaseKit);
+			int kitCount = role.m_aBaseKits.Count();
+			context.StartArray("baseKits", kitCount);
+			foreach (QM_BaseKitEntry entry : role.m_aBaseKits)
+			{
+				context.StartObject();
+				context.WriteValue("faction", entry.m_sFaction);
+				context.WriteValue("characterPrefab", entry.m_sCharacterPrefab);
+				context.WriteValue("data", entry.m_sData);
+				context.EndObject();
+			}
+
+			context.EndArray();
 			context.EndObject();
 		}
 

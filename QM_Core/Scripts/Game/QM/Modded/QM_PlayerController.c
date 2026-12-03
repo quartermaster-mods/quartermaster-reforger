@@ -45,19 +45,20 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: sends the offer (names separated by line breaks), the remaining cooldown and the capture right
-	void QM_SendOffer(string names, int cooldownLeftSec, bool canCapture)
+	//! Server: sends the offer (names separated by line breaks), the remaining cooldown, the capture right and
+	//! the name of the player's QM role (empty: none)
+	void QM_SendOffer(string names, int cooldownLeftSec, bool canCapture, string roleName)
 	{
 		if (QM_IsLocalOnAuthority())
-			QM_RpcDo_Offer(names, cooldownLeftSec, canCapture);
+			QM_RpcDo_Offer(names, cooldownLeftSec, canCapture, roleName);
 		else
-			Rpc(QM_RpcDo_Offer, names, cooldownLeftSec, canCapture);
+			Rpc(QM_RpcDo_Offer, names, cooldownLeftSec, canCapture, roleName);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_Offer(string names, int cooldownLeftSec, bool canCapture)
+	protected void QM_RpcDo_Offer(string names, int cooldownLeftSec, bool canCapture, string roleName)
 	{
-		QM_ClientState.SetOffer(names, cooldownLeftSec, canCapture);
+		QM_ClientState.SetOffer(names, cooldownLeftSec, canCapture, roleName);
 	}
 }

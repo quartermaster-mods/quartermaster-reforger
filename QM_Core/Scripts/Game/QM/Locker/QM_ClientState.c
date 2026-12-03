@@ -13,6 +13,7 @@ class QM_ClientState
 	protected static float s_fRequestedAt = -1;
 	protected static float s_fCooldownUntil;
 	protected static bool s_bCanCapture;
+	protected static string s_sRoleName;
 
 	//------------------------------------------------------------------------------------------------
 	protected static float Now()
@@ -53,7 +54,7 @@ class QM_ClientState
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void SetOffer(string names, int cooldownLeftSec, bool canCapture)
+	static void SetOffer(string names, int cooldownLeftSec, bool canCapture, string roleName)
 	{
 		if (!s_aNames)
 			s_aNames = {};
@@ -65,6 +66,14 @@ class QM_ClientState
 		s_fReceivedAt = Now();
 		s_fCooldownUntil = s_fReceivedAt + cooldownLeftSec * 1000;
 		s_bCanCapture = canCapture;
+		s_sRoleName = roleName;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Name of the local player's QM role as sent by the server (a string table key or plain text); empty: none
+	static string GetRoleName()
+	{
+		return s_sRoleName;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -105,7 +114,7 @@ class QM_ClientState
 	static void OnNotify(string key, string p1, string p2)
 	{
 		// The server state changed (new loadout, cooldown started); ask again before the next display
-		if (key == "QM_Locker_Applied" || key == "QM_Capture_Saved" || key == "QM_Locker_Cooldown" || key == "QM_Locker_NotFound")
+		if (key == "QM_Locker_Applied" || key == "QM_Capture_Saved" || key == "QM_BaseKit_Saved" || key == "QM_Locker_Cooldown" || key == "QM_Locker_NotFound")
 			Invalidate();
 
 		SCR_HintManagerComponent.ShowCustomHint(QM_Text.Get(key, p1, p2), QM_Text.Get("QM_Locker_Title"), 4);

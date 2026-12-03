@@ -68,6 +68,45 @@ class QM_LockerSlotAction : ScriptedUserAction
 	}
 }
 
+//! Saves the user's current gear as the base kit of the user's role (shown with the capture right and a QM role)
+class QM_CaptureBaseKitAction : ScriptedUserAction
+{
+	//------------------------------------------------------------------------------------------------
+	override bool CanBeShownScript(IEntity user)
+	{
+		if (QM_Authority.IsAuthority())
+		{
+			int playerId = QM_LockerService.GetPlayerId(user);
+			return QM_LockerService.CanCapture(playerId) && QM_RoleService.GetRole(playerId);
+		}
+
+		QM_ClientState.EnsureOffer();
+		return QM_ClientState.CanCapture() && !QM_ClientState.GetRoleName().IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool GetActionNameScript(out string outName)
+	{
+		outName = QM_Text.Get("QM_Locker_CaptureBaseKitName", QM_ClientState.GetRoleName());
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
+	{
+		if (!QM_Authority.IsAuthority() || !pUserEntity)
+			return;
+
+		QM_LockerService.CaptureBaseKit(pUserEntity);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBroadcastScript()
+	{
+		return false;
+	}
+}
+
 //! Saves the user's current gear as a new loadout (capture.allowed in config.json decides who sees it)
 class QM_CaptureLoadoutAction : ScriptedUserAction
 {

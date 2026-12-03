@@ -1,6 +1,7 @@
 //! Base kit on spawn (design: Roles, spawn and restart, "Base kit, three tiers"). Server only.
-//! 1. baseKit in roles.json: a loadout string, applied with QM_LoadoutApplier like a locker loadout.
-//! 2. Otherwise automatic: the spawned character keeps top, trousers, shoes and identity item, plus the
+//! 1. baseKits in roles.json: the loadout string for the character's faction (captured at the locker or
+//!    written by hand), applied with QM_LoadoutApplier like a locker loadout.
+//! 2. Otherwise, or if that kit does not fit the character, automatic: the spawned character keeps top, trousers, shoes and identity item, plus the
 //!    first radio, map and compass it spawned with; everything else is removed.
 class QM_BaseKit
 {
@@ -8,14 +9,25 @@ class QM_BaseKit
 	//! \param[out] report short description of the result for the log
 	static bool Apply(notnull IEntity character, QM_Role role, int playerId, out string report)
 	{
-		if (role && !role.m_sBaseKit.IsEmpty())
+		QM_BaseKitEntry entry;
+		if (role)
+			entry = role.FindBaseKit(QM_LockerService.GetFactionKey(character));
+
+		if (!entry)
+			return ApplyAutomatic(character, report);
+
+		string applyReport;
+		if (QM_LoadoutApplier.Apply(character, entry.m_sData, applyReport, playerId))
 		{
-			bool applied = QM_LoadoutApplier.Apply(character, role.m_sBaseKit, report, playerId);
-			report = "baseKit from roles.json: " + report;
-			return applied;
+			report = string.Format("base kit for %1 from roles.json: %2", entry.m_sFaction, applyReport);
+			return true;
 		}
 
-		return ApplyAutomatic(character, report);
+		// A kit that does not fit (other character prefab, broken string) must not leave the player with full gear
+		string automaticReport;
+		bool applied = ApplyAutomatic(character, automaticReport);
+		report = string.Format("base kit for %1 from roles.json failed (%2), %3", entry.m_sFaction, applyReport, automaticReport);
+		return applied;
 	}
 
 	//------------------------------------------------------------------------------------------------
