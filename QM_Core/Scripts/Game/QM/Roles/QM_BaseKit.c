@@ -67,12 +67,22 @@ class QM_BaseKit
 			gadgetPrefabs.Insert(SCR_ResourceNameUtils.GetPrefabName(gadget));
 		}
 
-		// Items worn on the character: keep the base clothing, delete the rest with everything inside it
-		array<IEntity> keptClothing = {};
-		int deleted;
+		// Items worn on the character, collected first: deleting a container also deletes its contents
+		array<IEntity> worn = {};
 		foreach (IEntity item : items)
 		{
-			if (ParentOf(item) != character || keptGadgets.Contains(item))
+			if (item && ParentOf(item) == character && !keptGadgets.Contains(item))
+				worn.Insert(item);
+		}
+
+		// Keep the base clothing, delete the rest with everything inside it. Some items refuse deletion
+		// (players carry PersonalBelongings_US, which the inventory does not let go); they stay and are listed.
+		array<IEntity> keptClothing = {};
+		string locked;
+		int deleted;
+		foreach (IEntity item : worn)
+		{
+			if (!item)
 				continue;
 
 			if (IsBaseClothing(item))
@@ -81,13 +91,10 @@ class QM_BaseKit
 				continue;
 			}
 
-			if (!manager.TryDeleteItem(item))
-			{
-				report = "could not delete " + FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(item));
-				return false;
-			}
-
-			deleted++;
+			if (manager.TryDeleteItem(item))
+				deleted++;
+			else
+				locked += " " + FilePath.StripExtension(FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(item)));
 		}
 
 		// Empty the kept clothing (magazines, grenades, bandages in the pockets)
@@ -105,13 +112,10 @@ class QM_BaseKit
 					if (!contentEntity || ParentOf(contentEntity) != clothing || keptGadgets.Contains(contentEntity))
 						continue;
 
-					if (!manager.TryDeleteItem(contentEntity))
-					{
-						report = "could not empty " + FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(clothing));
-						return false;
-					}
-
-					deleted++;
+					if (manager.TryDeleteItem(contentEntity))
+						deleted++;
+					else
+						locked += " " + FilePath.StripExtension(FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(contentEntity)));
 				}
 			}
 		}
@@ -122,7 +126,10 @@ class QM_BaseKit
 			added += AddGadget(manager, gadgetPrefab);
 		}
 
-		report = string.Format("automatic base kit: %1 clothing kept, %2 items removed, gadgets:%3", keptClothing.Count(), deleted, added);
+		if (locked.IsEmpty())
+			locked = " none";
+
+		report = string.Format("automatic base kit: %1 clothing kept, %2 items removed, gadgets:%3, not removable:%4", keptClothing.Count(), deleted, added, locked);
 		return true;
 	}
 
@@ -142,6 +149,9 @@ class QM_BaseKit
 	//! \return the entity owning the storage the item is in, or null
 	protected static IEntity ParentOf(IEntity item)
 	{
+		if (!item)
+			return null;
+
 		InventoryItemComponent itemComponent = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
 		if (!itemComponent || !itemComponent.GetParentSlot() || !itemComponent.GetParentSlot().GetStorage())
 			return null;
