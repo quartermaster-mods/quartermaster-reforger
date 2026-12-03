@@ -3,7 +3,7 @@
 //! (SCR_LoadoutManager.c:205-206, SCR_PlayerLoadoutComponent.c:232/247). QM therefore appends a fixed pool of
 //! QM_RoleSlotLoadout entries behind the vanilla loadouts, on every machine in the same order, and never adds,
 //! removes or reorders them at runtime. Only the role slot table replicates: one line per slot,
-//! "faction|roleId|name|prefab", an empty line for an unused slot.
+//! "faction|roleId|name|prefab|iconPrefab", an empty line for an unused slot.
 modded class SCR_LoadoutManager
 {
 	//! Size of the role pool; more active roles than this are dropped with a warning (QM_RoleService)
@@ -65,8 +65,8 @@ modded class SCR_LoadoutManager
 			if (i < lines.Count())
 				lines[i].Split("|", fields, false);
 
-			if (fields.Count() == 4 && !fields[1].IsEmpty())
-				slot.QM_Apply(fields[0], fields[1], fields[2], fields[3]);
+			if (fields.Count() == 5 && !fields[1].IsEmpty())
+				slot.QM_Apply(fields[0], fields[1], fields[2], fields[3], fields[4]);
 			else
 				slot.QM_Clear();
 		}

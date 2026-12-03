@@ -24,6 +24,7 @@ class QM_RoleService
 		// Faction by faction, so a full pool cuts whole factions last and never leaves one half filled
 		foreach (Faction faction : factions)
 		{
+			string summary;
 			foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
 			{
 				if (!role.m_bActive || !AppliesTo(role, faction))
@@ -45,9 +46,14 @@ class QM_RoleService
 				if (used > 0)
 					table += "\n";
 
-				table += string.Format("%1|%2|%3|%4", faction.GetFactionKey(), role.m_sId, role.m_sName, prefab);
+				ResourceName icon = ResolveIconPrefab(role, faction);
+				table += string.Format("%1|%2|%3|%4|%5", faction.GetFactionKey(), role.m_sId, role.m_sName, prefab, icon);
+				summary += string.Format(" %1=%2/%3", role.m_sId, FilePath.StripPath(prefab), FilePath.StripPath(icon));
 				used++;
 			}
+
+			if (!summary.IsEmpty())
+				QM_Log.Info("Roles", "QM_Roles_Faction", string.Format("%1:%2", faction.GetFactionKey(), summary));
 		}
 
 		if (dropped > 0)
@@ -71,7 +77,8 @@ class QM_RoleService
 	//------------------------------------------------------------------------------------------------
 	//! Character prefab of a role slot, used for spawn, deploy menu icon and preview:
 	//! 1. characterPrefab from roles.json,
-	//! 2. the faction's vanilla loadout with the same name (the default catalog uses the vanilla role names),
+	//! 2. the faction's vanilla loadout with the role's name, else with the first matching alias
+	//!    (the default catalog uses vanilla role names),
 	//! 3. the faction's first vanilla loadout (the rifleman in the vanilla loadout managers).
 	static ResourceName ResolvePrefab(QM_Role role, Faction faction, SCR_LoadoutManager loadoutManager)
 	{
@@ -79,6 +86,8 @@ class QM_RoleService
 			return role.m_sCharacterPrefab;
 
 		ResourceName first;
+		ResourceName byAlias;
+		int bestAlias = int.MAX;
 		string factionKey = faction.GetFactionKey();
 		foreach (SCR_BasePlayerLoadout loadout : loadoutManager.GetPlayerLoadouts())
 		{
@@ -94,14 +103,53 @@ class QM_RoleService
 			if (prefab.IsEmpty())
 				continue;
 
-			if (factionLoadout.GetLoadoutName() == role.m_sName)
+			string name = factionLoadout.GetLoadoutName();
+			if (name == role.m_sName)
 				return prefab;
+
+			int aliasIndex = role.m_aAliases.Find(name);
+			if (aliasIndex >= 0 && aliasIndex < bestAlias)
+			{
+				bestAlias = aliasIndex;
+				byAlias = prefab;
+			}
 
 			if (first.IsEmpty())
 				first = prefab;
 		}
 
+		if (!byAlias.IsEmpty())
+			return byAlias;
+
 		return first;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Character whose deploy menu icon the role shows: the first character of the faction's entity catalog
+	//! with the role's iconLabel (EEditableEntityLabel, for example ROLE_MEDIC). Empty: the spawn prefab's icon.
+	//! The catalog exists in every game mode and in faction mods, unlike role loadouts (Conflict has none).
+	static ResourceName ResolveIconPrefab(QM_Role role, Faction faction)
+	{
+		SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+		if (role.m_sIconLabel.IsEmpty() || !scrFaction)
+			return ResourceName.Empty;
+
+		int label = typename.StringToEnum(EEditableEntityLabel, role.m_sIconLabel);
+		if (typename.EnumToString(EEditableEntityLabel, label) != role.m_sIconLabel)
+		{
+			QM_Log.Warn("Roles", "QM_Config_Invalid", string.Format("role %1: iconLabel '%2' is not an EEditableEntityLabel", role.m_sId, role.m_sIconLabel));
+			return ResourceName.Empty;
+		}
+
+		SCR_EntityCatalog catalog = scrFaction.GetFactionEntityCatalogOfType(EEntityCatalogType.CHARACTER, false);
+		if (!catalog)
+			return ResourceName.Empty;
+
+		array<SCR_EntityCatalogEntry> entries = {};
+		if (catalog.GetEntityListWithLabel(label, entries) == 0)
+			return ResourceName.Empty;
+
+		return entries[0].GetPrefab();
 	}
 
 	//------------------------------------------------------------------------------------------------

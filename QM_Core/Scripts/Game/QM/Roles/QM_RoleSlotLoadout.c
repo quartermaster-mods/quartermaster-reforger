@@ -6,10 +6,12 @@ class QM_RoleSlotLoadout : SCR_FactionPlayerLoadout
 {
 	protected string m_sQM_RoleId;
 	protected bool m_bQM_Active;
+	protected ResourceName m_sQM_IconPrefab;
 
 	//------------------------------------------------------------------------------------------------
-	void QM_Apply(string factionKey, string roleId, string name, ResourceName prefab)
+	void QM_Apply(string factionKey, string roleId, string name, ResourceName prefab, ResourceName iconPrefab)
 	{
+		m_sQM_IconPrefab = iconPrefab;
 		m_bQM_Active = !roleId.IsEmpty();
 		m_sQM_RoleId = roleId;
 		m_sAffiliatedFaction = factionKey;
@@ -20,7 +22,7 @@ class QM_RoleSlotLoadout : SCR_FactionPlayerLoadout
 	//------------------------------------------------------------------------------------------------
 	void QM_Clear()
 	{
-		QM_Apply(string.Empty, string.Empty, string.Empty, ResourceName.Empty);
+		QM_Apply(string.Empty, string.Empty, string.Empty, ResourceName.Empty, ResourceName.Empty);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -33,6 +35,27 @@ class QM_RoleSlotLoadout : SCR_FactionPlayerLoadout
 	bool QM_IsActive()
 	{
 		return m_bQM_Active;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Deploy menu icon of a QM slot, taken from the icon character (see QM_RoleService.ResolveIconPrefab).
+	//! Same lookup as SCR_LoadoutButton.GetUIInfo (SCR_LoadoutRequestUIComponent.c:956). Null: not a QM slot
+	//! or no icon character, then the vanilla lookup on the spawn prefab applies.
+	static SCR_EditableEntityUIInfo QM_GetIconInfo(SCR_BasePlayerLoadout loadout)
+	{
+		QM_RoleSlotLoadout slot = QM_RoleSlotLoadout.Cast(loadout);
+		if (!slot || slot.m_sQM_IconPrefab.IsEmpty())
+			return null;
+
+		Resource resource = Resource.Load(slot.m_sQM_IconPrefab);
+		if (!resource || !resource.IsValid())
+			return null;
+
+		IEntityComponentSource source = SCR_BaseContainerTools.FindComponentSource(resource, "SCR_EditableCharacterComponent");
+		if (!source)
+			return null;
+
+		return SCR_EditableEntityUIInfo.Cast(BaseContainerTools.CreateInstanceFromContainer(source.GetObject("m_UIInfo")));
 	}
 
 	//------------------------------------------------------------------------------------------------

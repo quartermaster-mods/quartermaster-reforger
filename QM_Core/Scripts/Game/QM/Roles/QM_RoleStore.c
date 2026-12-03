@@ -15,11 +15,18 @@ class QM_Role
 	//! Players per group or faction, 0 = no limit; only used when config.json enables role limits
 	int m_iLimit;
 
+	//! Other role names that mean this role: names of vanilla loadouts (for the prefab, see
+	//! QM_RoleService.ResolvePrefab) and foreign role names, for example from MCF
+	ref array<string> m_aAliases = {};
+
 	//! Vanilla specialist role for the perks of update 1.8 (character labels such as ROLE_MEDIC)
 	string m_sVanillaRole;
 
 	//! Character prefab for spawn, deploy menu icon and preview; empty: see QM_RoleService.ResolvePrefab
 	ResourceName m_sCharacterPrefab;
+
+	//! EEditableEntityLabel of the deploy menu icon, for example ROLE_MEDIC (see QM_RoleService.ResolveIconPrefab)
+	string m_sIconLabel;
 
 	//! Base kit as loadout string; empty: the automatic base kit
 	string m_sBaseKit;
@@ -125,6 +132,10 @@ class QM_RoleStore
 			context.ReadValue("vanillaRole", role.m_sVanillaRole);
 			context.ReadValue("characterPrefab", role.m_sCharacterPrefab);
 			context.ReadValue("baseKit", role.m_sBaseKit);
+			context.ReadValue("iconLabel", role.m_sIconLabel);
+			context.ReadValue("aliases", role.m_aAliases);
+			if (!role.m_aAliases)
+				role.m_aAliases = {};
 
 			int number;
 			if (context.ReadValue("limit", number))
@@ -179,27 +190,29 @@ class QM_RoleStore
 	//! so the deploy menu shows them in every game language without QM strings.
 	protected void FillDefaultCatalog()
 	{
-		AddDefault("sl", "#AR-Role_SquadLeader", "");
-		AddDefault("tl", "#AR-Role_TeamLeader", "");
-		AddDefault("rifleman", "#AR-Role_Rifleman", "");
-		AddDefault("mg", "#AR-Role_MachineGunner", "");
-		AddDefault("gl", "#AR-Role_Grenadier", "");
-		AddDefault("medic", "#AR-Role_Medic", "");
-		AddDefault("rto", "#AR-Role_RadioOperator", "");
-		AddDefault("engineer", "#AR-Role_Sapper", "");
-		AddDefault("at", "#AR-Role_AntiTank", "");
-		AddDefault("marksman", "#AR-Role_Sharpshooter", "");
+		// Aliases are vanilla loadout names, so each role finds the faction's matching character for icon and preview
+		AddDefault("sl", "#AR-Role_SquadLeader", "ROLE_LEADER", {"#AR-Role_Officer"});
+		AddDefault("tl", "#AR-Role_TeamLeader", "ROLE_SCOUT", {"#AR-Role_Scout"});
+		AddDefault("rifleman", "#AR-Role_Rifleman", "ROLE_RIFLEMAN", {});
+		AddDefault("mg", "#AR-Role_MachineGunner", "ROLE_MACHINEGUNNER", {"#AR-Role_AutomaticRifleman"});
+		AddDefault("gl", "#AR-Role_Grenadier", "ROLE_GRENADIER", {});
+		AddDefault("medic", "#AR-Role_Medic", "ROLE_MEDIC", {"#AR-Role_CombatMedic"});
+		AddDefault("rto", "#AR-Role_RadioOperator", "ROLE_RADIOOPERATOR", {"#AR-Role_RTO", "#AR-Role_Scout_RTO"});
+		AddDefault("engineer", "#AR-Role_Sapper", "ROLE_SAPPER", {});
+		AddDefault("at", "#AR-Role_AntiTank", "ROLE_ANTITANK", {"#AR-Role_LightAT"});
+		AddDefault("marksman", "#AR-Role_Sharpshooter", "ROLE_SHARPSHOOTER", {"#AR-Role_Sniper", "#AR-Role_Scout_Sharpshooter"});
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void AddDefault(string id, string name, string vanillaRole)
+	protected void AddDefault(string id, string name, string iconLabel, notnull array<string> aliases)
 	{
 		QM_Role role = new QM_Role();
 		role.m_sId = id;
 		role.m_sName = name;
 		role.m_sFaction = ANY_FACTION;
 		role.m_sWhitelist = id;
-		role.m_sVanillaRole = vanillaRole;
+		role.m_sIconLabel = iconLabel;
+		role.m_aAliases.Copy(aliases);
 		m_aRoles.Insert(role);
 	}
 
@@ -227,6 +240,8 @@ class QM_RoleStore
 			context.WriteValue("active", role.m_bActive);
 			context.WriteValue("whitelist", role.m_sWhitelist);
 			context.WriteValue("limit", role.m_iLimit);
+			context.WriteValue("iconLabel", role.m_sIconLabel);
+			context.WriteValue("aliases", role.m_aAliases);
 			context.WriteValue("vanillaRole", role.m_sVanillaRole);
 			context.WriteValue("characterPrefab", role.m_sCharacterPrefab);
 			context.WriteValue("baseKit", role.m_sBaseKit);
