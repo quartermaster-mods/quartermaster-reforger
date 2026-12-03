@@ -55,8 +55,9 @@ The first release 9.0.0 covers M1 to M5: QM Core with locker, roles, spawn rules
 | Localization by client language | Should | English default, German first translation |
 | Capture rights configurable (admin, GM) | Could | First stage: admin via config.json |
 | Whitelist editor in the GM | Could | After the first release |
-| Whitelist on pickup and looting | Could | After the first release |
+| Whitelist on pickup and looting | Should | M4, off by default (`arsenal.guardPickups`) |
 | Roles and item rules from MCF | Could | QM MCF-Compat, backlog after the first release and Gate 2 |
+| Role names per language set by the admin | Could | Backlog after 9.0.0. Until then the role name in roles.json is a string table key (translated per player, used by the default catalog) or plain text (shown as written) |
 
 ## Architecture
 
@@ -95,7 +96,7 @@ The deploy menu is the one place where server and client must hold the same list
 
 ## Classes per add-on
 
-The responsibilities are binding; class names may still change during implementation.
+The responsibilities are binding; class names may still change during implementation. As built in M2: QM needs no component on the game mode prefab, so it works with any game mode; a modded SCR\_BaseGameMode loads the server files in OnGameStart, and the registry is a set of lazily created server singletons (QM\_Config, QM\_LoadoutStore, QM\_LockerService, QM\_CostService). Owner messages are RplRpc methods on a modded SCR\_PlayerController, which every player has. Until GM placement (M6), a locker offers the loadouts of the player's faction in file order; per-locker lists come with QM\_LockerComponent.
 
 **QM Core**
 
@@ -120,6 +121,7 @@ The responsibilities are binding; class names may still change during implementa
 | `QM_PermissionProvider`, `QM_RoleProvider`, `QM_ItemRuleProvider` | Base classes | Exchangeable providers; QM defaults included |
 | `QM_AddonDetector` | Service | Detects MCF and the bridge via `GameProject.GetLoadedAddons` |
 | QM\_CompatGuard | Service | Detects loadout editor mods that spawn items past the arsenal (Bacon Loadout Editor, WCS Loadout Editor) by add-on GUID and logs a warning at start |
+| QM\_InventoryGuard | Service | Server: checks every item that enters a player's inventory against the role's whitelist, whatever put it there (arsenal, loadout editor mods such as Bacon, with arsenal.guardPickups also pickups); removes disallowed items and notifies the player. Engine hook verified in the paks before M4 starts |
 | `QM_Log`, `QM_Notify` | Helpers | Log lines, player notifications |
 | `QM_EditorAttributes` | GM attributes | Cost mode, active roles, offered loadouts |
 
@@ -264,7 +266,7 @@ config.json holds every server setting; a missing key takes its default.
 | `mcf.itemRuleSource` | string | `mcf` | Item rules in MCF primary mode: `mcf` or `qm` |
 | `mcf.itemRuleFallback` | string | `lockAll` | If MCF rules are not readable: `lockAll`, `qmRules` or `unfiltered` |
 | `gm.rights` | string or list | `all` | `all`, `none`, or a list of functions: `placeLocker`, `editLocker`, `captureLoadout`, `saveBaseKit`, `reloadMuster`, `assignSlot`, `releaseSlot`, `changeRole`, `setCostMode`, `setActiveRoles` |
-| `capture.allowed` | string | `admin` | Who may capture loadouts and base kits: `admin`, `gm` or `both` |
+| `capture.allowed` | string | `admin` | Who may capture loadouts and base kits: `admin`, `gm`, `both`, or `everyone` (test servers only) |
 | `cost.mode` | string | `auto` | `auto`, `free`, `conflict`, `supplies` or `fixed`; conflict, supplies and fixed from 9.1.0 |
 | `locker.defaultCooldownSec` | int | 60 | Wait time between two loadouts per player |
 | `locker.slots` | int | 12 | Slot actions per locker in the action menu, at most 12 |
@@ -279,6 +281,7 @@ config.json holds every server setting; a missing key takes its default.
 | `arsenal.display` | string | `hide` | Disallowed items: `hide` or `locked` |
 | `arsenal.unclassified` | string | `deny` | Items without an arsenal entry: `deny` or `allow` |
 | `arsenal.adminCatalog` | list | empty | Prefabs added to the item database by hand |
+| `arsenal.guardPickups` | bool | false | The inventory guard also checks items picked up from the ground, the dead and vehicles. Off: only newly spawned items (arsenal, loadout editor mods, locker) are checked |
 | `muster.enabled` | bool | false | QM Muster on or off |
 | `muster.url` | string | empty | HTTPS URL of the slot list |
 | `muster.allowedDomains` | list | empty | Domains the URL may point to; empty: nothing is fetched |
@@ -370,8 +373,8 @@ Disallowed items are hidden in every arsenal crate and blocked on the server; a 
 | Taking from an arsenal crate | Server: role check in a modded `SCR_ResourcePlayerControllerInventoryComponent.RpcAsk_ArsenalRequestItem_` before calling `super`; all five take paths of the inventory menu end in this RPC. `ValidateItemRequest` is only the engine's distance check and cannot be hooked. Client: filter in the arsenal view |
 | Vanilla save and load loadout, respawn with a saved loadout | Checked against the role on save and load; disallowed items are removed |
 | Loadouts of the QM locker | Checked against their roles at server start; mismatches become admin warnings |
-| Picking up from the ground, from the dead, from vehicles | Not in the first release; global enforcement follows later |
-| Loadout editor mods (Bacon Loadout Editor, WCS Loadout Editor) | They spawn items past the arsenal and bypass the whitelist. QM\_CompatGuard logs a warning at start; the admin guide says they must not run next to QM |
+| Picking up from the ground, from the dead, from vehicles | Free by default, so a rifleman can take over a fallen gunner's MG. With arsenal.guardPickups on, QM\_InventoryGuard checks these items too (M4) |
+| Loadout editor mods (Bacon Loadout Editor, WCS Loadout Editor) | They spawn items past the arsenal, so the take check never sees them. QM\_InventoryGuard (M4) checks on the server every item newly spawned into a player's inventory, whatever spawned it, removes disallowed items and tells the player why; QM\_CompatGuard names the detected mods in the log at start |
 | Game Master | Exempt |
 
 **Item database:** at server start, and on every client, QM scans the arsenal catalogs of all loaded mods per faction and classifies every item. `arsenal.adminCatalog` adds prefabs that no catalog lists. The database is built at runtime, never as a static table.
@@ -380,7 +383,7 @@ Disallowed items are hidden in every arsenal crate and blocked on the server; a 
 
 The locker is a QM prefab (crate or rack) with an `ActionsManagerComponent`, an `RplComponent` and a `QM_LockerComponent` that holds the offered loadout IDs and the faction. The Game Master can place it and choose its loadouts through a GM attribute.
 
-- **Standard (from M2):** up to 12 slot actions in the action menu, named at runtime after the offered loadouts. Actions the player may not use are hidden; on cooldown the action shows the remaining time.
+- **Standard (from M2):** up to 12 slot actions in the action menu, named at runtime after the offered loadouts. Actions the player may not use are hidden; on cooldown the action shows the remaining time. Taking and capturing a loadout need a one-second hold, as the vanilla “Save loadout” action does, so nobody swaps or overwrites gear by accident; the hold works the same with a controller. Players see “Take loadout: \<name>”, admins “Capture loadout”; the word “Save” stays with the vanilla arsenal action “Save loadout” (respawn loadout), so the two are not confused.
 - **Optional menu (M6):** when the admin turns on locker.menu, one action opens a menu with the loadouts allowed for the player's role and a preview as an item list. The action menu stays the standard, because it works the same on console and PC. A 3D view follows later.
 - **Capture:** “Capture current gear” writes the player's gear with `SCR_PlayerArsenalLoadout.ReadLoadoutString` into loadouts.json; “Save as base kit for role …” writes it into roles.json. Who may do this is set by `capture.allowed`.
 
@@ -391,7 +394,7 @@ Applying a loadout: the server applies the loadout string with `SCR_PlayerArsena
 - Storage list: reading and applying only handle the storage types in `SCR_PlayerArsenalLoadout.ARSENALLOADOUT_COMPONENTS_TO_CHECK`, which only `SCR_ArsenalManagerComponent` fills. QM fills it itself when no arsenal manager runs. Storage types from mods outside that list are neither written nor cleared.
 - Role labels: the string carries the character labels of the captured character, such as `ROLE_MEDIC`. QM resets them from the player's role after applying, so a captured loadout never grants another role's perks.
 
-The result is compared with the target state and mismatches are logged. Gate 1 confirms the prefab and label cases in the prototype; the fallback stays a character swap.
+QM does not call ApplyLoadoutString itself but QM\_LoadoutWriter, which rebuilds the same steps from public calls with two changes found in the M2 test: items the loadout does not list are removed before anything is added (vanilla removes them last, so a heavy rocket backpack blocked a grenadier vest), and a failed step names its slot. The current gear is saved first and put back if a step fails, so nobody is left half dressed. The result is compared with the target state and mismatches are logged. Gate 1 confirms the prefab and label cases in the prototype; the fallback stays a character swap.
 
 **Cost modes:**
 
@@ -399,7 +402,7 @@ The result is compared with the target state and mismatches are logged. Gate 1 c
 | --- | --- |
 | Auto (default) | Conflict detected (`SCR_GameModeCampaign`): like Conflict; otherwise like Free |
 | Free | Always free |
-| Conflict | Vanilla supply cost, taken from the base or crate stock. QM computes it from the loadout string before applying (`SCR_PlayerArsenalLoadout.ComputeSuppliesCost`), because `GetCharacterLoadoutSupplyCost` only works on an equipped character |
+| Conflict | Vanilla supply cost, taken from the stock of the Conflict base the locker stands in (inside its radius, owned by the player's faction), the same stock its arsenals use; a locker with its own supply consumer uses that instead. Outside such a base the loadout is refused. QM computes it from the loadout string before applying (`SCR_PlayerArsenalLoadout.ComputeSuppliesCost`), because `GetCharacterLoadoutSupplyCost` only works on an equipped character |
 | Supplies | Vanilla calculation in any scenario with a supply stock, for example GM missions with supply crates |
 | Fixed | Fixed price per loadout from loadouts.json, taken from the nearest supply stock |
 
@@ -562,7 +565,7 @@ A milestone is done when every criterion in its row holds on the named environme
 | M1 Prototype | In Peer Tool, one slot action fully replaces the gear of an equipped character, on host and client; a loadout from another character prefab applies or is refused cleanly; role labels reset; the modded take RPC refuses a forged take. Gate 1 is decided and recorded |
 | M2 Locker MVP | 12 slots from loadouts.json; capture writes valid JSON; faction filter and cooldown work; cost modes Auto and Free work; mismatches after applying are logged; a player joining in progress sees the right action names; a test evening with four players shows no gear duplication |
 | M3 Roles and spawn rules | Roles appear in the deploy menu, also for players in a group in Conflict, and server and client show the same role per slot; all three base kit tiers work; limits per group and per faction; role lock; respawn and join points; radio backpack option; a restart resets role choice, lock and cooldowns |
-| M4 Arsenal whitelist | Item database built from vanilla and the group's modset; the MG profile shows no rifles and no rifle magazines; optics, bipods, radios and tools are classified; the server refuses a forged take; the locked display works; the GM is exempt; the budget probe shows no noticeable loss of free init budget |
+| M4 Arsenal whitelist | Item database built from vanilla and the group's modset; the MG profile shows no rifles and no rifle magazines; optics, bipods, radios and tools are classified; the server refuses a forged take; a disallowed item taken through a loadout editor mod (Bacon) is removed by the inventory guard; picking up stays free unless arsenal.guardPickups is on; the locked display works; the GM is exempt; the budget probe shows no noticeable loss of free init budget |
 | M5 Release 9.0.0 | English and German strings complete; README, admin guide and example configs; full test on the dev server with the group's modset; Workshop pages; tag v9.0.0 |
 | M6 Locker 1.0 and cost modes (9.1.0) | Locker menu with item list preview on mouse, keyboard and gamepad; cost modes Conflict, Supplies and Fixed; GM placement with offered loadouts; capture rights as configured |
 | M7 QM Muster (9.2.0) | Fetch only from allowed HTTPS domains; invalid or oversized lists are rejected and the last valid list stays; a 1 MB list parses without a noticeable hitch; several IDs per slot; reserve role; reserved slots; history updated, never deleted |
@@ -572,9 +575,10 @@ A milestone is done when every criterion in its row holds on the named environme
 
 1. Note server version, modset, QM version and the config used; assign roles to the testers.
 2. Run the scenario of the milestone, for example in M2: every tester takes three loadouts in a row, one joins in progress, one tries again during the cooldown.
-3. Write down expected and observed result per step.
-4. Filter the server log for `[QM]` and attach it to one GitHub issue per finding.
-5. Decide at the end whether the milestone is done.
+3. From M4: if the modset has a loadout editor mod (Bacon, WCS), every tester tries to take an item their role must not have through it; the server must remove it and the player must see why. One tester picks up a fallen player's weapon, once with arsenal.guardPickups off and once on.
+4. Write down expected and observed result per step.
+5. Filter the server log for `[QM]` and attach it to one GitHub issue per finding.
+6. Decide at the end whether the milestone is done.
 
 ## Roadmap
 
@@ -584,14 +588,14 @@ The dates assume 40 hours per week until 10 January, holidays off. That is about
 
 ## Risks and prototype checks
 
-The biggest risk is Gate 1, which is why M1 is a prototype and not a feature.
+The biggest risk was Gate 1, which is why M1 was a prototype and not a feature. Gate 1 passed on 2 December 2026 on a local dedicated server with a real client: a loadout captured on the MG character applied to the light anti-tank character with all 41 items in place, and the modded take RPC refused machine guns for the client. The character swap fallback is not needed.
 
 | Risk | Effect | Mitigation |
 | --- | --- | --- |
 | `ApplyLoadoutString` fails on a character prefab other than the one the loadout was captured on | Partial gear after applying | Character prefab stored and checked per loadout; Gate 1 tests it; plan B: character swap |
 | Deploy menu list differs between server and client | Players spawn with a different role than they picked | Fixed pool of role slots in the same order everywhere; only the slot table is replicated |
 | Captured loadout carries the specialist labels of its author | Players gain another role's perks | Labels reset from the role after every applied loadout |
-| Loadout editor mods in the modset | Whitelist bypassed | QM\_CompatGuard warns at start; admin guide |
+| Loadout editor mods in the modset | Whitelist bypassed | QM\_InventoryGuard removes disallowed items on the server, whatever spawned them (M4); QM\_CompatGuard names the mods at start |
 | Asynchronous inventory operations leave partial gear | Duplicated or missing items | Target and actual check after applying, log, retry |
 | Arsenal hiding breaks with game updates or other inventory mods | Players see disallowed items; the server still blocks them | Small hook via `GetAllItems`; locked fallback; tests with the group's modset |
 | Mod items without or with wrong arsenal categories | Items missing or wrongly allowed | Default deny, admin catalog, category mapping fixed in M4 |
