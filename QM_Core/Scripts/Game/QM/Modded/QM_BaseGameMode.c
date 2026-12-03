@@ -19,7 +19,17 @@ modded class SCR_BaseGameMode
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A reconnecting player gets the role lock of the identity back (SCR_BaseGameMode.c:846)
+	//! A reconnecting player gets the role lock back in the deploy menu. Registration (SCR_BaseGameMode.c:1003)
+	//! comes on every server; the audit (SCR_BaseGameMode.c:846) brings the identity ID on servers with backend.
+	protected override void OnPlayerRegistered(int playerId)
+	{
+		super.OnPlayerRegistered(playerId);
+
+		if (IsMaster())
+			QM_RoleService.PublishLocks();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void OnPlayerAuditSuccess(int iPlayerID)
 	{
 		super.OnPlayerAuditSuccess(iPlayerID);
