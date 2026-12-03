@@ -1,64 +1,77 @@
-# Quartermaster (QM) – Design 1.1
+# Quartermaster (QM) – Design 1.2
 
-1 December 2026 · Ben
+3 December 2026 · Ben
 
-This is version 1.1 of the Quartermaster design. Version 1.0 was frozen on 1 December 2026; 1.1 adds console-first usability the same day, because most players of the first target group play on console. It is the single source for implementation; the decision history stays in the German working document. The same day, every API assumption was checked against the vanilla scripts and corrected where it was wrong.
+This is version 1.2 of the Quartermaster design and the single source for implementation. Version 1.0 was frozen on 1 December 2026; 1.1 added console-first usability the same day. 1.2 (3 December 2026) rebuilds the document around what M1 to M3 actually built, adds the integration model (we play nice with others), and takes over the ideas from MCF and GTG Groups and Radios that fit QM's doctrine. Every API statement was checked against the vanilla scripts; file and line are cited where it matters. The decision history stays in the German working document.
 
 ## Summary
 
-Quartermaster (QM) lets players pick a role in the vanilla deploy menu, spawn with a base kit, and take their real gear either from arsenal crates that only show what the role allows or as a ready-made loadout from a locker via the action menu. It works for any group and faction, depends on no other mod, and applies everything on the server.
+Quartermaster (QM) lets players pick a role in the vanilla deploy menu, spawn with a base kit, and take their real gear either from arsenal crates that only show what the role allows or as a ready-made loadout from a locker via the action menu. It works for any group, faction and game mode, depends on no other mod, applies everything on the server, and gives other mods a stable way to plug in.
 
 | Add-on | Scope | Depends on |
 | --- | --- | --- |
-| QM Core | Roles, base kit, spawn rules, arsenal whitelist, loadout locker, cost modes | Arma Reforger |
-| QM Muster | Slot list (ORBAT) from an HTTPS URL, squads, Game Identity mapping, reserve role, player history | QM Core |
-| QM MCF-Compat | Optional bridge to the Milsim Creator Framework with selectable operation modes | QM Core, MCF |
+| QM Core | Roles, base kit, spawn rules, arsenal whitelist, inventory guard, loadout locker, cost modes, optional predefined groups, public API and provider interfaces | Arma Reforger |
+| QM Muster | Slot list (ORBAT) from an HTTPS URL: squads, roles and spawn points by Game Identity ID, reserve role, player history; plugs into QM Core as a provider | QM Core |
+| QM MCF-Compat | Bridge that makes MCF the source of truth for roles, kits and item rules while QM enforces them in the world; parked until MCF offers a query API (M8) | QM Core, MCF |
 
-- **Agnostic:** Reforger standard for any group and faction; items from all loaded mods are discovered automatically and released by the admin.
-- **No dependencies:** QM Core needs only Arma Reforger. MCF is detected at runtime and reached only through the optional bridge.
+- **Lean and console-first:** vanilla menus wherever possible (deploy menu, action menu, group menu, arsenal); every player action takes at most two steps with a controller. No own character system, no web service, a small and mostly script-only download.
+- **We play nice with others:** QM Core references no other mod. Other mods plug in through providers and the public API; each subsystem has exactly one source of truth, chosen by the admin. QM never takes over a subsystem another mod owns unless the admin says so.
+- **Agnostic:** any group, faction and game mode; items from all loaded mods are discovered automatically and released by the admin.
 - **Server-authoritative:** loadouts, checks and costs run on the server; clients only display and hide.
-- **Small footprint:** no statically initialized tables, so large modsets keep their script init budget.
-- **English first:** code, docs and default strings in English; German is the first translation.
-- **Console-first:** vanilla menus wherever possible; every player action takes at most two steps with a controller.
+- **Small footprint:** no statically initialized tables, so large modsets keep their script init budget; modded classes stay small and call `super`.
+- **English first:** code, docs and default strings in English; German is the first reviewed translation.
 
-The first release 9.0.0 covers M1 to M5: QM Core with locker, roles, spawn rules, arsenal whitelist and the cost modes Auto and Free. It takes about 77–171 hours, with Ben and Claude Code working as a tandem. The locker menu and the other cost modes follow in 9.1.0, QM Muster in 9.2.0, QM MCF-Compat after Gate 2.
+The first release 9.0.0 covers M1 to M5: QM Core with locker, roles, spawn rules, arsenal whitelist, inventory guard and the cost modes Auto and Free. The locker menu, the other cost modes and GM-only roles follow in 9.1.0 (M6), QM Muster and predefined groups in 9.2.0 (M7). QM MCF-Compat (M8) is parked: on 3 December 2026 the MCF author declined an integration for now, and the provider interfaces keep the door open.
+
+**Status on 3 December 2026:** M1 and M2 are done (Gate 1 passed on 2 December). M3 is in progress: roles in the deploy menu, base kits, role labels, limits and the role lock work in game; spawn points are next.
 
 ## Requirements
 
 | Requirement | Priority | Note |
 | --- | --- | --- |
-| Group- and faction-agnostic | Must | No dependencies on other mods |
+| Group-, faction- and game-mode-agnostic | Must | No dependencies on other mods |
 | Loadouts defined centrally (name, faction, gear) | Must | Editable without republishing the mod |
 | Locker placeable in the World Editor, chosen via the action menu | Must | Crate, rack or similar |
 | Instant gear swap | Must | Loadout applied over the current gear; old gear is fully replaced, nothing is dropped |
 | Server-authoritative | Must | Dedicated server, join in progress, no client exploits |
 | Role catalog with default roles, extendable by the admin | Must | roles.json; new roles without a mod update |
-| Role selection in the deploy menu, spawn with base kit | Must | Default base kit: the faction rifleman's clothing plus radio, map and compass |
-| Spawn rules | Must | Fixed spawn point for respawn and join in progress; otherwise deploy menu; optional role lock and radio backpack spawn |
+| Role selection in the deploy menu, spawn with base kit | Must | Default: automatic base kit built from the spawned character |
+| Role limits and role lock | Must | Limits per group or faction; lock after the first spawn until the restart, also across reconnects |
+| Spawn rules | Must | Allowed spawn points for first spawn and respawn, named by entity name; optional radio backpack spawn |
 | Roles enabled per mission | Must | roles.json, mission header, GM game settings |
 | Arsenal whitelist per role | Must | Only allowed items visible and takeable: weapons, ammo, radios, tools, clothing, equipment |
 | Mod items detected automatically | Must | Items of the own faction from all loaded mods |
 | Disallowed items hidden | Must | “Locked” display as a fallback switch |
 | Category release with optional single-item list | Must | An MG role sees all MGs or only the listed ones |
+| Removed items are named | Must | Whenever the server removes an item, the player is told which one (M4) |
 | Cost mode configurable | Must | Default “Auto” |
 | GM rights set in config.json | Must | The admin decides what a GM may do |
+| Provider interfaces and public API | Must | Other mods plug in as source of truth per subsystem, or read QM's state and events; documented and versioned |
+| One source of truth per subsystem | Must | The admin picks QM or a provider per subsystem, never two at once |
 | License APL-SA | Must |  |
 | Console-first usability | Must | Every player action works with a controller in at most two steps; vanilla menus wherever possible |
 | Console-compatible | Must | Small, mostly script-only download; console storage and performance limits differ from PC |
 | Ammo matching the allowed weapons | Should | Derived from the weapons, not maintained by hand |
+| Item quantity limits | Should | M4: for example at most two AT rockets per player (`max` in whitelist.json) |
+| Default item rules per faction | Should | M4: one profile for every role of a faction that has no profile of its own |
+| Quick bar kept in loadouts | Should | M3: capture and apply keep the quick bar slots (shovel, bandage, binoculars) |
+| Radio stays on the group frequency | Should | Vanilla tunes the radio on spawn; QM tunes it again after it applies a kit or loadout |
+| Whitelist on pickup and looting | Should | M4, off by default (`arsenal.guardPickups`) |
+| Block items of other factions (weapons and their ammo; clothing) | Should | M4, both off by default (`arsenal.enemyWeapons`, `arsenal.enemyClothing`) |
 | ORBAT add-on (QM Muster) | Should | Slot list from a URL, Identity mapping, spawn at a defined point |
 | Player history | Should | Identity ID, account name, display name; updated, never deleted |
 | Locker placeable by the Game Master | Should | Including which loadouts it offers |
 | Locker preview | Should | Optional menu, off by default; item list first, 3D view later |
 | Faction filter, cooldown and log | Should | Against spam and gear duplication |
 | No statically initialized tables | Should | Script init budget |
-| Localization by client language | Should | English default, German first translation |
+| Localization by client language | Should | All 13 game languages; English source, German reviewed, the others drafts until a native speaker reviews them |
+| Predefined groups with radio frequencies | Could | 9.2.0 (M7): groups.json with names, sizes and frequencies; only when the admin sets `sources.groups` to `qm`, so vanilla and group mods such as GTG Groups and Radios stay in charge by default |
+| Roles only the GM assigns | Could | 9.1.0 (M6): `gmOnly` in roles.json, for example commander or pilot |
 | Capture rights configurable (admin, GM) | Could | First stage: admin via config.json |
 | Whitelist editor in the GM | Could | After the first release |
-| Whitelist on pickup and looting | Should | M4, off by default (`arsenal.guardPickups`) |
-| Block items of other factions (weapons and their ammo; clothing) | Should | M4, both off by default (arsenal.enemyWeapons, arsenal.enemyClothing) |
-| Roles and item rules from MCF | Could | QM MCF-Compat, backlog after the first release and Gate 2 |
+| Settings per scenario | Could | Backlog after 9.0.0: optional roles.json and whitelist.json per scenario |
 | Role names per language set by the admin | Could | Backlog after 9.0.0. Until then the role name in roles.json is a string table key (translated per player, used by the default catalog) or plain text (shown as written) |
+| MCF as source of truth | Could | QM MCF-Compat (M8), parked until MCF offers a query API |
 
 ## Architecture
 
@@ -68,83 +81,120 @@ The server owns all data and decisions; each client only receives what it needs 
 
 | Runs on | Component | Job |
 | --- | --- | --- |
-| Server | Server registry (game mode component) | Loads the JSON files, holds roles, loadouts and rules, writes the log |
-| Server | Player role state | Role, squad and lock per player; survives respawn, not a restart |
+| Server | Entry point (modded `SCR_BaseGameMode`) | Loads the JSON files in OnGameStart, registers QM's own providers, publishes the role locks when a player registers |
+| Server | Source registry | Holds one source per subsystem: QM's own or a registered provider |
+| Server | Role service | Role slot table, base kit, role labels, role locks per player until the restart |
 | Server | Loadout applier | Applies the loadout string over the current gear, resets role labels, compares target and actual state |
-| Server | Arsenal check | Rejects takes the role does not allow |
+| Server | Arsenal check and inventory guard | Rejects takes the role does not allow; removes disallowed items whatever spawned them (M4) |
 | Server | Cost service | Applies the cost mode |
-| Server | Providers | Permissions, roles and item rules: QM's own, or MCF's through the bridge |
-| Server | Muster service (QM Muster) | Fetches and parses the slot list, maps Identity IDs |
+| Server | Group service (optional) | Creates predefined groups and their frequencies (M7) |
+| Server | Muster service (QM Muster) | Fetches and parses the slot list, maps Identity IDs, registers as provider |
+| Client | Deploy menu entries | Shows the roles the server offers, hides full and locked roles |
 | Client | Arsenal filter | Hides disallowed items using the rule profile of the own role |
 | Client | Locker actions and menu | Shows offered loadouts and the preview list |
-| Client | Deploy menu entries | Shows the roles the server offers |
 
 **Messages between client and server:**
 
 | Direction | Message | When |
 | --- | --- | --- |
-| Server → owner | Role and rule profile | On role change, spawn and join in progress |
+| Server → all | Role slot table (faction, role ID, name, spawn prefab, icon prefab, limit per slot), limit scope, lock switch and role locks | At start, on change and on join in progress |
+| Server → owner | Locker offer: loadout names, cooldown, capture right, role name | When the player opens the locker's action menu |
 | Client → server | Locker slot action (a user action that runs on the server) | Player picks a loadout (M2) |
 | Client → server | Select loadout, request preview | Locker menu (M6) |
 | Server → owner | Preview item list | Answer to a preview request |
+| Server → owner | Rule profile of the own role | On role change, spawn and join in progress (M4) |
 | Client → server | GM commands: reload slot list, assign or release a slot, change a role | Checked against the GM rights in config.json |
-| Server → owner | Notification (string key and parameters) | Refusals, role assignment, results of GM commands |
-| Server → all | Role slot table: role ID, name, faction and active flag per deploy menu slot | Replicated at start, on change and on join in progress |
+| Server → owner | Notification (string key and parameters) | Refusals, removed items, role assignment, results of GM commands |
 
-The client never receives the JSON files. It gets the rule profile of its own role (categories plus allow and deny lists) and evaluates it against the item database, which every machine builds from the same loaded mods. The server checks every take again. Player state sits on a component of the player controller, so it survives respawns and owner messages have a fixed target. On join in progress the server sends role and profile as soon as the player controller is ready; locker data replicates with the locker.
+The client never receives the JSON files. It gets the rule profile of its own role (categories plus allow, deny and max lists) and evaluates it against the item database, which every machine builds from the same loaded mods. The server checks every take again.
+
+As built, QM needs no component on the game mode or the player controller, so it works with any game mode prefab: a modded `SCR_BaseGameMode` is the entry point, the registry is a set of lazily created server singletons, owner messages are RplRpc methods on a modded `SCR_PlayerController`, and replicated role data lives on the modded loadout manager.
 
 The deploy menu is the one place where server and client must hold the same list: `SCR_LoadoutManager` replicates a player's choice only as an index into `m_aPlayerLoadouts`. QM therefore adds a fixed pool of role slots on every machine in the same order and replicates only which role each slot shows (section Roles, spawn and restart).
 
+## Integration and extension points
+
+QM is built so other mods can dock on, in both directions. The goal: any framework, MCF included, can become the single source of truth for who plays what with which rules, while QM enforces it in the world.
+
+**Others feed QM (providers).** Every subsystem has a provider interface in QM Core. QM ships its own provider for each, backed by its JSON files; another mod or a bridge add-on registers its provider at game start. config.json picks one source per subsystem (`sources.*`), so no task is ever handled by two systems.
+
+| Subsystem | Interface | QM's own source | Other possible sources |
+| --- | --- | --- | --- |
+| Roles and role assignment | `QM_RoleProvider` | roles.json and the deploy menu | QM Muster (slot list), MCF |
+| Base kits and role kits | `QM_KitProvider` | `baseKits` in roles.json | MCF role kits |
+| Item rules | `QM_ItemRuleProvider` | whitelist.json | MCF item rules |
+| Groups and frequencies | `QM_GroupProvider` | `vanilla` (default: the game mode or a group mod) or groups.json | QM Muster squads, MCF squads |
+| Spawn points | `QM_SpawnProvider` | `spawn.*` in config.json | QM Muster (squad spawn points) |
+| Permissions | `QM_PermissionProvider` | `gm.rights`, `capture.allowed` | – |
+
+**QM enforces, whatever the source.** Arsenal filter, take check, inventory guard, locker, cost and role labels always run in QM. They are the part that frameworks with their own menus leave out, and the part that works the same on console and PC.
+
+**Others read QM (public API).** `QM_Api` is a static entry point with a version number (`QM_Api.VERSION`):
+
+- Queries: a player's role, the role catalog, whether an item is allowed for a player, the source of each subsystem.
+- Events (ScriptInvoker): role assigned, role locked, base kit applied, loadout applied, item refused or removed.
+- Registration: `QM_Api.RegisterProvider(subsystem, id, provider)`, before OnGameStart.
+
+**Rules:**
+
+- Interfaces are built with the subsystem they serve: roles and kits in M3, item rules in M4, groups and spawn points in M7. The API is documented in docs/API.md for 9.0.0. After 9.0.0 changes are additive; a breaking change raises `QM_Api.VERSION` and is announced in the changelog.
+- A source named in config.json but not registered at start is logged (`QM_Source_Missing`); QM falls back to its own source. Item rules fall back as set in `sources.itemRuleFallback` (default: lock everything), so a missing rule source never opens the arsenal.
+- Bridges live in their own add-on that depends on QM Core and the other mod (like QM MCF-Compat), so neither side depends on the other. QM Core detects other mods only by add-on GUID (`GameProject.GetLoadedAddons`) to log hints, never through a class reference.
+
+**Known neighbours:**
+
+| Mod | How QM gets along |
+| --- | --- |
+| Milsim Creator Framework (MCF) | QM MCF-Compat would register MCF as source for roles, kits, item rules and groups; QM keeps arsenal filter, guard and locker. Parked (M8) until MCF offers a query API; the MCF author declined for now (3 December 2026) |
+| GTG Groups and Radios (686CC0D56EB1031E) | Creates groups from `$profile:group-config.json` and sets their frequencies when a player joins. Keep `sources.groups` on `vanilla`; after a loadout QM only tunes the radio back to the group frequency GTG set. QM\_CompatGuard warns if GTG is loaded and `sources.groups` is `qm` |
+| Loadout editor mods (Bacon Loadout Editor, WCS Loadout Editor) | They spawn items past the arsenal; the inventory guard (M4) removes what the role may not carry, and QM\_CompatGuard names them in the log |
+
 ## Classes per add-on
 
-The responsibilities are binding; class names may still change during implementation. As built in M2: QM needs no component on the game mode prefab, so it works with any game mode; a modded SCR\_BaseGameMode loads the server files in OnGameStart, and the registry is a set of lazily created server singletons (QM\_Config, QM\_LoadoutStore, QM\_LockerService, QM\_CostService). Owner messages are RplRpc methods on a modded SCR\_PlayerController, which every player has. Until GM placement (M6), a locker offers the loadouts of the player's faction in file order; per-locker lists come with QM\_LockerComponent.
+The responsibilities are binding; class names may still change. Classes marked with a milestone are not built yet.
 
 **QM Core**
 
 | Class | Kind | Job |
 | --- | --- | --- |
-| `QM_ServerRegistryComponent` | Game mode component | Loads data at start, central access point |
-| `QM_Config`, `QM_ConfigLoader` | Data classes | Read and validate config.json and the mission header |
-| `QM_LoadoutStore`, `QM_RoleStore`, `QM_RuleStore` | Data classes | loadouts.json, roles.json, whitelist.json |
-| `QM_PlayerControllerComponent` | Player controller component | Role state, owner messages |
-| `QM_LockerComponent` | Entity component | Offered loadouts, faction, replicated names |
-| `QM_LockerSlotAction` | User action | One locker slot (M2) |
-| `QM_CaptureLoadoutAction`, `QM_CaptureBaseKitAction` | User actions | Capture the current gear as a loadout or as a role's base kit |
-| `QM_LoadoutApplier` | Service | Apply over current gear, faction and character prefab check, role labels, target and actual check |
+| Modded `SCR_BaseGameMode` | Entry point | OnGameStart loads the files and publishes the role slot table; OnPlayerRegistered and OnPlayerAuditSuccess publish the role locks |
+| `QM_Config` | Data class | config.json |
+| `QM_LoadoutStore`, `QM_RoleStore` | Data classes | loadouts.json, roles.json (with `QM_BaseKitEntry` per faction) |
+| `QM_RuleStore` (M4), `QM_GroupStore` (M7) | Data classes | whitelist.json, groups.json |
+| `QM_Paths`, `QM_Log`, `QM_Text`, `QM_Authority` | Helpers | File paths, log lines, player texts with fallback, server check |
+| Modded `SCR_PlayerController` | Owner messages | Locker offer and notifications as RplRpc |
+| `QM_ClientState` | Client cache | Locker offer, cooldown, capture right, role name |
+| `QM_LockerService` | Service | Offer, take, capture of loadouts and base kits, cooldown |
+| `QM_LockerSlotAction`, `QM_CaptureLoadoutAction`, `QM_CaptureBaseKitAction` | User actions | One locker slot; capture the current gear as a loadout or as the base kit of the own role |
+| `QM_LoadoutApplier`, `QM_LoadoutWriter` | Services | Apply over current gear: faction and character prefab check, removal before adding, restore on failure, role labels, target and actual check |
 | `QM_CostService` | Service | Cost modes |
-| `QM_ItemDatabase` | Service | Scans the arsenal catalogs of all loaded mods, classifies items by arsenal type and by their components (radio, optic, bipod, tool) |
-| `QM_RuleEngine` | Service | Evaluates a rule profile, derives ammo |
-| `QM_ArsenalFilter` | Client hook (modded inventory UI) | Hides disallowed items in SCR\_InventoryStorageBaseUI.GetAllItems and in its override in SCR\_InventoryOpenedStorageArsenalUI |
-| Modded SCR\_ResourcePlayerControllerInventoryComponent | Server hook | Role check in `RpcAsk_ArsenalRequestItem_` before `super`; every arsenal take of the inventory menu ends there |
-| Modded `SCR_LoadoutManager` | Deploy menu hook | Fixed pool of role slots, GetPlayerLoadoutsByGroup override, limits and role lock (QM\_CanTakeRole, same check on server and client) in IsLoadoutAvailable and `CanAssignLoadout_S` |
-| QM\_RoleSlotLoadout | Loadout class (SCR\_FactionPlayerLoadout) | One deploy menu slot; name, faction and availability come from the replicated role slot table |
-| QM\_RoleService, QM\_BaseKit | Services | Server: builds the role slot table from roles.json, resolves spawn and icon prefabs, holds the role locks; applies the base kit and the role labels after spawn |
-| Modded SCR\_LoadoutButton, SCR\_LoadoutRequestUIComponent | Client UI hooks | Role icons from the faction's character catalog; rebuild the deploy menu list when role counts change |
-| `QM_SpawnPointComponent` | Entity component | Spawn point with an ID |
-| `QM_PermissionProvider`, `QM_RoleProvider`, `QM_ItemRuleProvider` | Base classes | Exchangeable providers; QM defaults included |
-| `QM_AddonDetector` | Service | Detects MCF and the bridge via `GameProject.GetLoadedAddons` |
-| QM\_CompatGuard | Service | Detects loadout editor mods that spawn items past the arsenal (Bacon Loadout Editor, WCS Loadout Editor) by add-on GUID and logs a warning at start |
-| QM\_InventoryGuard | Service | Server: checks every item that enters a player's inventory against the role's whitelist, whatever put it there (arsenal, loadout editor mods such as Bacon, with arsenal.guardPickups also pickups) and, if enabled, against the faction (arsenal.enemyWeapons, arsenal.enemyClothing); removes disallowed items and notifies the player. Engine hook verified in the paks before M4 starts |
-| `QM_Log`, `QM_Notify` | Helpers | Log lines, player notifications |
-| `QM_EditorAttributes` | GM attributes | Cost mode, active roles, offered loadouts |
+| `QM_RoleService`, `QM_BaseKit` | Services | Role slot table from roles.json, spawn and icon prefabs, role locks; base kit and role labels after spawn |
+| Modded `SCR_LoadoutManager` | Deploy menu hook | Fixed pool of role slots, `GetPlayerLoadoutsByGroup` override, limits and role lock (`QM_CanTakeRole`, the same check on server and client) in `IsLoadoutAvailable` and `CanAssignLoadout_S` |
+| `QM_RoleSlotLoadout` | Loadout class (`SCR_FactionPlayerLoadout`) | One deploy menu slot; name, faction, limit and availability come from the replicated table |
+| Modded `SCR_LoadoutButton`, `SCR_LoadoutRequestUIComponent` | Client UI hooks | Role icons from the faction's character catalog; rebuild the list when role counts change |
+| Modded `SCR_ResourcePlayerControllerInventoryComponent` | Server hook | Role check in `RpcAsk_ArsenalRequestItem_` before `super`; every arsenal take of the inventory menu ends there |
+| Modded `SCR_SpawnPoint` (M3) | Spawn rules | Shows only allowed points (`IsSpawnPointVisibleForPlayer`, SCR\_SpawnPoint.c:109) and refuses the others on the server (`CanReserveFor_S`, line 195) |
+| `QM_Api`, `QM_SourceRegistry`, provider base classes (M3, M4, M7) | Public API | Queries, events, provider registration, one source per subsystem |
+| `QM_ItemDatabase`, `QM_RuleEngine` (M4) | Services | Scan the arsenal catalogs of all loaded mods and classify items; evaluate a rule profile, derive ammo, count `max` |
+| `QM_ArsenalFilter` (M4) | Client hook | Hides disallowed items in `SCR_InventoryStorageBaseUI.GetAllItems` and its override in SCR\_InventoryOpenedStorageArsenalUI |
+| `QM_InventoryGuard` (M4) | Service | Server: checks every item that enters a player's inventory, whatever put it there, against the role (and with the switches against pickups and the faction); removes disallowed items and names them to the player. Weapons keep their fixed magazines |
+| `QM_CompatGuard` (M4) | Service | Detects known neighbours by add-on GUID (loadout editors, GTG, MCF) and logs hints |
+| `QM_GroupService` (M7) | Service | Creates predefined groups with names, sizes and frequencies and keeps them when empty |
+| `QM_LockerComponent`, `QM_EditorAttributes` (M6) | Component, GM attributes | Offered loadouts per locker; cost mode, active roles, offered loadouts |
+| `QM_SelfTest` | Service | `-qmSelfTest`: server self-test without players |
 
 **QM Muster**
 
 | Class | Kind | Job |
 | --- | --- | --- |
-| `QM_MusterService` | Game mode component | Schedule, fetch via `RestContext`, keep the last valid list |
+| `QM_MusterService` | Service | Schedule, fetch via `RestContext`, keep the last valid list |
 | `QM_SlotListParser` | Service | Validates and parses in chunks over several frames |
 | `QM_Orbat` | Data classes | Squads, slots, reservations |
-| `QM_MusterRoleProvider` | Provider | Roles and squads from the slot list |
+| `QM_MusterProvider` | Provider | Roles, groups and spawn points from the slot list |
 | `QM_PlayerHistory` | Service | player-history.json |
 | `QM_MusterEditorActions` | GM actions | Reload, assign, release |
 
-**QM MCF-Compat**
-
-| Class | Kind | Job |
-| --- | --- | --- |
-| `QM_MCF_RoleProvider`, `QM_MCF_ItemRuleProvider` | Providers | Roles, kits and item rules from MCF |
-| `QM_MCF_ModeController` | Service | Operation modes, startup conflict check, fallback |
+**QM MCF-Compat** (parked, M8): `QM_MCF_Providers` register MCF as source for roles, kits, item rules and groups.
 
 ## Data files and schemas
 
@@ -152,7 +202,7 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
 
 - Every file has a `version` field, starting at 1. QM migrates older versions and refuses newer ones with a log error.
 - IDs use lowercase letters, digits, `_` and `-`, up to 32 characters.
-- A file that fails validation is not loaded; QM keeps the built-in defaults or the last valid state and logs the error.
+- A file that fails validation is not loaded; QM keeps the built-in defaults or the last valid state and logs the error. Missing files are created with defaults on first start, written indented for hand editing.
 
 **loadouts.json**
 
@@ -175,7 +225,7 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
 }
 ```
 
-`gameVersion` shows after a game update which loadouts were captured with an older version. `cooldownSec` overrides the default from config.json; `cost` is only used in the Fixed cost mode.
+`gameVersion` shows after a game update which loadouts were captured with an older version. `cooldownSec` overrides the default from config.json; `cost` is only used in the Fixed cost mode. QM applies a loadout only to compatible characters (section Loadout locker).
 
 **roles.json**
 
@@ -190,6 +240,7 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
       "active": true,
       "whitelist": "medic",
       "limit": 1,
+      "gmOnly": false,
       "iconLabel": "ROLE_MEDIC",
       "aliases": ["#AR-Role_CombatMedic"],
       "vanillaRole": "ROLE_MEDIC",
@@ -205,18 +256,20 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
 - `id`: a-z, 0-9, `_` and `-`, up to 32 characters, unique. `name`: a string table key (translated per player; the default catalog uses the vanilla role keys) or plain text, without `|` or line breaks.
 - `faction`: a faction key, or `*` for every playable faction. `active: false` removes the role from the deploy menu without deleting it.
 - `limit` (0 = none) only takes effect when config.json sets `roles.limitScope` to `group` or `faction`.
+- `gmOnly` (M6): the role is hidden in the deploy menu until a GM assigns it to a player.
 - `iconLabel` (an `EEditableEntityLabel` such as `ROLE_MEDIC`) picks the deploy menu icon from the faction's character catalog, which exists in every game mode, also where the game mode has no role loadouts (Conflict).
-- `aliases` are other names of the role: names of vanilla loadouts, so QM finds the faction's matching character, and foreign role names, for example from MCF.
+- `aliases` are other names of the role: names of vanilla loadouts, so QM finds the faction's matching character, and role names of other systems.
 - `characterPrefab` sets the spawn character. Empty: the faction's vanilla loadout with the role's name, else with the first matching alias, else the faction's first vanilla loadout.
-- `vanillaRole` names the matching vanilla specialist label (`ROLE_MEDIC`, `ROLE_SAPPER`). The label makes the character faster at the specialist actions, it unlocks nothing: anyone with the tool can build or treat, a qualified character does it 1.5 to 4 times as fast (`m_fQualifiedPersonnelBonusUseSpeedFactor`, for example SCR\_CampaignBuildingBuildUserAction.c:5). A loadout string carries the labels of the character it was captured from, so QM resets them from the role after every applied loadout (SetCustomCharacterLabels\_S).
+- `vanillaRole` names the matching vanilla specialist label (`ROLE_MEDIC`, `ROLE_SAPPER`). The label makes the character faster at the specialist actions, it unlocks nothing: anyone with the tool can build or treat, a qualified character does it 1.5 to 4 times as fast (`m_fQualifiedPersonnelBonusUseSpeedFactor`, for example SCR\_CampaignBuildingBuildUserAction.c:5). A loadout string carries the labels of the character it was captured from, so QM resets them from the role after every applied loadout.
 - `baseKits`: one loadout string per faction (`*` for every faction without its own entry), written by the locker action or by hand. Without an entry for the character's faction QM builds the base kit automatically (section Roles, spawn and restart).
 
-**whitelist.json**
+**whitelist.json** (M4)
 
 ```json
 {
   "version": 1,
   "unclassified": "deny",
+  "factionDefaults": { "US": "us_default", "*": "default" },
   "profiles": {
     "mg": {
       "primary":     { "categories": ["mg"], "allow": ["<MG3 RIS prefab>", "<MG5 prefab>"] },
@@ -224,7 +277,7 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
       "ammo":        "derived",
       "attachments": { "categories": ["optic", "bipod"] },
       "clothing":    { "categories": ["uniform", "vest", "helmet", "backpack"] },
-      "equipment":   { "categories": ["medical", "grenade"], "deny": ["<40 mm grenade prefab>"] },
+      "equipment":   { "categories": ["medical", "grenade"], "deny": ["<40 mm grenade prefab>"], "max": { "<frag grenade prefab>": 2 } },
       "radio":       { "allow": ["<squad radio prefab>"] },
       "tools":       { "allow": ["<shovel prefab>", "<wire cutter prefab>"] }
     }
@@ -232,7 +285,34 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
 }
 ```
 
-QM categories: rifle, mg, pistol, launcher, sniper, grenade, explosive, optic, bipod, attachment, uniform, vest, helmet, backpack, radio, medical, tool, misc. Most map to the vanilla arsenal item type (`SCR_EArsenalItemType`): rifle to `RIFLE`, mg to `MACHINE_GUN`, sniper to `SNIPER_RIFLE`, launcher to `ROCKET_LAUNCHER`, grenade to `LETHAL_THROWABLE` and `NON_LETHAL_THROWABLE`, medical to `HEAL`, uniform to `TORSO`, `LEGS`, `FOOTWEAR` and `HANDWEAR`, vest to `VEST_AND_WAIST`, helmet to `HEADWEAR`. The enum has no optic, bipod, handheld radio, tool or grenade launcher: those sit in `WEAPON_ATTACHMENT` or `EQUIPMENT`, so QM tells them apart by the item's components. The mapping table is fixed in M4. A group is either an object with categories, allow and deny, or "derived" for ammo. `characterPrefab` in loadouts.json is written by the capture action; QM applies a loadout only to compatible characters (section Loadout locker).
+QM categories: rifle, mg, pistol, launcher, sniper, grenade, explosive, optic, bipod, attachment, uniform, vest, helmet, backpack, radio, medical, tool, misc. Most map to the vanilla arsenal item type (`SCR_EArsenalItemType`): rifle to `RIFLE`, mg to `MACHINE_GUN`, sniper to `SNIPER_RIFLE`, launcher to `ROCKET_LAUNCHER`, grenade to `LETHAL_THROWABLE` and `NON_LETHAL_THROWABLE`, medical to `HEAL`, uniform to `TORSO`, `LEGS`, `FOOTWEAR` and `HANDWEAR`, vest to `VEST_AND_WAIST`, helmet to `HEADWEAR`. The enum has no optic, bipod, handheld radio, tool or grenade launcher: those sit in `WEAPON_ATTACHMENT` or `EQUIPMENT`, so QM tells them apart by the item's components. The mapping table is fixed in M4. A group is either an object with categories, allow, deny and max, or `derived` for ammo.
+
+- `factionDefaults` maps a faction key, or `*`, to the profile of every role of that faction without its own `whitelist`.
+- `max` limits how many of one prefab a player may carry; the take check and the inventory guard count what the player already has.
+
+**groups.json** (M7, only read with `sources.groups` set to `qm`)
+
+```json
+{
+  "version": 1,
+  "replaceVanillaGroups": false,
+  "groups": [
+    {
+      "id": "alpha",
+      "faction": "US",
+      "name": "Alpha",
+      "description": "1st Platoon, 1st Squad",
+      "size": 8,
+      "frequenciesMHz": [46.0, 38.0],
+      "private": false
+    }
+  ]
+}
+```
+
+- The first frequency becomes the group frequency, which vanilla puts on the radio at spawn; a second one goes to the second channel of radios that have one, for example a platoon net.
+- Groups are created at game start and stay when empty. `replaceVanillaGroups` removes the faction's predefined vanilla groups first.
+- Players join through the vanilla group menu. Seats reserved for certain players come from the QM Muster slot list, whose squad IDs match the group IDs.
 
 **player-history.json** (QM Muster)
 
@@ -258,14 +338,14 @@ Written on join and on name change; entries are updated, never deleted. Times ar
 
 ```text
 #QM-MUSTER 1
-squad|alpha|Platoon 1 / Squad Alpha|size=8|spawn=lz_north
+squad|alpha|Platoon 1 / Squad Alpha|size=8|spawn=QM_Spawn_North
 slot|alpha|sl|<identity-id>|Ben
 slot|alpha|mg|<identity-id>,<identity-id>|Max
 slot|alpha|medic||
 ```
 
 - The first line must be exactly `#QM-MUSTER 1`. Later lines starting with `#` are comments; empty lines are ignored.
-- `squad|<squad id>|<display name>|<options>`: options are `key=value`, currently `size` and `spawn`.
+- `squad|<squad id>|<display name>|<options>`: options are `key=value`, currently `size` and `spawn` (entity name of a spawn point). A squad ID that exists in groups.json uses that group; otherwise QM Muster creates the group.
 - `slot|<squad id>|<role id>|<identity ids>|<display name>`: several Identity IDs are separated by commas, because one person can have one ID per game-platform combination. An empty ID field marks a free slot.
 - Fields are separated by `|`; names may not contain `|`. Identity IDs must have UUID format.
 - Unknown squads, roles and spawn points are dropped and logged.
@@ -277,10 +357,9 @@ config.json holds every server setting; a missing key takes its default.
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `version` | int | 1 | Schema version |
-| `mode` | string | `standalone` | `standalone`, `mcf` (MCF primary) or `advanced` |
-| `advanced.identity`, `advanced.squadsRoles`, `advanced.spawn`, `advanced.kits`, `advanced.itemRules` | string | `qm` | Owner per subsystem, `qm` or `mcf`; only read in advanced mode |
-| `mcf.itemRuleSource` | string | `mcf` | Item rules in MCF primary mode: `mcf` or `qm` |
-| `mcf.itemRuleFallback` | string | `lockAll` | If MCF rules are not readable: `lockAll`, `qmRules` or `unfiltered` |
+| `sources.roles`, `sources.kits`, `sources.itemRules`, `sources.spawn` | string | `qm` | Source of truth per subsystem: `qm` or the ID of a registered provider (`muster`, `mcf`, …) |
+| `sources.groups` | string | `vanilla` | `vanilla` (the game mode or a group mod owns groups), `qm` (groups.json, M7) or a provider ID |
+| `sources.itemRuleFallback` | string | `lockAll` | If the item rule source is missing: `lockAll`, `qm` or `unfiltered`. The other subsystems fall back to QM's own source |
 | `gm.rights` | string or list | `all` | `all`, `none`, or a list of functions: `placeLocker`, `editLocker`, `captureLoadout`, `saveBaseKit`, `reloadMuster`, `assignSlot`, `releaseSlot`, `changeRole`, `setCostMode`, `setActiveRoles` |
 | `capture.allowed` | string | `admin` | Who may capture loadouts and base kits: `admin`, `gm`, `both`, or `everyone` (test servers only) |
 | `cost.mode` | string | `auto` | `auto`, `free`, `conflict`, `supplies` or `fixed`; conflict, supplies and fixed from 9.1.0 |
@@ -288,18 +367,18 @@ config.json holds every server setting; a missing key takes its default.
 | `locker.slots` | int | 12 | Slot actions per locker in the action menu, at most 12 |
 | `locker.menu` | bool | false | Locker menu with item list preview (M6); off: action menu only |
 | `roles.limitScope` | string | `none` | Role limits: `none`, `group` or `faction` |
-| `roles.lockAfterFirstChoice` | bool | true | Role lock after the first choice |
+| `roles.lockAfterFirstChoice` | bool | true | Role lock after the first spawn, until the restart |
 | `roles.reserveRole` | string | `reserve` | Role for players without a slot in ORBAT mode |
-| `spawn.respawnPoint` | string | empty | Spawn point ID for respawns; empty: deploy menu |
-| `spawn.joinPoint` | string | empty | Spawn point ID for join in progress; empty: same as respawn |
-| `spawn.joinOptions` | string | `none` | Extra choice on join: `none`, `deployMenu` or `radioBackpack` |
-| `spawn.radioBackpackScope` | string | `group` | Radio backpacks of the own `group` or the whole `faction` |
+| `spawn.respawnPoints` | list | empty | Entity names of the spawn points allowed for respawns; empty: every point vanilla offers |
+| `spawn.joinPoints` | list | empty | Entity names of the spawn points allowed for the first spawn; empty: same as respawn |
+| `spawn.radioBackpack` | string | `group` | Radio backpack spawns: `off`, `group` (own group) or `faction` |
+| `radio.retuneAfterLoadout` | bool | true | After QM applies a base kit or loadout, the radio is tuned to the group frequency again |
 | `arsenal.display` | string | `hide` | Disallowed items: `hide` or `locked` |
 | `arsenal.unclassified` | string | `deny` | Items without an arsenal entry: `deny` or `allow` |
 | `arsenal.adminCatalog` | list | empty | Prefabs added to the item database by hand |
 | `arsenal.guardPickups` | bool | false | The inventory guard also checks items picked up from the ground, the dead and vehicles. Off: only newly spawned items (arsenal, loadout editor mods, locker) are checked |
-| `arsenal.enemyWeapons` | bool | false | Players may not take or pick up weapons of another faction, nor their ammo, from any source (arsenal, loot, ground) |
-| `arsenal.enemyClothing` | bool | false | Players may not wear uniforms, vests and helmets of another faction (no disguise) |
+| `arsenal.enemyWeapons` | bool | false | Players may not take or pick up weapons of another faction, nor their ammo, from any source |
+| `arsenal.enemyClothing` | bool | false | Players may not wear uniforms, vests and helmets of another faction |
 | `muster.enabled` | bool | false | QM Muster on or off |
 | `muster.url` | string | empty | HTTPS URL of the slot list |
 | `muster.allowedDomains` | list | empty | Domains the URL may point to; empty: nothing is fetched |
@@ -311,11 +390,12 @@ config.json holds every server setting; a missing key takes its default.
 ```json
 {
   "version": 1,
-  "mode": "standalone",
+  "sources": { "roles": "qm", "groups": "vanilla" },
   "gm": { "rights": "all" },
+  "capture": { "allowed": "admin" },
   "cost": { "mode": "auto" },
-  "roles": { "limitScope": "none", "lockAfterFirstChoice": true },
-  "spawn": { "respawnPoint": "main" },
+  "roles": { "limitScope": "faction", "lockAfterFirstChoice": true },
+  "spawn": { "respawnPoints": ["QM_Spawn_Main"], "radioBackpack": "group" },
   "arsenal": { "display": "hide", "unclassified": "deny" },
   "muster": { "enabled": true, "url": "https://example.org/qm/slots.txt", "allowedDomains": ["example.org"], "intervalSec": 300 }
 }
@@ -327,21 +407,21 @@ config.json holds every server setting; a missing key takes its default.
 | --- | --- | --- |
 | `m_sQM_CostMode` | string | `cost.mode` |
 | `m_sQM_ActiveRoles` | string, comma-separated role IDs | `active` in roles.json |
-| `m_sQM_RespawnPoint` | string | `spawn.respawnPoint` |
+| `m_sQM_RespawnPoints` | string, comma-separated entity names | `spawn.respawnPoints` |
 | `m_sQM_MusterUrl` | string | `muster.url`; the domain must still be on the allowlist |
 | `m_iQM_MusterIntervalSec` | int | `muster.intervalSec` |
 
-**Precedence:** GM game settings, then mission header, then config.json, then built-in defaults. Operation mode, advanced owners, GM rights and the domain allowlist can only be set in config.json.
+**Precedence:** GM game settings, then mission header, then config.json, then built-in defaults. Sources, GM rights and the domain allowlist can only be set in config.json.
 
 ## Roles, spawn and restart
 
-Roles are chosen in the vanilla deploy menu, or assigned by the slot list when QM Muster runs.
+Roles are chosen in the vanilla deploy menu, or assigned by another role source (QM Muster, a bridge) when the admin sets one.
 
 **Deploy menu integration:**
 
 - At start, QM appends a fixed pool of 64 role slots (`QM_RoleSlotLoadout`) behind the vanilla loadouts in `SCR_LoadoutManager.m_aPlayerLoadouts` (protected array, via modded class), on the server and on every client in the same order. The loadout manager replicates a player's choice only as an index into this list, so slots are never added, removed or reordered at runtime. Only a slot table replicates, one line per slot: faction, role ID, name, spawn prefab, icon prefab, limit. The pool is filled faction by faction, so a full pool drops whole factions last (logged as `QM_Roles_PoolFull`); the default catalog uses 40 slots for the four Conflict factions.
 - While QM offers roles for a faction, the faction's vanilla loadouts are hidden and refused.
-- The spawn prefab comes from `characterPrefab` or the faction's vanilla loadouts (section Data files); the icon comes from the faction's character catalog (`iconLabel`), read by a modded `SCR_LoadoutButton.GetUIInfo`. `OnLoadoutSpawned` (server, SCR\_BaseGameMode.c:1481) applies the base kit and the role labels.
+- The spawn prefab comes from `characterPrefab` or the faction's vanilla loadouts; the icon comes from the faction's character catalog (`iconLabel`), read by a modded `SCR_LoadoutButton.GetUIInfo`. `OnLoadoutSpawned` (server, SCR\_BaseGameMode.c:1481) applies the base kit and the role labels.
 - `GetPlayerLoadoutsByGroup` is overridden. The deploy menu uses it instead of `GetPlayerLoadoutsByFaction` as soon as the player is in a group and the faction has group roles configured (SCR\_LoadoutRequestUIComponent.c:272), which the vanilla Conflict factions do; without the override, QM roles disappear for players in a group.
 - **Limits and lock:** vanilla replicates every player's chosen loadout to all machines (`m_aPlayerLoadoutInfo`, SCR\_LoadoutManager.c:14), so server and client run the same check. A role is full when the connected players holding it (chosen, spawned or not) reach its limit, counted in the player's group (`group`; no group, no limit) or faction (`faction`). With `roles.lockAfterFirstChoice` the first spawn locks the player to that role until the server restarts, keyed by identity ID, or by player name on a server without backend connection, so the lock survives a reconnect.
 - The vanilla deploy menu skips unavailable loadouts (SCR\_LoadoutRequestUIComponent.c:285), so full and locked-out roles are hidden, and `CanAssignLoadout_S` refuses them on the server (`QM_Role_Refused`). Vanilla never rebuilds the list while the menu is open (`OnLoadoutsChanged` is empty, line 218); QM rebuilds it when role counts change. A GM function to lift a lock follows with the GM rights (`changeRole`, M6).
@@ -354,69 +434,77 @@ Roles are chosen in the vanilla deploy menu, or assigned by the slot list when Q
 2. **Captured in game** (recommended for less experienced admins): dress at the arsenal, then choose “Save as base kit: \<role>” at the locker (`capture.allowed`). QM writes the loadout string for the player's faction into `baseKits` in roles.json.
 3. **Advanced:** a loadout string in `baseKits` by hand, per faction or `*`, for example as a config mod, or a different spawn character via `characterPrefab`.
 
-A stored kit that does not fit the character (another prefab, a broken string) falls back to the automatic kit, so nobody spawns with the full prefab gear.
+A stored kit that does not fit the character (another prefab, a broken string) falls back to the automatic kit, so nobody spawns with the full prefab gear. M3 checks whether the loadout string keeps the quick bar slots; if it does not, QM stores them next to the string.
 
-**Spawn rules:**
+**Spawn rules:** spawn points are vanilla spawn points (`SCR_SpawnPoint` and everything derived from it), named by their entity name in the World Editor, for example `QM_Spawn_Main`. There is no QM spawn point prefab: mission makers keep their own prefabs and only give the point a name. (Design 1.1 planned a QM prefab with an ID; the entity name does the same without an extra prefab.)
 
-| Situation | Default | Options |
+| Situation | Behavior | Option |
 | --- | --- | --- |
-| First spawn with an ORBAT slot | At the squad's spawn point or the default spawn point, without deploy menu |  |
-| First spawn without an ORBAT slot | Without ORBAT: deploy menu with role choice; with ORBAT: reserve role | Lock the role after the first choice (default: on) |
-| Respawn | At the fixed spawn point set by the admin | Without a spawn point: deploy menu; with an ORBAT role only the own role is selectable |
-| Join in progress | At the defined point; the GM handles the rest | Deploy menu or radio backpacks as spawn (default: own group, optionally whole faction) |
+| First spawn | Deploy menu with role choice; only the join points are shown | `spawn.joinPoints`; empty: same as respawn |
+| Respawn | Deploy menu; only the respawn points are shown | `spawn.respawnPoints`; empty: every point vanilla offers |
+| Radio backpack spawn | Radio backpacks of the own group | `spawn.radioBackpack`: `off`, `group` or `faction` |
+| First spawn with an ORBAT slot (M7) | At the squad's spawn point | `sources.spawn` set to `muster` |
 | Role changes during the mission | Arsenal, locker and whitelist follow the new role at once; equipment stays |  |
 
-Spawn points are a QM prefab with an ID, for example `main` or `lz_north`, referenced from config.json, the mission header and the slot list.
+- The client hides points the player may not use (`IsSpawnPointVisibleForPlayer`, SCR\_SpawnPoint.c:109); the server refuses them (`CanReserveFor_S`, line 195), so a forged request fails as well.
+- Without spawn entries, QM changes nothing about spawning.
+- Checked in the paks before building: how vanilla tells the first spawn from a respawn, and who may see a `SCR_PlayerRadioSpawnPoint`.
 
 **Restart:** role choice, role lock and cooldowns last until the server restarts. Slot assignments and reservations are rebuilt from the slot list.
 
+## Groups and radio
+
+Vanilla already tunes a player's radio to the group frequency on spawn: `SCR_GroupsManagerComponent` registers `TunePlayersFrequency` on OnPlayerSpawned when `m_bTunePlayersRadioToGroupFrequency` is set (SCR\_GroupsManagerComponent.c:25, 1692, 1761). The attribute defaults to on, and no vanilla prefab turns it off. QM does not repeat that.
+
+- **Retune after a loadout:** a QM base kit or locker loadout can replace the radio, while vanilla only tunes at spawn. With `radio.retuneAfterLoadout` QM puts the first channel back on the player's group frequency after applying, whoever owns the groups (vanilla, a group mod or QM).
+- **Predefined groups (M7):** with `sources.groups` set to `qm`, QM creates the groups from groups.json at game start (`SCR_GroupsManagerComponent.CreateNewPlayableGroup`): name and description as preset text, size, group frequency, second channel; they stay when empty. Players join through the vanilla group menu. The group API is checked in the paks before M7.
+- **Group mods:** with a mod such as GTG Groups and Radios, `sources.groups` stays `vanilla`. The group mod owns groups and frequencies; QM only retunes after a loadout.
+
 ## Arsenal whitelist
 
-Disallowed items are hidden in every arsenal crate and blocked on the server; a “locked” display stays available as a fallback switch. Hiding starts from `SCR_InventoryStorageBaseUI.GetAllItems()`, and its override in SCR\_InventoryOpenedStorageArsenalUI; QM filters both results, because both list the arsenal's prefabs.
+Disallowed items are hidden in every arsenal crate and blocked on the server; a “locked” display stays available as a fallback switch. Hiding starts from `SCR_InventoryStorageBaseUI.GetAllItems()` and its override in SCR\_InventoryOpenedStorageArsenalUI; QM filters both results, because both list the arsenal's prefabs.
 
 **Rule model:**
 
-1. Each role points to a profile with the groups primary, secondary, ammo, attachments, clothing, equipment, radio and tools.
+1. Each role points to a profile with the groups primary, secondary, ammo, attachments, clothing, equipment, radio and tools. A role without a profile uses its faction's default profile (`factionDefaults`).
 2. Each group releases categories. Items are classified by their arsenal entry (`SCR_ArsenalItem.GetItemType()` and `GetItemMode()`).
 3. An `allow` list restricts a group to those prefabs, for example MG3 and MG5 instead of all MGs.
 4. `deny` removes single prefabs, also from released categories.
-5. Ammo is derived: magazines whose `BaseMagazineWell` fits a muzzle of an allowed weapon. The MG role sees belts, no rifle magazines.
-
-   The magazine wells are read from the prefab sources, because `GetMagazineWell()` only works on spawned entities.
-6. Items without an arsenal entry, common for mod content, follow `arsenal.unclassified` (default: deny) and can be added by prefab.
-
-   Vanilla arsenal crates already refuse items without a catalog entry on take, so this switch matters for locker loadouts, captures and the admin catalog.
+5. `max` limits how many of one prefab a player may carry, for example two AT rockets. The take check and the inventory guard count what the player already has.
+6. Ammo is derived: magazines whose `BaseMagazineWell` fits a muzzle of an allowed weapon. The MG role sees belts, no rifle magazines. The magazine wells are read from the prefab sources, because `GetMagazineWell()` only works on spawned entities.
+7. Items without an arsenal entry, common for mod content, follow `arsenal.unclassified` (default: deny) and can be added by prefab. Vanilla arsenal crates already refuse items without a catalog entry on take, so this switch matters for locker loadouts, captures and the admin catalog.
 
 **Enforcement:**
 
 | Path | Solution |
 | --- | --- |
-| Taking from an arsenal crate | Server: role check in a modded `SCR_ResourcePlayerControllerInventoryComponent.RpcAsk_ArsenalRequestItem_` before calling `super`; all five take paths of the inventory menu end in this RPC. `ValidateItemRequest` is only the engine's distance check and cannot be hooked. Client: filter in the arsenal view |
+| Taking from an arsenal crate | Server: role check in a modded `SCR_ResourcePlayerControllerInventoryComponent.RpcAsk_ArsenalRequestItem_` before calling `super`; all five take paths of the inventory menu end in this RPC (verified in Gate 1). `ValidateItemRequest` is only the engine's distance check and cannot be hooked. Client: filter in the arsenal view |
 | Vanilla save and load loadout, respawn with a saved loadout | Checked against the role on save and load; disallowed items are removed |
 | Loadouts of the QM locker | Checked against their roles at server start; mismatches become admin warnings |
-| Picking up from the ground, from the dead, from vehicles | Free by default, so a rifleman can take over a fallen gunner's MG. With arsenal.guardPickups on, QM\_InventoryGuard checks these items too (M4) |
-| Items of another faction | Allowed by default. arsenal.enemyWeapons and arsenal.enemyClothing let QM\_InventoryGuard block them from any source, loot included. An item counts as enemy when it is only in another faction's arsenal catalog and not in the player's own; items in no catalog or in several stay allowed, so mod content is not blocked by mistake. Catalog overlaps (FIA) and the ammo link are checked in the paks before M4 |
-| Loadout editor mods (Bacon Loadout Editor, WCS Loadout Editor) | They spawn items past the arsenal, so the take check never sees them. QM\_InventoryGuard (M4) checks on the server every item newly spawned into a player's inventory, whatever spawned it, removes disallowed items and tells the player why; QM\_CompatGuard names the detected mods in the log at start |
+| Picking up from the ground, from the dead, from vehicles | Free by default, so a rifleman can take over a fallen gunner's MG. With `arsenal.guardPickups` on, the inventory guard checks these items too |
+| Items of another faction | Allowed by default. `arsenal.enemyWeapons` and `arsenal.enemyClothing` let the inventory guard block them from any source, loot included. An item counts as enemy when it is only in another faction's arsenal catalog and not in the player's own; items in no catalog or in several stay allowed, so mod content is not blocked by mistake. Catalog overlaps (FIA) and the ammo link are checked in the paks before M4 |
+| Loadout editor mods (Bacon Loadout Editor, WCS Loadout Editor) | They spawn items past the arsenal, so the take check never sees them. The inventory guard checks on the server every item newly spawned into a player's inventory, whatever spawned it |
+| Removed items | Whenever the server removes an item, the player gets a notification that names it (`QM_Arsenal_Removed`). Weapons keep their fixed magazines, such as a shotgun's tube: they never count as an item and are never removed |
 | Game Master | Exempt |
 
 **Item database:** at server start, and on every client, QM scans the arsenal catalogs of all loaded mods per faction and classifies every item. `arsenal.adminCatalog` adds prefabs that no catalog lists. The database is built at runtime, never as a static table.
 
 ## Loadout locker and cost modes
 
-The locker is a QM prefab (crate or rack) with an `ActionsManagerComponent`, an `RplComponent` and a `QM_LockerComponent` that holds the offered loadout IDs and the faction. The Game Master can place it and choose its loadouts through a GM attribute.
+The locker is a QM prefab (crate or rack) with an `ActionsManagerComponent`, an `RplComponent` and, from M6, a `QM_LockerComponent` that holds the offered loadout IDs and the faction. Until then a locker offers the loadouts of the player's faction in file order. The Game Master can place it and choose its loadouts through a GM attribute (M6).
 
-- **Standard (from M2):** up to 12 slot actions in the action menu, named at runtime after the offered loadouts. Actions the player may not use are hidden; on cooldown the action shows the remaining time. Taking and capturing a loadout need a one-second hold, as the vanilla “Save loadout” action does, so nobody swaps or overwrites gear by accident; the hold works the same with a controller. Players see “Take loadout: \<name>”, admins “Capture loadout”; the word “Save” stays with the vanilla arsenal action “Save loadout” (respawn loadout), so the two are not confused.
-- **Optional menu (M6):** when the admin turns on locker.menu, one action opens a menu with the loadouts allowed for the player's role and a preview as an item list. The action menu stays the standard, because it works the same on console and PC. A 3D view follows later.
-- **Capture:** “Capture current gear” writes the player's gear with `SCR_PlayerArsenalLoadout.ReadLoadoutString` into loadouts.json; “Save as base kit for role …” writes it into roles.json. Who may do this is set by `capture.allowed`.
+- **Standard (from M2):** up to 12 slot actions in the action menu, named at runtime after the offered loadouts. Actions the player may not use are hidden; on cooldown the action shows the remaining time. Taking and capturing need a one-second hold, as the vanilla “Save loadout” action does, so nobody swaps or overwrites gear by accident; the hold works the same with a controller. Players see “Take loadout: \<name>”, admins “Capture loadout” and “Save as base kit: \<role>”; the word “Save” otherwise stays with the vanilla arsenal action “Save loadout” (respawn loadout), so the two are not confused.
+- **Optional menu (M6):** when the admin turns on `locker.menu`, one action opens a menu with the loadouts allowed for the player's role and a preview as an item list. The action menu stays the standard, because it works the same on console and PC. A 3D view follows later.
+- **Capture:** “Capture loadout” writes the player's gear with `SCR_PlayerArsenalLoadout.ReadLoadoutString` into loadouts.json; “Save as base kit: \<role>” writes it into `baseKits` of the player's role for the player's faction. Who may do this is set by `capture.allowed`.
 
-Applying a loadout: the server applies the loadout string with `SCR_PlayerArsenalLoadout.ApplyLoadoutString` over the current gear. The function works slot by slot: items with the same prefab stay, different ones are replaced, and items in slots the loadout does not list are deleted. Old gear is fully replaced without a naked step, and vanilla uses the same function on an already equipped character after spawn. Items in the old backpack or vest are deleted, not dropped. QM adds what vanilla leaves out:
+Applying a loadout: vanilla `SCR_PlayerArsenalLoadout.ApplyLoadoutString` works slot by slot: items with the same prefab stay, different ones are replaced, and items in slots the loadout does not list are deleted. Old gear is fully replaced without a naked step, and items in the old backpack or vest are deleted, not dropped. QM adds what vanilla leaves out:
 
 - Faction check before applying, as vanilla does in `OnLoadoutSpawned`.
 - Character prefab check: storages are matched by class name plus the GUID of the prefab that defines them, so a loadout captured on another character prefab can fail halfway. Each loadout stores its `characterPrefab`, and QM only applies it to compatible characters.
-- Storage list: reading and applying only handle the storage types in `SCR_PlayerArsenalLoadout.ARSENALLOADOUT_COMPONENTS_TO_CHECK`, which only `SCR_ArsenalManagerComponent` fills. QM fills it itself when no arsenal manager runs. Storage types from mods outside that list are neither written nor cleared.
+- Storage list: reading and applying only handle the storage types in `SCR_PlayerArsenalLoadout.ARSENALLOADOUT_COMPONENTS_TO_CHECK`, which only `SCR_ArsenalManagerComponent` fills. QM fills it itself when no arsenal manager runs.
 - Role labels: the string carries the character labels of the captured character, such as `ROLE_MEDIC`. QM resets them from the player's role after applying, so a captured loadout never grants another role's perks.
 
-QM does not call ApplyLoadoutString itself but QM\_LoadoutWriter, which rebuilds the same steps from public calls with two changes found in the M2 test: items the loadout does not list are removed before anything is added (vanilla removes them last, so a heavy rocket backpack blocked a grenadier vest), and a failed step names its slot. The current gear is saved first and put back if a step fails, so nobody is left half dressed. The result is compared with the target state and mismatches are logged. Gate 1 confirms the prefab and label cases in the prototype; the fallback stays a character swap.
+QM does not call ApplyLoadoutString itself but `QM_LoadoutWriter`, which rebuilds the same steps from public calls with two changes found in the M2 test: items the loadout does not list are removed before anything is added (vanilla removes them last, so a heavy rocket backpack blocked a grenadier vest), and a failed step names its slot. The current gear is saved first and put back if a step fails, so nobody is left half dressed. The result is compared with the target state and mismatches are logged.
 
 **Cost modes:**
 
@@ -424,15 +512,15 @@ QM does not call ApplyLoadoutString itself but QM\_LoadoutWriter, which rebuilds
 | --- | --- |
 | Auto (default) | Conflict detected (`SCR_GameModeCampaign`): like Conflict; otherwise like Free |
 | Free | Always free |
-| Conflict | Vanilla supply cost, taken from the stock of the Conflict base the locker stands in (inside its radius, owned by the player's faction), the same stock its arsenals use; a locker with its own supply consumer uses that instead. Outside such a base the loadout is refused. QM computes it from the loadout string before applying (`SCR_PlayerArsenalLoadout.ComputeSuppliesCost`), because `GetCharacterLoadoutSupplyCost` only works on an equipped character |
+| Conflict | Vanilla supply cost, taken from the stock of the Conflict base the locker stands in (inside its radius, owned by the player's faction), the same stock its arsenals use. Outside such a base the loadout is refused. QM computes it from the loadout string before applying (`SCR_PlayerArsenalLoadout.ComputeSuppliesCost`), because `GetCharacterLoadoutSupplyCost` only works on an equipped character |
 | Supplies | Vanilla calculation in any scenario with a supply stock, for example GM missions with supply crates |
 | Fixed | Fixed price per loadout from loadouts.json, taken from the nearest supply stock |
 
-9.0.0 ships Auto and Free; Conflict, Supplies and Fixed follow in 9.1.0. If the stock is too small, the loadout is refused with a notification. A cooldown (default 60 seconds) limits loadouts per player against spam and gear duplication.
+9.0.0 ships Auto and Free (Auto already charges the Conflict cost); Supplies and Fixed follow in 9.1.0. If the stock is too small, the loadout is refused with a notification. A cooldown (default 60 seconds) limits loadouts per player against spam and gear duplication.
 
 ## QM Muster
 
-QM Muster reads a slot list from an admin-defined HTTPS URL and assigns squad, role and spawn point by Game Identity ID. The list is treated purely as data and is never executed.
+QM Muster reads a slot list from an admin-defined HTTPS URL and assigns squad, role and spawn point by Game Identity ID. It registers as provider `muster`; the admin points `sources.roles`, and if wanted `sources.groups` and `sources.spawn`, to it. The list is treated purely as data and is never executed.
 
 **Fetching and security:**
 
@@ -442,8 +530,7 @@ QM Muster reads a slot list from an admin-defined HTTPS URL and assigns squad, r
 - Strict format: header line, fixed field count, allowed characters, checked ID format.
 - Small blast radius: the list can only assign existing roles, squads and spawn points, and it never grants admin or GM rights. Every change goes to the log as a diff.
 - Names are sanitized before display and logging, for example from formatting characters.
-- Privacy: the list contains Identity IDs and names. It belongs on an own web server or an unlisted URL, not on a public paste service.
-- The admin is responsible for protecting the source.
+- Privacy: the list contains Identity IDs and names. It belongs on an own web server or an unlisted URL, not on a public paste service. The admin is responsible for protecting the source.
 
 The list is read at start, every `muster.intervalSec` seconds and when a GM presses “Reload slot list”. On a change only role and squad assignments are updated; equipment stays.
 
@@ -457,74 +544,53 @@ The list is read at start, every `muster.intervalSec` seconds and when a GM pres
 | Slot holder missing or leaving | Slot stays reserved until they return | Free: another player switches in or the GM assigns |
 | GM functions | As set in `gm.rights`; without an entry the GM may do everything | Only selected functions, or none |
 
-**Identity:** the server reads the Game Identity ID with `SCR_PlayerIdentityUtils.GetPlayerIdentityId`, which wraps `BackendApi` and also supplies an ID in Peer Tool tests. The ID is only reliable after `OnPlayerAuditSuccess`, so QM assigns slots and decides the first spawn only after that event, as the vanilla spawn logic does. One person can have several IDs, one per game-platform combination, so a slot accepts several. The player history records every ID with first and last visit, account name, display name, platform and previous names; QM never deletes it. Whether display names from name mods can be read is checked in the prototype.
-
-## Operation with MCF
-
-QM stays fully usable on its own. With MCF installed, the admin chooses who owns each subsystem, so no task is ever handled by both.
-
-| Subsystem | QM standalone (default) | MCF primary |
-| --- | --- | --- |
-| Character and identity | Vanilla | MCF |
-| Squads and roles | QM: deploy menu or QM Muster | MCF |
-| Spawn flow | QM spawn rules | MCF |
-| Role kits and base kit | QM | MCF |
-| Item rules | QM whitelist.json | MCF item rules by default, or QM whitelist.json (`mcf.itemRuleSource`); if MCF rules are not readable, `mcf.itemRuleFallback` applies (default: lock everything) |
-| Filter in arsenal crates | QM | QM, by MCF role |
-| Loadout locker | QM | QM, by MCF role |
-| Cost modes | QM | QM |
-| Player history | QM Muster | MCF service record; QM Muster optional |
-
-- **Advanced mode:** one owner switch per subsystem, only when the admin explicitly sets `mode` to `advanced`, and only in config.json. Invalid combinations, meaning two systems for one task or a task without a system, are rejected at start. QM then falls back to the matching base mode (with MCF: MCF primary; without: QM standalone) and logs it.
-- **Detection without a dependency:** QM Core reads the loaded add-ons with `GameProject.GetLoadedAddons`. The call returns add-on GUIDs, so MCF is matched by GUID, not by name. If MCF runs without the bridge, QM logs a hint and stays standalone. A reference to an MCF class in QM Core would stop servers without MCF from starting, so all MCF calls live in QM MCF-Compat. The bridge depends on QM Core and MCF and therefore loads after both.
-- **For admins:** with MCF, add only QM MCF-Compat; the Workshop pulls QM Core as a dependency.
-- **Gate 2:** QM MCF-Compat is parked: on 2026-12-03 the MCF author declined an integration and gave no date for an API. M8 stays open as an optional extra add-on and starts only if MCF Identity offers a query API. Until then roles come from the deploy menu or the slot list.
+**Identity:** the server reads the Game Identity ID with `SCR_PlayerIdentityUtils.GetPlayerIdentityId`, which wraps `BackendApi`. The ID is only reliable after `OnPlayerAuditSuccess`, so QM assigns slots and decides the first spawn only after that event, as the vanilla spawn logic does. On a dedicated server without backend connection the ID is empty (the vanilla name fallback only applies outside dedicated mode, SCR\_PlayerIdentityUtils.c:20); QM then keys by player name and logs it. One person can have several IDs, one per game-platform combination, so a slot accepts several. The player history records every ID with first and last visit, account name, display name, platform and previous names; QM never deletes it.
 
 ## User interface
 
-QM uses vanilla menus wherever they exist, because most players are on console: every player action takes at most two steps with a controller. The only own screen, the locker menu, is optional. Every screen works with mouse and keyboard and with a gamepad, and every text comes from the string table.
+QM uses vanilla menus wherever they exist: every player action takes at most two steps with a controller. The only own screen, the locker menu, is optional. Every screen works with mouse and keyboard and with a gamepad, and every text comes from the string table.
 
 | Place | What the player sees |
 | --- | --- |
+| Deploy menu | QM roles appear as vanilla loadout entries with the faction's role icons. Full or locked roles are hidden; only allowed spawn points are shown |
+| Group menu | Vanilla; predefined groups (M7) appear like any other group |
 | Locker (standard) | Up to 12 action menu entries named after the offered loadouts; unusable entries are hidden, on cooldown the entry shows the remaining time |
-| Locker menu (M6, optional) | Left: loadouts allowed for the role, with cost and cooldown. Right: preview as an item list grouped by primary, secondary, ammo, attachments, clothing, equipment, radio and tools. Bottom: cost line and “Take loadout”. A 3D view follows later |
+| Locker menu (M6, optional) | Left: loadouts allowed for the role, with cost and cooldown. Right: preview as an item list grouped by primary, secondary, ammo, attachments, clothing, equipment, radio and tools. Bottom: cost line and “Take loadout” |
 | Arsenal crates | Disallowed items are absent (`hide`) or greyed out with a lock (`locked`) |
-| Deploy menu | QM roles appear as vanilla loadout entries. Full or locked roles are hidden, because the vanilla menu skips unavailable loadouts |
 | Game Master | Locker attribute “Offered loadouts”; player context actions “Assign slot”, “Release slot”, “Change role”; game settings “Cost mode” and “Active roles”; action “Reload slot list”. Each one checks `gm.rights` |
-| Notifications | Short vanilla notifications for refusals, role changes and GM results |
+| Notifications | Short vanilla hints for refusals, removed items, role changes and GM results |
 
 ## Logging, notifications and string keys
 
 Every message has one key that serves as string key for players and as code in the log, so a log line can be matched to what a player saw.
 
-- **Key scheme:** `QM_<Area>_<Name>`, areas `Locker`, `Role`, `Spawn`, `Arsenal`, `Cost`, `Muster`, `Gm`, `Capture`, `Config`, `Mcf`. Placeholders `%1`, `%2` in the order of the parameters.
+- **Key scheme:** `QM_<Area>_<Name>`, areas `Locker`, `Role`, `Roles`, `BaseKit`, `Spawn`, `Arsenal`, `Cost`, `Group`, `Source`, `Compat`, `Muster`, `Gm`, `Capture`, `Config`, `SelfTest`. Placeholders `%1`, `%2` in the order of the parameters.
 - **Log lines** are English only: `[QM][<level>][<area>] <key>: <message>`. They never contain chat or display names unsanitized.
-- **Player texts** come from `translations/qm_strings.csv`, English first, German second.
+- **Player texts** come from `translations/qm_strings.csv`.
 
 | Key | Shown to | When |
 | --- | --- | --- |
 | `QM_Locker_Applied` | Player | Loadout equipped |
 | `QM_Locker_Cooldown` | Player | Cooldown still running (`%1` seconds) |
-| `QM_Locker_WrongRole` | Player | Loadout not allowed for the current role |
-| `QM_Locker_WrongFaction` | Player | Locker belongs to another faction |
-| `QM_Locker_ApplyMismatch` | Player, admin log | Actual gear differs from the loadout after applying |
-| `QM_Cost_NotEnoughSupplies` | Player | Stock too small (`%1` needed, `%2` available) |
-| `QM_Role_Assigned` | Player | Role assigned or changed (`%1`) |
-| `QM_Role_Full` | Player | Role limit reached |
-| `QM_Role_Locked` | Player | Role lock active |
-| `QM_Role_Reserve` | Player | No slot in the list: reserve role |
-| `QM_Arsenal_Blocked` | Player | Take refused by the server |
-| `QM_Capture_Saved` | Admin or GM | Loadout or base kit saved (`%1`) |
-| `QM_Muster_Reloaded` | GM, admin log | Slot list loaded (`%1` slots, `%2` changes) |
-| `QM_Muster_Rejected` | GM, admin log | Slot list rejected, last valid list stays (`%1` reason) |
-| `QM_Gm_NotAllowed` | GM | Function not permitted by `gm.rights` |
+| `QM_Locker_ApplyFailed`, `QM_Locker_ApplyMismatch` | Player, admin log | Applying failed and the old gear was restored; actual gear differs from the loadout |
+| `QM_Cost_NotEnoughSupplies`, `QM_Cost_NoStock` | Player | Stock too small (`%1` needed, `%2` available); no stock in range |
+| `QM_Capture_Saved`, `QM_Capture_NotAllowed` | Admin or GM | Loadout saved (`%1`); capture not allowed |
+| `QM_BaseKit_Saved`, `QM_BaseKit_NoRole` | Admin or GM | Base kit saved for role `%1`; the player has no QM role |
+| `QM_Role_Refused` | Admin log | The server refused a full or locked role |
+| `QM_Role_Locked` | Admin log | Player locked to a role until the restart |
+| `QM_Roles_PoolFull` | Admin log | The role pool is full; the named factions get no QM roles |
+| `QM_Arsenal_Blocked` (M4) | Player | Take refused by the server |
+| `QM_Arsenal_Removed` (M4) | Player | The server removed an item (`%1`) and why |
+| `QM_Spawn_Refused` (M3) | Admin log | The server refused a spawn point the player may not use |
+| `QM_Source_Missing` | Admin log | A configured source is not registered; fallback used |
+| `QM_Compat_Detected` (M4) | Admin log | A known neighbour mod is loaded, with a hint |
+| `QM_Muster_Reloaded`, `QM_Muster_Rejected` (M7) | GM, admin log | Slot list loaded (`%1` slots, `%2` changes); rejected, last valid list stays |
+| `QM_Gm_NotAllowed` (M6) | GM | Function not permitted by `gm.rights` |
 | `QM_Config_Invalid` | Admin log | File invalid, defaults or last valid state used (`%1` file) |
-| `QM_Mcf_BridgeMissing` | Admin log | MCF loaded without QM MCF-Compat |
-| `QM_Mcf_ModeConflict` | Admin log | Invalid advanced combination, fallback used |
 
 ## Localization, versioning, license and repository
 
-**Localization:** English is the default, German the first translation; the game picks the client language. The source is `translations/qm_strings.csv` (UTF-8, columns `key,en_us,de_de`). At build time it becomes the `.st` string table, with a small script or the Workbench tool [StringTable Importer & Merge](https://reforger.armaplatform.com/workshop/61B361DAAC593B43); the tool is not a dependency for players. Translators edit the CSV on GitHub and open a pull request. A self-hosted Weblate can follow; the free hosted plans of Weblate and Crowdin require an OSI-approved license, which APL-SA is not.
+**Localization:** English is the default; the game picks the client language. The source is `translations/qm_strings.csv` (UTF-8, one column per game language, the 13 languages Arma Reforger offers). English is the source, German is reviewed, the others are drafts until a native speaker reviews them. At build time the CSV becomes the `.st` string table, with a small script or the Workbench tool [StringTable Importer & Merge](https://reforger.armaplatform.com/workshop/61B361DAAC593B43); the tool is not a dependency for players. Translators edit the CSV on GitHub and open a pull request.
 
 **Versioning:** the same scheme as WCS. All add-ons share one number and are released together.
 
@@ -536,7 +602,7 @@ Every message has one key that serves as string key for players and as code in t
 | Fixes | 9.1.1, 9.1.2 … | Last number counts patches |
 | Next Reforger update | for example 10.0.0 | New first number, the others start again |
 
-The first number never falls: if Reforger moves to 2.x, it keeps counting up, for example to 20.0.0. The Workshop records the exact game version for every mod version.
+The first number never falls: if Reforger moves to 2.x, it keeps counting up, for example to 20.0.0. `QM_Api.VERSION` counts separately and only rises on breaking API changes.
 
 **License:** [Arma Public License Share Alike (APL-SA)](https://www.bohemia.net/en/licenses/arma-public-license-share-alike): sharing and adapting allowed with attribution, adaptations under the same license, no commercial use, Arma games only.
 
@@ -557,10 +623,10 @@ remains unaffected.
 ```text
 quartermaster-reforger/
 ├── QM_Core/        add-on: addon.gproj, Scripts, Configs, Prefabs, UI
-├── QM_Muster/      add-on
-├── QM_MCFCompat/   add-on, with M8
+├── QM_Muster/      add-on, with M7
+├── QM_MCFCompat/   add-on, parked (M8)
 ├── translations/   qm_strings.csv
-├── docs/           DESIGN.md, admin guide, example configs
+├── docs/           DESIGN.md, API.md, admin guide, example configs
 ├── CHANGELOG.md
 ├── CLAUDE.md
 ├── DISCLAIMER.md
@@ -569,7 +635,7 @@ quartermaster-reforger/
 ```
 
 - `.meta` files are committed; they carry the GUID of every resource.
-- Ignored: `resourceDatabase.rdb` (Workbench rebuilds it), `ref/` (vanilla scripts copied for lookup, owned by Bohemia), `testdata/` (real Identity IDs), logs.
+- Ignored: `resourceDatabase.rdb` (Workbench rebuilds it), `ref/` (vanilla scripts copied for lookup, owned by Bohemia), `testdata/` (real Identity IDs, local server profiles), logs.
 - Development runs on Ben's CachyOS machine; Workbench and Claude Code share the project folder, and Claude Code handles Git.
 
 ## Testing and acceptance criteria
@@ -577,36 +643,38 @@ quartermaster-reforger/
 A milestone is done when every criterion in its row holds on the named environment.
 
 - **Peer Tool:** daily, in Workbench.
-- **Dev server:** an own instance in December, otherwise a local instance at home. Needed for REST, real Identity IDs, `$profile` files and the group's modset.
+- **Dev server:** a local Linux dedicated server next to Workbench, with the test world “QM test (Arland)”; later the group's server. Needed for REST, real Identity IDs, `$profile` files and the group's modset.
+- **Self-test:** `-qmSelfTest` runs capture, file round trip, cost, apply and base kit cases on the server without players.
 - **Test evenings:** at least four testers, short sessions from M2, regular sessions from M4.
 - **Console testers:** every test evening includes at least one console player with a controller. A milestone with player-facing UI is only done when that player uses it without explanation.
 - **Test builds:** consoles only load mods from the Workshop, so test builds go up as [unlisted](https://community.bistudio.com/wiki/Arma_Reforger:Publishing_Process) Workshop versions (0.x).
 
 | Milestone | Done when |
 | --- | --- |
-| M1 Prototype | In Peer Tool, one slot action fully replaces the gear of an equipped character, on host and client; a loadout from another character prefab applies or is refused cleanly; role labels reset; the modded take RPC refuses a forged take. Gate 1 is decided and recorded |
-| M2 Locker MVP | 12 slots from loadouts.json; capture writes valid JSON; faction filter and cooldown work; cost modes Auto and Free work; mismatches after applying are logged; a player joining in progress sees the right action names; a test evening with four players shows no gear duplication |
-| M3 Roles and spawn rules | Roles appear in the deploy menu, also for players in a group in Conflict, and server and client show the same role per slot; all three base kit tiers work; limits per group and per faction; role lock; respawn and join points; radio backpack option; a restart resets role choice, lock and cooldowns |
-| M4 Arsenal whitelist | Item database built from vanilla and the group's modset; the MG profile shows no rifles and no rifle magazines; optics, bipods, radios and tools are classified; the server refuses a forged take; a disallowed item taken through a loadout editor mod (Bacon) is removed by the inventory guard; picking up stays free unless arsenal.guardPickups is on; with arsenal.enemyWeapons on, a US player cannot pick up a Soviet MG or its ammo, with arsenal.enemyClothing on no Soviet uniform; the locked display works; the GM is exempt; the budget probe shows no noticeable loss of free init budget |
-| M5 Release 9.0.0 | English and German strings complete; README, admin guide and example configs; full test on the dev server with the group's modset; Workshop pages; tag v9.0.0 |
-| M6 Locker 1.0 and cost modes (9.1.0) | Locker menu with item list preview on mouse, keyboard and gamepad; cost modes Conflict, Supplies and Fixed; GM placement with offered loadouts; capture rights as configured |
-| M7 QM Muster (9.2.0) | Fetch only from allowed HTTPS domains; invalid or oversized lists are rejected and the last valid list stays; a 1 MB list parses without a noticeable hitch; several IDs per slot; reserve role; reserved slots; history updated, never deleted |
-| M8 QM MCF-Compat | Both base modes and advanced mode work; conflict check and fallback at start; MCF without the bridge only logs a hint |
+| M1 Prototype (done, 2 December 2026) | In Peer Tool, one slot action fully replaces the gear of an equipped character, on host and client; a loadout from another character prefab applies or is refused cleanly; role labels reset; the modded take RPC refuses a forged take. Gate 1 is decided and recorded |
+| M2 Locker MVP (done) | 12 slots from loadouts.json; capture writes valid JSON; faction filter and cooldown work; cost modes Auto and Free work; mismatches after applying are logged; a player joining in progress sees the right action names; a test evening with four players shows no gear duplication |
+| M3 Roles and spawn rules | Roles appear in the deploy menu, also for players in a group in Conflict, and server and client show the same role per slot; all three base kit tiers work; the quick bar survives capture and apply; limits per group and per faction; role lock, also across a reconnect; only the allowed spawn points show for first spawn and respawn, and the server refuses others; radio backpack option; the radio is on the group frequency after a base kit and after a locker loadout; role and kit provider interfaces in place; a restart resets role choice, lock and cooldowns |
+| M4 Arsenal whitelist | Item database built from vanilla and the group's modset; the MG profile shows no rifles and no rifle magazines; optics, bipods, radios and tools are classified; `max` and faction default profiles work; the server refuses a forged take; a disallowed item taken through a loadout editor mod (Bacon) is removed by the inventory guard and named to the player; a shotgun keeps its tube magazine; picking up stays free unless `arsenal.guardPickups` is on; with `arsenal.enemyWeapons` on, a US player cannot pick up a Soviet MG or its ammo, with `arsenal.enemyClothing` on no Soviet uniform; the locked display works; the GM is exempt; item rule provider interface in place; the budget probe shows no noticeable loss of free init budget |
+| M5 Release 9.0.0 | All strings in English and German complete; README, admin guide, docs/API.md and example configs; full test on the dev server with the group's modset; Workshop pages; tag v9.0.0 |
+| M6 Locker 1.0 and cost modes (9.1.0) | Locker menu with item list preview on mouse, keyboard and gamepad; cost modes Supplies and Fixed; GM placement with offered loadouts; capture rights as configured; GM-only roles; the GM can lift a role lock |
+| M7 QM Muster and groups (9.2.0) | Fetch only from allowed HTTPS domains; invalid or oversized lists are rejected and the last valid list stays; a 1 MB list parses without a noticeable hitch; several IDs per slot; reserve role; reserved slots; history updated, never deleted; with `sources.groups` on `qm`, the groups from groups.json exist from the start with their frequencies and stay when empty; with GTG Groups and Radios loaded and `sources.groups` on `vanilla`, QM does not touch groups; group and spawn provider interfaces in place |
+| M8 QM MCF-Compat (parked) | MCF registered as source for roles, kits, item rules and groups; a missing MCF source falls back as configured; MCF without the bridge only logs a hint |
 
 **Checklist for a test evening:**
 
 1. Note server version, modset, QM version and the config used; assign roles to the testers.
 2. Run the scenario of the milestone, for example in M2: every tester takes three loadouts in a row, one joins in progress, one tries again during the cooldown.
-3. From M4: if the modset has a loadout editor mod (Bacon, WCS), every tester tries to take an item their role must not have through it; the server must remove it and the player must see why. One tester picks up a fallen player's weapon, once with arsenal.guardPickups off and once on. With arsenal.enemyWeapons and arsenal.enemyClothing on, a tester tries to pick up an enemy weapon, its ammo and an enemy uniform.
-4. Write down expected and observed result per step.
-5. Filter the server log for `[QM]` and attach it to one GitHub issue per finding.
-6. Decide at the end whether the milestone is done.
+3. From M3: two testers try to take the same limited role; one reconnects and must get the locked role back; after a locker loadout the radio is still on the group frequency.
+4. From M4: if the modset has a loadout editor mod (Bacon, WCS), every tester tries to take an item their role must not have through it; the server must remove it and the player must see which item. One tester picks up a fallen player's weapon, once with `arsenal.guardPickups` off and once on. With `arsenal.enemyWeapons` and `arsenal.enemyClothing` on, a tester tries to pick up an enemy weapon, its ammo and an enemy uniform.
+5. Write down expected and observed result per step.
+6. Filter the server log for `[QM]` and attach it to one GitHub issue per finding.
+7. Decide at the end whether the milestone is done.
 
 ## Roadmap
 
 ![Roadmap: 8 milestones, 2 gates](img/roadmap.png)
 
-The dates assume 40 hours per week until 10 January, holidays off. That is about 200 hours, so the first release with 77–171 hours fits even with upper estimates. There is no fixed release date: the first release ships when M5 is done. The locker menu and the remaining cost modes follow in 9.1.0 (M6), QM Muster in 9.2.0 (M7). QM MCF-Compat (M8) is backlog work after that.
+M1 and M2 are done, M3 is in progress. The plan assumes 40 hours per week until 10 January, holidays off, about 200 hours, so the first release with 77–171 hours fits even with upper estimates. There is no fixed release date: 9.0.0 ships when M5 is done. The locker menu, the remaining cost modes and GM-only roles follow in 9.1.0 (M6), QM Muster and predefined groups in 9.2.0 (M7). QM MCF-Compat (M8) is parked behind Gate 2, a query API in MCF.
 
 ## Risks and prototype checks
 
@@ -614,34 +682,35 @@ The biggest risk was Gate 1, which is why M1 was a prototype and not a feature. 
 
 | Risk | Effect | Mitigation |
 | --- | --- | --- |
-| `ApplyLoadoutString` fails on a character prefab other than the one the loadout was captured on | Partial gear after applying | Character prefab stored and checked per loadout; Gate 1 tests it; plan B: character swap |
+| A loadout fails on a character prefab other than the one it was captured on | Partial gear after applying | Character prefab stored and checked per loadout; own loadout writer restores the old gear on failure; Gate 1 passed |
 | Deploy menu list differs between server and client | Players spawn with a different role than they picked | Fixed pool of role slots in the same order everywhere; only the slot table is replicated |
 | Captured loadout carries the specialist labels of its author | Players gain another role's perks | Labels reset from the role after every applied loadout |
-| Loadout editor mods in the modset | Whitelist bypassed | QM\_InventoryGuard removes disallowed items on the server, whatever spawned them (M4); QM\_CompatGuard names the mods at start |
-| Asynchronous inventory operations leave partial gear | Duplicated or missing items | Target and actual check after applying, log, retry |
+| Loadout editor mods in the modset | Whitelist bypassed | Inventory guard removes disallowed items on the server, whatever spawned them (M4); QM\_CompatGuard names the mods at start |
+| Inventory quirks (items listed twice, items that refuse deletion, asynchronous operations) | Duplicated or missing items | De-duplicated item lists, undeletable items kept and logged, target and actual check after applying |
 | Arsenal hiding breaks with game updates or other inventory mods | Players see disallowed items; the server still blocks them | Small hook via `GetAllItems`; locked fallback; tests with the group's modset |
 | Mod items without or with wrong arsenal categories | Items missing or wrongly allowed | Default deny, admin catalog, category mapping fixed in M4 |
+| Two mods own the same subsystem (groups with GTG, roles and kits with MCF) | Duplicate groups, overwritten frequencies, conflicting kits | One source per subsystem; `sources.groups` defaults to `vanilla`; QM\_CompatGuard hints |
+| The public API changes | Mods that dock on break after a QM update | Versioned `QM_Api`, only additive changes after 9.0.0, breaking changes announced in the changelog |
 | API changes between Reforger updates | Breakage after an update | Few and small modded classes; tests before each release; `gameVersion` in loadouts.json |
 | Script init budget of large modsets | Server does not start | No static tables; budget probe in M4 and M5 |
+| Empty Identity ID on servers without backend connection | Locks and slots keyed wrong | Role lock falls back to the player name (as built); QM Muster needs a backend and logs it |
 | Slot list manipulated at the source | Wrong roles and squads | HTTPS and allowlist, small blast radius, diff in the log; the admin protects the source |
 | Several Identity IDs per person | Player lands in the reserve role | Several IDs per slot; the history shows all IDs |
-| MCF changes or offers no API | M8 blocked | Happened (2026-12-03): M8 parked; QM runs standalone; the provider classes are only built with M8 |
+| MCF offers no API | M8 blocked | Happened (3 December 2026): M8 parked; QM runs standalone; the provider interfaces keep the door open |
 | Add-on versions do not match | Errors at start | One shared version number; QM Muster checks the QM Core version at start |
 | Console players find the controls too complex | Players avoid the system, as happened with a large custom menu before | Vanilla menus, two-step rule, optional locker menu, a console tester at every test evening |
 
-**To verify in the prototype:**
+**Verified:**
 
-- Gate 1: does `ApplyLoadoutString` apply loadouts captured on another character prefab (Bundeswehr mod, GRS) cleanly or refuse them cleanly, and do the role labels reset?
-- Is `GetAllItems` enough for hiding, and does it get along with the inventory mods in the modset?
-- Do items from GRS, WCS and the Bundeswehr mod show up in the arsenal, and with which category?
-- How much init budget is free, before and after the switch to DCO\_AI?
-- Do the character labels QM sets grant the specialist perks from update 1.8?
-- Can the display name from name mods be read from the character?
-- `RestContext.SetHeaders` is in the API reference, while the wiki says custom headers are not supported: does it work at runtime against the slot list server?
-- Does Workbench on CachyOS open all three add-ons from one repo folder and resolve QM Muster → QM Core?
-- Does Workbench accept the line endings Git checks out on Linux?
-- Does the modded override of the RPC RpcAsk\_ArsenalRequestItem\_ take effect on the dedicated server?
-- Do the role slots show in the deploy menu for players in a group in Conflict?
+- Gate 1 (2 December 2026): a loadout captured on another character prefab applies with all items; the modded `RpcAsk_ArsenalRequestItem_` takes effect on the dedicated server.
+- Specialist labels only speed actions up (checked in the paks); a sapper builds faster in game.
+- Roles in the deploy menu, automatic and captured base kits, role lock across a reconnect (3 December 2026, local dedicated server).
+
+**Open:**
+
+- M3: how vanilla tells the first spawn from a respawn; who may see a `SCR_PlayerRadioSpawnPoint`; whether the loadout string keeps the quick bar slots and radio frequencies; role slots for players in a group in Conflict; role limits with two players.
+- M4: is `GetAllItems` enough for hiding, and does it get along with the inventory mods in the modset? Which categories do items from GRS, WCS and the Bundeswehr mod get? How much init budget is free before and after the switch to DCO\_AI? The engine hook for the inventory guard.
+- M7: the group API (`CreateNewPlayableGroup`, preset names, second radio channel); can the display name from name mods be read from the character? Does `RestContext.SetHeaders` work at runtime against the slot list server? Does Workbench resolve QM Muster → QM Core from one repo folder?
 
 ## References
 
@@ -656,6 +725,8 @@ The biggest risk was Gate 1, which is why M1 was a prototype and not a feature. 
 - [Phaseline changelog: arsenal restrictions with the 1.9 check (Workshop)](https://reforger.armaplatform.com/workshop/6A792B7489CFADD5/changelog)
 - [StringTable Importer & Merge (Workshop)](https://reforger.armaplatform.com/workshop/61B361DAAC593B43)
 - [WCS\_Settings changelog: version scheme (Workshop)](https://reforger.armaplatform.com/workshop/648B595F6C72B4CB-WCSSettings/changelog)
+- [GTG Groups and Radios (Workshop)](https://reforger.armaplatform.com/workshop/686CC0D56EB1031E)
+- [Milsim Creator Framework wiki (GitHub)](https://github.com/olmopje/milsim-creator-framework/wiki)
 - [Milsim Creator Framework Identity (Workshop)](https://reforger.armaplatform.com/workshop/6A50E40BA3B94B09-MilsimCreatorFramework-ID)
 - [Milsim Creator Framework Core (Workshop)](https://reforger.armaplatform.com/workshop/6A50E40BA3B94A4F-MilsimCreatorFramework-Core)
 - [Arma Public License Share Alike (Bohemia Interactive)](https://www.bohemia.net/en/licenses/arma-public-license-share-alike)

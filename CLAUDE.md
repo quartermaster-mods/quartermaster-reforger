@@ -2,8 +2,8 @@
 
 ## Project
 
-- Arma Reforger mod (Enfusion engine, Enforce Script). Three add-ons in this repo: `QM_Core`, `QM_Muster` (from M7) and `QM_MCFCompat` (with M8).
-- Design: `docs/DESIGN.md`, exported from the Claude Doc "Quartermaster (QM) – Design 1.1", which stays the source. Change the doc first, then export it again. Claude owns technical decisions; scope and priorities stay with Ben.
+- Arma Reforger mod (Enfusion engine, Enforce Script). Three add-ons in this repo: `QM_Core`, `QM_Muster` (from M7) and `QM_MCFCompat` (M8, parked until MCF offers a query API).
+- Design: `docs/DESIGN.md`, exported from the Claude Doc "Quartermaster (QM) – Design 1.2", which stays the source. Change the doc first, then export it again. Claude owns technical decisions; scope and priorities stay with Ben.
 - Local folder: `~/arma/quartermaster`, its own Git repo (ignored by the outer `~/arma` repo). The add-on folders are symlinked into Workbench's `addons` folder in the Proton prefix, like the Silence PVE mods.
 - Workbench is only started through Steam. Before any Workbench API call, check that port 5775 is listening.
 - We work as a tandem. Ben runs Workbench (via Proton on CachyOS), compiles, tests and publishes; Claude reads logs directly where it can. Claude writes and edits scripts, configs, docs, translations and test checklists.
@@ -11,7 +11,7 @@
 
 ## Hard rules
 
-1. QM Core depends on nothing but Arma Reforger. Never reference MCF or any other mod's classes from QM Core or QM Muster; MCF calls live only in `QM_MCFCompat`.
+1. QM Core depends on nothing but Arma Reforger. Never reference MCF or any other mod's classes from QM Core or QM Muster; MCF calls live only in `QM_MCFCompat`. We play nice with others: other mods plug in through provider interfaces and `QM_Api` (one source of truth per subsystem, chosen in `sources.*`); QM never takes over a subsystem another mod owns unless the admin says so. Keep the public API additive after 9.0.0.
 2. Server-authoritative: loadouts, checks and costs are applied on the server. The client only displays and hides.
 3. No statically initialized tables or large static arrays (script init budget of large modsets). Load data from JSON at runtime.
 4. Prefix everything with `QM_`: classes, prefabs, mission header fields (`m_sQM_...`), string keys (`QM_...`).
