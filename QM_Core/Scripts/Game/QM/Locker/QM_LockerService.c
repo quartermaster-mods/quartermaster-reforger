@@ -132,6 +132,7 @@ class QM_LockerService
 		}
 
 		QM_Log.Info("Locker", "QM_Locker_Applied", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
+		QM_QuickSlots.SendAfterApply(playerId, loadout.m_aQuickSlots);
 
 		int cooldownSec = loadout.m_iCooldownSec;
 		if (cooldownSec < 0)
@@ -222,6 +223,7 @@ class QM_LockerService
 		}
 
 		QM_Log.Info("Capture", "QM_Capture_Saved", string.Format("player %1 saved '%2' as %3 (%4)", playerId, loadout.m_sName, loadout.m_sId, factionKey));
+		QM_QuickSlots.Request(playerId, "loadout:" + loadout.m_sId);
 		Notify(playerId, "QM_Capture_Saved", loadout.m_sName);
 	}
 
@@ -263,6 +265,7 @@ class QM_LockerService
 			return;
 		}
 
+		QM_QuickSlots.Request(playerId, string.Format("basekit:%1:%2", role.m_sId, factionKey));
 		QM_Log.Info("Capture", "QM_BaseKit_Saved", string.Format("player %1 saved the base kit of role %2 for %3 (%4)", playerId, role.m_sId, factionKey, FilePath.StripPath(prefab)));
 		Notify(playerId, "QM_BaseKit_Saved", role.m_sName);
 	}

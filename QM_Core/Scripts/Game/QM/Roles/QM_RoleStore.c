@@ -8,6 +8,9 @@ class QM_BaseKitEntry
 	ResourceName m_sCharacterPrefab;
 
 	string m_sData;
+
+	//! Prefab per quick slot, reported by the admin who saved the kit (QM_QuickSlots)
+	ref array<string> m_aQuickSlots = {};
 }
 
 //! One role from roles.json (design: Data files and schemas, roles.json).
@@ -82,6 +85,7 @@ class QM_Role
 
 		target.m_sCharacterPrefab = characterPrefab;
 		target.m_sData = data;
+		target.m_aQuickSlots.Clear();
 	}
 }
 
@@ -231,6 +235,7 @@ class QM_RoleStore
 			context.ReadValue("faction", entry.m_sFaction);
 			context.ReadValue("characterPrefab", entry.m_sCharacterPrefab);
 			context.ReadValue("data", entry.m_sData);
+			QM_LoadoutStore.ReadQuickSlots(context, entry.m_aQuickSlots);
 			context.EndObject();
 
 			if (entry.m_sFaction.IsEmpty() || entry.m_sData.IsEmpty())
@@ -340,6 +345,9 @@ class QM_RoleStore
 				context.WriteValue("faction", entry.m_sFaction);
 				context.WriteValue("characterPrefab", entry.m_sCharacterPrefab);
 				context.WriteValue("data", entry.m_sData);
+				if (QM_QuickSlots.HasEntries(entry.m_aQuickSlots))
+					context.WriteValue("quickSlots", entry.m_aQuickSlots);
+
 				context.EndObject();
 			}
 

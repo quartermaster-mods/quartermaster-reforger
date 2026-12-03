@@ -14,6 +14,9 @@ class QM_Loadout
 
 	//! Vanilla loadout string (SCR_PlayerArsenalLoadout format, see QM_LoadoutApplier)
 	string m_sData;
+
+	//! Prefab per quick slot (index = slot - 1, empty: no item), reported by the capturing player (QM_QuickSlots)
+	ref array<string> m_aQuickSlots = {};
 }
 
 //! Server-side store of $profile:Quartermaster/loadouts.json. Loaded at game start, written after a capture.
@@ -138,6 +141,7 @@ class QM_LoadoutStore
 			context.ReadValue("faction", loadout.m_sFaction);
 			context.ReadValue("characterPrefab", loadout.m_sCharacterPrefab);
 			context.ReadValue("data", loadout.m_sData);
+			ReadQuickSlots(context, loadout.m_aQuickSlots);
 
 			int number;
 			if (context.ReadValue("cooldownSec", number))
@@ -211,6 +215,9 @@ class QM_LoadoutStore
 			context.WriteValue("cooldownSec", loadout.m_iCooldownSec);
 			context.WriteValue("cost", loadout.m_iCost);
 			context.WriteValue("data", loadout.m_sData);
+			if (QM_QuickSlots.HasEntries(loadout.m_aQuickSlots))
+				context.WriteValue("quickSlots", loadout.m_aQuickSlots);
+
 			context.EndObject();
 		}
 
@@ -251,6 +258,31 @@ class QM_LoadoutStore
 		}
 
 		return id;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: stores the quick bar the capturing player reported for a loadout
+	bool SetQuickSlots(string id, notnull array<string> slots)
+	{
+		foreach (QM_Loadout loadout : m_aLoadouts)
+		{
+			if (loadout.m_sId != id)
+				continue;
+
+			loadout.m_aQuickSlots.Copy(slots);
+			return Save();
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "quickSlots": list of prefab names, one per quick slot; a missing key leaves the list empty
+	static void ReadQuickSlots(notnull JsonLoadContext context, notnull array<string> target)
+	{
+		array<string> slots = {};
+		if (context.ReadValue("quickSlots", slots) && slots)
+			target.Copy(slots);
 	}
 
 	//------------------------------------------------------------------------------------------------

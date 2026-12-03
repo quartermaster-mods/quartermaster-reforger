@@ -97,4 +97,49 @@ modded class SCR_PlayerController
 	{
 		QM_ClientState.SetOffer(names, cooldownLeftSec, canCapture, roleName);
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: asks the owner for its quick bar after a capture (QM_QuickSlots)
+	void QM_AskQuickSlots()
+	{
+		if (QM_IsLocalOnAuthority())
+			QM_RpcDo_AskQuickSlots();
+		else
+			Rpc(QM_RpcDo_AskQuickSlots);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void QM_RpcDo_AskQuickSlots()
+	{
+		string encoded = QM_QuickSlots.ReadLocal();
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_ReportQuickSlots(encoded);
+		else
+			Rpc(QM_RpcAsk_ReportQuickSlots, encoded);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_ReportQuickSlots(string encoded)
+	{
+		QM_QuickSlots.OnReported(GetPlayerId(), encoded);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: sends the stored quick bar of an applied loadout to the owner
+	void QM_SendQuickSlots(string encoded)
+	{
+		if (QM_IsLocalOnAuthority())
+			QM_RpcDo_QuickSlots(encoded);
+		else
+			Rpc(QM_RpcDo_QuickSlots, encoded);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void QM_RpcDo_QuickSlots(string encoded)
+	{
+		QM_QuickSlots.ApplyLocal(encoded);
+	}
 }

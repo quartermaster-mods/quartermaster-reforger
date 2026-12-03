@@ -20,6 +20,7 @@ class QM_BaseKit
 		if (QM_LoadoutApplier.Apply(character, entry.m_sData, applyReport, playerId))
 		{
 			report = string.Format("base kit for %1 from roles.json: %2", entry.m_sFaction, applyReport);
+			QM_QuickSlots.SendAfterApply(playerId, entry.m_aQuickSlots);
 			return true;
 		}
 
