@@ -17,7 +17,7 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 
 ### Added (M3 roles and spawn rules, in progress)
 - `roles.json` in `$profile:Quartermaster/`, created with the default catalog (squad leader, team leader, rifleman, MG gunner, grenadier, medic, radio operator, engineer, anti-tank, marksman; faction `*` = every playable faction).
-- QM roles replace the vanilla loadouts of a faction in the deploy menu, also for players in a group in Conflict. Up to 32 role slots; names use the vanilla role texts, so they show in every game language.
+- QM roles replace the vanilla loadouts of a faction in the deploy menu, also for players in a group in Conflict. Up to 64 role slots; names use the vanilla role texts, so they show in every game language.
 
 ### Fixed
 - Taking a loadout of another role (grenadier on a light anti-tank soldier) stopped halfway and left the character half dressed. QM now removes unlisted items before adding new ones, names the failing slot in the log, and restores the previous gear if a step fails.

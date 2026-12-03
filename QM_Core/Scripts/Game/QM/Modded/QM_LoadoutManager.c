@@ -7,7 +7,7 @@
 modded class SCR_LoadoutManager
 {
 	//! Size of the role pool; more active roles than this are dropped with a warning (QM_RoleService)
-	static const int QM_ROLE_SLOT_COUNT = 32;
+	static const int QM_ROLE_SLOT_COUNT = 64;
 
 	protected ref array<QM_RoleSlotLoadout> m_aQM_RoleSlots;
 

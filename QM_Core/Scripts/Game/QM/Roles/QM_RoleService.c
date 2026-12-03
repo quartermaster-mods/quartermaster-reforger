@@ -21,14 +21,12 @@ class QM_RoleService
 		string table;
 		int used;
 		int dropped;
-		foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
+		// Faction by faction, so a full pool cuts whole factions last and never leaves one half filled
+		foreach (Faction faction : factions)
 		{
-			if (!role.m_bActive)
-				continue;
-
-			foreach (Faction faction : factions)
+			foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
 			{
-				if (!AppliesTo(role, faction))
+				if (!role.m_bActive || !AppliesTo(role, faction))
 					continue;
 
 				ResourceName prefab = ResolvePrefab(role, faction, loadoutManager);
