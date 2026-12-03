@@ -109,15 +109,17 @@ The responsibilities are binding; class names may still change during implementa
 | `QM_PlayerControllerComponent` | Player controller component | Role state, owner messages |
 | `QM_LockerComponent` | Entity component | Offered loadouts, faction, replicated names |
 | `QM_LockerSlotAction` | User action | One locker slot (M2) |
-| `QM_CaptureLoadoutAction`, `QM_SaveBaseKitAction` | User actions | Capture the current gear as a loadout or as a role's base kit |
+| `QM_CaptureLoadoutAction`, `QM_CaptureBaseKitAction` | User actions | Capture the current gear as a loadout or as a role's base kit |
 | `QM_LoadoutApplier` | Service | Apply over current gear, faction and character prefab check, role labels, target and actual check |
 | `QM_CostService` | Service | Cost modes |
 | `QM_ItemDatabase` | Service | Scans the arsenal catalogs of all loaded mods, classifies items by arsenal type and by their components (radio, optic, bipod, tool) |
 | `QM_RuleEngine` | Service | Evaluates a rule profile, derives ammo |
 | `QM_ArsenalFilter` | Client hook (modded inventory UI) | Hides disallowed items in SCR\_InventoryStorageBaseUI.GetAllItems and in its override in SCR\_InventoryOpenedStorageArsenalUI |
 | Modded SCR\_ResourcePlayerControllerInventoryComponent | Server hook | Role check in `RpcAsk_ArsenalRequestItem_` before `super`; every arsenal take of the inventory menu ends there |
-| Modded `SCR_LoadoutManager` | Deploy menu hook | Fixed pool of role slots, GetPlayerLoadoutsByGroup override, limits in `CanAssignLoadout_S` |
+| Modded `SCR_LoadoutManager` | Deploy menu hook | Fixed pool of role slots, GetPlayerLoadoutsByGroup override, limits and role lock (QM\_CanTakeRole, same check on server and client) in IsLoadoutAvailable and `CanAssignLoadout_S` |
 | QM\_RoleSlotLoadout | Loadout class (SCR\_FactionPlayerLoadout) | One deploy menu slot; name, faction and availability come from the replicated role slot table |
+| QM\_RoleService, QM\_BaseKit | Services | Server: builds the role slot table from roles.json, resolves spawn and icon prefabs, holds the role locks; applies the base kit and the role labels after spawn |
+| Modded SCR\_LoadoutButton, SCR\_LoadoutRequestUIComponent | Client UI hooks | Role icons from the faction's character catalog; rebuild the deploy menu list when role counts change |
 | `QM_SpawnPointComponent` | Entity component | Spawn point with an ID |
 | `QM_PermissionProvider`, `QM_RoleProvider`, `QM_ItemRuleProvider` | Base classes | Exchangeable providers; QM defaults included |
 | `QM_AddonDetector` | Service | Detects MCF and the bridge via `GameProject.GetLoadedAddons` |
@@ -181,20 +183,33 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
 {
   "version": 1,
   "roles": [
-    { "id": "sl", "name": "Squad leader", "faction": "BW", "whitelist": "sl", "limit": 1, "aliases": [], "vanillaRole": "" },
-    { "id": "mg", "name": "MG gunner", "faction": "BW", "whitelist": "mg", "limit": 2, "aliases": [],
-      "baseKit": { "type": "loadout", "data": "<loadout string>" } },
-    { "id": "medic", "name": "Medic", "faction": "BW", "whitelist": "medic", "limit": 1, "aliases": [],
-      "baseKit": { "type": "prefab", "prefab": "<character prefab>" } }
-  ],
-  "active": ["sl", "mg", "medic"]
+    {
+      "id": "medic",
+      "name": "#AR-Role_Medic",
+      "faction": "*",
+      "active": true,
+      "whitelist": "medic",
+      "limit": 1,
+      "iconLabel": "ROLE_MEDIC",
+      "aliases": ["#AR-Role_CombatMedic"],
+      "vanillaRole": "ROLE_MEDIC",
+      "characterPrefab": "",
+      "baseKits": [
+        { "faction": "US", "characterPrefab": "<prefab it was captured on>", "data": "<loadout string>" }
+      ]
+    }
+  ]
 }
 ```
 
-- Without `baseKit`, QM builds the base kit automatically (section Roles, spawn and restart).
-- `limit` only takes effect when config.json enables role limits, per group or per faction.
-- `aliases` maps foreign role names, for example from MCF, to QM roles.
-- `vanillaRole` names the matching vanilla specialist role, for the perks from update 1.8. The perks hang on character labels such as ROLE\_MEDIC. A loadout string carries the labels of the character it was captured from, so QM resets them from the role after every applied loadout (SetCustomCharacterLabels\_S).
+- `id`: a-z, 0-9, `_` and `-`, up to 32 characters, unique. `name`: a string table key (translated per player; the default catalog uses the vanilla role keys) or plain text, without `|` or line breaks.
+- `faction`: a faction key, or `*` for every playable faction. `active: false` removes the role from the deploy menu without deleting it.
+- `limit` (0 = none) only takes effect when config.json sets `roles.limitScope` to `group` or `faction`.
+- `iconLabel` (an `EEditableEntityLabel` such as `ROLE_MEDIC`) picks the deploy menu icon from the faction's character catalog, which exists in every game mode, also where the game mode has no role loadouts (Conflict).
+- `aliases` are other names of the role: names of vanilla loadouts, so QM finds the faction's matching character, and foreign role names, for example from MCF.
+- `characterPrefab` sets the spawn character. Empty: the faction's vanilla loadout with the role's name, else with the first matching alias, else the faction's first vanilla loadout.
+- `vanillaRole` names the matching vanilla specialist label (`ROLE_MEDIC`, `ROLE_SAPPER`). The label makes the character faster at the specialist actions, it unlocks nothing: anyone with the tool can build or treat, a qualified character does it 1.5 to 4 times as fast (`m_fQualifiedPersonnelBonusUseSpeedFactor`, for example SCR\_CampaignBuildingBuildUserAction.c:5). A loadout string carries the labels of the character it was captured from, so QM resets them from the role after every applied loadout (SetCustomCharacterLabels\_S).
+- `baseKits`: one loadout string per faction (`*` for every faction without its own entry), written by the locker action or by hand. Without an entry for the character's faction QM builds the base kit automatically (section Roles, spawn and restart).
 
 **whitelist.json**
 
@@ -324,19 +339,22 @@ Roles are chosen in the vanilla deploy menu, or assigned by the slot list when Q
 
 **Deploy menu integration:**
 
-- At start, QM adds a fixed pool of role slots (`QM_RoleSlotLoadout`) to `SCR_LoadoutManager.m_aPlayerLoadouts` (protected array, via modded class), on the server and on every client in the same order. The loadout manager replicates a player's choice only as an index into this list, so slots are never added, removed or reordered at runtime. The server replicates which role each slot shows and whether it is active; turning a role off in the GM only clears that flag.
-- Each slot uses the faction's rifleman prefab as its loadout resource; after spawn, `OnLoadoutSpawned` sets the role and applies the base kit.
-- `CanAssignLoadout_S` checks role limits and the role lock on the server; the API intends it for slot rules.
-- `GetPlayerLoadoutsByGroup` must be overridden. The deploy menu uses it instead of `GetPlayerLoadoutsByFaction` as soon as the player is in a group and the faction has group roles configured, which the vanilla Conflict factions do; without the override, QM roles disappear for players in a group. The override also binds roles to squad types where wanted, for example medics only in a medical team.
-- The vanilla deploy menu skips unavailable loadouts instead of greying them out. Full or locked roles are therefore hidden; greying them out would need a modded `SCR_LoadoutRequestUIComponent`.
+- At start, QM appends a fixed pool of 64 role slots (`QM_RoleSlotLoadout`) behind the vanilla loadouts in `SCR_LoadoutManager.m_aPlayerLoadouts` (protected array, via modded class), on the server and on every client in the same order. The loadout manager replicates a player's choice only as an index into this list, so slots are never added, removed or reordered at runtime. Only a slot table replicates, one line per slot: faction, role ID, name, spawn prefab, icon prefab, limit. The pool is filled faction by faction, so a full pool drops whole factions last (logged as `QM_Roles_PoolFull`); the default catalog uses 40 slots for the four Conflict factions.
+- While QM offers roles for a faction, the faction's vanilla loadouts are hidden and refused.
+- The spawn prefab comes from `characterPrefab` or the faction's vanilla loadouts (section Data files); the icon comes from the faction's character catalog (`iconLabel`), read by a modded `SCR_LoadoutButton.GetUIInfo`. `OnLoadoutSpawned` (server, SCR\_BaseGameMode.c:1481) applies the base kit and the role labels.
+- `GetPlayerLoadoutsByGroup` is overridden. The deploy menu uses it instead of `GetPlayerLoadoutsByFaction` as soon as the player is in a group and the faction has group roles configured (SCR\_LoadoutRequestUIComponent.c:272), which the vanilla Conflict factions do; without the override, QM roles disappear for players in a group.
+- **Limits and lock:** vanilla replicates every player's chosen loadout to all machines (`m_aPlayerLoadoutInfo`, SCR\_LoadoutManager.c:14), so server and client run the same check. A role is full when the connected players holding it (chosen, spawned or not) reach its limit, counted in the player's group (`group`; no group, no limit) or faction (`faction`). With `roles.lockAfterFirstChoice` the first spawn locks the player to that role until the server restarts, keyed by identity ID, or by player name on a server without backend connection, so the lock survives a reconnect.
+- The vanilla deploy menu skips unavailable loadouts (SCR\_LoadoutRequestUIComponent.c:285), so full and locked-out roles are hidden, and `CanAssignLoadout_S` refuses them on the server (`QM_Role_Refused`). Vanilla never rebuilds the list while the menu is open (`OnLoadoutsChanged` is empty, line 218); QM rebuilds it when role counts change. A GM function to lift a lock follows with the GM rights (`changeRole`, M6).
 
-**Default catalog:** squad leader, team leader, rifleman, MG gunner, grenadier, medic, radio operator, engineer, anti-tank, marksman. The admin edits or extends it in roles.json; new roles need no mod update.
+**Default catalog:** squad leader, team leader, rifleman, MG gunner, grenadier, medic, radio operator, engineer, anti-tank, marksman, each for every playable faction (`faction: "*"`). The names are vanilla string table keys, so the deploy menu shows them in every game language without QM strings. Medic and engineer carry the vanilla labels `ROLE_MEDIC` and `ROLE_SAPPER`. The admin edits or extends the catalog in roles.json; new roles need no mod update.
 
 **Base kit, three tiers:**
 
-1. **Automatic (default):** the faction's default loadout reduced to top, trousers and shoes, plus radio, map and compass if the faction offers them.
-2. **Captured in game** (recommended for less experienced admins): dress at the arsenal, then choose “Save as base kit for role …” at the locker. QM writes the loadout string into roles.json.
-3. **Advanced:** loadout string or character prefab directly in roles.json, for example as a config mod.
+1. **Automatic (default):** the spawned character keeps top, trousers, shoes and dog tags, plus the first radio, map and compass it carries; they stay where they are, and are spawned again if their container was removed. Everything else goes, including the contents of the kept clothing. Items the inventory refuses to delete (players carry `PersonalBelongings_US`) stay and are logged.
+2. **Captured in game** (recommended for less experienced admins): dress at the arsenal, then choose “Save as base kit: \<role>” at the locker (`capture.allowed`). QM writes the loadout string for the player's faction into `baseKits` in roles.json.
+3. **Advanced:** a loadout string in `baseKits` by hand, per faction or `*`, for example as a config mod, or a different spawn character via `characterPrefab`.
+
+A stored kit that does not fit the character (another prefab, a broken string) falls back to the automatic kit, so nobody spawns with the full prefab gear.
 
 **Spawn rules:**
 
