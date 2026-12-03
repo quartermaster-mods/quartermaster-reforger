@@ -478,7 +478,7 @@ QM stays fully usable on its own. With MCF installed, the admin chooses who owns
 - **Advanced mode:** one owner switch per subsystem, only when the admin explicitly sets `mode` to `advanced`, and only in config.json. Invalid combinations, meaning two systems for one task or a task without a system, are rejected at start. QM then falls back to the matching base mode (with MCF: MCF primary; without: QM standalone) and logs it.
 - **Detection without a dependency:** QM Core reads the loaded add-ons with `GameProject.GetLoadedAddons`. The call returns add-on GUIDs, so MCF is matched by GUID, not by name. If MCF runs without the bridge, QM logs a hint and stays standalone. A reference to an MCF class in QM Core would stop servers without MCF from starting, so all MCF calls live in QM MCF-Compat. The bridge depends on QM Core and MCF and therefore loads after both.
 - **For admins:** with MCF, add only QM MCF-Compat; the Workshop pulls QM Core as a dependency.
-- **Gate 2:** QM MCF-Compat is backlog work after the first release; it starts once MCF Identity is stable and offers a query API. Until then roles come from the deploy menu or the slot list.
+- **Gate 2:** QM MCF-Compat is parked: on 2026-12-03 the MCF author declined an integration and gave no date for an API. M8 stays open as an optional extra add-on and starts only if MCF Identity offers a query API. Until then roles come from the deploy menu or the slot list.
 
 ## User interface
 
@@ -625,7 +625,7 @@ The biggest risk was Gate 1, which is why M1 was a prototype and not a feature. 
 | Script init budget of large modsets | Server does not start | No static tables; budget probe in M4 and M5 |
 | Slot list manipulated at the source | Wrong roles and squads | HTTPS and allowlist, small blast radius, diff in the log; the admin protects the source |
 | Several Identity IDs per person | Player lands in the reserve role | Several IDs per slot; the history shows all IDs |
-| MCF changes or offers no API | M8 blocked | Gate 2; QM runs standalone; providers isolate MCF |
+| MCF changes or offers no API | M8 blocked | Happened (2026-12-03): M8 parked; QM runs standalone; the provider classes are only built with M8 |
 | Add-on versions do not match | Errors at start | One shared version number; QM Muster checks the QM Core version at start |
 | Console players find the controls too complex | Players avoid the system, as happened with a large custom menu before | Vanilla menus, two-step rule, optional locker menu, a console tester at every test evening |
 
