@@ -708,7 +708,7 @@ A milestone is done when every criterion in its row holds on the named environme
 
 ![Roadmap: 8 milestones, 2 gates](img/roadmap.png)
 
-M1 and M2 are done; M3 is built, only its two-player test is open. The plan assumes 40 hours per week until 10 January, holidays off, about 200 hours, so the first release with 77–171 hours fits even with upper estimates. There is no fixed release date: 9.0.0 ships when M5 is done. The locker menu, the remaining cost modes and GM-only roles follow in 9.1.0 (M6), QM Muster and predefined groups in 9.2.0 (M7). QM MCF-Compat (M8) is parked behind Gate 2, a query API in MCF.
+M1 and M2 are done; M3 is built, only its two-player test is open. M1 to M3 took roughly 20 hours, about half the lower estimate. At that pace (forecast of 3 December) 9.0.0 lands around 10–12 December, 9.1.0 around 15 December and 9.2.0 around 18–20 December; M4 carries the most risk (item database across mods, inventory guard), and M5's console and Workshop tests do not speed up with the code. The plan assumes 40 hours per week until 10 January, holidays off, about 200 hours, so the first release with 77–171 hours fits even with upper estimates. There is no fixed release date: 9.0.0 ships when M5 is done. The locker menu, the remaining cost modes and GM-only roles follow in 9.1.0 (M6), QM Muster and predefined groups in 9.2.0 (M7). QM MCF-Compat (M8) is parked behind Gate 2, a query API in MCF.
 
 ## Risks and prototype checks
 
