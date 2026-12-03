@@ -13,6 +13,7 @@ modded class SCR_BaseGameMode
 		QM_Log.Info("Config", "QM_Server_Start", string.Format("Quartermaster on game mode %1", Type()));
 		QM_Config.Get();
 		QM_LoadoutStore.Get();
+		QM_RoleService.PublishRoles();
 		QM_LoadoutApplier.EnsureStorageTypes();
 		QM_SelfTest.RunIfRequested();
 	}

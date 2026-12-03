@@ -27,6 +27,8 @@ class QM_SelfTest
 	//------------------------------------------------------------------------------------------------
 	protected static void Run()
 	{
+		RunRoleCase();
+
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
 		if (!source || !target)
@@ -86,6 +88,32 @@ class QM_SelfTest
 		// Conflict bases get their factions a few seconds after the start
 		if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
 			GetGame().GetCallqueue().CallLater(RunConflictCostCase, 15000, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The deploy menu list of the US faction holds only QM role slots, also through the group variant
+	protected static void RunRoleCase()
+	{
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		Faction us = GetGame().GetFactionManager().GetFactionByKey("US");
+		array<ref SCR_BasePlayerLoadout> loadouts = {};
+		loadoutManager.GetPlayerLoadoutsByFaction(us, loadouts);
+
+		string names;
+		int vanillaCount;
+		foreach (SCR_BasePlayerLoadout loadout : loadouts)
+		{
+			QM_RoleSlotLoadout slot = QM_RoleSlotLoadout.Cast(loadout);
+			if (!slot)
+			{
+				vanillaCount++;
+				continue;
+			}
+
+			names += string.Format(" %1=%2[%3]", loadoutManager.GetLoadoutIndex(slot), slot.QM_GetRoleId(), FilePath.StripPath(slot.GetLoadoutResource()));
+		}
+
+		QM_Log.Info("Test", "QM_SelfTest_Roles", string.Format("US deploy list: %1 entries, %2 vanilla (expected 0), total pool %3:%4", loadouts.Count(), vanillaCount, loadoutManager.GetLoadoutCount(), names));
 	}
 
 	//------------------------------------------------------------------------------------------------

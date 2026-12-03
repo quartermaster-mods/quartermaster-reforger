@@ -1,0 +1,261 @@
+//! One role from roles.json (design: Data files and schemas, roles.json).
+class QM_Role
+{
+	string m_sId;
+
+	//! Display name; a string table key such as "#AR-Role_Medic" is translated by the deploy menu
+	string m_sName;
+
+	//! Faction key, or "*" for every playable faction
+	string m_sFaction;
+
+	//! Whitelist profile (M4)
+	string m_sWhitelist;
+
+	//! Players per group or faction, 0 = no limit; only used when config.json enables role limits
+	int m_iLimit;
+
+	//! Vanilla specialist role for the perks of update 1.8 (character labels such as ROLE_MEDIC)
+	string m_sVanillaRole;
+
+	//! Character prefab for spawn, deploy menu icon and preview; empty: see QM_RoleService.ResolvePrefab
+	ResourceName m_sCharacterPrefab;
+
+	//! Base kit as loadout string; empty: the automatic base kit
+	string m_sBaseKit;
+
+	bool m_bActive = true;
+}
+
+//! Server-side store of $profile:Quartermaster/roles.json. A missing file is written with the default catalog.
+class QM_RoleStore
+{
+	protected static ref QM_RoleStore s_Instance;
+
+	protected static const int VERSION = 1;
+	protected static const int MAX_ID_LENGTH = 32;
+	static const string ANY_FACTION = "*";
+
+	protected ref array<ref QM_Role> m_aRoles = {};
+
+	//------------------------------------------------------------------------------------------------
+	//! Server only. Loads the file on first use.
+	static QM_RoleStore Get()
+	{
+		if (!s_Instance)
+		{
+			s_Instance = new QM_RoleStore();
+			s_Instance.Load();
+		}
+
+		return s_Instance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! All roles in file order
+	array<ref QM_Role> GetRoles()
+	{
+		return m_aRoles;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	QM_Role Find(string id)
+	{
+		foreach (QM_Role role : m_aRoles)
+		{
+			if (role.m_sId == id)
+				return role;
+		}
+
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Reload()
+	{
+		Load();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Load()
+	{
+		m_aRoles.Clear();
+
+		if (!FileIO.FileExists(QM_Paths.ROLES))
+		{
+			FillDefaultCatalog();
+			if (Save())
+				QM_Log.Info("Roles", "QM_Roles_Created", string.Format("%1 with %2 default roles", QM_Paths.ROLES, m_aRoles.Count()));
+
+			return;
+		}
+
+		JsonLoadContext context = new JsonLoadContext();
+		if (!context.LoadFromFile(QM_Paths.ROLES))
+		{
+			QM_Log.Error("Roles", "QM_Config_Invalid", "roles.json is not valid JSON, no QM roles are offered");
+			return;
+		}
+
+		int version;
+		if (context.ReadValue("version", version) && version > VERSION)
+		{
+			QM_Log.Error("Roles", "QM_Config_Invalid", string.Format("roles.json version %1 is newer than this QM version (%2), no QM roles are offered", version, VERSION));
+			return;
+		}
+
+		int count;
+		if (!context.StartArray("roles", count))
+		{
+			QM_Log.Warn("Roles", "QM_Config_Invalid", "roles.json has no 'roles' list");
+			return;
+		}
+
+		set<string> ids = new set<string>();
+		for (int i = 0; i < count; i++)
+		{
+			if (!context.StartObject())
+				break;
+
+			QM_Role role = new QM_Role();
+			context.ReadValue("id", role.m_sId);
+			context.ReadValue("name", role.m_sName);
+			context.ReadValue("faction", role.m_sFaction);
+			context.ReadValue("whitelist", role.m_sWhitelist);
+			context.ReadValue("vanillaRole", role.m_sVanillaRole);
+			context.ReadValue("characterPrefab", role.m_sCharacterPrefab);
+			context.ReadValue("baseKit", role.m_sBaseKit);
+
+			int number;
+			if (context.ReadValue("limit", number))
+				role.m_iLimit = Math.Max(0, number);
+
+			bool active;
+			if (context.ReadValue("active", active))
+				role.m_bActive = active;
+
+			context.EndObject();
+
+			string problem = Validate(role, ids);
+			if (!problem.IsEmpty())
+			{
+				QM_Log.Warn("Roles", "QM_Config_Invalid", string.Format("roles.json entry %1 skipped: %2", i + 1, problem));
+				continue;
+			}
+
+			ids.Insert(role.m_sId);
+			m_aRoles.Insert(role);
+		}
+
+		context.EndArray();
+		QM_Log.Info("Roles", "QM_Roles_Loaded", string.Format("%1 roles", m_aRoles.Count()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return empty if valid, otherwise the reason
+	protected string Validate(QM_Role role, set<string> knownIds)
+	{
+		if (!IsValidId(role.m_sId))
+			return string.Format("id '%1' must use a-z, 0-9, _ and -, up to %2 characters", role.m_sId, MAX_ID_LENGTH);
+
+		if (knownIds.Contains(role.m_sId))
+			return string.Format("id '%1' is used twice", role.m_sId);
+
+		if (role.m_sName.IsEmpty())
+			return string.Format("'%1' has no name", role.m_sId);
+
+		// The name travels in the replicated role slot table, separated by | and line breaks
+		if (role.m_sName.Contains("|") || role.m_sName.Contains("\n"))
+			return string.Format("the name of '%1' must not contain | or line breaks", role.m_sId);
+
+		if (role.m_sFaction.IsEmpty())
+			return string.Format("'%1' has no faction (use \"*\" for every faction)", role.m_sId);
+
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Default catalog (design: Roles, spawn and restart). The names are vanilla string table keys,
+	//! so the deploy menu shows them in every game language without QM strings.
+	protected void FillDefaultCatalog()
+	{
+		AddDefault("sl", "#AR-Role_SquadLeader", "");
+		AddDefault("tl", "#AR-Role_TeamLeader", "");
+		AddDefault("rifleman", "#AR-Role_Rifleman", "");
+		AddDefault("mg", "#AR-Role_MachineGunner", "");
+		AddDefault("gl", "#AR-Role_Grenadier", "");
+		AddDefault("medic", "#AR-Role_Medic", "");
+		AddDefault("rto", "#AR-Role_RadioOperator", "");
+		AddDefault("engineer", "#AR-Role_Sapper", "");
+		AddDefault("at", "#AR-Role_AntiTank", "");
+		AddDefault("marksman", "#AR-Role_Sharpshooter", "");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddDefault(string id, string name, string vanillaRole)
+	{
+		QM_Role role = new QM_Role();
+		role.m_sId = id;
+		role.m_sName = name;
+		role.m_sFaction = ANY_FACTION;
+		role.m_sWhitelist = id;
+		role.m_sVanillaRole = vanillaRole;
+		m_aRoles.Insert(role);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Save()
+	{
+		if (!QM_Paths.EnsureDirectory())
+		{
+			QM_Log.Error("Roles", "QM_Config_Invalid", "cannot create " + QM_Paths.DIRECTORY);
+			return false;
+		}
+
+		PrettyJsonSaveContext context = new PrettyJsonSaveContext();
+		context.SetIndent(" ", 2);
+		context.WriteValue("version", VERSION);
+
+		int count = m_aRoles.Count();
+		context.StartArray("roles", count);
+		foreach (QM_Role role : m_aRoles)
+		{
+			context.StartObject();
+			context.WriteValue("id", role.m_sId);
+			context.WriteValue("name", role.m_sName);
+			context.WriteValue("faction", role.m_sFaction);
+			context.WriteValue("active", role.m_bActive);
+			context.WriteValue("whitelist", role.m_sWhitelist);
+			context.WriteValue("limit", role.m_iLimit);
+			context.WriteValue("vanillaRole", role.m_sVanillaRole);
+			context.WriteValue("characterPrefab", role.m_sCharacterPrefab);
+			context.WriteValue("baseKit", role.m_sBaseKit);
+			context.EndObject();
+		}
+
+		context.EndArray();
+
+		if (!context.SaveToFile(QM_Paths.ROLES))
+		{
+			QM_Log.Error("Roles", "QM_Config_Invalid", "cannot write " + QM_Paths.ROLES);
+			return false;
+		}
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsValidId(string id)
+	{
+		if (id.IsEmpty() || id.Length() > MAX_ID_LENGTH)
+			return false;
+
+		for (int i = 0; i < id.Length(); i++)
+		{
+			if (!"abcdefghijklmnopqrstuvwxyz0123456789_-".Contains(id.Get(i)))
+				return false;
+		}
+
+		return true;
+	}
+}
