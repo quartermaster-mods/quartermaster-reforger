@@ -19,6 +19,12 @@ class QM_Config
 	//! Who may capture loadouts: admin, gm, both, or everyone (test servers only)
 	string m_sCaptureAllowed = "admin";
 
+	//! Role limits (roles.json "limit"): none, group or faction
+	string m_sRoleLimitScope = "none";
+
+	//! After the first spawn in a role the player keeps it until the server restarts
+	bool m_bRoleLockAfterFirstChoice = true;
+
 	//------------------------------------------------------------------------------------------------
 	//! Server only. Loads the file on first use.
 	static QM_Config Get()
@@ -99,7 +105,25 @@ class QM_Config
 			context.EndObject();
 		}
 
-		QM_Log.Info("Config", "QM_Config_Loaded", string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed));
+		if (context.StartObject("roles"))
+		{
+			if (context.ReadValue("limitScope", text))
+			{
+				text.ToLower();
+				if (text == "none" || text == "group" || text == "faction")
+					m_sRoleLimitScope = text;
+				else
+					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("roles.limitScope '%1' is unknown, using '%2'", text, m_sRoleLimitScope));
+			}
+
+			bool flag;
+			if (context.ReadValue("lockAfterFirstChoice", flag))
+				m_bRoleLockAfterFirstChoice = flag;
+
+			context.EndObject();
+		}
+
+		QM_Log.Info("Config", "QM_Config_Loaded", string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -126,6 +150,11 @@ class QM_Config
 
 		context.StartObject("capture");
 		context.WriteValue("allowed", m_sCaptureAllowed);
+		context.EndObject();
+
+		context.StartObject("roles");
+		context.WriteValue("limitScope", m_sRoleLimitScope);
+		context.WriteValue("lockAfterFirstChoice", m_bRoleLockAfterFirstChoice);
 		context.EndObject();
 
 		return context.SaveToFile(QM_Paths.CONFIG);

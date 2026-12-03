@@ -21,6 +21,7 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 - Base kit on spawn: `baseKits` (a loadout string per faction) per role in `roles.json`, otherwise automatic: top, trousers, shoes, radio, map and compass of the spawned character; everything else is removed.
 - Role labels: `vanillaRole` gives the character the vanilla specialist label (medic: `ROLE_MEDIC`, engineer: `ROLE_SAPPER`), also after taking a loadout from the locker.
 - Deploy menu icons per role from the faction's character catalog (`iconLabel`).
+- Role limits (`roles.limitScope`: `none`, `group`, `faction`; `limit` per role in `roles.json`) and role lock after the first spawn (`roles.lockAfterFirstChoice`, default on, kept across reconnects until the server restarts). Full or locked-out roles disappear from the deploy menu, which now updates while open; the server refuses them as well.
 - Locker action "Save as base kit: <role>": admins (`capture.allowed`) save their current gear as the base kit of their role for their faction.
 
 ### Fixed

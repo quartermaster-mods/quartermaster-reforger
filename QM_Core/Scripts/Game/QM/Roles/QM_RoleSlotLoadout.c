@@ -7,10 +7,12 @@ class QM_RoleSlotLoadout : SCR_FactionPlayerLoadout
 	protected string m_sQM_RoleId;
 	protected bool m_bQM_Active;
 	protected ResourceName m_sQM_IconPrefab;
+	protected int m_iQM_Limit;
 
 	//------------------------------------------------------------------------------------------------
-	void QM_Apply(string factionKey, string roleId, string name, ResourceName prefab, ResourceName iconPrefab)
+	void QM_Apply(string factionKey, string roleId, string name, ResourceName prefab, ResourceName iconPrefab, int limit)
 	{
+		m_iQM_Limit = limit;
 		m_sQM_IconPrefab = iconPrefab;
 		m_bQM_Active = !roleId.IsEmpty();
 		m_sQM_RoleId = roleId;
@@ -22,7 +24,7 @@ class QM_RoleSlotLoadout : SCR_FactionPlayerLoadout
 	//------------------------------------------------------------------------------------------------
 	void QM_Clear()
 	{
-		QM_Apply(string.Empty, string.Empty, string.Empty, ResourceName.Empty, ResourceName.Empty);
+		QM_Apply(string.Empty, string.Empty, string.Empty, ResourceName.Empty, ResourceName.Empty, 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -35,6 +37,13 @@ class QM_RoleSlotLoadout : SCR_FactionPlayerLoadout
 	bool QM_IsActive()
 	{
 		return m_bQM_Active;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Players per group or faction (roles.limitScope), 0 = no limit
+	int QM_GetLimit()
+	{
+		return m_iQM_Limit;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -59,15 +68,18 @@ class QM_RoleSlotLoadout : SCR_FactionPlayerLoadout
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Full and locked-out roles are unavailable; the deploy menu then hides them (SCR_LoadoutRequestUIComponent.c:285)
 	override bool IsLoadoutAvailable(int playerId)
 	{
-		return m_bQM_Active;
+		string reason;
+		return m_bQM_Active && GetGame().GetLoadoutManager().QM_CanTakeRole(this, playerId, reason);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override bool IsLoadoutAvailableClient()
 	{
-		return m_bQM_Active;
+		string reason;
+		return m_bQM_Active && GetGame().GetLoadoutManager().QM_CanTakeRole(this, SCR_PlayerController.GetLocalPlayerId(), reason);
 	}
 
 	//------------------------------------------------------------------------------------------------

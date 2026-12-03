@@ -17,4 +17,14 @@ modded class SCR_BaseGameMode
 		QM_LoadoutApplier.EnsureStorageTypes();
 		QM_SelfTest.RunIfRequested();
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A reconnecting player gets the role lock of the identity back (SCR_BaseGameMode.c:846)
+	override void OnPlayerAuditSuccess(int iPlayerID)
+	{
+		super.OnPlayerAuditSuccess(iPlayerID);
+
+		if (IsMaster())
+			QM_RoleService.PublishLocks();
+	}
 }

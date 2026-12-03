@@ -3,7 +3,9 @@
 //! (SCR_LoadoutManager.c:205-206, SCR_PlayerLoadoutComponent.c:232/247). QM therefore appends a fixed pool of
 //! QM_RoleSlotLoadout entries behind the vanilla loadouts, on every machine in the same order, and never adds,
 //! removes or reorders them at runtime. Only the role slot table replicates: one line per slot,
-//! "faction|roleId|name|prefab|iconPrefab", an empty line for an unused slot.
+//! "faction|roleId|name|prefab|iconPrefab|limit", an empty line for an unused slot.
+//! Role limits and the role lock are checked here on both sides: vanilla replicates every player's chosen
+//! loadout to all machines (m_aPlayerLoadoutInfo, SCR_LoadoutManager.c:14), so a client can count roles itself.
 modded class SCR_LoadoutManager
 {
 	//! Size of the role pool; more active roles than this are dropped with a warning (QM_RoleService)
@@ -13,6 +15,24 @@ modded class SCR_LoadoutManager
 
 	[RplProp(onRplName: "QM_OnRoleSlotTableChanged")]
 	protected string m_sQM_RoleSlotTable;
+
+	//! 0 none, 1 group, 2 faction (roles.limitScope)
+	[RplProp()]
+	protected int m_iQM_LimitScope;
+
+	//! roles.lockAfterFirstChoice
+	[RplProp()]
+	protected bool m_bQM_RoleLock;
+
+	//! Locked roles of connected players, one "playerId|roleId" per line
+	[RplProp(onRplName: "QM_OnRoleLocksChanged")]
+	protected string m_sQM_RoleLocks;
+
+	protected ref map<int, string> m_mQM_RoleLocks;
+
+	static const int QM_LIMIT_NONE = 0;
+	static const int QM_LIMIT_GROUP = 1;
+	static const int QM_LIMIT_FACTION = 2;
 
 	//------------------------------------------------------------------------------------------------
 	//! Appends the pool once, before the first index is used
@@ -65,11 +85,150 @@ modded class SCR_LoadoutManager
 			if (i < lines.Count())
 				lines[i].Split("|", fields, false);
 
-			if (fields.Count() == 5 && !fields[1].IsEmpty())
-				slot.QM_Apply(fields[0], fields[1], fields[2], fields[3], fields[4]);
+			if (fields.Count() == 6 && !fields[1].IsEmpty())
+				slot.QM_Apply(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5].ToInt());
 			else
 				slot.QM_Clear();
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: sets limit scope and role lock from config.json and replicates them
+	void QM_SetRoleRules_S(int limitScope, bool roleLock)
+	{
+		m_iQM_LimitScope = limitScope;
+		m_bQM_RoleLock = roleLock;
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: sets the locked roles of the connected players and replicates them
+	void QM_SetRoleLocks_S(string locks)
+	{
+		if (locks == m_sQM_RoleLocks)
+			return;
+
+		m_sQM_RoleLocks = locks;
+		QM_ParseRoleLocks();
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void QM_OnRoleLocksChanged()
+	{
+		QM_ParseRoleLocks();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void QM_ParseRoleLocks()
+	{
+		m_mQM_RoleLocks = new map<int, string>();
+		array<string> lines = {};
+		m_sQM_RoleLocks.Split("\n", lines, true);
+		foreach (string line : lines)
+		{
+			array<string> fields = {};
+			line.Split("|", fields, false);
+			if (fields.Count() == 2)
+				m_mQM_RoleLocks.Set(fields[0].ToInt(), fields[1]);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the role the player is locked to, or empty
+	string QM_GetLockedRole(int playerId)
+	{
+		if (!m_bQM_RoleLock)
+			return string.Empty;
+
+		// The server asks the role service directly: the replicated table may lag behind a reconnect
+		if (Replication.IsServer())
+			return QM_RoleService.GetLockedRoleId(playerId);
+
+		if (!m_mQM_RoleLocks)
+			return string.Empty;
+
+		string roleId;
+		m_mQM_RoleLocks.Find(playerId, roleId);
+		return roleId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool QM_IsLimitActive()
+	{
+		return m_iQM_LimitScope != QM_LIMIT_NONE;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Role lock and role limit for one player (server and client).
+	//! \param[out] reason why not, for the log
+	bool QM_CanTakeRole(notnull QM_RoleSlotLoadout slot, int playerId, out string reason)
+	{
+		string factionKey = slot.GetFactionKey();
+		string roleId = slot.QM_GetRoleId();
+
+		// Role lock: only the locked role, as long as the player's faction offers it
+		string locked = QM_GetLockedRole(playerId);
+		if (!locked.IsEmpty() && locked != roleId && QM_FactionOffersRole(factionKey, locked))
+		{
+			reason = "locked to " + locked;
+			return false;
+		}
+
+		int limit = slot.QM_GetLimit();
+		if (m_iQM_LimitScope == QM_LIMIT_NONE || limit <= 0)
+			return true;
+
+		SCR_GroupsManagerComponent groupsManager = SCR_GroupsManagerComponent.GetInstance();
+		SCR_AIGroup group;
+		if (m_iQM_LimitScope == QM_LIMIT_GROUP)
+		{
+			// Without a group the group limit does not apply
+			if (!groupsManager)
+				return true;
+
+			group = groupsManager.GetPlayerGroup(playerId);
+			if (!group)
+				return true;
+		}
+
+		// Other connected players holding this role (chosen counts, spawned or not)
+		array<int> players = {};
+		GetGame().GetPlayerManager().GetPlayers(players);
+		int taken;
+		foreach (int otherId : players)
+		{
+			if (otherId == playerId)
+				continue;
+
+			QM_RoleSlotLoadout other = QM_RoleSlotLoadout.Cast(GetPlayerLoadout(otherId));
+			if (!other || other.QM_GetRoleId() != roleId || other.GetFactionKey() != factionKey)
+				continue;
+
+			if (group && groupsManager.GetPlayerGroup(otherId) != group)
+				continue;
+
+			taken++;
+		}
+
+		if (taken < limit)
+			return true;
+
+		reason = string.Format("%1 of %2 taken", taken, limit);
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool QM_FactionOffersRole(string factionKey, string roleId)
+	{
+		QM_EnsureRoleSlots();
+		foreach (QM_RoleSlotLoadout slot : m_aQM_RoleSlots)
+		{
+			if (slot.QM_IsActive() && slot.GetFactionKey() == factionKey && slot.QM_GetRoleId() == roleId)
+				return true;
+		}
+
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -142,7 +301,18 @@ modded class SCR_LoadoutManager
 
 		QM_RoleSlotLoadout slot = QM_RoleSlotLoadout.Cast(loadout);
 		if (slot)
-			return slot.QM_IsActive();
+		{
+			if (!slot.QM_IsActive())
+				return false;
+
+			int playerId = playerLoadoutComponent.GetPlayerId();
+			string reason;
+			if (QM_CanTakeRole(slot, playerId, reason))
+				return true;
+
+			QM_Log.Info("Roles", "QM_Role_Refused", string.Format("player %1 may not take %2 (%3): %4", playerId, slot.QM_GetRoleId(), slot.GetFactionKey(), reason));
+			return false;
+		}
 
 		// A vanilla loadout is refused while QM offers roles for the player's faction
 		SCR_FactionPlayerLoadout factionLoadout = SCR_FactionPlayerLoadout.Cast(loadout);

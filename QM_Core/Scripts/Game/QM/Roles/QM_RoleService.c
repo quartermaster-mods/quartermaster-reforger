@@ -3,6 +3,9 @@
 //! so it survives respawns and is reset by a server restart.
 class QM_RoleService
 {
+	//! Locked role per identity ID (playerId as fallback); lives until the server restarts
+	protected static ref map<string, string> s_mLockedRoles;
+
 	//------------------------------------------------------------------------------------------------
 	//! Server, at game start: fills the deploy menu slots from roles.json
 	static void PublishRoles()
@@ -47,7 +50,7 @@ class QM_RoleService
 					table += "\n";
 
 				ResourceName icon = ResolveIconPrefab(role, faction);
-				table += string.Format("%1|%2|%3|%4|%5", faction.GetFactionKey(), role.m_sId, role.m_sName, prefab, icon);
+				table += string.Format("%1|%2|%3|%4|%5|%6", faction.GetFactionKey(), role.m_sId, role.m_sName, prefab, icon, role.m_iLimit);
 				summary += string.Format(" %1=%2/%3", role.m_sId, FilePath.StripPath(prefab), FilePath.StripPath(icon));
 				used++;
 			}
@@ -60,7 +63,16 @@ class QM_RoleService
 			QM_Log.Warn("Roles", "QM_Roles_PoolFull", string.Format("%1 role entries dropped: the deploy menu pool has %2 slots", dropped, SCR_LoadoutManager.QM_ROLE_SLOT_COUNT));
 
 		loadoutManager.QM_SetRoleSlotTable_S(table);
-		QM_Log.Info("Roles", "QM_Roles_Published", string.Format("%1 role slots in the deploy menu", used));
+
+		QM_Config config = QM_Config.Get();
+		int scope = SCR_LoadoutManager.QM_LIMIT_NONE;
+		if (config.m_sRoleLimitScope == "group")
+			scope = SCR_LoadoutManager.QM_LIMIT_GROUP;
+		else if (config.m_sRoleLimitScope == "faction")
+			scope = SCR_LoadoutManager.QM_LIMIT_FACTION;
+
+		loadoutManager.QM_SetRoleRules_S(scope, config.m_bRoleLockAfterFirstChoice);
+		QM_Log.Info("Roles", "QM_Roles_Published", string.Format("%1 role slots in the deploy menu, limits per %2, role lock %3", used, config.m_sRoleLimitScope, config.m_bRoleLockAfterFirstChoice));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -186,6 +198,8 @@ class QM_RoleService
 			return;
 
 		QM_Role role = QM_RoleStore.Get().Find(roleId);
+		LockRole(playerId, roleId);
+
 		string report;
 		bool applied = QM_BaseKit.Apply(character, role, playerId, report);
 		QM_BaseKit.SetRoleLabels(character, role);
@@ -194,5 +208,72 @@ class QM_RoleService
 			QM_Log.Info("Roles", "QM_Role_Spawned", string.Format("player %1 spawned as %2 (%3): %4", playerId, roleId, FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(character)), report));
 		else
 			QM_Log.Warn("Roles", "QM_Role_BaseKitFailed", string.Format("player %1 spawned as %2 (%3): %4", playerId, roleId, FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(character)), report));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string LockKey(int playerId)
+	{
+		string identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
+		if (identity.IsEmpty())
+			return "player:" + playerId;
+
+		return identity;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: locks the player to the role at the first spawn, if roles.lockAfterFirstChoice is on
+	protected static void LockRole(int playerId, string roleId)
+	{
+		if (!QM_Config.Get().m_bRoleLockAfterFirstChoice || roleId.IsEmpty())
+			return;
+
+		if (!s_mLockedRoles)
+			s_mLockedRoles = new map<string, string>();
+
+		string key = LockKey(playerId);
+		if (s_mLockedRoles.Contains(key))
+			return;
+
+		s_mLockedRoles.Set(key, roleId);
+		QM_Log.Info("Roles", "QM_Role_Locked", string.Format("player %1 is locked to %2 until the server restarts", playerId, roleId));
+		PublishLocks();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: \return the role the player is locked to, or empty
+	static string GetLockedRoleId(int playerId)
+	{
+		if (!s_mLockedRoles)
+			return string.Empty;
+
+		string roleId;
+		s_mLockedRoles.Find(LockKey(playerId), roleId);
+		return roleId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: replicates the locks of the connected players (after a lock, a login or a logout)
+	static void PublishLocks()
+	{
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		if (!loadoutManager || !s_mLockedRoles)
+			return;
+
+		array<int> players = {};
+		GetGame().GetPlayerManager().GetPlayers(players);
+		string locks;
+		foreach (int playerId : players)
+		{
+			string roleId = GetLockedRoleId(playerId);
+			if (roleId.IsEmpty())
+				continue;
+
+			if (!locks.IsEmpty())
+				locks += "\n";
+
+			locks += string.Format("%1|%2", playerId, roleId);
+		}
+
+		loadoutManager.QM_SetRoleLocks_S(locks);
 	}
 }
