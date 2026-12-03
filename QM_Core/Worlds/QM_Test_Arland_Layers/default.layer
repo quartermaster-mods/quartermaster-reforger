@@ -6,6 +6,22 @@ PerceptionManager QM_Test_PerceptionManager : "{028DAEAD63E056BE}Prefabs/World/G
 }
 SCR_FactionManager QM_Test_FactionManager : "{589540B35EBA8CDC}Prefabs/MP/Managers/Factions/FactionManager_USxUSSR.et" {
  coords 1190 2 3291
+ Factions {
+  SCR_Faction "{56B2B46E999BF3BF}" {
+   m_aPredefinedGroups {
+    SCR_GroupPreset "{6B07445094366A8C}" {
+     m_sGroupName "Alpha"
+     m_iGroupSize 6
+     m_iRadioFrequency 40000
+    }
+    SCR_GroupPreset "{6B07445095B62A51}" {
+     m_sGroupName "Bravo"
+     m_iGroupSize 6
+     m_iRadioFrequency 45000
+    }
+   }
+  }
+ }
 }
 RadioManagerEntity QM_Test_RadioManager : "{B8E09FAB91C4ECCD}Prefabs/Systems/Radio/RadioManager.et" {
  coords 1190 2 3297
