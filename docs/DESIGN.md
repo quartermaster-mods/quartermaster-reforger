@@ -23,7 +23,7 @@ Quartermaster (QM) lets players pick a role in the vanilla deploy menu, spawn wi
 
 The first release 9.0.0 covers M1 to M5: QM Core with locker, roles, spawn rules, arsenal whitelist, inventory guard and the cost modes Auto and Free. The locker menu, the other cost modes and GM-only roles follow in 9.1.0 (M6), QM Muster and predefined groups in 9.2.0 (M7). QM MCF-Compat (M8) is parked: on 3 December 2026 the MCF author declined an integration for now, and the provider interfaces keep the door open.
 
-**Status on 3 December 2026:** M1 and M2 are done (Gate 1 passed on 2 December). M3 is in progress: roles in the deploy menu, base kits, role labels, limits and the role lock work in game; spawn points are next.
+**Status on 3 December 2026:** M1 and M2 are done (Gate 1 passed on 2 December). M3 is built and tested in game with one player: roles in the deploy menu, base kits with their quick bar, role labels, limits and the role lock, spawn rules for join and respawn, radio retune after loadouts and group changes, and the role and kit providers of `QM_Api`. Still open for M3: the test with two players (role limits, radio backpack spawn, group change).
 
 ## Requirements
 
@@ -132,12 +132,12 @@ QM is built so other mods can dock on, in both directions. The goal: any framewo
 **Others read QM (public API).** `QM_Api` is a static entry point with a version number (`QM_Api.VERSION`):
 
 - Queries: a player's role, the role catalog, whether an item is allowed for a player, the source of each subsystem.
-- Events (ScriptInvoker): role assigned, role locked, base kit applied, loadout applied, item refused or removed.
+- Events (ScriptInvoker): role spawned, role locked, base kit applied, loadout applied, item refused or removed.
 - Registration: `QM_Api.RegisterProvider(subsystem, id, provider)`, before OnGameStart.
 
 **Rules:**
 
-- Interfaces are built with the subsystem they serve: roles and kits in M3, item rules in M4, groups and spawn points in M7. The API is documented in docs/API.md for 9.0.0. After 9.0.0 changes are additive; a breaking change raises `QM_Api.VERSION` and is announced in the changelog.
+- Interfaces are built with the subsystem they serve: roles and kits in M3 (built, described in docs/API.md), item rules in M4, groups and spawn points in M7. The API is documented in docs/API.md for 9.0.0. After 9.0.0 changes are additive; a breaking change raises `QM_Api.VERSION` and is announced in the changelog.
 - A source named in config.json but not registered at start is logged (`QM_Source_Missing`); QM falls back to its own source. Item rules fall back as set in `sources.itemRuleFallback` (default: lock everything), so a missing rule source never opens the arsenal.
 - Bridges live in their own add-on that depends on QM Core and the other mod (like QM MCF-Compat), so neither side depends on the other. QM Core detects other mods only by add-on GUID (`GameProject.GetLoadedAddons`) to log hints, never through a class reference.
 
@@ -174,7 +174,12 @@ The responsibilities are binding; class names may still change. Classes marked w
 | Modded `SCR_LoadoutButton`, `SCR_LoadoutRequestUIComponent` | Client UI hooks | Role icons from the faction's character catalog; rebuild the list when role counts change |
 | Modded `SCR_ResourcePlayerControllerInventoryComponent` | Server hook | Role check in `RpcAsk_ArsenalRequestItem_` before `super`; every arsenal take of the inventory menu ends there |
 | Modded `SCR_SpawnPoint` (M3) | Spawn rules | Shows only allowed points (`IsSpawnPointVisibleForPlayer`, SCR\_SpawnPoint.c:109) and refuses the others on the server (`CanReserveFor_S`, line 195) |
-| `QM_Api`, `QM_SourceRegistry`, provider base classes (M3, M4, M7) | Public API | Queries, events, provider registration, one source per subsystem |
+| `QM_Api`, `QM_SourceRegistry`, provider base classes (roles and kits built in M3; M4, M7) | Public API | Queries, events, provider registration, one source per subsystem |
+| `QM_SpawnRules`, `QM_SpawnService` | Spawn rules | Join and respawn lists, radio backpack filter, who has spawned since the start (per identity); the same check on server and client; rules reach the owner through an RplProp on the player controller |
+| Modded `SCR_SpawnPointRequestUIComponent`, `SCR_MissionHeader` | Client UI hook, mission header | Re-checks an open deploy menu when the spawn rules arrive; `m_sQM_RespawnPoints` |
+| `QM_Radio` | Service | Retunes channels 1 to n to the group frequencies after a kit or loadout and after a group join |
+| `QM_QuickSlots` | Service | Asks the owner for its quick bar after a capture, stores it next to the loadout string, sends it back after an applied loadout |
+| `QM_OwnRoleProvider`, `QM_OwnKitProvider` | Providers | QM's own sources for roles and kits (roles.json and its baseKits) |
 | `QM_ItemDatabase`, `QM_RuleEngine` (M4) | Services | Scan the arsenal catalogs of all loaded mods and classify items; evaluate a rule profile, derive ammo, count `max` |
 | `QM_ArsenalFilter` (M4) | Client hook | Hides disallowed items in `SCR_InventoryStorageBaseUI.GetAllItems` and its override in SCR\_InventoryOpenedStorageArsenalUI |
 | `QM_InventoryGuard` (M4) | Service | Server: checks every item that enters a player's inventory, whatever put it there, against the role (and with the switches against pickups and the faction); removes disallowed items and names them to the player. Weapons keep their fixed magazines |
@@ -389,7 +394,7 @@ config.json holds every server setting; a missing key takes its default.
 | `roles.limitScope` | string | `none` | Role limits: `none`, `group` or `faction` |
 | `roles.lockAfterFirstChoice` | bool | true | Role lock after the first spawn, until the restart |
 | `roles.reserveRole` | string | `reserve` | Role for players without a slot in ORBAT mode |
-| `spawn.respawnPoints` | list | empty | Entity names of the spawn points allowed for respawns; empty: every point vanilla offers |
+| `spawn.respawnPoints` | list | empty | Entity names of the spawn points allowed for respawns; an entry ending in \* matches a prefix (QM\_Spawn\_North\_\*); empty: every point vanilla offers |
 | `spawn.joinPoints` | list | empty | Entity names of the spawn points allowed for the first spawn; empty: same as respawn |
 | `spawn.radioBackpack` | string | `group` | Radio backpack spawns: `off`, `group` (own group) or `faction` |
 | `radio.retuneAfterLoadout` | bool | true | After QM applies a base kit or loadout, and after a group change, the radio is tuned to the group frequencies again |
@@ -454,7 +459,9 @@ Roles are chosen in the vanilla deploy menu, or assigned by another role source 
 2. **Captured in game** (recommended for less experienced admins): dress at the arsenal, then choose “Save as base kit: \<role>” at the locker (`capture.allowed`). QM writes the loadout string for the player's faction into `baseKits` in roles.json.
 3. **Advanced:** a loadout string in `baseKits` by hand, per faction or `*`, for example as a config mod, or a different spawn character via `characterPrefab`.
 
-A stored kit that does not fit the character (another prefab, a broken string) falls back to the automatic kit, so nobody spawns with the full prefab gear. M3 checks whether the loadout string keeps the quick bar slots; if it does not, QM stores them next to the string.
+A stored kit that does not fit the character (another prefab, a broken string) falls back to the automatic kit, so nobody spawns with the full prefab gear.
+
+**Quick bar:** the vanilla loadout string does not keep it (SCR\_PlayerArsenalLoadout.c:200–330), and the quick bar lives only on the owner's machine: `SCR_CharacterInventoryStorageComponent` fills it in `InitAsPlayer` for the controlled character (line 1341) and has no RPC for it. So after “Capture loadout” or “Save as base kit” the server asks the owner for quick slots 5–10 and stores their prefabs as `quickSlots` next to the string (loadouts.json, `baseKits` in roles.json). After an applied loadout or base kit the server sends them back and the owner puts matching items into the same slots (`StoreItemToQuickSlot`, line 378). Slots 1–4 follow the weapon slots (SCR\_InventoryMenuUI.c:395).
 
 **Spawn rules:** spawn points are vanilla spawn points (`SCR_SpawnPoint` and everything derived from it), named by their entity name in the World Editor, for example `QM_Spawn_Main`. There is no QM spawn point prefab: mission makers keep their own prefabs and only give the point a name. (Design 1.1 planned a QM prefab with an ID; the entity name does the same without an extra prefab.)
 
@@ -466,9 +473,11 @@ A stored kit that does not fit the character (another prefab, a broken string) f
 | First spawn with an ORBAT slot (M7) | At the squad's spawn point | `sources.spawn` set to `muster` |
 | Role changes during the mission | Arsenal, locker and whitelist follow the new role at once; equipment stays |  |
 
-- The client hides points the player may not use (`IsSpawnPointVisibleForPlayer`, SCR\_SpawnPoint.c:109); the server refuses them (`CanReserveFor_S`, line 195), so a forged request fails as well.
+- The client hides points the player may not use (`IsSpawnPointVisibleForPlayer`, SCR\_SpawnPoint.c:109, read by the deploy menu and the map); the server refuses them (`CanReserveFor_S`, line 195, called by SCR\_SpawnPointSpawnHandlerComponent.c:73) and logs `QM_Spawn_Refused`, so a forged request fails as well.
+- An entry ending in `*` matches a prefix, for example `QM_Spawn_North_*`. A list only restricts factions that have at least one listed point, so no faction is left without a spawn. Listed names that match no point in the world are logged at start.
+- Vanilla has no general first-spawn flag (only Conflict's `SCR_CampaignNetworkComponent`), so QM records who has spawned since the server start, per identity like the role lock (`OnPlayerSpawnFinalize_S`, SCR\_BaseGameMode.c:1467). The rules reach the owner through an RplProp on the player controller; an open deploy menu re-checks its list when they arrive. Clients know the entity names of world-placed points (tested 3 December 2026).
+- Radio backpack spawns (`SCR_PlayerRadioSpawnPoint`, carrier from `GetPlayerID`) follow `spawn.radioBackpack`; deployed radios, player spawn points and radio vehicles keep their vanilla rules.
 - Without spawn entries, QM changes nothing about spawning.
-- Checked in the paks before building: how vanilla tells the first spawn from a respawn, and who may see a `SCR_PlayerRadioSpawnPoint`.
 
 **Restart:** role choice, role lock and cooldowns last until the server restarts. Slot assignments and reservations are rebuilt from the slot list.
 
@@ -476,7 +485,7 @@ A stored kit that does not fit the character (another prefab, a broken string) f
 
 Vanilla already tunes a player's radio to the group frequency on spawn: `SCR_GroupsManagerComponent` registers `TunePlayersFrequency` on OnPlayerSpawned when `m_bTunePlayersRadioToGroupFrequency` is set (SCR\_GroupsManagerComponent.c:25, 1692, 1761). The attribute defaults to on, and no vanilla prefab turns it off. QM does not repeat that.
 
-- **Retune:** vanilla only tunes at spawn. A QM base kit or locker loadout can replace the radio, and a living player can change group. With `radio.retuneAfterLoadout` QM puts every channel back on the group's frequencies, as many as the group lists and the radio has, after every applied kit or loadout and after every group change, whoever owns the groups (vanilla, a group mod or QM).
+- **Retune:** vanilla only tunes at spawn. A QM base kit or locker loadout can replace the radio, and a living player can change group. With `radio.retuneAfterLoadout` QM puts every channel back on the group's frequencies, as many as the group lists and the radio has, after every applied kit or loadout and after every group change, whoever owns the groups (vanilla, a group mod or QM). As built: about one second after a kit or loadout (the new radio is registered by then) and on SCR\_AIGroup.GetOnPlayerAdded; the group comes from that event, because the player controller stores the new group ID only afterwards (SCR\_PlayerControllerGroupComponent.c:953, 958). A vanilla group has one frequency; a frequency outside the radio's range is skipped (QM\_Radio\_OutOfRange).
 - **Predefined groups (M7):** with `sources.groups` set to `qm`, QM creates the groups from groups.json at game start (`SCR_GroupsManagerComponent.CreateNewPlayableGroup`): name and description as preset text, size, frequencies and access list. Players join through the vanilla group menu; restricted groups refuse players who are not on the list, in the menu and on the server. The group API is checked in the paks before M7.
 - **Group mods:** with a mod such as GTG Groups and Radios, `sources.groups` stays `vanilla`. The group mod owns groups and frequencies; QM only retunes. QM\_CompatGuard warns if both would own the groups.
 
@@ -608,6 +617,10 @@ Every message has one key that serves as string key for players and as code in t
 | `QM_Gm_NotAllowed` (M6) | GM | Function not permitted by `gm.rights` |
 | `QM_Config_Invalid` | Admin log | File invalid, defaults or last valid state used (`%1` file) |
 | QM\_Group\_Refused (M7) | Player | Join refused: the group is restricted (%1 group) |
+| `QM_Spawn_Rules` | Admin log | Spawn lists and radio backpack mode at start; unknown names in the lists as `QM_Config_Invalid` |
+| `QM_Radio_Retuned`, `QM_Radio_OutOfRange` | Admin log | Radio retuned after a loadout or group change (channels and kHz); a group frequency outside the radio's range was skipped |
+| `QM_QuickSlots_Saved`, `QM_QuickSlots_Failed` | Admin log | Quick bar stored with a loadout or base kit; not stored |
+| `QM_Source_Registered`, `QM_Source_Selected`, `QM_Source_Duplicate` | Admin log | A provider registered; a provider other than qm is in charge; a provider ID was taken twice |
 
 ## Localization, versioning, license and repository
 
@@ -695,7 +708,7 @@ A milestone is done when every criterion in its row holds on the named environme
 
 ![Roadmap: 8 milestones, 2 gates](img/roadmap.png)
 
-M1 and M2 are done, M3 is in progress. The plan assumes 40 hours per week until 10 January, holidays off, about 200 hours, so the first release with 77–171 hours fits even with upper estimates. There is no fixed release date: 9.0.0 ships when M5 is done. The locker menu, the remaining cost modes and GM-only roles follow in 9.1.0 (M6), QM Muster and predefined groups in 9.2.0 (M7). QM MCF-Compat (M8) is parked behind Gate 2, a query API in MCF.
+M1 and M2 are done; M3 is built, only its two-player test is open. The plan assumes 40 hours per week until 10 January, holidays off, about 200 hours, so the first release with 77–171 hours fits even with upper estimates. There is no fixed release date: 9.0.0 ships when M5 is done. The locker menu, the remaining cost modes and GM-only roles follow in 9.1.0 (M6), QM Muster and predefined groups in 9.2.0 (M7). QM MCF-Compat (M8) is parked behind Gate 2, a query API in MCF.
 
 ## Risks and prototype checks
 
@@ -726,12 +739,13 @@ The biggest risk was Gate 1, which is why M1 was a prototype and not a feature. 
 - Gate 1 (2 December 2026): a loadout captured on another character prefab applies with all items; the modded `RpcAsk_ArsenalRequestItem_` takes effect on the dedicated server.
 - Specialist labels only speed actions up (checked in the paks); a sapper builds faster in game.
 - Roles in the deploy menu, automatic and captured base kits, role lock across a reconnect (3 December 2026, local dedicated server).
+- 3 December 2026, local dedicated server: join and respawn lists; radio retune after a loadout and after a group change (predefined groups with 40.0 and 45.0 MHz); quick bar kept with loadouts and base kits; role and kit providers with fallback on a missing source.
 
 **Open:**
 
-- M3: how vanilla tells the first spawn from a respawn; who may see a `SCR_PlayerRadioSpawnPoint`; whether the loadout string keeps the quick bar slots and radio frequencies; role slots for players in a group in Conflict; role limits with two players.
+- M3: role limits, the radio backpack spawn (`spawn.radioBackpack: group`) and a group change with two players.
 - M4: is `GetAllItems` enough for hiding, and does it get along with the inventory mods in the modset? Which categories do items from GRS, WCS and the Bundeswehr mod get? How much init budget is free before and after the switch to DCO\_AI? The engine hook for the inventory guard.
-- M7: the group API (`CreateNewPlayableGroup`, preset names, second radio channel, whether vanilla retunes on a group change, how a client learns which restricted groups it may join); can the display name from name mods be read from the character? Does `RestContext.SetHeaders` work at runtime against the slot list server? Does Workbench resolve QM Muster → QM Core from one repo folder?
+- M7: the group API (`CreateNewPlayableGroup`, preset names, second radio channel, how a client learns which restricted groups it may join); can the display name from name mods be read from the character? Does `RestContext.SetHeaders` work at runtime against the slot list server? Does Workbench resolve QM Muster → QM Core from one repo folder?
 
 ## References
 
