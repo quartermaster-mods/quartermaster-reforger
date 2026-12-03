@@ -55,7 +55,7 @@ The first release 9.0.0 covers M1 to M5: QM Core with locker, roles, spawn rules
 | Item quantity limits | Should | M4: for example at most two AT rockets per player (`max` in whitelist.json) |
 | Default item rules per faction | Should | M4: one profile for every role of a faction that has no profile of its own |
 | Quick bar kept in loadouts | Should | M3: capture and apply keep the quick bar slots (shovel, bandage, binoculars) |
-| Radio stays on the group frequency | Should | Vanilla tunes the radio on spawn; QM tunes it again after it applies a kit or loadout |
+| Radio stays on the group frequency | Should | Vanilla tunes the radio on spawn; QM tunes it again after it applies a kit or loadout and after a group change |
 | Whitelist on pickup and looting | Should | M4, off by default (`arsenal.guardPickups`) |
 | Block items of other factions (weapons and their ammo; clothing) | Should | M4, both off by default (`arsenal.enemyWeapons`, `arsenal.enemyClothing`) |
 | ORBAT add-on (QM Muster) | Should | Slot list from a URL, Identity mapping, spawn at a defined point |
@@ -65,7 +65,7 @@ The first release 9.0.0 covers M1 to M5: QM Core with locker, roles, spawn rules
 | Faction filter, cooldown and log | Should | Against spam and gear duplication |
 | No statically initialized tables | Should | Script init budget |
 | Localization by client language | Should | All 13 game languages; English source, German reviewed, the others drafts until a native speaker reviews them |
-| Predefined groups with radio frequencies | Could | 9.2.0 (M7): groups.json with names, sizes and frequencies; only when the admin sets `sources.groups` to `qm`, so vanilla and group mods such as GTG Groups and Radios stay in charge by default |
+| Predefined groups with radio frequencies | Could | 9.2.0 (M7): groups.json with names, sizes, frequencies and access lists per group; only when the admin sets `sources.groups` to `qm`, so vanilla and group mods such as GTG Groups and Radios stay in charge by default |
 | Roles only the GM assigns | Could | 9.1.0 (M6): `gmOnly` in roles.json, for example commander or pilot |
 | Capture rights configurable (admin, GM) | Could | First stage: admin via config.json |
 | Whitelist editor in the GM | Could | After the first release |
@@ -179,7 +179,7 @@ The responsibilities are binding; class names may still change. Classes marked w
 | `QM_ArsenalFilter` (M4) | Client hook | Hides disallowed items in `SCR_InventoryStorageBaseUI.GetAllItems` and its override in SCR\_InventoryOpenedStorageArsenalUI |
 | `QM_InventoryGuard` (M4) | Service | Server: checks every item that enters a player's inventory, whatever put it there, against the role (and with the switches against pickups and the faction); removes disallowed items and names them to the player. Weapons keep their fixed magazines |
 | `QM_CompatGuard` (M4) | Service | Detects known neighbours by add-on GUID (loadout editors, GTG, MCF) and logs hints |
-| `QM_GroupService` (M7) | Service | Creates predefined groups with names, sizes and frequencies and keeps them when empty |
+| `QM_GroupService` (M7) | Service | Creates predefined groups with names, sizes, frequencies and access lists; keeps them and their texts; a modded SCR\_PlayerControllerGroupComponent.CanPlayerJoinGroup lets menu and server refuse players who are not on a group's list |
 | `QM_LockerComponent`, `QM_EditorAttributes` (M6) | Component, GM attributes | Offered loadouts per locker; cost mode, active roles, offered loadouts |
 | `QM_SelfTest` | Service | `-qmSelfTest`: server self-test without players |
 
@@ -295,24 +295,44 @@ QM categories: rifle, mg, pistol, launcher, sniper, grenade, explosive, optic, b
 ```json
 {
   "version": 1,
-  "replaceVanillaGroups": false,
+  "replaceVanillaGroups": true,
+  "allowPlayerGroups": false,
   "groups": [
+    {
+      "id": "tf_hq",
+      "faction": "US",
+      "name": "TF-OPZ",
+      "description": "Overall command",
+      "size": 3,
+      "frequenciesMHz": [48.0, 32.0],
+      "allowedIdentities": ["<identity-id>", "<identity-id>"]
+    },
     {
       "id": "alpha",
       "faction": "US",
-      "name": "Alpha",
-      "description": "1st Platoon, 1st Squad",
-      "size": 8,
-      "frequenciesMHz": [46.0, 38.0],
-      "private": false
+      "name": "Alfa",
+      "description": "Rifle squad",
+      "size": 20,
+      "frequenciesMHz": [40.0, 49.0]
+    },
+    {
+      "id": "reserve",
+      "faction": "US",
+      "name": "Rot-Vier-Eins",
+      "description": "Not ready: away or sorting out the loadout",
+      "size": 15
     }
   ]
 }
 ```
 
-- The first frequency becomes the group frequency, which vanilla puts on the radio at spawn; a second one goes to the second channel of radios that have one, for example a platoon net.
-- Groups are created at game start and stay when empty. `replaceVanillaGroups` removes the faction's predefined vanilla groups first.
-- Players join through the vanilla group menu. Seats reserved for certain players come from the QM Muster slot list, whose squad IDs match the group IDs.
+- Groups appear in the vanilla group menu in file order. They are created at game start, stay when empty, and players cannot delete them.
+- `replaceVanillaGroups` (default false) removes the faction's existing playable groups first. `allowPlayerGroups` (default true) set to false stops players from creating their own groups (vanilla `SetNewGroupsAllowed`, SCR\_GroupsManagerComponent.c:295). With true, empty predefined groups do not block new player groups; vanilla refuses a new group while an empty one exists (line 1379).
+- `frequenciesMHz` is optional. The first entry is the group frequency (channel 1); the second goes to channel 2, for example a platoon or command net that several groups share. Without frequencies vanilla assigns a free one. Two groups with the same first frequency are allowed and logged.
+- `allowedIdentities` restricts a group to the listed Identity IDs; empty or missing: open to the whole faction. QM overrides `CanPlayerJoinGroup` (SCR\_PlayerControllerGroupComponent.c:136), which both the group menu (SCR\_GroupTileButton.c:638, SCR\_GroupRequestUIComponent.c:156) and the server's join request (`RPC_AskJoinGroup`, line 946) call. The menu shows the join as unavailable and the server refuses it (`QM_Group_Refused`), so nobody is thrown out after joining. GMs are exempt; QM Muster adds the identities of its slots.
+- Name and description stay as configured: if a leader change or a player edits them, QM writes them back.
+- The file holds Identity IDs, so like every QM file it stays on the server and never goes into a repository.
+- Coming from GTG Groups and Radios, the fields map one to one: `groupName` → `name`, `maxMembers` → `size`, `radioFrequencies` → `frequenciesMHz`, `allowedPlayerUIDs` → `allowedIdentities`, `deleteExistingGroupsOnStart` → `replaceVanillaGroups`, `allowNewGroupCreation` → `allowPlayerGroups`; `debugLogging` is `log.level`. Only one of the two may own the groups.
 
 **player-history.json** (QM Muster)
 
@@ -372,7 +392,7 @@ config.json holds every server setting; a missing key takes its default.
 | `spawn.respawnPoints` | list | empty | Entity names of the spawn points allowed for respawns; empty: every point vanilla offers |
 | `spawn.joinPoints` | list | empty | Entity names of the spawn points allowed for the first spawn; empty: same as respawn |
 | `spawn.radioBackpack` | string | `group` | Radio backpack spawns: `off`, `group` (own group) or `faction` |
-| `radio.retuneAfterLoadout` | bool | true | After QM applies a base kit or loadout, the radio is tuned to the group frequency again |
+| `radio.retuneAfterLoadout` | bool | true | After QM applies a base kit or loadout, and after a group change, the radio is tuned to the group frequencies again |
 | `arsenal.display` | string | `hide` | Disallowed items: `hide` or `locked` |
 | `arsenal.unclassified` | string | `deny` | Items without an arsenal entry: `deny` or `allow` |
 | `arsenal.adminCatalog` | list | empty | Prefabs added to the item database by hand |
@@ -456,9 +476,9 @@ A stored kit that does not fit the character (another prefab, a broken string) f
 
 Vanilla already tunes a player's radio to the group frequency on spawn: `SCR_GroupsManagerComponent` registers `TunePlayersFrequency` on OnPlayerSpawned when `m_bTunePlayersRadioToGroupFrequency` is set (SCR\_GroupsManagerComponent.c:25, 1692, 1761). The attribute defaults to on, and no vanilla prefab turns it off. QM does not repeat that.
 
-- **Retune after a loadout:** a QM base kit or locker loadout can replace the radio, while vanilla only tunes at spawn. With `radio.retuneAfterLoadout` QM puts the first channel back on the player's group frequency after applying, whoever owns the groups (vanilla, a group mod or QM).
-- **Predefined groups (M7):** with `sources.groups` set to `qm`, QM creates the groups from groups.json at game start (`SCR_GroupsManagerComponent.CreateNewPlayableGroup`): name and description as preset text, size, group frequency, second channel; they stay when empty. Players join through the vanilla group menu. The group API is checked in the paks before M7.
-- **Group mods:** with a mod such as GTG Groups and Radios, `sources.groups` stays `vanilla`. The group mod owns groups and frequencies; QM only retunes after a loadout.
+- **Retune:** vanilla only tunes at spawn. A QM base kit or locker loadout can replace the radio, and a living player can change group. With `radio.retuneAfterLoadout` QM puts channel 1 back on the group frequency, and channel 2 on the group's second frequency if it has one, after every applied kit or loadout and after every group change, whoever owns the groups (vanilla, a group mod or QM).
+- **Predefined groups (M7):** with `sources.groups` set to `qm`, QM creates the groups from groups.json at game start (`SCR_GroupsManagerComponent.CreateNewPlayableGroup`): name and description as preset text, size, frequencies and access list. Players join through the vanilla group menu; restricted groups refuse players who are not on the list, in the menu and on the server. The group API is checked in the paks before M7.
+- **Group mods:** with a mod such as GTG Groups and Radios, `sources.groups` stays `vanilla`. The group mod owns groups and frequencies; QM only retunes. QM\_CompatGuard warns if both would own the groups.
 
 ## Arsenal whitelist
 
@@ -587,6 +607,7 @@ Every message has one key that serves as string key for players and as code in t
 | `QM_Muster_Reloaded`, `QM_Muster_Rejected` (M7) | GM, admin log | Slot list loaded (`%1` slots, `%2` changes); rejected, last valid list stays |
 | `QM_Gm_NotAllowed` (M6) | GM | Function not permitted by `gm.rights` |
 | `QM_Config_Invalid` | Admin log | File invalid, defaults or last valid state used (`%1` file) |
+| QM\_Group\_Refused (M7) | Player | Join refused: the group is restricted (%1 group) |
 
 ## Localization, versioning, license and repository
 
@@ -657,7 +678,7 @@ A milestone is done when every criterion in its row holds on the named environme
 | M4 Arsenal whitelist | Item database built from vanilla and the group's modset; the MG profile shows no rifles and no rifle magazines; optics, bipods, radios and tools are classified; `max` and faction default profiles work; the server refuses a forged take; a disallowed item taken through a loadout editor mod (Bacon) is removed by the inventory guard and named to the player; a shotgun keeps its tube magazine; picking up stays free unless `arsenal.guardPickups` is on; with `arsenal.enemyWeapons` on, a US player cannot pick up a Soviet MG or its ammo, with `arsenal.enemyClothing` on no Soviet uniform; the locked display works; the GM is exempt; item rule provider interface in place; the budget probe shows no noticeable loss of free init budget |
 | M5 Release 9.0.0 | All strings in English and German complete; README, admin guide, docs/API.md and example configs; full test on the dev server with the group's modset; Workshop pages; tag v9.0.0 |
 | M6 Locker 1.0 and cost modes (9.1.0) | Locker menu with item list preview on mouse, keyboard and gamepad; cost modes Supplies and Fixed; GM placement with offered loadouts; capture rights as configured; GM-only roles; the GM can lift a role lock |
-| M7 QM Muster and groups (9.2.0) | Fetch only from allowed HTTPS domains; invalid or oversized lists are rejected and the last valid list stays; a 1 MB list parses without a noticeable hitch; several IDs per slot; reserve role; reserved slots; history updated, never deleted; with `sources.groups` on `qm`, the groups from groups.json exist from the start with their frequencies and stay when empty; with GTG Groups and Radios loaded and `sources.groups` on `vanilla`, QM does not touch groups; group and spawn provider interfaces in place |
+| M7 QM Muster and groups (9.2.0) | Fetch only from allowed HTTPS domains; invalid or oversized lists are rejected and the last valid list stays; a 1 MB list parses without a noticeable hitch; several IDs per slot; reserve role; reserved slots; history updated, never deleted; with `sources.groups` on `qm`, the groups from groups.json exist from the start with their frequencies and stay when empty; with GTG Groups and Radios loaded and `sources.groups` on `vanilla`, QM does not touch groups; a player not on a group's list cannot join it, neither in the menu nor by a forged request; with allowPlayerGroups off nobody creates own groups; the radio follows a group change; group and spawn provider interfaces in place |
 | M8 QM MCF-Compat (parked) | MCF registered as source for roles, kits, item rules and groups; a missing MCF source falls back as configured; MCF without the bridge only logs a hint |
 
 **Checklist for a test evening:**
@@ -710,7 +731,7 @@ The biggest risk was Gate 1, which is why M1 was a prototype and not a feature. 
 
 - M3: how vanilla tells the first spawn from a respawn; who may see a `SCR_PlayerRadioSpawnPoint`; whether the loadout string keeps the quick bar slots and radio frequencies; role slots for players in a group in Conflict; role limits with two players.
 - M4: is `GetAllItems` enough for hiding, and does it get along with the inventory mods in the modset? Which categories do items from GRS, WCS and the Bundeswehr mod get? How much init budget is free before and after the switch to DCO\_AI? The engine hook for the inventory guard.
-- M7: the group API (`CreateNewPlayableGroup`, preset names, second radio channel); can the display name from name mods be read from the character? Does `RestContext.SetHeaders` work at runtime against the slot list server? Does Workbench resolve QM Muster → QM Core from one repo folder?
+- M7: the group API (`CreateNewPlayableGroup`, preset names, second radio channel, whether vanilla retunes on a group change, how a client learns which restricted groups it may join); can the display name from name mods be read from the character? Does `RestContext.SetHeaders` work at runtime against the slot list server? Does Workbench resolve QM Muster → QM Core from one repo folder?
 
 ## References
 
