@@ -1,0 +1,66 @@
+//! Provider base classes (design: Integration and extension points). Another mod or a bridge add-on derives from one,
+//! registers it with QM_Api.RegisterProvider before the game starts, and the admin picks it in config.json
+//! (sources.*). QM ships its own provider for every subsystem. Enforce Script has no interfaces, so these are base
+//! classes whose methods a provider overrides; new methods are only ever added with a default (additive after 9.0.0).
+
+//! Base of every provider
+class QM_Provider : Managed
+{
+	//------------------------------------------------------------------------------------------------
+	//! Short human-readable name for the log, e.g. "QM Muster slot list"
+	string GetDisplayName()
+	{
+		return ClassName();
+	}
+}
+
+//! Source of the role catalog (sources.roles). M3: the catalog; role assignment by a provider follows with QM Muster (M7).
+class QM_RoleProvider : QM_Provider
+{
+	//------------------------------------------------------------------------------------------------
+	//! Fills the role catalog, in deploy menu order. Roles with faction "*" apply to every playable faction.
+	void GetRoles(notnull array<ref QM_Role> outRoles)
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the role with this ID, or null
+	QM_Role FindRole(string roleId)
+	{
+		array<ref QM_Role> roles = {};
+		GetRoles(roles);
+		foreach (QM_Role role : roles)
+		{
+			if (role.m_sId == roleId)
+				return role;
+		}
+
+		return null;
+	}
+}
+
+//! Source of the base kits (sources.kits)
+class QM_KitProvider : QM_Provider
+{
+	//------------------------------------------------------------------------------------------------
+	//! \return the base kit of a role for a faction, or null: QM then strips the spawn character to its automatic kit
+	QM_BaseKitEntry GetBaseKit(notnull QM_Role role, string factionKey)
+	{
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true if admins may save base kits at the locker into this source ("Save as base kit")
+	bool CanStoreBaseKits()
+	{
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Stores a captured base kit; only called if CanStoreBaseKits is true
+	//! \return the stored entry, or null on failure
+	QM_BaseKitEntry StoreBaseKit(notnull QM_Role role, string factionKey, ResourceName characterPrefab, string data)
+	{
+		return null;
+	}
+}

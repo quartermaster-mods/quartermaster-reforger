@@ -127,12 +127,14 @@ class QM_LockerService
 		if (!applied)
 		{
 			QM_Log.Warn("Locker", "QM_Locker_ApplyFailed", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
+			QM_Api.GetOnLoadoutApplied().Invoke(playerId, loadout.m_sId, false);
 			Notify(playerId, "QM_Locker_ApplyFailed");
 			return;
 		}
 
 		QM_Log.Info("Locker", "QM_Locker_Applied", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
 		QM_QuickSlots.SendAfterApply(playerId, loadout.m_aQuickSlots);
+		QM_Api.GetOnLoadoutApplied().Invoke(playerId, loadout.m_sId, true);
 
 		int cooldownSec = loadout.m_iCooldownSec;
 		if (cooldownSec < 0)
@@ -257,15 +259,25 @@ class QM_LockerService
 			return;
 		}
 
+		// Only a kit source that can store kits takes them (QM's own does; another source owns its kits itself)
+		QM_KitProvider kits = QM_SourceRegistry.GetKits();
+		if (!kits || !kits.CanStoreBaseKits())
+		{
+			QM_Log.Warn("Capture", "QM_Capture_NotAllowed", string.Format("player %1: the kit source '%2' does not take base kits from the locker", playerId, QM_SourceRegistry.GetSourceId(QM_SourceRegistry.SUBSYSTEM_KITS)));
+			Notify(playerId, "QM_Capture_NotAllowed");
+			return;
+		}
+
 		ResourceName prefab = SCR_ResourceNameUtils.GetPrefabName(user);
-		role.SetBaseKit(factionKey, prefab, data);
-		if (!QM_RoleStore.Get().Save())
+		if (!kits.StoreBaseKit(role, factionKey, prefab, data))
 		{
 			Notify(playerId, "QM_Capture_Failed");
 			return;
 		}
 
-		QM_QuickSlots.Request(playerId, string.Format("basekit:%1:%2", role.m_sId, factionKey));
+		// The quick bar is stored next to QM's own kits only
+		if (QM_SourceRegistry.GetSourceId(QM_SourceRegistry.SUBSYSTEM_KITS) == QM_SourceRegistry.OWN)
+			QM_QuickSlots.Request(playerId, string.Format("basekit:%1:%2", role.m_sId, factionKey));
 		QM_Log.Info("Capture", "QM_BaseKit_Saved", string.Format("player %1 saved the base kit of role %2 for %3 (%4)", playerId, role.m_sId, factionKey, FilePath.StripPath(prefab)));
 		Notify(playerId, "QM_BaseKit_Saved", role.m_sName);
 	}

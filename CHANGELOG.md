@@ -27,6 +27,7 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 - Radio backpack spawns (`spawn.radioBackpack`): `group` (default, only the radio of a member of the player's own group), `faction` (vanilla) or `off`. Deployed radios, player spawn points and radio vehicles keep their vanilla rules.
 - Radio retune (`radio.retuneAfterLoadout`, default on): after a base kit or locker loadout and after joining another group, the player's radio is set to the group frequency again (vanilla only tunes at spawn). Works with vanilla groups and with group mods that use them.
 - Quick bar: "Capture loadout" and "Save as base kit" also store the items in quick slots 5-10 (`quickSlots` in `loadouts.json` and `roles.json`); after taking the loadout or spawning with the base kit they are back in the same slots. The vanilla loadout string does not keep the quick bar.
+- Public API for other mods (`QM_Api`, docs/API.md): role and kit sources can come from another mod (`sources.roles`, `sources.kits` in `config.json`, default `qm`); queries for a player's role and lock; events for role spawned, role locked, base kit applied and loadout applied. A configured source that is not registered is logged (`QM_Source_Missing`) and QM uses its own.
 
 ### Fixed
 - Taking a loadout of another role (grenadier on a light anti-tank soldier) stopped halfway and left the character half dressed. QM now removes unlisted items before adding new ones, names the failing slot in the log, and restores the previous gear if a step fails.

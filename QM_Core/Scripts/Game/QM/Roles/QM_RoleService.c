@@ -21,6 +21,12 @@ class QM_RoleService
 		array<Faction> factions = {};
 		factionManager.GetFactionsList(factions);
 
+		// The catalog comes from the source in charge (sources.roles): roles.json or a registered provider
+		array<ref QM_Role> catalog = {};
+		QM_RoleProvider provider = QM_SourceRegistry.GetRoles();
+		if (provider)
+			provider.GetRoles(catalog);
+
 		string table;
 		int used;
 		int dropped;
@@ -28,7 +34,7 @@ class QM_RoleService
 		foreach (Faction faction : factions)
 		{
 			string summary;
-			foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
+			foreach (QM_Role role : catalog)
 			{
 				if (!role.m_bActive || !AppliesTo(role, faction))
 					continue;
@@ -187,7 +193,18 @@ class QM_RoleService
 		if (roleId.IsEmpty())
 			return null;
 
-		return QM_RoleStore.Get().Find(roleId);
+		return FindRole(roleId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the role with this ID from the source in charge (sources.roles), or null
+	static QM_Role FindRole(string roleId)
+	{
+		QM_RoleProvider provider = QM_SourceRegistry.GetRoles();
+		if (!provider)
+			return null;
+
+		return provider.FindRole(roleId);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -197,12 +214,15 @@ class QM_RoleService
 		if (!character)
 			return;
 
-		QM_Role role = QM_RoleStore.Get().Find(roleId);
+		QM_Role role = FindRole(roleId);
 		LockRole(playerId, roleId);
 
 		string report;
 		bool applied = QM_BaseKit.Apply(character, role, playerId, report);
 		QM_BaseKit.SetRoleLabels(character, role);
+
+		QM_Api.GetOnRoleSpawned().Invoke(playerId, roleId);
+		QM_Api.GetOnBaseKitApplied().Invoke(playerId, roleId, applied);
 
 		if (applied)
 			QM_Log.Info("Roles", "QM_Role_Spawned", string.Format("player %1 spawned as %2 (%3): %4", playerId, roleId, FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(character)), report));
@@ -240,6 +260,7 @@ class QM_RoleService
 		s_mLockedRoles.Set(key, roleId);
 		QM_Log.Info("Roles", "QM_Role_Locked", string.Format("player %1 (%2) is locked to %3 until the server restarts", playerId, key, roleId));
 		PublishLocks();
+		QM_Api.GetOnRoleLocked().Invoke(playerId, roleId);
 	}
 
 	//------------------------------------------------------------------------------------------------

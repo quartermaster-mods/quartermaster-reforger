@@ -37,6 +37,10 @@ class QM_Config
 	//! After an applied base kit or loadout and after a group change, tune the radio to the group frequencies again
 	bool m_bRadioRetuneAfterLoadout = true;
 
+	//! Source of truth per subsystem (sources.*): "qm" or the ID of a registered provider
+	string m_sSourceRoles = QM_SourceRegistry.OWN;
+	string m_sSourceKits = QM_SourceRegistry.OWN;
+
 	//------------------------------------------------------------------------------------------------
 	//! Server only. Loads the file on first use.
 	static QM_Config Get()
@@ -156,6 +160,17 @@ class QM_Config
 			context.EndObject();
 		}
 
+		if (context.StartObject("sources"))
+		{
+			if (context.ReadValue("roles", text) && !text.IsEmpty())
+				m_sSourceRoles = text;
+
+			if (context.ReadValue("kits", text) && !text.IsEmpty())
+				m_sSourceKits = text;
+
+			context.EndObject();
+		}
+
 		if (context.StartObject("radio"))
 		{
 			bool retune;
@@ -166,7 +181,7 @@ class QM_Config
 		}
 
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
-		summary += string.Format(", radio.retuneAfterLoadout=%1", m_bRadioRetuneAfterLoadout);
+		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
 	}
 
@@ -224,10 +239,28 @@ class QM_Config
 		context.WriteValue("radioBackpack", QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
 		context.EndObject();
 
+		context.StartObject("sources");
+		context.WriteValue("roles", m_sSourceRoles);
+		context.WriteValue("kits", m_sSourceKits);
+		context.EndObject();
+
 		context.StartObject("radio");
 		context.WriteValue("retuneAfterLoadout", m_bRadioRetuneAfterLoadout);
 		context.EndObject();
 
 		return context.SaveToFile(QM_Paths.CONFIG);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the configured provider ID of a subsystem (QM_SourceRegistry.SUBSYSTEM_*)
+	string GetSource(string subsystem)
+	{
+		if (subsystem == QM_SourceRegistry.SUBSYSTEM_ROLES)
+			return m_sSourceRoles;
+
+		if (subsystem == QM_SourceRegistry.SUBSYSTEM_KITS)
+			return m_sSourceKits;
+
+		return QM_SourceRegistry.OWN;
 	}
 }
