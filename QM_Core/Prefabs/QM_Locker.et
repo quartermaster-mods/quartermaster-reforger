@@ -111,6 +111,12 @@ GenericEntity : "{42894F191BC9EDE1}Prefabs/Props/Core/AmmoBox_Base.et" {
      Duration 1
      m_iSlot 11
     }
+    QM_CaptureBaseKitAction "{6B07175CDD3ECB1B}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+    }
    }
   }
  }
