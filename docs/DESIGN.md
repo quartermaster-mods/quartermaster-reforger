@@ -56,6 +56,7 @@ The first release 9.0.0 covers M1 to M5: QM Core with locker, roles, spawn rules
 | Capture rights configurable (admin, GM) | Could | First stage: admin via config.json |
 | Whitelist editor in the GM | Could | After the first release |
 | Whitelist on pickup and looting | Should | M4, off by default (`arsenal.guardPickups`) |
+| Block items of other factions (weapons and their ammo; clothing) | Should | M4, both off by default (arsenal.enemyWeapons, arsenal.enemyClothing) |
 | Roles and item rules from MCF | Could | QM MCF-Compat, backlog after the first release and Gate 2 |
 | Role names per language set by the admin | Could | Backlog after 9.0.0. Until then the role name in roles.json is a string table key (translated per player, used by the default catalog) or plain text (shown as written) |
 
@@ -121,7 +122,7 @@ The responsibilities are binding; class names may still change during implementa
 | `QM_PermissionProvider`, `QM_RoleProvider`, `QM_ItemRuleProvider` | Base classes | Exchangeable providers; QM defaults included |
 | `QM_AddonDetector` | Service | Detects MCF and the bridge via `GameProject.GetLoadedAddons` |
 | QM\_CompatGuard | Service | Detects loadout editor mods that spawn items past the arsenal (Bacon Loadout Editor, WCS Loadout Editor) by add-on GUID and logs a warning at start |
-| QM\_InventoryGuard | Service | Server: checks every item that enters a player's inventory against the role's whitelist, whatever put it there (arsenal, loadout editor mods such as Bacon, with arsenal.guardPickups also pickups); removes disallowed items and notifies the player. Engine hook verified in the paks before M4 starts |
+| QM\_InventoryGuard | Service | Server: checks every item that enters a player's inventory against the role's whitelist, whatever put it there (arsenal, loadout editor mods such as Bacon, with arsenal.guardPickups also pickups) and, if enabled, against the faction (arsenal.enemyWeapons, arsenal.enemyClothing); removes disallowed items and notifies the player. Engine hook verified in the paks before M4 starts |
 | `QM_Log`, `QM_Notify` | Helpers | Log lines, player notifications |
 | `QM_EditorAttributes` | GM attributes | Cost mode, active roles, offered loadouts |
 
@@ -282,6 +283,8 @@ config.json holds every server setting; a missing key takes its default.
 | `arsenal.unclassified` | string | `deny` | Items without an arsenal entry: `deny` or `allow` |
 | `arsenal.adminCatalog` | list | empty | Prefabs added to the item database by hand |
 | `arsenal.guardPickups` | bool | false | The inventory guard also checks items picked up from the ground, the dead and vehicles. Off: only newly spawned items (arsenal, loadout editor mods, locker) are checked |
+| `arsenal.enemyWeapons` | bool | false | Players may not take or pick up weapons of another faction, nor their ammo, from any source (arsenal, loot, ground) |
+| `arsenal.enemyClothing` | bool | false | Players may not wear uniforms, vests and helmets of another faction (no disguise) |
 | `muster.enabled` | bool | false | QM Muster on or off |
 | `muster.url` | string | empty | HTTPS URL of the slot list |
 | `muster.allowedDomains` | list | empty | Domains the URL may point to; empty: nothing is fetched |
@@ -374,6 +377,7 @@ Disallowed items are hidden in every arsenal crate and blocked on the server; a 
 | Vanilla save and load loadout, respawn with a saved loadout | Checked against the role on save and load; disallowed items are removed |
 | Loadouts of the QM locker | Checked against their roles at server start; mismatches become admin warnings |
 | Picking up from the ground, from the dead, from vehicles | Free by default, so a rifleman can take over a fallen gunner's MG. With arsenal.guardPickups on, QM\_InventoryGuard checks these items too (M4) |
+| Items of another faction | Allowed by default. arsenal.enemyWeapons and arsenal.enemyClothing let QM\_InventoryGuard block them from any source, loot included. An item counts as enemy when it is only in another faction's arsenal catalog and not in the player's own; items in no catalog or in several stay allowed, so mod content is not blocked by mistake. Catalog overlaps (FIA) and the ammo link are checked in the paks before M4 |
 | Loadout editor mods (Bacon Loadout Editor, WCS Loadout Editor) | They spawn items past the arsenal, so the take check never sees them. QM\_InventoryGuard (M4) checks on the server every item newly spawned into a player's inventory, whatever spawned it, removes disallowed items and tells the player why; QM\_CompatGuard names the detected mods in the log at start |
 | Game Master | Exempt |
 
@@ -565,7 +569,7 @@ A milestone is done when every criterion in its row holds on the named environme
 | M1 Prototype | In Peer Tool, one slot action fully replaces the gear of an equipped character, on host and client; a loadout from another character prefab applies or is refused cleanly; role labels reset; the modded take RPC refuses a forged take. Gate 1 is decided and recorded |
 | M2 Locker MVP | 12 slots from loadouts.json; capture writes valid JSON; faction filter and cooldown work; cost modes Auto and Free work; mismatches after applying are logged; a player joining in progress sees the right action names; a test evening with four players shows no gear duplication |
 | M3 Roles and spawn rules | Roles appear in the deploy menu, also for players in a group in Conflict, and server and client show the same role per slot; all three base kit tiers work; limits per group and per faction; role lock; respawn and join points; radio backpack option; a restart resets role choice, lock and cooldowns |
-| M4 Arsenal whitelist | Item database built from vanilla and the group's modset; the MG profile shows no rifles and no rifle magazines; optics, bipods, radios and tools are classified; the server refuses a forged take; a disallowed item taken through a loadout editor mod (Bacon) is removed by the inventory guard; picking up stays free unless arsenal.guardPickups is on; the locked display works; the GM is exempt; the budget probe shows no noticeable loss of free init budget |
+| M4 Arsenal whitelist | Item database built from vanilla and the group's modset; the MG profile shows no rifles and no rifle magazines; optics, bipods, radios and tools are classified; the server refuses a forged take; a disallowed item taken through a loadout editor mod (Bacon) is removed by the inventory guard; picking up stays free unless arsenal.guardPickups is on; with arsenal.enemyWeapons on, a US player cannot pick up a Soviet MG or its ammo, with arsenal.enemyClothing on no Soviet uniform; the locked display works; the GM is exempt; the budget probe shows no noticeable loss of free init budget |
 | M5 Release 9.0.0 | English and German strings complete; README, admin guide and example configs; full test on the dev server with the group's modset; Workshop pages; tag v9.0.0 |
 | M6 Locker 1.0 and cost modes (9.1.0) | Locker menu with item list preview on mouse, keyboard and gamepad; cost modes Conflict, Supplies and Fixed; GM placement with offered loadouts; capture rights as configured |
 | M7 QM Muster (9.2.0) | Fetch only from allowed HTTPS domains; invalid or oversized lists are rejected and the last valid list stays; a 1 MB list parses without a noticeable hitch; several IDs per slot; reserve role; reserved slots; history updated, never deleted |
@@ -575,7 +579,7 @@ A milestone is done when every criterion in its row holds on the named environme
 
 1. Note server version, modset, QM version and the config used; assign roles to the testers.
 2. Run the scenario of the milestone, for example in M2: every tester takes three loadouts in a row, one joins in progress, one tries again during the cooldown.
-3. From M4: if the modset has a loadout editor mod (Bacon, WCS), every tester tries to take an item their role must not have through it; the server must remove it and the player must see why. One tester picks up a fallen player's weapon, once with arsenal.guardPickups off and once on.
+3. From M4: if the modset has a loadout editor mod (Bacon, WCS), every tester tries to take an item their role must not have through it; the server must remove it and the player must see why. One tester picks up a fallen player's weapon, once with arsenal.guardPickups off and once on. With arsenal.enemyWeapons and arsenal.enemyClothing on, a tester tries to pick up an enemy weapon, its ammo and an enemy uniform.
 4. Write down expected and observed result per step.
 5. Filter the server log for `[QM]` and attach it to one GitHub issue per finding.
 6. Decide at the end whether the milestone is done.
