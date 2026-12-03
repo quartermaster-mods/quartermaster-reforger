@@ -25,6 +25,15 @@ class QM_Config
 	//! After the first spawn in a role the player keeps it until the server restarts
 	bool m_bRoleLockAfterFirstChoice = true;
 
+	//! Entity names of the spawn points for respawns (entry ending in *: prefix); empty: every vanilla point
+	ref array<string> m_aSpawnRespawnPoints = {};
+
+	//! Entity names of the spawn points for the first spawn since the server start; empty: the respawn list
+	ref array<string> m_aSpawnJoinPoints = {};
+
+	//! Radio backpack spawns: QM_SpawnRules.RADIO_OFF, RADIO_GROUP or RADIO_FACTION
+	int m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_GROUP;
+
 	//------------------------------------------------------------------------------------------------
 	//! Server only. Loads the file on first use.
 	static QM_Config Get()
@@ -123,7 +132,45 @@ class QM_Config
 			context.EndObject();
 		}
 
-		QM_Log.Info("Config", "QM_Config_Loaded", string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice));
+		if (context.StartObject("spawn"))
+		{
+			ReadNames(context, "respawnPoints", m_aSpawnRespawnPoints);
+			ReadNames(context, "joinPoints", m_aSpawnJoinPoints);
+
+			if (context.ReadValue("radioBackpack", text))
+			{
+				text.ToLower();
+				if (text == "off")
+					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_OFF;
+				else if (text == "group")
+					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_GROUP;
+				else if (text == "faction")
+					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_FACTION;
+				else
+					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("spawn.radioBackpack '%1' is unknown, using '%2'", text, QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack)));
+			}
+
+			context.EndObject();
+		}
+
+		QM_Log.Info("Config", "QM_Config_Loaded", string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack)));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Reads a list of entity names; blanks and empty entries are dropped. A missing key keeps the default.
+	protected static void ReadNames(notnull JsonLoadContext context, string key, notnull array<string> target)
+	{
+		array<string> names = {};
+		if (!context.ReadValue(key, names) || !names)
+			return;
+
+		target.Clear();
+		foreach (string name : names)
+		{
+			name.TrimInPlace();
+			if (!name.IsEmpty())
+				target.Insert(name);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -155,6 +202,12 @@ class QM_Config
 		context.StartObject("roles");
 		context.WriteValue("limitScope", m_sRoleLimitScope);
 		context.WriteValue("lockAfterFirstChoice", m_bRoleLockAfterFirstChoice);
+		context.EndObject();
+
+		context.StartObject("spawn");
+		context.WriteValue("respawnPoints", m_aSpawnRespawnPoints);
+		context.WriteValue("joinPoints", m_aSpawnJoinPoints);
+		context.WriteValue("radioBackpack", QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
 		context.EndObject();
 
 		return context.SaveToFile(QM_Paths.CONFIG);

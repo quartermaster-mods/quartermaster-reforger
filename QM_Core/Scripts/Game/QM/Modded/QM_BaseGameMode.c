@@ -14,6 +14,7 @@ modded class SCR_BaseGameMode
 		QM_Config.Get();
 		QM_LoadoutStore.Get();
 		QM_RoleService.PublishRoles();
+		QM_SpawnService.Init();
 		QM_LoadoutApplier.EnsureStorageTypes();
 		QM_SelfTest.RunIfRequested();
 	}
@@ -26,7 +27,10 @@ modded class SCR_BaseGameMode
 		super.OnPlayerRegistered(playerId);
 
 		if (IsMaster())
+		{
 			QM_RoleService.PublishLocks();
+			QM_SpawnService.Publish(playerId);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -35,6 +39,19 @@ modded class SCR_BaseGameMode
 		super.OnPlayerAuditSuccess(iPlayerID);
 
 		if (IsMaster())
+		{
 			QM_RoleService.PublishLocks();
+			QM_SpawnService.Publish(iPlayerID);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Last step of every spawn on the server (SCR_BaseGameMode.c:1467): from now on the respawn list applies
+	override void OnPlayerSpawnFinalize_S(SCR_SpawnRequestComponent requestComponent, SCR_SpawnHandlerComponent handlerComponent, SCR_SpawnData data, IEntity entity)
+	{
+		super.OnPlayerSpawnFinalize_S(requestComponent, handlerComponent, data, entity);
+
+		if (IsMaster() && requestComponent)
+			QM_SpawnService.OnPlayerSpawned(requestComponent.GetPlayerId());
 	}
 }

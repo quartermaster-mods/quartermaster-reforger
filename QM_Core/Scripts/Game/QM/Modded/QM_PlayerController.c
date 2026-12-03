@@ -3,6 +3,42 @@
 //! On a listen host or in single player the authority is also the owner; then the call is made directly.
 modded class SCR_PlayerController
 {
+	//! Spawn rules of this player (QM_SpawnRules.Encode), set by the server, read by the owner's deploy menu
+	[RplProp(onRplName: "QM_OnSpawnRulesChanged")]
+	protected string m_sQM_SpawnRules;
+
+	protected ref QM_SpawnRules m_QM_SpawnRules;
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: replicates new spawn rules to the owner (RplProp, so a late join gets them as well)
+	void QM_SetSpawnRules_S(string encoded)
+	{
+		if (encoded == m_sQM_SpawnRules)
+			return;
+
+		m_sQM_SpawnRules = encoded;
+		m_QM_SpawnRules = null;
+		Replication.BumpMe();
+		QM_SpawnRules.GetOnClientRulesChanged().Invoke();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void QM_OnSpawnRulesChanged()
+	{
+		m_QM_SpawnRules = null;
+		QM_SpawnRules.GetOnClientRulesChanged().Invoke();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the replicated spawn rules, or null before the server sent them
+	QM_SpawnRules QM_GetSpawnRules()
+	{
+		if (!m_QM_SpawnRules && !m_sQM_SpawnRules.IsEmpty())
+			m_QM_SpawnRules = QM_SpawnRules.Decode(m_sQM_SpawnRules);
+
+		return m_QM_SpawnRules;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	//! \return true if this controller belongs to the local player on the authority (host or single player)
 	protected bool QM_IsLocalOnAuthority()

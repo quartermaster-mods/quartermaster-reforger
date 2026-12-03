@@ -214,7 +214,7 @@ class QM_RoleService
 	//! Identity ID, the same after a reconnect. A dedicated server without backend connection (local dev server)
 	//! has none (SCR_PlayerIdentityUtils.c:20 only covers the Peer Tool), so the player name stands in, like
 	//! the vanilla Peer Tool fallback; the player ID would change with every reconnect.
-	protected static string LockKey(int playerId)
+	static string LockKey(int playerId)
 	{
 		string identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
 		if (!identity.IsEmpty() && identity != UUID.NULL_UUID)
