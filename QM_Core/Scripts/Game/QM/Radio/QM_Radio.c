@@ -24,9 +24,11 @@ class QM_Radio
 		if (!QM_Authority.IsAuthority() || !group)
 			return;
 
+		// The event comes before the player controller stores the new group ID
+		// (SCR_PlayerControllerGroupComponent.c:953 then 958), so use the group the event names
 		IEntity character = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
 		if (character)
-			Retune(character, playerId, "group change");
+			Retune(character, playerId, "group change", group);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -41,13 +43,16 @@ class QM_Radio
 	//! Puts channel 1, 2, ... on the group's frequencies, as many as the group lists and the radio has.
 	//! A vanilla group has one frequency (SCR_AIGroup.GetRadioFrequency, line 1594); predefined QM groups (M7)
 	//! will list more through the group provider.
-	static void Retune(notnull IEntity character, int playerId, string reason)
+	//! \param group the player's group; null: looked up through the groups manager
+	static void Retune(notnull IEntity character, int playerId, string reason, SCR_AIGroup group = null)
 	{
-		SCR_GroupsManagerComponent groups = SCR_GroupsManagerComponent.GetInstance();
-		if (!groups)
-			return;
+		if (!group)
+		{
+			SCR_GroupsManagerComponent groups = SCR_GroupsManagerComponent.GetInstance();
+			if (groups)
+				group = groups.GetPlayerGroup(playerId);
+		}
 
-		SCR_AIGroup group = groups.GetPlayerGroup(playerId);
 		if (!group)
 			return;
 
