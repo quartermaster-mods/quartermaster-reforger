@@ -4,6 +4,8 @@
 //! - Fixed spawn points are named by their entity name. Before a player's first spawn since the server start the
 //!   join list applies (empty: the respawn list), afterwards the respawn list; an empty list allows every point.
 //!   A list only restricts factions that have at least one listed point, so no faction is left without a spawn.
+//!   Clients know the entity names of world-placed points (they load the same world file); tested on the
+//!   dedicated dev server on 3 December 2026.
 //! - Radio backpack spawns (SCR_PlayerRadioSpawnPoint) follow spawn.radioBackpack: off, group or faction.
 //! - Other points that move with players or were set up in the mission (player spawn points, deployed radios,
 //!   radio vehicles) keep their vanilla rules.
