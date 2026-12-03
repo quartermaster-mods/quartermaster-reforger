@@ -120,7 +120,7 @@ class QM_LoadoutApplier
 
 		// The string carries the labels of the captured character (ROLE_MEDIC etc.). Reset the instance labels,
 		// so only the labels of the character prefab remain. From M3 on, the role sets them.
-		ResetRoleLabels(character);
+		ResetRoleLabels(character, playerId);
 
 		report = string.Format("applied=%1, same character prefab=%2, items in loadout=%3", applied, samePrefab, target.Count() - 1);
 		if (!applied)
@@ -302,14 +302,15 @@ class QM_LoadoutApplier
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ResetRoleLabels(notnull IEntity character)
+	//! A loadout string carries the labels of the character it was captured from; the player keeps the
+	//! labels of the own role instead (design: roles.json, vanillaRole)
+	protected static void ResetRoleLabels(notnull IEntity character, int playerId)
 	{
-		SCR_EditableCharacterComponent editable = SCR_EditableCharacterComponent.Cast(character.FindComponent(SCR_EditableCharacterComponent));
-		if (!editable)
-			return;
+		QM_Role role;
+		if (playerId > 0)
+			role = QM_RoleService.GetRole(playerId);
 
-		array<EEditableEntityLabel> none = {};
-		editable.SetCustomCharacterLabels_S(none);
+		QM_BaseKit.SetRoleLabels(character, role);
 	}
 
 	//------------------------------------------------------------------------------------------------

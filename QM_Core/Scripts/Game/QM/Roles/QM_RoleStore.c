@@ -201,6 +201,10 @@ class QM_RoleStore
 		AddDefault("engineer", "#AR-Role_Sapper", "ROLE_SAPPER", {});
 		AddDefault("at", "#AR-Role_AntiTank", "ROLE_ANTITANK", {"#AR-Role_LightAT"});
 		AddDefault("marksman", "#AR-Role_Sharpshooter", "ROLE_SHARPSHOOTER", {"#AR-Role_Sniper", "#AR-Role_Scout_Sharpshooter"});
+
+		// Vanilla specialist actions: medics treat at support stations, sappers build and repair
+		Find("medic").m_sVanillaRole = "ROLE_MEDIC";
+		Find("engineer").m_sVanillaRole = "ROLE_SAPPER";
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -168,9 +168,31 @@ class QM_RoleService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: a player spawned from a QM role slot. The base kit follows in the next M3 step.
+	//! \return the player's QM role, or null for a vanilla loadout or a role removed from roles.json
+	static QM_Role GetRole(int playerId)
+	{
+		string roleId = GetRoleId(playerId);
+		if (roleId.IsEmpty())
+			return null;
+
+		return QM_RoleStore.Get().Find(roleId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a player spawned from a QM role slot. Applies the base kit and the role's character labels.
 	static void OnRoleSpawned(IEntity character, int playerId, string roleId)
 	{
-		QM_Log.Info("Roles", "QM_Role_Spawned", string.Format("player %1 spawned as %2 (%3)", playerId, roleId, SCR_ResourceNameUtils.GetPrefabName(character)));
+		if (!character)
+			return;
+
+		QM_Role role = QM_RoleStore.Get().Find(roleId);
+		string report;
+		bool applied = QM_BaseKit.Apply(character, role, playerId, report);
+		QM_BaseKit.SetRoleLabels(character, role);
+
+		if (applied)
+			QM_Log.Info("Roles", "QM_Role_Spawned", string.Format("player %1 spawned as %2 (%3): %4", playerId, roleId, FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(character)), report));
+		else
+			QM_Log.Warn("Roles", "QM_Role_BaseKitFailed", string.Format("player %1 spawned as %2 (%3): %4", playerId, roleId, FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(character)), report));
 	}
 }

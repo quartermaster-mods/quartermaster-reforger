@@ -1,0 +1,205 @@
+//! Base kit on spawn (design: Roles, spawn and restart, "Base kit, three tiers"). Server only.
+//! 1. baseKit in roles.json: a loadout string, applied with QM_LoadoutApplier like a locker loadout.
+//! 2. Otherwise automatic: the spawned character keeps top, trousers, shoes and identity item, plus the
+//!    first radio, map and compass it spawned with; everything else is removed.
+class QM_BaseKit
+{
+	//------------------------------------------------------------------------------------------------
+	//! \param[out] report short description of the result for the log
+	static bool Apply(notnull IEntity character, QM_Role role, int playerId, out string report)
+	{
+		if (role && !role.m_sBaseKit.IsEmpty())
+		{
+			bool applied = QM_LoadoutApplier.Apply(character, role.m_sBaseKit, report, playerId);
+			report = "baseKit from roles.json: " + report;
+			return applied;
+		}
+
+		return ApplyAutomatic(character, report);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool ApplyAutomatic(notnull IEntity character, out string report)
+	{
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+		{
+			report = "character has no InventoryStorageManagerComponent";
+			return false;
+		}
+
+		// GetItems can list an item twice (seen with binoculars and watch), so work on a set
+		array<IEntity> listed = {};
+		manager.GetItems(listed);
+		set<IEntity> items = new set<IEntity>();
+		foreach (IEntity listedItem : listed)
+		{
+			if (listedItem)
+				items.Insert(listedItem);
+		}
+
+		// Gadgets to keep: the first radio, map and compass. They stay where they are if their container stays
+		// (vanilla characters carry them in the trousers); otherwise they are spawned again by prefab.
+		IEntity radio;
+		IEntity mapItem;
+		IEntity compass;
+		foreach (IEntity item : items)
+		{
+			if (item.FindComponent(BaseLoadoutClothComponent))
+				continue;
+
+			if (!radio && item.FindComponent(SCR_RadioComponent))
+				radio = item;
+			else if (!mapItem && item.FindComponent(SCR_MapGadgetComponent))
+				mapItem = item;
+			else if (!compass && item.FindComponent(SCR_CompassComponent))
+				compass = item;
+		}
+
+		set<IEntity> keptGadgets = new set<IEntity>();
+		array<ResourceName> gadgetPrefabs = {};
+		foreach (IEntity gadget : {radio, mapItem, compass})
+		{
+			if (!gadget)
+				continue;
+
+			keptGadgets.Insert(gadget);
+			gadgetPrefabs.Insert(SCR_ResourceNameUtils.GetPrefabName(gadget));
+		}
+
+		// Items worn on the character: keep the base clothing, delete the rest with everything inside it
+		array<IEntity> keptClothing = {};
+		int deleted;
+		foreach (IEntity item : items)
+		{
+			if (ParentOf(item) != character || keptGadgets.Contains(item))
+				continue;
+
+			if (IsBaseClothing(item))
+			{
+				keptClothing.Insert(item);
+				continue;
+			}
+
+			if (!manager.TryDeleteItem(item))
+			{
+				report = "could not delete " + FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(item));
+				return false;
+			}
+
+			deleted++;
+		}
+
+		// Empty the kept clothing (magazines, grenades, bandages in the pockets)
+		foreach (IEntity clothing : keptClothing)
+		{
+			set<BaseInventoryStorageComponent> storages = new set<BaseInventoryStorageComponent>();
+			SCR_PlayerArsenalLoadout.FindStorageComponents(clothing, storages);
+			foreach (BaseInventoryStorageComponent storage : storages)
+			{
+				array<InventoryItemComponent> contents = {};
+				storage.GetOwnedItems(contents, false);
+				foreach (InventoryItemComponent content : contents)
+				{
+					IEntity contentEntity = content.GetOwner();
+					if (!contentEntity || ParentOf(contentEntity) != clothing || keptGadgets.Contains(contentEntity))
+						continue;
+
+					if (!manager.TryDeleteItem(contentEntity))
+					{
+						report = "could not empty " + FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(clothing));
+						return false;
+					}
+
+					deleted++;
+				}
+			}
+		}
+
+		string added;
+		foreach (ResourceName gadgetPrefab : gadgetPrefabs)
+		{
+			added += AddGadget(manager, gadgetPrefab);
+		}
+
+		report = string.Format("automatic base kit: %1 clothing kept, %2 items removed, gadgets:%3", keptClothing.Count(), deleted, added);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Top, trousers, shoes and identity item (dog tags) stay
+	protected static bool IsBaseClothing(IEntity item)
+	{
+		BaseLoadoutClothComponent cloth = BaseLoadoutClothComponent.Cast(item.FindComponent(BaseLoadoutClothComponent));
+		if (!cloth || !cloth.GetAreaType())
+			return false;
+
+		LoadoutAreaType area = cloth.GetAreaType();
+		return LoadoutJacketArea.Cast(area) || LoadoutPantsArea.Cast(area) || LoadoutBootsArea.Cast(area) || LoadoutIdentityItemArea.Cast(area);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the entity owning the storage the item is in, or null
+	protected static IEntity ParentOf(IEntity item)
+	{
+		InventoryItemComponent itemComponent = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
+		if (!itemComponent || !itemComponent.GetParentSlot() || !itemComponent.GetParentSlot().GetStorage())
+			return null;
+
+		return itemComponent.GetParentSlot().GetStorage().GetOwner();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Spawns the gadget into the most suitable storage unless the character still has it
+	protected static string AddGadget(InventoryStorageManagerComponent manager, ResourceName prefab)
+	{
+		if (prefab.IsEmpty())
+			return string.Empty;
+
+		string name = FilePath.StripExtension(FilePath.StripPath(prefab));
+		array<IEntity> items = {};
+		manager.GetItems(items);
+		foreach (IEntity item : items)
+		{
+			if (item && SCR_ResourceNameUtils.GetPrefabName(item) == prefab)
+				return " " + name;
+		}
+
+		if (manager.TrySpawnPrefabToStorage(prefab))
+			return " " + name + "(re-added)";
+
+		return " " + name + "(no room)";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Character labels of a role: its vanillaRole (EEditableEntityLabel, for example ROLE_MEDIC) unlocks the
+	//! vanilla specialist actions (SCR_HealSupportStationAction.c:153, SCR_CampaignBuildingBuildUserAction.c:76)
+	static void GetRoleLabels(QM_Role role, notnull array<EEditableEntityLabel> outLabels)
+	{
+		outLabels.Clear();
+		if (!role || role.m_sVanillaRole.IsEmpty())
+			return;
+
+		int label = typename.StringToEnum(EEditableEntityLabel, role.m_sVanillaRole);
+		if (typename.EnumToString(EEditableEntityLabel, label) != role.m_sVanillaRole)
+		{
+			QM_Log.Warn("Roles", "QM_Config_Invalid", string.Format("role %1: vanillaRole '%2' is not an EEditableEntityLabel", role.m_sId, role.m_sVanillaRole));
+			return;
+		}
+
+		outLabels.Insert(label);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Sets the character labels to those of the role (none for a vanilla loadout)
+	static void SetRoleLabels(notnull IEntity character, QM_Role role)
+	{
+		SCR_EditableCharacterComponent editable = SCR_EditableCharacterComponent.Cast(character.FindComponent(SCR_EditableCharacterComponent));
+		if (!editable)
+			return;
+
+		array<EEditableEntityLabel> labels = {};
+		GetRoleLabels(role, labels);
+		editable.SetCustomCharacterLabels_S(labels);
+	}
+}

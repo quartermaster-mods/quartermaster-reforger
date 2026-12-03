@@ -28,6 +28,7 @@ class QM_SelfTest
 	protected static void Run()
 	{
 		RunRoleCase();
+		RunBaseKitCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
@@ -114,6 +115,74 @@ class QM_SelfTest
 		}
 
 		QM_Log.Info("Test", "QM_SelfTest_Roles", string.Format("US deploy list: %1 entries, %2 vanilla (expected 0), total pool %3:%4", loadouts.Count(), vanillaCount, loadoutManager.GetLoadoutCount(), names));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Automatic base kit on the medic's spawn prefab: only clothing and gadgets remain, labels follow the role
+	protected static void RunBaseKitCase()
+	{
+		QM_Role medic = QM_RoleStore.Get().Find("medic");
+		Faction us = GetGame().GetFactionManager().GetFactionByKey("US");
+		if (!medic || !us)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit case: no medic role or no US faction");
+			return;
+		}
+
+		ResourceName prefab = QM_RoleService.ResolvePrefab(medic, us, GetGame().GetLoadoutManager());
+		IEntity character = Spawn(prefab, Vector(1175, 2, 3285));
+		if (!character)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit case: could not spawn " + prefab);
+			return;
+		}
+
+		int before = CountItems(character);
+		string report;
+		bool applied = QM_BaseKit.Apply(character, medic, 0, report);
+		QM_BaseKit.SetRoleLabels(character, medic);
+
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		array<IEntity> listed = {};
+		manager.GetItems(listed);
+		set<IEntity> items = new set<IEntity>();
+		string names;
+		foreach (IEntity item : listed)
+		{
+			if (items.Insert(item))
+				names += " " + FilePath.StripExtension(FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(item)));
+		}
+
+		array<EEditableEntityLabel> labels = {};
+		SCR_EditableCharacterComponent editable = SCR_EditableCharacterComponent.Cast(character.FindComponent(SCR_EditableCharacterComponent));
+		if (editable)
+			editable.GetCustomCharacterLabels(labels);
+
+		string labelNames;
+		foreach (EEditableEntityLabel label : labels)
+		{
+			labelNames += " " + typename.EnumToString(EEditableEntityLabel, label);
+		}
+
+		QM_Log.Info("Test", "QM_SelfTest_BaseKit", string.Format("%1: applied=%2, %3 -> %4 items (%5); left:%6; labels:%7", FilePath.StripPath(prefab), applied, before, items.Count(), report, names, labelNames));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int CountItems(IEntity character)
+	{
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+			return 0;
+
+		array<IEntity> listed = {};
+		manager.GetItems(listed);
+		set<IEntity> items = new set<IEntity>();
+		foreach (IEntity item : listed)
+		{
+			items.Insert(item);
+		}
+
+		return items.Count();
 	}
 
 	//------------------------------------------------------------------------------------------------
