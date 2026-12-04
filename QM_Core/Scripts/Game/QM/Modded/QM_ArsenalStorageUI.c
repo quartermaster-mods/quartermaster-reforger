@@ -39,6 +39,8 @@ class QM_ArsenalTiming
 		if (s_iBuilding == 0 || !QM_ClientRules.IsHiding())
 			return;
 
+		// A view may ask more than once while it builds; the log counts the last list
+		s_iHidden = 0;
 		for (int i = prefabs.Count() - 1; i >= 0; i--)
 		{
 			if (!QM_ClientRules.IsAllowed(prefabs[i]))
