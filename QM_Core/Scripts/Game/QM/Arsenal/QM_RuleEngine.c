@@ -8,26 +8,35 @@
 //! The Game Master is exempt.
 class QM_RuleEngine
 {
-	//! Wells of the weapons a profile allows, per profile ID (derived ammo); built on first use
-	protected static ref map<string, ref set<string>> s_mProfileWells;
-
 	//------------------------------------------------------------------------------------------------
+	//! Server: may this player carry the prefab? The Game Master always may.
 	//! \param[out] reason why the item is not allowed, for the log and the player's notification
 	static bool IsAllowed(int playerId, notnull IEntity character, ResourceName prefab, out string reason)
 	{
 		if (prefab.IsEmpty() || IsGameMaster(playerId))
 			return true;
 
-		SCR_Faction faction = FactionOf(character);
 		string factionKey;
+		SCR_Faction faction = FactionOf(character);
 		if (faction)
 			factionKey = faction.GetFactionKey();
 
 		QM_RuleStore rules = QM_RuleStore.Get();
+		return Evaluate(ProfileOf(playerId, factionKey), rules.AllowsUnclassified(), prefab, reason);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The rule model itself, the same on the server and on the owner (QM_ClientRules): no player, file or GM lookups
+	//! \param profile the player's profile, null if neither the role nor the faction names one
+	//! \param unclassifiedAllow "unclassified": "allow" in whitelist.json
+	static bool Evaluate(QM_RuleProfile profile, bool unclassifiedAllow, ResourceName prefab, out string reason)
+	{
+		if (prefab.IsEmpty())
+			return true;
+
 		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
 		string guid = QM_LoadoutApplier.ToGuid(prefab);
 
-		QM_RuleProfile profile = ProfileOf(playerId, factionKey);
 		if (profile && profile.m_Deny.Contains(guid))
 		{
 			reason = string.Format("denied by profile '%1'", profile.m_sId);
@@ -37,7 +46,7 @@ class QM_RuleEngine
 		bool catalogued = info && info.m_bCatalogued;
 		if (!profile)
 		{
-			if (catalogued || rules.AllowsUnclassified())
+			if (catalogued || unclassifiedAllow)
 				return true;
 
 			reason = "in no arsenal catalog (unclassified: deny)";
@@ -50,7 +59,7 @@ class QM_RuleEngine
 
 		if (AllowsByGroups(profile, category, guid))
 		{
-			if (catalogued || rules.AllowsUnclassified() || IsInAnyAllow(profile, guid))
+			if (catalogued || unclassifiedAllow || IsInAnyAllow(profile, guid))
 				return true;
 
 			reason = "in no arsenal catalog (unclassified: deny)";
@@ -157,17 +166,13 @@ class QM_RuleEngine
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Wells of every weapon in the item database that the profile allows
+	//! Wells of every weapon in the item database that the profile allows; cached on the profile
 	protected static set<string> WellsOf(notnull QM_RuleProfile profile)
 	{
-		if (!s_mProfileWells)
-			s_mProfileWells = new map<string, ref set<string>>();
+		if (profile.m_Wells)
+			return profile.m_Wells;
 
-		set<string> wells = s_mProfileWells.Get(profile.m_sId);
-		if (wells)
-			return wells;
-
-		wells = new set<string>();
+		set<string> wells = new set<string>();
 		array<QM_ItemInfo> items = {};
 		QM_ItemDatabase.Get().GetItems(items);
 		foreach (QM_ItemInfo item : items)
@@ -183,7 +188,7 @@ class QM_RuleEngine
 				wells.Insert(well);
 		}
 
-		s_mProfileWells.Set(profile.m_sId, wells);
+		profile.m_Wells = wells;
 		return wells;
 	}
 }

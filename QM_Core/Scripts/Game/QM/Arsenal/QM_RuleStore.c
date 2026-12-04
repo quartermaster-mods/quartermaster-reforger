@@ -20,6 +20,91 @@ class QM_RuleProfile
 	ref array<ref QM_RuleGroup> m_aGroups = {};
 	ref set<string> m_Deny = new set<string>();
 	bool m_bDerivedAmmo;
+
+	//! Wells of the weapons the profile allows (derived ammo), built on first use by QM_RuleEngine
+	ref set<string> m_Wells;
+
+	//------------------------------------------------------------------------------------------------
+	//! Text form for the owner (QM_ClientRules). One line each: ID, derived ammo (0/1), deny GUIDs, then one line
+	//! per group "name|categories|allow GUIDs" (comma-separated lists). IDs, names, categories and GUIDs hold no
+	//! line breaks, pipes or commas.
+	string Encode()
+	{
+		int derived;
+		if (m_bDerivedAmmo)
+			derived = 1;
+
+		string text = string.Format("%1\n%2\n%3", m_sId, derived, JoinSet(m_Deny));
+		foreach (QM_RuleGroup group : m_aGroups)
+		{
+			string categories;
+			foreach (int i, string category : group.m_aCategories)
+			{
+				if (i > 0)
+					categories += ",";
+
+				categories += category;
+			}
+
+			text += string.Format("\n%1|%2|%3", group.m_sName, categories, JoinSet(group.m_Allow));
+		}
+
+		return text;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static QM_RuleProfile Decode(string text)
+	{
+		array<string> lines = {};
+		text.Split("\n", lines, false);
+		if (lines.Count() < 3 || lines[0].IsEmpty())
+			return null;
+
+		QM_RuleProfile profile = new QM_RuleProfile();
+		profile.m_sId = lines[0];
+		profile.m_bDerivedAmmo = lines[1].ToInt() == 1;
+		SplitInto(lines[2], profile.m_Deny);
+
+		for (int i = 3; i < lines.Count(); i++)
+		{
+			array<string> parts = {};
+			lines[i].Split("|", parts, false);
+			if (parts.Count() < 3)
+				continue;
+
+			QM_RuleGroup group = new QM_RuleGroup();
+			group.m_sName = parts[0];
+			parts[1].Split(",", group.m_aCategories, true);
+			SplitInto(parts[2], group.m_Allow);
+			profile.m_aGroups.Insert(group);
+		}
+
+		return profile;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string JoinSet(notnull set<string> values)
+	{
+		string text;
+		foreach (int i, string value : values)
+		{
+			if (i > 0)
+				text += ",";
+
+			text += value;
+		}
+
+		return text;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void SplitInto(string text, notnull set<string> outValues)
+	{
+		array<string> values = {};
+		text.Split(",", values, true);
+		foreach (string value : values)
+			outValues.Insert(value);
+	}
 }
 
 //------------------------------------------------------------------------------------------------
