@@ -23,6 +23,7 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 - Arsenal crates refuse items the role may not take and name them to the player.
 - Inventory guard: the server removes newly spawned items the role may not carry, whatever spawned them (for example a loadout editor mod such as Bacon Loadout Editor), and names them to the player. Picking up from the ground, the dead and vehicles stays free unless `arsenal.guardPickups` is on. `arsenal.guard` in `config.json`: `remove` (default), `log` (only log what would be removed) or `off`. The Game Master and QM's own loadouts are exempt.
 - Arsenal crates hide the items the role may not take (with `arsenal.guard` `remove`). Each player's rules are evaluated once after spawning, so crates open faster for restricted roles.
+- Medical supplies outside the arsenal catalogs (for example from mods) are recognised as `medical`: consumables with a healing effect and medical kits. The canteen stays `misc`.
 - Category filter in arsenal crates: Ctrl+F (gamepad: left stick click) steps through All, Rifles, Machine guns, Sniper rifles, Launchers, Pistols, Ammunition, Attachments, Clothing and Equipment. A weapon group also shows the ammunition that fits it. Groups without items in the crate are skipped; the filter resets when the inventory opens.
 
 ### Added (M3 roles and spawn rules, in progress)

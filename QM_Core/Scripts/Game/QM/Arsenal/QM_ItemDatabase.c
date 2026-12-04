@@ -343,7 +343,45 @@ class QM_ItemDatabase
 		if (SCR_BaseContainerTools.FindComponentSource(source, BaseLoadoutClothComponent))
 			return QM_ItemCategory.UNIFORM;
 
+		if (IsMedicalSource(source))
+			return QM_ItemCategory.MEDICAL;
+
 		return QM_ItemCategory.MISC;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The category the prefab components alone give, as for an item no catalog lists (self-test)
+	static string ClassifyFromComponents(ResourceName prefab)
+	{
+		Resource resource = Resource.Load(prefab);
+		if (!resource || !resource.IsValid())
+			return string.Empty;
+
+		array<string> wells = {};
+		return ClassifySource(resource, wells);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Medical supplies are medical kits or consumables (SCR_ConsumableItemComponent, :10 m_ConsumableEffect): vanilla bandage, morphine,
+	//! saline, tourniquet and the ACE Medical items alike. The canteen is a consumable too (Canteen_base.et), with a
+	//! stamina effect (SCR_ConsumableFlaskEffect), so that one is not medical. The effect is read from the prefab
+	//! source the way EditablePrefabsLabel_CharacterRole.c:195-198 reads it.
+	protected static bool IsMedicalSource(notnull IEntitySource source)
+	{
+		// The medical kit heals others as a support station (MedicalKit_01_base.et:77)
+		if (SCR_BaseContainerTools.FindComponentSource(source, SCR_HealSupportStationComponent))
+			return true;
+
+		IEntityComponentSource consumable = SCR_BaseContainerTools.FindComponentSource(source, SCR_ConsumableItemComponent);
+		if (!consumable)
+			return false;
+
+		BaseContainer effect = consumable.GetObject("m_ConsumableEffect");
+		if (!effect)
+			return false;
+
+		typename effectType = effect.GetClassName().ToType();
+		return !effectType || !effectType.IsInherited(SCR_ConsumableFlaskEffect);
 	}
 
 	//------------------------------------------------------------------------------------------------

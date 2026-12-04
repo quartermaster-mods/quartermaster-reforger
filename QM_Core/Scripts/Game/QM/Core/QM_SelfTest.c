@@ -9,6 +9,9 @@ class QM_SelfTest
 
 	//! Conflict role prefabs: the grenadier overrides a storage that the light anti-tank soldier does not (failed in the M2 test)
 	protected static const ResourceName CAMPAIGN_GRENADIER = "{3E18CC9634468249}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_GL.et";
+	protected static const ResourceName CANTEEN = "{630FB4AD4A735264}Prefabs/Items/Equipment/Canteens/Canteen_US_01.et";
+	protected static const ResourceName BANDAGE = "{A81F501D3EF6F38E}Prefabs/Items/Medicine/FieldDressing_01/FieldDressing_US_01.et";
+	protected static const ResourceName TOURNIQUET = "{D70216B1B2889129}Prefabs/Items/Medicine/Tourniquet_01/Tourniquet_US_01.et";
 	protected static const ResourceName LOCKER = "{5CB9B2942AEB610F}Prefabs/QM_Locker.et";
 
 	protected static const ResourceName CAMPAIGN_ANTI_TANK = "{9F4976C06FD1C839}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_LAT.et";
@@ -27,6 +30,7 @@ class QM_SelfTest
 	//------------------------------------------------------------------------------------------------
 	protected static void Run()
 	{
+		RunMedicalCase();
 		RunRoleCase();
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
@@ -90,6 +94,40 @@ class QM_SelfTest
 		// Conflict bases get their factions a few seconds after the start
 		if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
 			GetGame().GetCallqueue().CallLater(RunConflictCostCase, 15000, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Items no catalog lists are classified from their components: medical supplies must come out as medical, the
+	//! canteen (a consumable as well) must not. Every catalogued medical item (vanilla and mods such as ACE Medical)
+	//! is classified again from its components alone, as if no catalog listed it.
+	protected static void RunMedicalCase()
+	{
+		string bandage = QM_ItemDatabase.ClassifyFromComponents(BANDAGE);
+		string tourniquet = QM_ItemDatabase.ClassifyFromComponents(TOURNIQUET);
+		string canteen = QM_ItemDatabase.ClassifyFromComponents(CANTEEN);
+
+		int checkedItems;
+		string mismatches;
+		array<QM_ItemInfo> items = {};
+		QM_ItemDatabase.Get().GetItems(items);
+		foreach (QM_ItemInfo item : items)
+		{
+			if (item.m_sCategory != QM_ItemCategory.MEDICAL)
+				continue;
+
+			checkedItems++;
+			string fromComponents = QM_ItemDatabase.ClassifyFromComponents(item.m_sPrefab);
+			if (fromComponents != QM_ItemCategory.MEDICAL)
+				mismatches += string.Format(" %1=%2", FilePath.StripPath(item.m_sPrefab), fromComponents);
+		}
+
+		bool passed = bandage == QM_ItemCategory.MEDICAL && tourniquet == QM_ItemCategory.MEDICAL && canteen != QM_ItemCategory.MEDICAL && mismatches.IsEmpty();
+		string text = string.Format("bandage=%1 tourniquet=%2 canteen=%3; %4 catalogued medical items, from components alone not medical:%5",
+			bandage, tourniquet, canteen, checkedItems, mismatches);
+		if (passed)
+			QM_Log.Info("Test", "QM_SelfTest_Medical", text);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "medical classification: " + text);
 	}
 
 	//------------------------------------------------------------------------------------------------
