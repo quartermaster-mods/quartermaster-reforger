@@ -92,8 +92,12 @@ class QM_SpawnService
 	static void Publish(int playerId)
 	{
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
-		if (controller)
-			controller.QM_SetSpawnRules_S(RulesFor(playerId).Encode());
+		if (!controller)
+			return;
+
+		controller.QM_SetSpawnRules_S(RulesFor(playerId).Encode());
+		// The item rules depend on the role and faction, which change only with a spawn
+		controller.QM_SetItemRules_S(QM_ClientRules.EncodeFor(playerId));
 	}
 
 	//------------------------------------------------------------------------------------------------

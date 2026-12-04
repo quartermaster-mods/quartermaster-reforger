@@ -9,6 +9,10 @@ modded class SCR_PlayerController
 
 	protected ref QM_SpawnRules m_QM_SpawnRules;
 
+	//! Item rules of this player (QM_ClientRules.EncodeFor), set by the server, evaluated by the owner
+	[RplProp(onRplName: "QM_OnItemRulesChanged")]
+	protected string m_sQM_ItemRules;
+
 	//------------------------------------------------------------------------------------------------
 	//! Server: replicates new spawn rules to the owner (RplProp, so a late join gets them as well)
 	void QM_SetSpawnRules_S(string encoded)
@@ -27,6 +31,25 @@ modded class SCR_PlayerController
 	{
 		m_QM_SpawnRules = null;
 		QM_SpawnRules.GetOnClientRulesChanged().Invoke();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: replicates new item rules to the owner (RplProp, so a late join gets them as well)
+	void QM_SetItemRules_S(string encoded)
+	{
+		if (encoded == m_sQM_ItemRules)
+			return;
+
+		m_sQM_ItemRules = encoded;
+		Replication.BumpMe();
+		if (QM_IsLocalOnAuthority())
+			QM_ClientRules.OnReceived(m_sQM_ItemRules);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void QM_OnItemRulesChanged()
+	{
+		QM_ClientRules.OnReceived(m_sQM_ItemRules);
 	}
 
 	//------------------------------------------------------------------------------------------------

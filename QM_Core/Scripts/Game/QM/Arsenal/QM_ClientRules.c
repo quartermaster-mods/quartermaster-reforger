@@ -1,0 +1,121 @@
+//! The item rules of the local player on the owner (design: Arsenal whitelist, hiding). The server sends the player's
+//! profile with every spawn (QM_SpawnService.Publish -> SCR_PlayerController.QM_SetItemRules_S); the owner then
+//! evaluates every prefab of its item database once (QM_RuleEngine.Evaluate) and keeps the result, so an arsenal
+//! crate only looks prefabs up when it opens. The server still decides every take (take check, inventory guard).
+class QM_ClientRules
+{
+	protected static ref QM_ClientRules s_Local;
+
+	protected ref QM_RuleProfile m_Profile;
+	protected bool m_bUnclassifiedAllow;
+	protected string m_sGuard = QM_Config.GUARD_REMOVE;
+	protected ref set<ResourceName> m_Allowed = new set<ResourceName>();
+	protected ref set<ResourceName> m_Denied = new set<ResourceName>();
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: "guard;unclassifiedAllow~profile" (profile text of QM_RuleProfile.Encode, empty without a profile)
+	static string EncodeFor(int playerId)
+	{
+		string factionKey;
+		SCR_Faction faction = QM_RuleEngine.FactionOf(GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId));
+		if (faction)
+			factionKey = faction.GetFactionKey();
+
+		int unclassifiedAllow;
+		if (QM_RuleStore.Get().AllowsUnclassified())
+			unclassifiedAllow = 1;
+
+		string profileText;
+		QM_RuleProfile profile = QM_RuleEngine.ProfileOf(playerId, factionKey);
+		if (profile)
+			profileText = profile.Encode();
+
+		return string.Format("%1;%2~%3", QM_Config.Get().m_sArsenalGuard, unclassifiedAllow, profileText);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Owner: new rules arrived; evaluates the whole item database once
+	static void OnReceived(string encoded)
+	{
+		int split = encoded.IndexOf("~");
+		if (split < 0)
+		{
+			s_Local = null;
+			return;
+		}
+
+		array<string> header = {};
+		encoded.Substring(0, split).Split(";", header, false);
+		if (header.Count() < 2)
+		{
+			s_Local = null;
+			return;
+		}
+
+		QM_ClientRules rules = new QM_ClientRules();
+		rules.m_sGuard = header[0];
+		rules.m_bUnclassifiedAllow = header[1].ToInt() == 1;
+		rules.m_Profile = QM_RuleProfile.Decode(encoded.Substring(split + 1, encoded.Length() - split - 1));
+		rules.Build();
+		s_Local = rules;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Build()
+	{
+		int start = System.GetTickCount();
+		array<QM_ItemInfo> items = {};
+		QM_ItemDatabase.Get().GetItems(items);
+		foreach (QM_ItemInfo item : items)
+			Classify(item.m_sPrefab);
+
+		string profileId = "none";
+		if (m_Profile)
+			profileId = m_Profile.m_sId;
+
+		QM_Log.Info("Arsenal", "QM_Arsenal_RulesReady", string.Format("profile %1, arsenal.guard=%2: %3 of %4 items allowed, evaluated in %5 ms",
+			profileId, m_sGuard, m_Allowed.Count(), items.Count(), System.GetTickCount() - start));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Classify(ResourceName prefab)
+	{
+		string reason;
+		if (QM_RuleEngine.Evaluate(m_Profile, m_bUnclassifiedAllow, prefab, reason))
+		{
+			m_Allowed.Insert(prefab);
+			return true;
+		}
+
+		m_Denied.Insert(prefab);
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Owner: should arsenal crates hide what the role may not take? Only with arsenal.guard=remove, never for the GM.
+	static bool IsHiding()
+	{
+		if (!s_Local || s_Local.m_sGuard != QM_Config.GUARD_REMOVE)
+			return false;
+
+		// The local editor manager (SCR_EditorManagerEntity.c:841); unlimited means Game Master (:539)
+		SCR_EditorManagerEntity editor = SCR_EditorManagerEntity.GetInstance();
+		return !editor || editor.IsLimited();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Owner: may the local player take the prefab? Prefabs the item database did not know are evaluated once.
+	static bool IsAllowed(ResourceName prefab)
+	{
+		if (!s_Local || prefab.IsEmpty())
+			return true;
+
+		if (s_Local.m_Allowed.Contains(prefab))
+			return true;
+
+		if (s_Local.m_Denied.Contains(prefab))
+			return false;
+
+		return s_Local.Classify(prefab);
+	}
+}
