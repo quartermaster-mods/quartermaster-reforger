@@ -194,6 +194,19 @@ modded class SCR_InventoryMenuUI
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A click on the filter button in the navigation bar arrives here (SCR_InventoryMenuUI.c:1320)
+	override void OnAction(SCR_InputButtonComponent comp, string action, SCR_InventoryStorageBaseUI pParentStorage = null, int traverseStorageIndex = -1)
+	{
+		if (action == "QM_ArsenalFilterNext")
+		{
+			QM_OnArsenalFilterNext();
+			return;
+		}
+
+		super.OnAction(comp, action, pParentStorage, traverseStorageIndex);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! F alone equips (Inventory_Equip, SCR_InventoryMenuUI.c:1350); with Ctrl it is the filter key and must not
 	//! take the focused crate item as well
 	override protected void Action_EquipItem()
@@ -205,10 +218,43 @@ modded class SCR_InventoryMenuUI
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! SCR_InventoryMenuUI.c:2471 shows the buttons that apply to the focus; QM adds its filter button while an arsenal
+	//! crate is open, labelled with the active group
+	override void NavigationBarUpdate()
+	{
+		super.NavigationBarUpdate();
+		if (!m_pNavigationBar)
+			return;
+
+		bool show = QM_IsArsenalOpen();
+		m_pNavigationBar.SetButtonEnabled(QM_ArsenalFilterButton.BUTTON_FILTER, show);
+		if (show)
+			m_pNavigationBar.SetButtonActionName(QM_ArsenalFilterButton.BUTTON_FILTER, QM_ArsenalFilter.ButtonLabel());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A crate in the vicinity panel (IsStorageArsenal, :3982) or opened as a separate storage
+	protected bool QM_IsArsenalOpen()
+	{
+		if (m_pStorageLootUI && IsStorageArsenal(m_pStorageLootUI.GetCurrentNavigationStorage()))
+			return true;
+
+		foreach (SCR_InventoryOpenedStorageUI openedStorage : m_aOpenedStoragesUI)
+		{
+			if (SCR_InventoryOpenedStorageArsenalUI.Cast(openedStorage))
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void QM_OnArsenalFilterNext()
 	{
 		if (!QM_ArsenalFilter.Next())
 			return;
+
+		NavigationBarUpdate();
 
 		// Rebuild the crate views (SCR_InventoryStorageBaseUI.Refresh, :777); the filter acts while they list
 		if (m_pStorageLootUI)
@@ -219,5 +265,46 @@ modded class SCR_InventoryMenuUI
 			if (SCR_InventoryOpenedStorageArsenalUI.Cast(openedStorage))
 				openedStorage.Refresh();
 		}
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+class QM_ArsenalFilterButton
+{
+	static const string BUTTON_FILTER = "QM_ArsenalFilter";
+}
+
+//------------------------------------------------------------------------------------------------
+//! Adds the filter button to the inventory's navigation bar (SCR_NavigationBarUI.c). The bar builds its buttons from
+//! Configs/Inventory/InventoryNavigationBar.conf in FillFromConfig (:115, called at SCR_InventoryMenuUI.c:771); QM
+//! appends one entry the same way InitNavButtons (:137) creates them, so no config override is needed.
+modded class SCR_NavigationBarUI
+{
+	//------------------------------------------------------------------------------------------------
+	override void FillFromConfig()
+	{
+		super.FillFromConfig();
+		if (!m_aEntries || !m_sConfig.GetPath().Contains("InventoryNavigationBar") || GetButton(QM_ArsenalFilterButton.BUTTON_FILTER))
+			return;
+
+		Widget button = GetGame().GetWorkspace().CreateWidgets(m_Layout, GetRootWidget());
+		if (!button)
+			return;
+
+		SCR_InputButtonComponent comp = SCR_InputButtonComponent.Cast(button.FindHandler(SCR_InputButtonComponent));
+		if (!comp)
+			return;
+
+		NavigationButtonEntry entry = new NavigationButtonEntry();
+		entry.m_sButtonID = QM_ArsenalFilterButton.BUTTON_FILTER;
+		entry.m_sAction = "QM_ArsenalFilterNext";
+		entry.m_Component = comp;
+		comp.SetAction(entry.m_sAction, forceUpdate: true);
+		comp.SetLabel(QM_ArsenalFilter.ButtonLabel());
+		comp.m_OnActivated.Insert(OnNavigation);
+		comp.SetClickedSound(string.Empty);
+		comp.SetEnabled(false);
+		button.SetVisible(false);
+		m_aEntries.Insert(entry);
 	}
 }

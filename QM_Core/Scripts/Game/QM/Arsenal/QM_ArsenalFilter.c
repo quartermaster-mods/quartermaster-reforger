@@ -165,6 +165,16 @@ class QM_ArsenalFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Navigation bar label: "Filter" while all items show, else "Filter: <group>"
+	static string ButtonLabel()
+	{
+		if (!IsActive())
+			return QM_Text.Get("QM_Arsenal_FilterButton");
+
+		return QM_Text.Get("QM_Arsenal_Filter", QM_Text.Get("QM_Filter_" + s_sGroup));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static string GetGroup()
 	{
 		return s_sGroup;

@@ -37,6 +37,7 @@ class QM_Text
 			case "QM_Arsenal_Blocked": return "Not allowed for your role: %1";
 			case "QM_Notice_More": return "%1 and %2 more";
 			case "QM_Arsenal_Filter": return "Filter: %1";
+			case "QM_Arsenal_FilterButton": return "Filter";
 			case "QM_Arsenal_FilterTitle": return "%1 · %2";
 			case "QM_Filter_rifle": return "Rifles";
 			case "QM_Filter_mg": return "Machine guns";
