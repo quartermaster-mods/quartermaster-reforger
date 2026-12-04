@@ -1,0 +1,347 @@
+//! QM item categories (design: Data files, whitelist.json). One string each, as written in whitelist.json.
+class QM_ItemCategory
+{
+	static const string RIFLE = "rifle";
+	static const string MG = "mg";
+	static const string PISTOL = "pistol";
+	static const string LAUNCHER = "launcher";
+	static const string SNIPER = "sniper";
+	static const string GRENADE = "grenade";
+	static const string EXPLOSIVE = "explosive";
+	static const string AMMO = "ammo";
+	static const string OPTIC = "optic";
+	static const string BIPOD = "bipod";
+	static const string ATTACHMENT = "attachment";
+	static const string UNIFORM = "uniform";
+	static const string VEST = "vest";
+	static const string HELMET = "helmet";
+	static const string BACKPACK = "backpack";
+	static const string RADIO = "radio";
+	static const string MEDICAL = "medical";
+	static const string TOOL = "tool";
+	static const string MISC = "misc";
+}
+
+//------------------------------------------------------------------------------------------------
+//! One item QM knows: its category, the factions whose item catalog lists it, and its magazine wells
+class QM_ItemInfo
+{
+	ResourceName m_sPrefab;
+	string m_sCategory;
+	//! Faction keys whose item catalog lists the prefab; empty for items no faction catalog lists
+	ref array<string> m_aFactions = {};
+	//! Weapons: the magazine well class of each muzzle (rifle + grenade launcher); magazines: their own well
+	ref array<string> m_aWells = {};
+	//! True if any arsenal catalog lists the prefab (faction or general)
+	bool m_bCatalogued;
+
+	//------------------------------------------------------------------------------------------------
+	bool IsListedBy(string factionKey)
+	{
+		return m_aFactions.Contains(factionKey);
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! Item database (design: Arsenal whitelist, Item database). Built at runtime from the arsenal catalogs of every
+//! faction in the mission, so it covers vanilla and every loaded mod, a mod faction's own arsenal (for example the
+//! Bundeswehr mod's) as well as compat mods that add items to another faction. Items no catalog lists are
+//! classified on demand from their prefab components (FindOrClassify).
+//!
+//! Classification:
+//! - Catalog entries: arsenal mode AMMUNITION is ammo (belts are typed MACHINE_GUN in the catalogs), otherwise the
+//!   arsenal item type (SCR_EArsenalItemType.c:2). WEAPON_ATTACHMENT and EQUIPMENT have no finer type, so those are
+//!   told apart by their components.
+//! - Components (prefab source): weapon type from WeaponComponent "WeaponType" (Rifle_Base.et:102), magazines by
+//!   MagazineComponent, clothing by BaseLoadoutClothComponent, radios by BaseRadioComponent, optics by
+//!   BaseSightsComponent, building tools by SCR_CampaignBuildingGadgetToolComponent.
+//! - Magazine wells from the prefab source, the way SCR_BIKIWeaponHelper.c:162 reads them; GetMagazineWell() only
+//!   works on spawned entities.
+class QM_ItemDatabase
+{
+	//! Pseudo faction key for the general (non-faction) item catalogs
+	static const string GENERAL = "-";
+
+	protected static ref QM_ItemDatabase s_Instance;
+
+	protected ref map<ResourceName, ref QM_ItemInfo> m_mItems = new map<ResourceName, ref QM_ItemInfo>();
+
+	//------------------------------------------------------------------------------------------------
+	static QM_ItemDatabase Get()
+	{
+		if (!s_Instance)
+		{
+			s_Instance = new QM_ItemDatabase();
+			s_Instance.Build();
+		}
+
+		return s_Instance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the item, or null if no catalog lists it and it was not classified yet
+	QM_ItemInfo Find(ResourceName prefab)
+	{
+		return m_mItems.Get(prefab);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the item; items no catalog lists are classified from their prefab components and kept
+	QM_ItemInfo FindOrClassify(ResourceName prefab)
+	{
+		if (prefab.IsEmpty())
+			return null;
+
+		QM_ItemInfo info = m_mItems.Get(prefab);
+		if (info)
+			return info;
+
+		Resource resource = Resource.Load(prefab);
+		if (!resource || !resource.IsValid())
+			return null;
+
+		info = new QM_ItemInfo();
+		info.m_sPrefab = prefab;
+		info.m_sCategory = ClassifySource(resource, info.m_aWells);
+		m_mItems.Insert(prefab, info);
+		return info;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GetItems(notnull out array<QM_ItemInfo> outItems)
+	{
+		outItems.Clear();
+		foreach (ResourceName prefab, QM_ItemInfo info : m_mItems)
+			outItems.Insert(info);
+
+		return outItems.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Build()
+	{
+		SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
+		FactionManager factionManager = GetGame().GetFactionManager();
+		if (!catalogs || !factionManager)
+		{
+			QM_Log.Warn("Arsenal", "QM_Items_Scanned", "no catalog manager or faction manager; the item database stays empty");
+			return;
+		}
+
+		int start = System.GetTickCount();
+		string perFaction;
+		array<SCR_ArsenalItem> found = {};
+
+		array<Faction> factions = {};
+		factionManager.GetFactionsList(factions);
+		foreach (Faction faction : factions)
+		{
+			SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+			if (!scrFaction)
+				continue;
+
+			catalogs.GetFactionArsenalItems(found, scrFaction);
+			AddCatalogItems(found, scrFaction.GetFactionKey());
+			perFaction += string.Format(" %1=%2", scrFaction.GetFactionKey(), found.Count());
+		}
+
+		catalogs.GetArsenalItems(found);
+		AddCatalogItems(found, GENERAL);
+		perFaction += string.Format(" general=%1", found.Count());
+
+		// Summary for the admin log: categories, weapons without a known magazine well, unsorted samples
+		map<string, int> perCategory = new map<string, int>();
+		int weaponsWithoutWell;
+		string miscSamples;
+		int miscShown;
+		foreach (ResourceName prefab, QM_ItemInfo info : m_mItems)
+		{
+			perCategory.Set(info.m_sCategory, perCategory.Get(info.m_sCategory) + 1);
+			if (IsFirearm(info.m_sCategory) && info.m_aWells.IsEmpty())
+				weaponsWithoutWell++;
+
+			if (info.m_sCategory == QM_ItemCategory.MISC && miscShown < 8)
+			{
+				miscSamples += " " + FilePath.StripPath(prefab);
+				miscShown++;
+			}
+		}
+
+		string categories;
+		foreach (string category, int count : perCategory)
+			categories += string.Format(" %1=%2", category, count);
+
+		QM_Log.Info("Arsenal", "QM_Items_Scanned", string.Format("%1 items from the arsenal catalogs in %2 ms; per faction:%3; categories:%4; firearms without a magazine well: %5; misc samples:%6",
+			m_mItems.Count(), System.GetTickCount() - start, perFaction, categories, weaponsWithoutWell, miscSamples));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddCatalogItems(notnull array<SCR_ArsenalItem> found, string factionKey)
+	{
+		foreach (SCR_ArsenalItem item : found)
+		{
+			ResourceName prefab = item.GetItemResourceName();
+			if (prefab.IsEmpty())
+				continue;
+
+			QM_ItemInfo info = m_mItems.Get(prefab);
+			if (!info)
+			{
+				info = new QM_ItemInfo();
+				info.m_sPrefab = prefab;
+				info.m_bCatalogued = true;
+				info.m_sCategory = ClassifyCatalogItem(item, info.m_aWells);
+				m_mItems.Insert(prefab, info);
+			}
+
+			if (factionKey != GENERAL && !info.m_aFactions.Contains(factionKey))
+				info.m_aFactions.Insert(factionKey);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string ClassifyCatalogItem(notnull SCR_ArsenalItem item, notnull array<string> outWells)
+	{
+		Resource resource = item.GetItemResource();
+
+		// Belts are typed MACHINE_GUN in the catalogs: the mode tells ammunition apart
+		if (item.GetItemMode() == SCR_EArsenalItemMode.AMMUNITION)
+		{
+			if (resource && resource.IsValid())
+				ReadMagazineWell(resource, outWells);
+
+			return QM_ItemCategory.AMMO;
+		}
+
+		string category;
+		switch (item.GetItemType())
+		{
+			case SCR_EArsenalItemType.RIFLE: category = QM_ItemCategory.RIFLE; break;
+			case SCR_EArsenalItemType.MACHINE_GUN: category = QM_ItemCategory.MG; break;
+			case SCR_EArsenalItemType.PISTOL: category = QM_ItemCategory.PISTOL; break;
+			case SCR_EArsenalItemType.SNIPER_RIFLE: category = QM_ItemCategory.SNIPER; break;
+			case SCR_EArsenalItemType.ROCKET_LAUNCHER: category = QM_ItemCategory.LAUNCHER; break;
+			case SCR_EArsenalItemType.LETHAL_THROWABLE: category = QM_ItemCategory.GRENADE; break;
+			case SCR_EArsenalItemType.NON_LETHAL_THROWABLE: category = QM_ItemCategory.GRENADE; break;
+			case SCR_EArsenalItemType.EXPLOSIVES: category = QM_ItemCategory.EXPLOSIVE; break;
+			case SCR_EArsenalItemType.HEAL: category = QM_ItemCategory.MEDICAL; break;
+			case SCR_EArsenalItemType.TORSO: category = QM_ItemCategory.UNIFORM; break;
+			case SCR_EArsenalItemType.LEGS: category = QM_ItemCategory.UNIFORM; break;
+			case SCR_EArsenalItemType.FOOTWEAR: category = QM_ItemCategory.UNIFORM; break;
+			case SCR_EArsenalItemType.HANDWEAR: category = QM_ItemCategory.UNIFORM; break;
+			case SCR_EArsenalItemType.VEST_AND_WAIST: category = QM_ItemCategory.VEST; break;
+			case SCR_EArsenalItemType.HEADWEAR: category = QM_ItemCategory.HELMET; break;
+			case SCR_EArsenalItemType.BACKPACK: category = QM_ItemCategory.BACKPACK; break;
+			case SCR_EArsenalItemType.RADIO_BACKPACK: category = QM_ItemCategory.RADIO; break;
+		}
+
+		if (!resource || !resource.IsValid())
+		{
+			if (category.IsEmpty())
+				return QM_ItemCategory.MISC;
+
+			return category;
+		}
+
+		// Weapons keep the catalog type but need their magazine wells; attachments and equipment have no finer
+		// arsenal type, so their components decide
+		if (category.IsEmpty() || IsFirearm(category))
+		{
+			string fromSource = ClassifySource(resource, outWells);
+			// A weapon attachment without sights (suppressor, flash hider, grenade launcher, bipod) stays an attachment
+			if (fromSource == QM_ItemCategory.MISC && item.GetItemType() == SCR_EArsenalItemType.WEAPON_ATTACHMENT)
+				return QM_ItemCategory.ATTACHMENT;
+
+			if (category.IsEmpty())
+				return fromSource;
+		}
+
+		return category;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Category from the prefab source alone (items no catalog lists, attachments, equipment)
+	protected static string ClassifySource(notnull Resource resource, notnull array<string> outWells)
+	{
+		IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
+		if (!source)
+			return QM_ItemCategory.MISC;
+
+		IEntityComponentSource weapon = SCR_BaseContainerTools.FindComponentSource(source, BaseWeaponComponent);
+		if (weapon)
+		{
+			ReadWeaponWells(source, outWells);
+
+			// TODO(verify-api): reading the EWeaponType attribute "WeaponType" (Rifle_Base.et:102) as int
+			int weaponType;
+			weapon.Get("WeaponType", weaponType);
+			switch (weaponType)
+			{
+				case EWeaponType.WT_RIFLE: return QM_ItemCategory.RIFLE;
+				case EWeaponType.WT_MACHINEGUN: return QM_ItemCategory.MG;
+				case EWeaponType.WT_SNIPERRIFLE: return QM_ItemCategory.SNIPER;
+				case EWeaponType.WT_HANDGUN: return QM_ItemCategory.PISTOL;
+				case EWeaponType.WT_ROCKETLAUNCHER: return QM_ItemCategory.LAUNCHER;
+				case EWeaponType.WT_GRENADELAUNCHER: return QM_ItemCategory.LAUNCHER;
+				case EWeaponType.WT_FRAGGRENADE: return QM_ItemCategory.GRENADE;
+				case EWeaponType.WT_SMOKEGRENADE: return QM_ItemCategory.GRENADE;
+			}
+
+			return QM_ItemCategory.MISC;
+		}
+
+		if (SCR_BaseContainerTools.FindComponentSource(source, MagazineComponent))
+		{
+			ReadMagazineWell(resource, outWells);
+			return QM_ItemCategory.AMMO;
+		}
+
+		if (SCR_BaseContainerTools.FindComponentSource(source, BaseRadioComponent))
+			return QM_ItemCategory.RADIO;
+
+		if (SCR_BaseContainerTools.FindComponentSource(source, BaseSightsComponent))
+			return QM_ItemCategory.OPTIC;
+
+		if (SCR_BaseContainerTools.FindComponentSource(source, SCR_CampaignBuildingGadgetToolComponent))
+			return QM_ItemCategory.TOOL;
+
+		if (SCR_BaseContainerTools.FindComponentSource(source, BaseLoadoutClothComponent))
+			return QM_ItemCategory.UNIFORM;
+
+		return QM_ItemCategory.MISC;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool IsFirearm(string category)
+	{
+		return category == QM_ItemCategory.RIFLE || category == QM_ItemCategory.MG || category == QM_ItemCategory.PISTOL
+			|| category == QM_ItemCategory.SNIPER || category == QM_ItemCategory.LAUNCHER;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ReadWeaponWells(notnull IEntitySource source, notnull array<string> outWells)
+	{
+		array<IEntityComponentSource> muzzles = {};
+		if (SCR_BaseContainerTools.FindComponentSourcesOfClass(source, BaseMuzzleComponent, true, muzzles) < 1)
+			return;
+
+		foreach (IEntityComponentSource muzzle : muzzles)
+		{
+			BaseContainer well = muzzle.GetObject("MagazineWell");
+			if (well && !outWells.Contains(well.GetClassName()))
+				outWells.Insert(well.GetClassName());
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ReadMagazineWell(notnull Resource resource, notnull array<string> outWells)
+	{
+		IEntityComponentSource magazine = SCR_BaseContainerTools.FindComponentSource(resource, MagazineComponent);
+		if (!magazine)
+			return;
+
+		BaseContainer well = magazine.GetObject("MagazineWell");
+		if (well)
+			outWells.Insert(well.GetClassName());
+	}
+}
