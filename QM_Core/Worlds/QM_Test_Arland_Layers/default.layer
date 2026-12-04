@@ -52,7 +52,7 @@ $grp SCR_SpawnPoint : "{5A2220DD0C16958B}Prefabs/MP/Spawning/SpawnPoint_US.et" {
   coords 1167 1.156 3292
  }
  QM_Test_SpawnUS_Forward {
-  coords 916.619 34.957 2965.681
+  coords 1148.7 2 3268.2
  }
 }
 GenericEntity QM_Test_Locker : "{5CB9B2942AEB610F}Prefabs/QM_Locker.et" {
