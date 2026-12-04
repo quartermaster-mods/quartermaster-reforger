@@ -25,7 +25,7 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 - Arsenal crates hide the items the role may not take (with `arsenal.guard` `remove`). Each player's rules are evaluated once after spawning, so crates open faster for restricted roles.
 - Medical supplies outside the arsenal catalogs (for example from mods) are recognised as `medical`: consumables with a healing effect and medical kits. The canteen stays `misc`.
 - `arsenal.medicalKits` in `config.json` (default `true`): `false` takes the medical kit (medic bag) out of every arsenal for all roles except the Game Master. Bandages, tourniquets and other medical supplies stay.
-- Category filter in arsenal crates: Ctrl+F (gamepad: left stick click) steps through All, Rifles, Machine guns, Sniper rifles, Launchers, Pistols, Ammunition, Attachments, Clothing and Equipment. A weapon group also shows the ammunition that fits it. Groups without items in the crate are skipped; the filter resets when the inventory opens.
+- Category filter in arsenal crates: Ctrl+F (gamepad: left stick click) steps through All, Rifles, Machine guns, Sniper rifles, Launchers, Pistols, Ammunition, Medical, Attachments, Clothing and Equipment. A weapon group also shows the ammunition that fits it. Groups without items in the crate are skipped; the filter resets when the inventory opens.
 
 ### Added (M3 roles and spawn rules, in progress)
 - `roles.json` in `$profile:Quartermaster/`, created with the default catalog (squad leader, team leader, rifleman, MG gunner, grenadier, medic, radio operator, engineer, anti-tank, marksman; faction `*` = every playable faction).

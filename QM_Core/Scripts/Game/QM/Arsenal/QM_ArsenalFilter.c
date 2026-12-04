@@ -20,7 +20,7 @@ class QM_ArsenalFilter
 	protected static void GetGroups(notnull array<string> outGroups)
 	{
 		outGroups.Copy({ALL, QM_ItemCategory.RIFLE, QM_ItemCategory.MG, QM_ItemCategory.SNIPER, QM_ItemCategory.LAUNCHER,
-			QM_ItemCategory.PISTOL, QM_ItemCategory.AMMO, ATTACHMENTS, CLOTHING, EQUIPMENT});
+			QM_ItemCategory.PISTOL, QM_ItemCategory.AMMO, QM_ItemCategory.MEDICAL, ATTACHMENTS, CLOTHING, EQUIPMENT});
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -146,7 +146,7 @@ class QM_ArsenalFilter
 		if (s_sGroup == EQUIPMENT)
 		{
 			return category == QM_ItemCategory.GRENADE || category == QM_ItemCategory.EXPLOSIVE || category == QM_ItemCategory.RADIO
-				|| category == QM_ItemCategory.MEDICAL || category == QM_ItemCategory.TOOL || category == QM_ItemCategory.MISC;
+				|| category == QM_ItemCategory.TOOL || category == QM_ItemCategory.MISC;
 		}
 
 		return false;

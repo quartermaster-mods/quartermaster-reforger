@@ -45,6 +45,7 @@ class QM_Text
 			case "QM_Filter_launcher": return "Launchers";
 			case "QM_Filter_pistol": return "Pistols";
 			case "QM_Filter_ammo": return "Ammunition";
+			case "QM_Filter_medical": return "Medical";
 			case "QM_Filter_attachments": return "Attachments";
 			case "QM_Filter_clothing": return "Clothing";
 			case "QM_Filter_equipment": return "Equipment";
