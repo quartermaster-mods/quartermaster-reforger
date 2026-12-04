@@ -184,13 +184,18 @@ class QM_ArsenalFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Navigation bar label: "Filter" while all items show, else "Filter: <group>"
+	//! Navigation bar label: "Filter" while all items show, else "Filter: <group>"; "· GM: all visible" follows
+	//! while the player is Game Master and crates would hide items
 	static string ButtonLabel()
 	{
-		if (!IsActive())
-			return QM_Text.Get("QM_Arsenal_FilterButton");
+		string label = QM_Text.Get("QM_Arsenal_FilterButton");
+		if (IsActive())
+			label = QM_Text.Get("QM_Arsenal_Filter", QM_Text.Get("QM_Filter_" + s_sGroup));
 
-		return QM_Text.Get("QM_Arsenal_Filter", QM_Text.Get("QM_Filter_" + s_sGroup));
+		if (QM_ClientRules.IsGameMasterExempt())
+			label = QM_Text.Get("QM_Arsenal_FilterTitle", label, QM_Text.Get("QM_Arsenal_GameMaster"));
+
+		return label;
 	}
 
 	//------------------------------------------------------------------------------------------------
