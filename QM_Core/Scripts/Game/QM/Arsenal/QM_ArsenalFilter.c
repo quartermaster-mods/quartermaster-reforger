@@ -145,7 +145,7 @@ class QM_ArsenalFilter
 
 		if (s_sGroup == EQUIPMENT)
 		{
-			return category == QM_ItemCategory.GRENADE || category == QM_ItemCategory.EXPLOSIVE || category == QM_ItemCategory.RADIO
+			return category == QM_ItemCategory.EXPLOSIVE || category == QM_ItemCategory.RADIO
 				|| category == QM_ItemCategory.TOOL || category == QM_ItemCategory.MISC;
 		}
 
