@@ -1,6 +1,6 @@
 //! Measures how long an arsenal crate takes to show its items on the client (M4, crate size with extra items).
 //! GetAllItems resolves one preview entity per offered prefab (SCR_InventoryOpenedStorageArsenalUI.c:22-26);
-//! Refresh then builds one slot per item. Both run on the opening machine only.
+//! HandlerAttached then builds one slot per item. Both run on the opening machine only.
 modded class SCR_InventoryOpenedStorageArsenalUI
 {
 	protected int m_iQM_LastItemCount;
@@ -11,19 +11,17 @@ modded class SCR_InventoryOpenedStorageArsenalUI
 	{
 		int start = System.GetTickCount();
 		super.GetAllItems(pItemsInStorage, pStorage);
-		if (pStorage)
-			return;
-
 		m_iQM_LastItemCount = pItemsInStorage.Count();
 		m_iQM_LastPreviewMs = System.GetTickCount() - start;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override void Refresh()
+	//! Opening a crate: HandlerAttached builds the slots (SCR_InventoryOpenedStorageUI.c:5-23)
+	override void HandlerAttached(Widget w)
 	{
 		int start = System.GetTickCount();
 		m_iQM_LastItemCount = -1;
-		super.Refresh();
+		super.HandlerAttached(w);
 		if (m_iQM_LastItemCount < 0)
 			return;
 
