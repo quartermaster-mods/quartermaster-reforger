@@ -47,6 +47,9 @@ GenericEntity QM_Test_ArsenalEquipment : "{0FC1D6E9B592F75D}Prefabs/Props/Milita
 GenericEntity QM_Test_ArsenalWeapons : "{377EB906F591E4BA}Prefabs/Props/Military/Arsenal/AmmoBoxes/US/AmmoBoxArsenal_Weapons_US.et" {
  coords 1172 1.125 3285
 }
+GenericEntity QM_Test_ArsenalAmmunition : "{5FFD91CF507BFFFB}Prefabs/Props/Military/Arsenal/AmmoBoxes/US/AmmoBoxArsenal_Ammunition_US.et" {
+ coords 1172 1.125 3291
+}
 $grp SCR_SpawnPoint : "{5A2220DD0C16958B}Prefabs/MP/Spawning/SpawnPoint_US.et" {
  QM_Test_SpawnUS {
   coords 1167 1.156 3292
