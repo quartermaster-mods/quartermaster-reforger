@@ -249,8 +249,19 @@ modded class SCR_InventoryMenuUI
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! One key press arrives twice: through the action listener and through the navigation bar button, which listens
+	//! to the same action (SCR_NavigationBarUI.c:153 SetAction, :155 OnNavigation -> OnAction). Calls within
+	//! QM_FILTER_REPEAT_MS of the last step count as the same press.
+	protected static const int QM_FILTER_REPEAT_MS = 150;
+	protected int m_iQM_LastFilterStep = -QM_FILTER_REPEAT_MS;
+
 	protected void QM_OnArsenalFilterNext()
 	{
+		int now = System.GetTickCount();
+		if (now - m_iQM_LastFilterStep < QM_FILTER_REPEAT_MS)
+			return;
+
+		m_iQM_LastFilterStep = now;
 		if (!QM_ArsenalFilter.Next())
 			return;
 
