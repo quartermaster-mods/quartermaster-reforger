@@ -35,6 +35,7 @@ class QM_Text
 			case "QM_Locker_Title": return "Quartermaster";
 			case "QM_Arsenal_Removed": return "Removed: %1. Your role may not carry it.";
 			case "QM_Arsenal_Blocked": return "Not allowed for your role: %1";
+			case "QM_Notice_More": return "%1 and %2 more";
 			case "QM_Locker_TakeName": return "Take loadout: %1";
 			case "QM_Locker_CaptureName": return "Capture loadout";
 			case "QM_Locker_Applied": return "Loadout equipped: %1";

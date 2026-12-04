@@ -129,6 +129,9 @@ class QM_ClientState
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Item names per hint line; the rest is counted ("and N more")
+	static const int MAX_NOTICE_NAMES = 4;
+
 	protected static ref map<string, ref array<string>> s_mItemNotices;
 
 	//------------------------------------------------------------------------------------------------
@@ -174,14 +177,19 @@ class QM_ClientState
 			if (!text.IsEmpty())
 				text += "\n";
 
+			// A hint has room for a few lines; long lists end in "and N more"
 			string joined;
-			foreach (string name : names)
+			int shown = Math.Min(names.Count(), MAX_NOTICE_NAMES);
+			for (int i = 0; i < shown; i++)
 			{
 				if (!joined.IsEmpty())
 					joined += ", ";
 
-				joined += name;
+				joined += names[i];
 			}
+
+			if (names.Count() > shown)
+				joined = QM_Text.Get("QM_Notice_More", joined, (names.Count() - shown).ToString());
 
 			text += QM_Text.Get(key, joined);
 		}
