@@ -7,7 +7,8 @@
 //! The server reads the spec and replicates it through the game mode; every machine then adds the matching
 //! catalog entries to the target faction's item catalog (SCR_EntityCatalog.QM_AddSharedEntry), so crates show the
 //! items on the client and the server lets players take them. Which of them a role may take is decided by the
-//! whitelist profiles, not here. Prefabs that no arsenal catalog lists cannot be added yet.
+//! whitelist profiles, not here. Source factions that are not in the mission are read from the editor faction
+//! manager of the loaded mods (QM_FactionCatalogs). Prefabs that no arsenal catalog lists cannot be added yet.
 class QM_ExtraItems
 {
 	//! One spec line per entry: "targetFaction|entry"
@@ -141,6 +142,9 @@ class QM_ExtraItems
 		if (entry.Contains("/") || entry.EndsWith(".et"))
 		{
 			SCR_EntityCatalogEntry catalogEntry = catalogs.GetEntryWithPrefabFromAnyCatalog(EEntityCatalogType.ITEM, entry);
+			if (!catalogEntry)
+				catalogEntry = FindInEditorFactions(entry, database);
+
 			if (!catalogEntry || !catalogEntry.GetEntityDataOfType(SCR_ArsenalItem))
 			{
 				QM_Log.Warn("Arsenal", "QM_ExtraItems_Invalid", string.Format("'%1' is in no arsenal catalog and cannot be added yet", entry));
@@ -167,14 +171,10 @@ class QM_ExtraItems
 			}
 		}
 
-		SCR_Faction source = SCR_Faction.Cast(factionManager.GetFactionByKey(sourceKey));
-		SCR_EntityCatalog sourceCatalog;
-		if (source)
-			sourceCatalog = source.GetFactionEntityCatalogOfType(EEntityCatalogType.ITEM, false);
-
+		SCR_EntityCatalog sourceCatalog = SourceCatalog(sourceKey, factionManager, database);
 		if (!sourceCatalog)
 		{
-			QM_Log.Warn("Arsenal", "QM_ExtraItems_Invalid", string.Format("'%1': faction '%2' is not in this mission or has no item catalog", entry, sourceKey));
+			QM_Log.Warn("Arsenal", "QM_ExtraItems_Invalid", string.Format("'%1': faction '%2' is neither in this mission nor in the editor faction manager of the loaded mods", entry, sourceKey));
 			return false;
 		}
 
@@ -197,6 +197,43 @@ class QM_ExtraItems
 		}
 
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The mission's catalog of the faction, or one built from the editor faction manager (QM_FactionCatalogs);
+	//! items of a built catalog are added to the item database, so "faction:category" can sort them
+	protected static SCR_EntityCatalog SourceCatalog(string factionKey, notnull FactionManager factionManager, notnull QM_ItemDatabase database)
+	{
+		bool inMission = factionManager.GetFactionByKey(factionKey) != null;
+		SCR_EntityCatalog catalog = QM_FactionCatalogs.GetItemCatalog(factionKey);
+		if (catalog && !inMission)
+			database.AddForeignCatalog(catalog);
+
+		return catalog;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A single prefab no catalog of the mission lists: look in the item catalogs of the editor factions
+	protected static SCR_EntityCatalogEntry FindInEditorFactions(ResourceName prefab, notnull QM_ItemDatabase database)
+	{
+		FactionManager factionManager = GetGame().GetFactionManager();
+		array<string> keys = {};
+		QM_FactionCatalogs.GetEditorFactionKeys(keys);
+		foreach (string key : keys)
+		{
+			if (factionManager.GetFactionByKey(key))
+				continue;
+
+			SCR_EntityCatalog catalog = SourceCatalog(key, factionManager, database);
+			if (!catalog)
+				continue;
+
+			SCR_EntityCatalogEntry entry = catalog.GetEntryWithPrefab(prefab);
+			if (entry)
+				return entry;
+		}
+
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------

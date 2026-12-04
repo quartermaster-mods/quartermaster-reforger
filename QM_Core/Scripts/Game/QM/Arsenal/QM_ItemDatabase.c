@@ -191,6 +191,26 @@ class QM_ItemDatabase
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Adds the arsenal items of a catalog that is not one of the mission's (QM_FactionCatalogs); they get no faction,
+	//! because that faction takes no part in the mission
+	void AddForeignCatalog(notnull SCR_EntityCatalog catalog)
+	{
+		array<SCR_EntityCatalogEntry> entries = {};
+		array<SCR_BaseEntityCatalogData> data = {};
+		catalog.GetEntityListWithData(SCR_ArsenalItem, entries, data);
+
+		array<SCR_ArsenalItem> items = {};
+		foreach (SCR_BaseEntityCatalogData entry : data)
+		{
+			SCR_ArsenalItem item = SCR_ArsenalItem.Cast(entry);
+			if (item)
+				items.Insert(item);
+		}
+
+		AddCatalogItems(items, GENERAL);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void AddCatalogItems(notnull array<SCR_ArsenalItem> found, string factionKey)
 	{
 		foreach (SCR_ArsenalItem item : found)
