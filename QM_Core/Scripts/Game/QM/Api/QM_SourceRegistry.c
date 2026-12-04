@@ -5,6 +5,7 @@ class QM_SourceRegistry
 {
 	static const string SUBSYSTEM_ROLES = "roles";
 	static const string SUBSYSTEM_KITS = "kits";
+	static const string SUBSYSTEM_ITEM_RULES = "itemRules";
 
 	//! ID of QM's own provider in every subsystem
 	static const string OWN = "qm";
@@ -74,7 +75,11 @@ class QM_SourceRegistry
 		map<string, ref QM_Provider> providers = s_mProviders.Get(subsystem);
 		if (!providers || !providers.Contains(id))
 		{
-			QM_Log.Warn("Api", "QM_Source_Missing", string.Format("sources.%1 is '%2', but no such provider is registered; QM's own source is used", subsystem, id));
+			string instead = "QM's own source is used";
+			if (subsystem == SUBSYSTEM_ITEM_RULES)
+				instead = string.Format("sources.itemRuleFallback '%1' applies", QM_Config.Get().m_sItemRuleFallback);
+
+			QM_Log.Warn("Api", "QM_Source_Missing", string.Format("sources.%1 is '%2', but no such provider is registered; %3", subsystem, id, instead));
 			id = OWN;
 		}
 		else if (id != OWN)
@@ -99,6 +104,31 @@ class QM_SourceRegistry
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return the item rule provider in charge, or null if the configured one is missing and
+	//! sources.itemRuleFallback is not "qm" (QM_ItemRules applies the fallback)
+	static QM_ItemRuleProvider GetItemRules()
+	{
+		if (IsConfiguredMissing(SUBSYSTEM_ITEM_RULES) && QM_Config.Get().m_sItemRuleFallback != QM_Config.ITEM_RULE_FALLBACK_QM)
+			return null;
+
+		return QM_ItemRuleProvider.Cast(Get(SUBSYSTEM_ITEM_RULES));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Forgets which provider is in charge, so the next query reads sources.* again (self-test)
+	static void ClearResolved()
+	{
+		s_mResolved = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true if config.json names a provider for the subsystem that is not registered
+	static bool IsConfiguredMissing(string subsystem)
+	{
+		return GetSourceId(subsystem) != QM_Config.Get().GetSource(subsystem);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! QM's own providers are registered on first use, so they exist whatever the load order
 	protected static void EnsureOwnProviders()
 	{
@@ -107,5 +137,6 @@ class QM_SourceRegistry
 
 		Register(SUBSYSTEM_ROLES, OWN, new QM_OwnRoleProvider());
 		Register(SUBSYSTEM_KITS, OWN, new QM_OwnKitProvider());
+		Register(SUBSYSTEM_ITEM_RULES, OWN, new QM_OwnItemRuleProvider());
 	}
 }

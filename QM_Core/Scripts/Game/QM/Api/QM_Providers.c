@@ -64,3 +64,18 @@ class QM_KitProvider : QM_Provider
 		return null;
 	}
 }
+
+//! Source of the item rules (sources.itemRules): which profile applies to a player. QM enforces the profile in the
+//! world (crate hiding, take check, inventory guard); the provider only decides what it holds. A provider builds
+//! QM_RuleProfile objects itself (groups of categories, allow and deny by prefab GUID, max) and keeps them; QM asks
+//! on every check, so return a stored profile rather than a new one.
+class QM_ItemRuleProvider : QM_Provider
+{
+	//------------------------------------------------------------------------------------------------
+	//! \param role the player's QM role, null with a vanilla loadout
+	//! \return the profile for the player, or null: the faction's arsenal then applies without role limits
+	QM_RuleProfile GetProfile(int playerId, QM_Role role, string factionKey)
+	{
+		return null;
+	}
+}

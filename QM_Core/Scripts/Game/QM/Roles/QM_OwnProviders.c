@@ -63,3 +63,28 @@ class QM_OwnKitProvider : QM_KitProvider
 		return stored.FindBaseKit(factionKey);
 	}
 }
+
+//! QM's own item rule source: whitelist.json (QM_RuleStore). The role names its profile ("whitelist" in roles.json),
+//! else the faction default applies ("factionDefaults").
+class QM_OwnItemRuleProvider : QM_ItemRuleProvider
+{
+	//------------------------------------------------------------------------------------------------
+	override string GetDisplayName()
+	{
+		return "QM whitelist.json";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override QM_RuleProfile GetProfile(int playerId, QM_Role role, string factionKey)
+	{
+		QM_RuleStore rules = QM_RuleStore.Get();
+		if (role && !role.m_sWhitelist.IsEmpty())
+		{
+			QM_RuleProfile own = rules.FindProfile(role.m_sWhitelist);
+			if (own)
+				return own;
+		}
+
+		return rules.FindProfile(rules.GetFactionDefault(factionKey));
+	}
+}

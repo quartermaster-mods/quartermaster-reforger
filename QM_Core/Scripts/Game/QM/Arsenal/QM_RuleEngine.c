@@ -232,16 +232,32 @@ class QM_RuleEngine
 	//! \return the player's profile, or null if neither the role nor the faction names one
 	static QM_RuleProfile ProfileOf(int playerId, string factionKey)
 	{
-		QM_RuleStore rules = QM_RuleStore.Get();
 		QM_Role role = QM_RoleService.GetRole(playerId);
-		if (role && !role.m_sWhitelist.IsEmpty())
+		QM_ItemRuleProvider provider = QM_SourceRegistry.GetItemRules();
+		if (provider)
+			return provider.GetProfile(playerId, role, factionKey);
+
+		// The configured source is missing (QM_Source_Missing): sources.itemRuleFallback decides, so a missing
+		// source never opens the arsenal by accident
+		if (QM_Config.Get().m_sItemRuleFallback == QM_Config.ITEM_RULE_FALLBACK_UNFILTERED)
+			return null;
+
+		return LockAllProfile();
+	}
+
+	protected static ref QM_RuleProfile s_LockAll;
+
+	//------------------------------------------------------------------------------------------------
+	//! A profile without groups: every item is refused (sources.itemRuleFallback "lockAll")
+	static QM_RuleProfile LockAllProfile()
+	{
+		if (!s_LockAll)
 		{
-			QM_RuleProfile own = rules.FindProfile(role.m_sWhitelist);
-			if (own)
-				return own;
+			s_LockAll = new QM_RuleProfile();
+			s_LockAll.m_sId = "lockAll";
 		}
 
-		return rules.FindProfile(rules.GetFactionDefault(factionKey));
+		return s_LockAll;
 	}
 
 	//------------------------------------------------------------------------------------------------

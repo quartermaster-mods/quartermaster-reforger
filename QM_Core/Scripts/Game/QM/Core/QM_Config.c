@@ -62,6 +62,13 @@ class QM_Config
 	//! Source of truth per subsystem (sources.*): "qm" or the ID of a registered provider
 	string m_sSourceRoles = QM_SourceRegistry.OWN;
 	string m_sSourceKits = QM_SourceRegistry.OWN;
+	string m_sSourceItemRules = QM_SourceRegistry.OWN;
+
+	//! sources.itemRuleFallback: what applies if the configured item rule source is not registered
+	static const string ITEM_RULE_FALLBACK_LOCK_ALL = "lockAll";
+	static const string ITEM_RULE_FALLBACK_QM = "qm";
+	static const string ITEM_RULE_FALLBACK_UNFILTERED = "unfiltered";
+	string m_sItemRuleFallback = ITEM_RULE_FALLBACK_LOCK_ALL;
 
 	//------------------------------------------------------------------------------------------------
 	//! Server only. Loads the file on first use.
@@ -193,6 +200,17 @@ class QM_Config
 			if (context.ReadValue("kits", text) && !text.IsEmpty())
 				m_sSourceKits = text;
 
+			if (context.ReadValue("itemRules", text) && !text.IsEmpty())
+				m_sSourceItemRules = text;
+
+			if (context.ReadValue("itemRuleFallback", text) && !text.IsEmpty())
+			{
+				if (text == ITEM_RULE_FALLBACK_LOCK_ALL || text == ITEM_RULE_FALLBACK_QM || text == ITEM_RULE_FALLBACK_UNFILTERED)
+					m_sItemRuleFallback = text;
+				else
+					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("sources.itemRuleFallback '%1' is unknown, using '%2'", text, m_sItemRuleFallback));
+			}
+
 			context.EndObject();
 		}
 
@@ -231,7 +249,7 @@ class QM_Config
 		}
 
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
-		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits);
+		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
 		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5",
 			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
@@ -294,6 +312,8 @@ class QM_Config
 		context.StartObject("sources");
 		context.WriteValue("roles", m_sSourceRoles);
 		context.WriteValue("kits", m_sSourceKits);
+		context.WriteValue("itemRules", m_sSourceItemRules);
+		context.WriteValue("itemRuleFallback", m_sItemRuleFallback);
 		context.EndObject();
 
 		context.StartObject("radio");
@@ -320,6 +340,9 @@ class QM_Config
 
 		if (subsystem == QM_SourceRegistry.SUBSYSTEM_KITS)
 			return m_sSourceKits;
+
+		if (subsystem == QM_SourceRegistry.SUBSYSTEM_ITEM_RULES)
+			return m_sSourceItemRules;
 
 		return QM_SourceRegistry.OWN;
 	}

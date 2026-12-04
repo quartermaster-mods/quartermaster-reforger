@@ -21,7 +21,7 @@ class QM_Api
 	//------------------------------------------------------------------------------------------------
 	//! Registers a provider; call it before the game starts (for example in a modded SCR_BaseGameMode.OnGameStart
 	//! before super, or in a component's OnPostInit). The admin selects it with sources.<subsystem> in config.json.
-	//! \param subsystem "roles" or "kits" (9.0.0); "itemRules", "groups", "spawn" follow with their milestones
+	//! \param subsystem "roles", "kits" or "itemRules" (9.0.0); "groups" and "spawn" follow with their milestones
 	//! \return false if the ID is taken
 	static bool RegisterProvider(string subsystem, string id, notnull QM_Provider provider)
 	{

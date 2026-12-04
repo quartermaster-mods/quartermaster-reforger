@@ -44,6 +44,7 @@ class QM_SelfTest
 		RunMedicalCase();
 		RunMaxCase();
 		RunEnemyCase();
+		RunItemRuleSourceCase();
 		RunSpawnSweepCase();
 		RunRoleCase();
 		RunBaseKitCase();
@@ -276,6 +277,55 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_Enemy", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "enemy case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! sources.itemRules: QM's own provider by default; a registered provider takes over when named; a named but
+	//! missing one falls back as sources.itemRuleFallback says (lockAll refuses an M16, unfiltered lets it pass,
+	//! qm uses whitelist.json). The config is restored afterwards.
+	protected static void RunItemRuleSourceCase()
+	{
+		QM_Config config = QM_Config.Get();
+		string source = config.m_sSourceItemRules;
+		string fallback = config.m_sItemRuleFallback;
+		QM_RuleContext context = new QM_RuleContext();
+		context.m_bUnclassifiedAllow = true;
+		string reason;
+
+		QM_SourceRegistry.ClearResolved();
+		bool ownDefault = QM_OwnItemRuleProvider.Cast(QM_SourceRegistry.GetItemRules()) != null;
+
+		QM_SelfTestItemRuleProvider test = new QM_SelfTestItemRuleProvider();
+		QM_Api.RegisterProvider(QM_SourceRegistry.SUBSYSTEM_ITEM_RULES, "selftest", test);
+		config.m_sSourceItemRules = "selftest";
+		QM_SourceRegistry.ClearResolved();
+		QM_RuleProfile provided = QM_RuleEngine.ProfileOf(-1, "US");
+		bool providerUsed = provided == test.m_Profile && !QM_RuleEngine.Evaluate(provided, context, US_M16, reason, "US") && QM_RuleEngine.Evaluate(provided, context, US_M67, reason, "US");
+
+		config.m_sSourceItemRules = "missing";
+		config.m_sItemRuleFallback = QM_Config.ITEM_RULE_FALLBACK_LOCK_ALL;
+		QM_SourceRegistry.ClearResolved();
+		QM_RuleProfile locked = QM_RuleEngine.ProfileOf(-1, "US");
+		bool lockAll = locked && !QM_RuleEngine.Evaluate(locked, context, US_M16, reason, "US") && !QM_RuleEngine.Evaluate(locked, context, US_M67, reason, "US");
+
+		config.m_sItemRuleFallback = QM_Config.ITEM_RULE_FALLBACK_UNFILTERED;
+		bool unfiltered = QM_RuleEngine.ProfileOf(-1, "US") == null;
+
+		config.m_sItemRuleFallback = QM_Config.ITEM_RULE_FALLBACK_QM;
+		QM_SourceRegistry.ClearResolved();
+		bool qmFallback = QM_OwnItemRuleProvider.Cast(QM_SourceRegistry.GetItemRules()) != null;
+
+		config.m_sSourceItemRules = source;
+		config.m_sItemRuleFallback = fallback;
+		QM_SourceRegistry.ClearResolved();
+
+		bool passed = ownDefault && providerUsed && lockAll && unfiltered && qmFallback;
+		string result = string.Format("own provider by default: %1; registered provider used (M16 refused, M67 allowed): %2; missing source, lockAll refuses M16 and M67: %3; unfiltered gives no profile: %4; qm falls back to whitelist.json: %5",
+			ownDefault, providerUsed, lockAll, unfiltered, qmFallback);
+		if (passed)
+			QM_Log.Info("Test", "QM_SelfTest_ItemRuleSource", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "item rule source case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -597,5 +647,34 @@ class QM_SelfTest
 		spawnParams.TransformMode = ETransformMode.WORLD;
 		spawnParams.Transform[3] = position;
 		return GetGame().SpawnEntityPrefab(Resource.Load(prefab), GetGame().GetWorld(), spawnParams);
+	}
+}
+
+//! Self-test provider: one profile that allows grenades only
+class QM_SelfTestItemRuleProvider : QM_ItemRuleProvider
+{
+	ref QM_RuleProfile m_Profile;
+
+	//------------------------------------------------------------------------------------------------
+	void QM_SelfTestItemRuleProvider()
+	{
+		m_Profile = new QM_RuleProfile();
+		m_Profile.m_sId = "selftest";
+		QM_RuleGroup group = new QM_RuleGroup();
+		group.m_sName = "grenades";
+		group.m_aCategories.Insert(QM_ItemCategory.GRENADE);
+		m_Profile.m_aGroups.Insert(group);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override string GetDisplayName()
+	{
+		return "QM self-test";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override QM_RuleProfile GetProfile(int playerId, QM_Role role, string factionKey)
+	{
+		return m_Profile;
 	}
 }

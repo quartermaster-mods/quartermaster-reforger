@@ -13,14 +13,15 @@ can call today. Everything is server side unless noted.
 Each subsystem has one source of truth, chosen by the admin in `config.json`:
 
 ```json
-"sources": { "roles": "qm", "kits": "qm" }
+"sources": { "roles": "qm", "kits": "qm", "itemRules": "qm", "itemRuleFallback": "lockAll" }
 ```
 
 | Subsystem | Base class | QM's own source (`qm`) | Available since |
 | --- | --- | --- | --- |
 | `roles` | `QM_RoleProvider` | roles.json | M3 |
 | `kits` | `QM_KitProvider` | `baseKits` in roles.json | M3 |
-| `itemRules`, `groups`, `spawn` | follow with M4 and M7 | | |
+| `itemRules` | `QM_ItemRuleProvider` | whitelist.json | M4 |
+| `groups`, `spawn` | follow with M7 | | |
 
 To provide a source:
 
@@ -36,7 +37,9 @@ To provide a source:
 3. The admin sets `sources.roles` to `mymod`.
 
 If the configured source is not registered when QM first needs it, QM logs `QM_Source_Missing` and uses its own
-source.
+source. Item rules are the exception: `sources.itemRuleFallback` decides, so a missing rule source never opens the
+arsenal by accident. `lockAll` (default) refuses every item, `qm` uses whitelist.json, `unfiltered` lets every
+role take the faction's whole arsenal.
 
 **QM_RoleProvider**
 
@@ -53,8 +56,20 @@ source.
 | `bool CanStoreBaseKits()` | Whether admins may save kits into this source at the locker. Default `false`. |
 | `QM_BaseKitEntry StoreBaseKit(role, factionKey, characterPrefab, data)` | Stores a captured kit. |
 
+**QM_ItemRuleProvider**
+
+| Method | Purpose |
+| --- | --- |
+| `QM_RuleProfile GetProfile(int playerId, QM_Role role, string factionKey)` | The profile that applies to the player; `role` is `null` with a vanilla loadout. `null` means no role limits: the faction's arsenal applies. |
+
+A provider builds `QM_RuleProfile` objects itself: `m_sId`, groups (`QM_RuleGroup` with `m_aCategories`, `m_Allow`
+by prefab GUID and `m_mMax`), `m_Deny` by GUID and `m_bDerivedAmmo`. Category names are the `QM_ItemCategory`
+constants. QM asks on every check, so keep the profiles and return the stored object. The global switches
+(`arsenal.medicalKits`, `arsenal.enemyWeapons`, `arsenal.enemyClothing`, `arsenal.unclassified`) and the Game
+Master exemption stay with QM.
+
 QM still enforces everything in the world, whatever the source: the deploy menu slots, role limits and lock, the
-kit on spawn, the locker and its costs.
+kit on spawn, the locker and its costs, crate hiding, the take check and the inventory guard.
 
 ## Queries
 
