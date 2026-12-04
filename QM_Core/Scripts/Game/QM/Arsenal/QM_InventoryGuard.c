@@ -31,8 +31,10 @@ class QM_InventoryGuard
 	protected static ref map<int, float> s_mSuspendedUntil;
 	protected static ref map<int, ResourceName> s_mLastTake;
 	protected static ref map<int, float> s_mLastTakeAt;
-	//! Items that left a scripted inventory once (RplId); picking them up again is free with guardPickups off
-	protected static ref set<RplId> s_Known;
+	//! Items that left a scripted inventory once; picking them up again is free with guardPickups off. The entity is
+	//! kept next to its RplId because the engine may hand a deleted item's RplId to a new item: a weak entity
+	//! reference becomes null when the item is deleted, so a reused RplId never counts as known.
+	protected static ref map<RplId, IEntity> s_mKnown;
 	//! When an item last entered a player's inventory (RplId), for the weapon part rule
 	protected static ref map<RplId, float> s_mAddedAt;
 
@@ -84,7 +86,8 @@ class QM_InventoryGuard
 		if (id.IsValid())
 			s_mAddedAt.Set(id, now);
 
-		bool fresh = !id.IsValid() || !s_Known || !s_Known.Contains(id);
+		IEntity known;
+		bool fresh = !id.IsValid() || !s_mKnown || !s_mKnown.Find(id, known) || known != item;
 		if (!fresh && !config.m_bArsenalGuardPickups)
 			return;
 
@@ -135,10 +138,10 @@ class QM_InventoryGuard
 		if (!id.IsValid())
 			return;
 
-		if (!s_Known)
-			s_Known = new set<RplId>();
+		if (!s_mKnown)
+			s_mKnown = new map<RplId, IEntity>();
 
-		s_Known.Insert(id);
+		s_mKnown.Set(id, item);
 	}
 
 	//------------------------------------------------------------------------------------------------

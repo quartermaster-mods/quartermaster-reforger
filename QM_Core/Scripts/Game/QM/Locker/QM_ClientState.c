@@ -113,10 +113,80 @@ class QM_ClientState
 	//------------------------------------------------------------------------------------------------
 	static void OnNotify(string key, string p1, string p2)
 	{
+		// Guard and take check messages arrive while a menu is open (inventory, loadout editor mods) and a hint would
+		// go unseen there; they are collected and shown together once every menu is closed
+		if (key == "QM_Arsenal_Removed" || key == "QM_Arsenal_Blocked")
+		{
+			QueueItemNotice(key, p1);
+			return;
+		}
+
 		// The server state changed (new loadout, cooldown started); ask again before the next display
 		if (key == "QM_Locker_Applied" || key == "QM_Capture_Saved" || key == "QM_BaseKit_Saved" || key == "QM_Locker_Cooldown" || key == "QM_Locker_NotFound")
 			Invalidate();
 
 		SCR_HintManagerComponent.ShowCustomHint(QM_Text.Get(key, p1, p2), QM_Text.Get("QM_Locker_Title"), 4);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static ref map<string, ref array<string>> s_mItemNotices;
+
+	//------------------------------------------------------------------------------------------------
+	protected static void QueueItemNotice(string key, string itemName)
+	{
+		if (!s_mItemNotices)
+			s_mItemNotices = new map<string, ref array<string>>();
+
+		array<string> names = s_mItemNotices.Get(key);
+		if (!names)
+		{
+			names = {};
+			s_mItemNotices.Set(key, names);
+		}
+
+		// Item names are often string table keys; translate them here, the list is joined into one parameter
+		if (!itemName.IsEmpty() && itemName.Get(0) == "#")
+			itemName = WidgetManager.Translate(itemName);
+
+		if (!names.Contains(itemName))
+			names.Insert(itemName);
+
+		GetGame().GetCallqueue().Remove(ShowItemNotices);
+		GetGame().GetCallqueue().CallLater(ShowItemNotices, 300, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Waits until no menu is open (SCR_PlayerController.c:636 uses IsAnyMenuOpen the same way), then shows one hint
+	protected static void ShowItemNotices()
+	{
+		if (!s_mItemNotices || s_mItemNotices.IsEmpty())
+			return;
+
+		if (GetGame().GetMenuManager().IsAnyMenuOpen())
+		{
+			GetGame().GetCallqueue().CallLater(ShowItemNotices, 500, false);
+			return;
+		}
+
+		string text;
+		foreach (string key, array<string> names : s_mItemNotices)
+		{
+			if (!text.IsEmpty())
+				text += "\n";
+
+			string joined;
+			foreach (string name : names)
+			{
+				if (!joined.IsEmpty())
+					joined += ", ";
+
+				joined += name;
+			}
+
+			text += QM_Text.Get(key, joined);
+		}
+
+		s_mItemNotices.Clear();
+		SCR_HintManagerComponent.ShowCustomHint(text, QM_Text.Get("QM_Locker_Title"), 8);
 	}
 }
