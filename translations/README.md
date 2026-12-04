@@ -25,3 +25,7 @@ Languages the game does not offer (for example Norwegian, Swedish, Turkish) cann
 ## How to send changes
 
 Edit the CSV on GitHub and open a pull request, or send the file to Ben. One language per pull request makes the review easier.
+
+## How the texts get into the game
+
+`tools/qm_strings.py` checks the CSV (columns, keys, placeholders) and writes the runtime string tables the game reads, `QM_Core/Language/qm_localization.<language>.conf`. Run it after every change to the CSV and commit the tables with it; `tools/qm_strings.py --check` only reports whether they are up to date. The tables are created once in Workbench (String Editor, File > New) and registered in the project options; the script only fills them.
