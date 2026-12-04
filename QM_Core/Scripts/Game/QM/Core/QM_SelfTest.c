@@ -47,6 +47,7 @@ class QM_SelfTest
 		RunEnemyCase();
 		RunItemRuleSourceCase();
 		RunBipodCase();
+		RunStringTableCase();
 		RunSpawnSweepCase();
 		RunRoleCase();
 		RunBaseKitCase();
@@ -328,6 +329,22 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_ItemRuleSource", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "item rule source case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The runtime string table is loaded (QM_Core/Language/qm_localization.<lang>.conf, registered in addon.gproj):
+	//! a key translates through the table, not through the English fallback in QM_Text
+	protected static void RunStringTableCase()
+	{
+		string key = "#QM_Locker_Title";
+		string text = WidgetManager.Translate(key);
+		// A vanilla key as reference: does the server translate at all?
+		string medicText = WidgetManager.Translate("#AR-Role_Medic");
+		string result = string.Format("'%1' translates to '%2'; vanilla '#AR-Role_Medic' to '%3'", key, text, medicText);
+		if (!text.IsEmpty() && text != key)
+			QM_Log.Info("Test", "QM_SelfTest_StringTable", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "string table case: " + result + ", the table is not loaded");
 	}
 
 	//------------------------------------------------------------------------------------------------
