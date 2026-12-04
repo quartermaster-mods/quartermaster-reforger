@@ -277,6 +277,8 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
 {
   "version": 1,
   "unclassified": "deny",
+  "everyone": { "categories": ["medical_ifak"] },
+  "medicalIfak": ["<bandage prefab>", "<tourniquet prefab>", "<morphine prefab>"],
   "factionDefaults": { "US": "us_default", "*": "default" },
   "profiles": {
     "mg": {
@@ -285,7 +287,7 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
       "ammo":        "derived",
       "attachments": { "categories": ["optic", "bipod"] },
       "clothing":    { "categories": ["uniform", "vest", "helmet", "backpack"] },
-      "equipment":   { "categories": ["medical", "grenade"], "deny": ["<40 mm grenade prefab>"], "max": { "<frag grenade prefab>": 2 } },
+      "equipment":   { "categories": ["grenade"], "deny": ["<40 mm grenade prefab>"], "max": { "<frag grenade prefab>": 2 } },
       "radio":       { "allow": ["<squad radio prefab>"] },
       "tools":       { "allow": ["<shovel prefab>", "<wire cutter prefab>"] }
     }
@@ -297,6 +299,8 @@ QM categories: rifle, mg, pistol, launcher, sniper, grenade, explosive, optic, b
 
 - `factionDefaults` maps a faction key, or `*`, to the profile of every role of that faction without its own `whitelist`.
 - `max` limits how many of one prefab a player may carry; the take check and the inventory guard count what the player already has.
+- **Medical in two tiers (built and tested in M4, 4 December 2026):** profiles also take `medical_ifak` and `medical_medic`. `medical_ifak` releases the medical items of the IFAK list, `medical_medic` (the same as `medical`) all of them. The IFAK list comes from `medicalIfak` (prefabs); without it QM uses a built-in default: bandage, tourniquet and morphine, and with ACE epinephrine, chest seal, NCD kit, King LT, oxygen mask and ammonium carbonate (prefab paths only, no ACE classes; local list, no static table). Injections and infusions cannot be told apart from components without mod classes, hence a list. `everyone` is one group that every profile gets in addition, for example the IFAK for all roles; its `deny` joins each profile's deny. Roles without a profile may still carry everything.
+- **`arsenal.medicalKits`** in config.json (default `true`): `false` takes the medical kit (the item with `SCR_HealSupportStationComponent`, MedicalKit\_01\_base.et:77) away from everyone but the Game Master, before any profile, medics included. Base kits and locker loadouts may still contain it.
 - A role with neither its own profile nor a faction default may carry everything its faction's arsenal offers. Profiles that roles.json names but whitelist.json does not define are listed once in `QM_Whitelist_Loaded`, not as errors: the default role catalog names a profile per role.
 - `extraItems` (built in M4) adds items of other factions or mods to a faction's arsenal at mission start, per faction key: a source faction and category such as `"US": ["RHS_USAF:rifle", "RHS_AFRF:launcher"]`, or a prefab. Weapons bring the magazines of their source catalog that fit their wells (an RPG-7 brings its rockets); `:noammo` after an entry opts out.
 
@@ -426,7 +430,7 @@ config.json holds every server setting; a missing key takes its default.
   "cost": { "mode": "auto" },
   "roles": { "limitScope": "faction", "lockAfterFirstChoice": true },
   "spawn": { "respawnPoints": ["QM_Spawn_Main"], "radioBackpack": "group" },
-  "arsenal": { "display": "hide", "unclassified": "deny" },
+  "arsenal": { "display": "hide", "unclassified": "deny", "guard": "remove", "medicalKits": true },
   "muster": { "enabled": true, "url": "https://example.org/qm/slots.txt", "allowedDomains": ["example.org"], "intervalSec": 300 }
 }
 ```
@@ -535,7 +539,7 @@ Disallowed items are hidden in every arsenal crate and blocked on the server; a 
 - **Rules reach the owner at spawn.** With every spawn the server sends the player's profile (`SCR_PlayerController` RplProp `m_sQM_ItemRules`, set in `QM_SpawnService.Publish`). The owner evaluates its whole item database once with the same rule model as the server (`QM_RuleEngine.Evaluate`) and keeps an allowed set: 1,630 items in 8 ms on the dev client. Opening a crate is then a lookup, which matters most on consoles.
 - **Hidden before anything is built.** Both crate views take their prefabs from `SCR_ArsenalComponent.GetAvailablePrefabs` (SCR\_InventoryStorageBaseUI.c:1481, SCR\_InventoryOpenedStorageArsenalUI.c:22) and then build one preview entity and one slot per prefab. QM marks the view while it lists, and the modded `GetAvailablePrefabs` drops hidden prefabs only then; the server and the arsenal storage manager (SCR\_ArsenalInventoryStorageManagerComponent.c:129, 147) still get the full list. A restricted role's crate builds fewer slots and opens faster (MG gunner: 170 of 381 items).
 - **Only with `arsenal.guard` `remove`**, never for the Game Master (local editor manager, `IsLimited`, SCR\_EditorManagerEntity.c:539, 841). The server check stays: a forged take is still refused. `arsenal.display` `locked` (greyed out instead of hidden) stays open.
-- **Category filter:** one key steps through All, Rifles, Machine guns, Sniper rifles, Launchers, Pistols, Ammunition, Attachments, Clothing and Equipment. A weapon group also shows the magazines whose well fits its weapons. Groups with nothing in the open crates are skipped; the filter acts at the same point as hiding, so a filtered crate builds only its few slots, and it resets when the inventory opens.
+- **Category filter:** one key steps through All, Rifles, Machine guns, Sniper rifles, Launchers, Pistols, Ammunition, Medical, Attachments, Clothing and Equipment. A weapon group also shows the magazines whose well fits its weapons. Groups with nothing in the open crates are skipped; the filter acts at the same point as hiding, so a filtered crate builds only its few slots, and it resets when the inventory opens.
 - **Key:** input action `QM_ArsenalFilterNext` in `InventoryContext`, added by an override of `Configs/System/chimeraInputCommon.conf` (`ActionRefs +{…}`, the way ACE, Bacon and CERTII add theirs). Keyboard Ctrl+F (F alone equips; QM blocks equipping while Ctrl is held), gamepad left stick click, which the inventory leaves free. The navigation bar shows a QM button ("Filter" or "Filter: Machine guns") while a crate is open; QM appends it in `SCR_NavigationBarUI.FillFromConfig` (:115), so no config override is needed. The crate title shows the active group.
 - **Bacon's menu** keeps its own list from its server cache; hiding and filtering there belong to QM\_BaconCompat.
 
