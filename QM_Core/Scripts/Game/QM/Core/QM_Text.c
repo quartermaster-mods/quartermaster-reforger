@@ -40,7 +40,7 @@ class QM_Text
 			case "QM_Arsenal_Filter": return "Filter: %1";
 			case "QM_Arsenal_FilterButton": return "Filter";
 			case "QM_Arsenal_FilterTitle": return "%1 · %2";
-			case "QM_Arsenal_GameMaster": return "GM: all visible";
+			case "QM_Arsenal_GameMaster": return "GM: Full QM Access";
 			case "QM_Arsenal_GameMasterOn": return "Game Master: arsenal crates show all items";
 			case "QM_Arsenal_GameMasterOff": return "Arsenal crates hide items by role again";
 			case "QM_Filter_rifle": return "Rifles";

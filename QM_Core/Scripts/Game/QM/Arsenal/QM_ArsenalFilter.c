@@ -166,7 +166,7 @@ class QM_ArsenalFilter
 
 	//------------------------------------------------------------------------------------------------
 	//! Header text for a crate: "<crate name> · Filter: MG" while a group is active, followed by
-	//! "· GM: all visible" while crates would hide items but the player is Game Master
+	//! "· GM: Full QM Access" while crates would hide items but the player is Game Master
 	static string Label(string crateName)
 	{
 		// QM_Text translates parameters that are string table keys (the crate name usually is one)
@@ -184,7 +184,7 @@ class QM_ArsenalFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Navigation bar label: "Filter" while all items show, else "Filter: <group>"; "· GM: all visible" follows
+	//! Navigation bar label: "Filter" while all items show, else "Filter: <group>"; "· GM: Full QM Access" follows
 	//! while the player is Game Master and crates would hide items
 	static string ButtonLabel()
 	{
