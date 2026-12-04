@@ -42,7 +42,9 @@ class QM_InventoryDiagnosis
 		}
 
 		SCR_Faction faction;
-		SCR_FactionAffiliationComponent affiliation = SCR_FactionAffiliationComponent.Cast(character.FindComponent(SCR_FactionAffiliationComponent));
+		// Characters carry SCR_CharacterFactionAffiliationComponent, which is no SCR_FactionAffiliationComponent;
+		// both derive from FactionAffiliationComponent (SCR_CharacterFactionAffiliationComponent.c:6, SCR_FactionAffiliationComponent.c:10)
+		FactionAffiliationComponent affiliation = FactionAffiliationComponent.Cast(character.FindComponent(FactionAffiliationComponent));
 		if (affiliation)
 			faction = SCR_Faction.Cast(affiliation.GetAffiliatedFaction());
 
