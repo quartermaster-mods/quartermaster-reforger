@@ -22,6 +22,14 @@ QM Core detects at runtime whether MCF is loaded. It never references MCF direct
 - **Console first:** vanilla menus wherever possible; every player action takes at most two steps with a controller.
 - **Small footprint:** no statically initialized tables, to keep the script init budget free for large modsets.
 
+## Do I still need arsenal compat mods?
+
+Usually not. Mods such as "BW Mod to US Arsenal" only put one mod's items into another faction's crates. QM does that through `extraItems` in `whitelist.json`, for example `"US": ["BWAR"]` or `"US": ["BWAR:rifle", "BWAR:optic"]`, and adds the role whitelist on top. Weapons bring their matching ammunition.
+
+- **Condition:** the item mod lists its items in a vanilla arsenal catalog (the usual way). Items no arsenal catalog lists cannot be added yet.
+- **Still needed:** compat mods that rebuild a faction's soldiers, groups or vehicles, and compat mods that join the scripts of two mods.
+- **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: hiding and the server check still work, the QM category filter does not.
+
 ## Requirements
 
 - Arma Reforger 1.9 or later
@@ -47,4 +55,4 @@ Licensed under the [Arma Public License Share Alike (APL-SA)](LICENSE). QM is a 
 
 ## Deutsch
 
-Quartermaster (QM) bringt rollenbasierte Loadouts und eine Arsenal-Whitelist nach Arma Reforger: kostenlos, gruppen- und fraktionsagnostisch, ohne Abhängigkeit zu anderen Mods. QM Core regelt Rollenwahl, Basisausrüstung, Arsenal-Filter, Loadout-Kiste und Kosten; QM Muster liest eine Slotliste per URL; QM MCF-Compat ist die optionale Brücke zum Milsim Creator Framework. Englisch ist die Standardsprache, Deutsch die erste Übersetzung. Lizenz: APL-SA. Haftungsausschluss: [DISCLAIMER.md](DISCLAIMER.md).
+Quartermaster (QM) bringt rollenbasierte Loadouts und eine Arsenal-Whitelist nach Arma Reforger: kostenlos, gruppen- und fraktionsagnostisch, ohne Abhängigkeit zu anderen Mods. QM Core regelt Rollenwahl, Basisausrüstung, Arsenal-Filter, Loadout-Kiste und Kosten; QM Muster liest eine Slotliste per URL; QM MCF-Compat ist die optionale Brücke zum Milsim Creator Framework. Arsenal-Compat-Mods, die nur Items einer Mod in die Kisten einer anderen Fraktion bringen, braucht es mit QM meist nicht mehr: Das erledigt `extraItems` in `whitelist.json`, solange die Mod ihre Items in vanilla-Arsenal-Katalogen führt. Compat-Mods für Soldaten, Gruppen, Fahrzeuge oder Skripte bleiben nötig. Englisch ist die Standardsprache, Deutsch die erste Übersetzung. Lizenz: APL-SA. Haftungsausschluss: [DISCLAIMER.md](DISCLAIMER.md).
