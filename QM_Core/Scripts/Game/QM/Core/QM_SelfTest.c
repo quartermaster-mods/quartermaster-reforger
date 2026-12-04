@@ -36,6 +36,7 @@ class QM_SelfTest
 	protected static void Run()
 	{
 		RunMedicalCase();
+		RunMaxCase();
 		RunRoleCase();
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
@@ -165,6 +166,74 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_Medical", text);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "medical classification: " + text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "max": reading from JSON, the highest value of all groups, and counting what a character carries (the magazine
+	//! loaded in its rifle included)
+	protected static void RunMaxCase()
+	{
+		IEntity character = Spawn(CAMPAIGN_GRENADIER, Vector(1180, 2, 3285));
+		if (!character)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "max case: could not spawn " + CAMPAIGN_GRENADIER);
+			return;
+		}
+
+		// The magazine loaded in the first weapon, and how many of its prefab GetItems lists alone
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		array<IEntity> listed = {};
+		manager.GetItems(listed);
+		set<IEntity> items = new set<IEntity>();
+		ResourceName magazinePrefab;
+		IEntity loaded;
+		foreach (IEntity item : listed)
+		{
+			if (!item || !items.Insert(item) || loaded)
+				continue;
+
+			BaseWeaponComponent weapon = BaseWeaponComponent.Cast(item.FindComponent(BaseWeaponComponent));
+			if (weapon && weapon.GetCurrentMagazine())
+			{
+				loaded = weapon.GetCurrentMagazine().GetOwner();
+				magazinePrefab = QM_InventoryGuard.PrefabOf(loaded);
+			}
+		}
+
+		int fromGetItems;
+		foreach (IEntity item : items)
+		{
+			if (QM_InventoryGuard.PrefabOf(item) == magazinePrefab)
+				fromGetItems++;
+		}
+
+		int carried = QM_RuleEngine.CountCarried(character, magazinePrefab);
+		bool loadedListed = items.Contains(loaded);
+
+		// "max" read from JSON; the highest of two groups applies
+		JsonLoadContext json = new JsonLoadContext();
+		string text = string.Format("{ \"max\": { \"%1\": 2, \"%2\": -1 } }", magazinePrefab, BANDAGE);
+		map<string, int> maxA = new map<string, int>();
+		bool parsed = json.LoadFromString(text);
+		QM_RuleStore.ReadMax(json, "selftest", "a", maxA);
+		QM_RuleProfile profile = ProfileWith(QM_ItemCategory.AMMO);
+		profile.m_aGroups[0].m_mMax.Copy(maxA);
+		QM_RuleGroup other = new QM_RuleGroup();
+		other.m_mMax.Set(QM_LoadoutApplier.ToGuid(magazinePrefab), 5);
+		profile.m_aGroups.Insert(other);
+		string guid = QM_LoadoutApplier.ToGuid(magazinePrefab);
+		bool maxRight = maxA.Get(guid) == 2 && !maxA.Contains(QM_LoadoutApplier.ToGuid(BANDAGE)) && profile.MaxOf(guid) == 5
+			&& profile.MaxOf(QM_LoadoutApplier.ToGuid(BANDAGE)) == -1;
+
+		bool passed = loaded && carried > 0 && carried >= fromGetItems && (loadedListed || carried == fromGetItems + 1) && parsed && maxRight;
+		string result = string.Format("magazine %1: GetItems lists %2 (loaded one listed: %3), CountCarried %4; JSON parsed: %5, max read and highest of groups: %6",
+			FilePath.StripPath(magazinePrefab), fromGetItems, loadedListed, carried, parsed, maxRight);
+		if (passed)
+			QM_Log.Info("Test", "QM_SelfTest_Max", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "max case: " + result);
+
+		SCR_EntityHelper.DeleteEntityAndChildren(character);
 	}
 
 	//------------------------------------------------------------------------------------------------

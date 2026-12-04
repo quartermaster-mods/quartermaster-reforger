@@ -10,6 +10,9 @@ class QM_RuleGroup
 
 	//! Prefab GUIDs (QM_LoadoutApplier.ToGuid). With categories: only these prefabs of the categories; alone: these prefabs
 	ref set<string> m_Allow = new set<string>();
+
+	//! "max": prefab GUID -> how many a player may carry
+	ref map<string, int> m_mMax = new map<string, int>();
 }
 
 //------------------------------------------------------------------------------------------------
@@ -23,6 +26,32 @@ class QM_RuleProfile
 
 	//! Wells of the weapons the profile allows (derived ammo), built on first use by QM_RuleEngine
 	ref set<string> m_Wells;
+
+	//------------------------------------------------------------------------------------------------
+	//! \return how many of the prefab a player may carry, -1 for no limit. Groups release, so the highest "max"
+	//! of any group (everyone included) applies.
+	int MaxOf(string guid)
+	{
+		int result = -1;
+		foreach (QM_RuleGroup group : m_aGroups)
+		{
+			int max;
+			if (group.m_mMax.Find(guid, max) && max > result)
+				result = max;
+		}
+
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int CountMax()
+	{
+		int count;
+		foreach (QM_RuleGroup group : m_aGroups)
+			count += group.m_mMax.Count();
+
+		return count;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Text form for the owner (QM_ClientRules). One line each: ID, derived ammo (0/1), deny GUIDs, then one line
@@ -306,7 +335,7 @@ class QM_RuleStore
 
 		string summary;
 		foreach (string id, QM_RuleProfile profile : m_mProfiles)
-			summary += string.Format(" %1(%2 groups%3, %4 denied)", id, profile.m_aGroups.Count(), Ternary(profile.m_bDerivedAmmo, ", derived ammo"), profile.m_Deny.Count());
+			summary += string.Format(" %1(%2 groups%3, %4 denied, %5 max)", id, profile.m_aGroups.Count(), Ternary(profile.m_bDerivedAmmo, ", derived ammo"), profile.m_Deny.Count(), profile.CountMax());
 
 		string defaults;
 		foreach (string factionKey, string id : m_mFactionDefaults)
@@ -433,10 +462,40 @@ class QM_RuleStore
 				deny.Insert(QM_LoadoutApplier.ToGuid(prefab));
 		}
 
+		ReadMax(context, profileId, name, group.m_mMax);
+
 		if (group.m_aCategories.IsEmpty() && group.m_Allow.IsEmpty())
+		{
+			if (!group.m_mMax.IsEmpty())
+				QM_Log.Warn("Arsenal", "QM_Whitelist_Invalid", string.Format("profile '%1', group '%2': \"max\" without categories or allow releases nothing", profileId, name));
+
 			return null;
+		}
 
 		return group;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "max": { "<prefab>": count } into prefab GUID -> count; counts below 0 are dropped with a warning
+	static void ReadMax(notnull JsonLoadContext context, string profileId, string name, notnull map<string, int> outMax)
+	{
+		map<string, int> raw = new map<string, int>();
+		if (!context.ReadValue("max", raw))
+			return;
+
+		foreach (string prefab, int max : raw)
+		{
+			if (prefab.IsEmpty())
+				continue;
+
+			if (max < 0)
+			{
+				QM_Log.Warn("Arsenal", "QM_Whitelist_Invalid", string.Format("profile '%1', group '%2': max %3 for %4 is below 0", profileId, name, max, prefab));
+				continue;
+			}
+
+			outMax.Set(QM_LoadoutApplier.ToGuid(prefab), max);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

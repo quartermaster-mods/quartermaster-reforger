@@ -95,7 +95,9 @@ class QM_InventoryGuard
 			return;
 
 		string reason;
-		if (QM_RuleEngine.IsAllowed(playerId, character, prefab, reason))
+		int max = -1;
+		bool allowed = QM_RuleEngine.IsAllowed(playerId, character, prefab, reason);
+		if (allowed && !QM_RuleEngine.ExceedsMax(playerId, character, prefab, 0, reason, max))
 			return;
 
 		string name = NameOf(item, prefab);
@@ -113,13 +115,14 @@ class QM_InventoryGuard
 		QM_Log.Info("Arsenal", "QM_Guard_Removed", string.Format("player %1: %2 %3 [%4], %5: %6", playerId, verb, FilePath.StripPath(prefab), CategoryOf(prefab), source, reason));
 
 		if (remove)
-			GetGame().GetCallqueue().CallLater(Remove, 0, false, manager, item, playerId, name);
+			GetGame().GetCallqueue().CallLater(Remove, 0, false, manager, item, playerId, name, max);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Deletes the item like the vanilla refund does (SCR_ResourcePlayerControllerInventoryComponent.c:684) and names it
 	//! to the player. Called one frame after OnItemAdded, outside the inventory operation.
-	protected static void Remove(SCR_InventoryStorageManagerComponent manager, IEntity item, int playerId, string name)
+	//! \param max the "max" that was exceeded, -1 if the item is not allowed at all
+	protected static void Remove(SCR_InventoryStorageManagerComponent manager, IEntity item, int playerId, string name, int max)
 	{
 		if (!item)
 			return;
@@ -127,7 +130,10 @@ class QM_InventoryGuard
 		if (!manager || !manager.TryDeleteItem(item))
 			RplComponent.DeleteRplEntity(item, false);
 
-		QM_LockerService.Notify(playerId, "QM_Arsenal_Removed", name);
+		if (max >= 0)
+			QM_LockerService.Notify(playerId, "QM_Arsenal_Max", name, max.ToString());
+		else
+			QM_LockerService.Notify(playerId, "QM_Arsenal_Removed", name);
 	}
 
 	//------------------------------------------------------------------------------------------------

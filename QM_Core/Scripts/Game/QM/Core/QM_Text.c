@@ -35,6 +35,7 @@ class QM_Text
 			case "QM_Locker_Title": return "Quartermaster";
 			case "QM_Arsenal_Removed": return "Removed: %1. Your role may not carry it.";
 			case "QM_Arsenal_Blocked": return "Not allowed for your role: %1";
+			case "QM_Arsenal_Max": return "%1: at most %2 for your role";
 			case "QM_Notice_More": return "%1 and %2 more";
 			case "QM_Arsenal_Filter": return "Filter: %1";
 			case "QM_Arsenal_FilterButton": return "Filter";

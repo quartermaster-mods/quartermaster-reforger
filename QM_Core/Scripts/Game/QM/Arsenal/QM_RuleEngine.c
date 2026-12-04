@@ -79,6 +79,72 @@ class QM_RuleEngine
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: would the player carry more of the prefab than the profile's "max" allows? Checked after IsAllowed.
+	//! \param adding 1 for a take that has not happened yet, 0 for an item already in the inventory (inventory guard)
+	//! \param[out] max the limit, for the player's notification
+	static bool ExceedsMax(int playerId, notnull IEntity character, ResourceName prefab, int adding, out string reason, out int max)
+	{
+		if (prefab.IsEmpty() || IsGameMaster(playerId))
+			return false;
+
+		string factionKey;
+		SCR_Faction faction = FactionOf(character);
+		if (faction)
+			factionKey = faction.GetFactionKey();
+
+		QM_RuleProfile profile = ProfileOf(playerId, factionKey);
+		if (!profile)
+			return false;
+
+		max = profile.MaxOf(QM_LoadoutApplier.ToGuid(prefab));
+		if (max < 0)
+			return false;
+
+		int carried = CountCarried(character, prefab);
+		if (carried + adding <= max)
+			return false;
+
+		reason = string.Format("max %1 of profile '%2' reached (carries %3)", max, profile.m_sId, carried);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! How many entities of the prefab the character carries: every managed storage
+	//! (InventoryStorageManagerComponent.GetItems, InventoryStorageManagerComponent.c:47), plus the magazine loaded in
+	//! each weapon (BaseWeaponComponent.GetCurrentMagazine, BaseWeaponComponent.c:25) in case GetItems leaves it out.
+	//! A set, because GetItems can list an item twice (QM_BaseKit).
+	static int CountCarried(notnull IEntity character, ResourceName prefab)
+	{
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+			return 0;
+
+		array<IEntity> listed = {};
+		manager.GetItems(listed);
+		set<IEntity> items = new set<IEntity>();
+		foreach (IEntity item : listed)
+		{
+			if (!item)
+				continue;
+
+			items.Insert(item);
+			BaseWeaponComponent weapon = BaseWeaponComponent.Cast(item.FindComponent(BaseWeaponComponent));
+			if (weapon && weapon.GetCurrentMagazine())
+				items.Insert(weapon.GetCurrentMagazine().GetOwner());
+		}
+
+		string guid = QM_LoadoutApplier.ToGuid(prefab);
+		int count;
+		foreach (IEntity item : items)
+		{
+			if (item && QM_LoadoutApplier.ToGuid(QM_InventoryGuard.PrefabOf(item)) == guid)
+				count++;
+		}
+
+		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return the player's profile, or null if neither the role nor the faction names one
 	static QM_RuleProfile ProfileOf(int playerId, string factionKey)
 	{

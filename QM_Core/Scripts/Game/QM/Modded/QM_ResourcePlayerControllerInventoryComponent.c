@@ -30,7 +30,9 @@ class QM_TakeCheck
 			return false;
 
 		string reason;
-		if (QM_RuleEngine.IsAllowed(playerId, character, item, reason))
+		int max = -1;
+		bool allowed = QM_RuleEngine.IsAllowed(playerId, character, item, reason);
+		if (allowed && !QM_RuleEngine.ExceedsMax(playerId, character, item, 1, reason, max))
 		{
 			QM_InventoryGuard.NoteArsenalTake(playerId, item);
 			return false;
@@ -45,7 +47,11 @@ class QM_TakeCheck
 		if (!refuse)
 			return false;
 
-		QM_LockerService.Notify(playerId, "QM_Arsenal_Blocked", NameOf(item));
+		if (allowed)
+			QM_LockerService.Notify(playerId, "QM_Arsenal_Max", NameOf(item), max.ToString());
+		else
+			QM_LockerService.Notify(playerId, "QM_Arsenal_Blocked", NameOf(item));
+
 		return true;
 	}
 
