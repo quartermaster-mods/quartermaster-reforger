@@ -91,6 +91,7 @@ class QM_ClientRules
 		rules.m_Profile = QM_RuleProfile.Decode(encoded.Substring(split + 1, encoded.Length() - split - 1));
 		rules.Build();
 		s_Local = rules;
+		QM_GameMasterNotice.Watch();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -137,11 +138,18 @@ class QM_ClientRules
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Owner: do the rules hide items in crates (arsenal.guard=remove), Game Master aside?
+	static bool IsGuardRemoving()
+	{
+		return s_Local && s_Local.m_sGuard == QM_Config.GUARD_REMOVE;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Owner: would crates hide items, but the local player is Game Master and sees everything? Crates say so in
 	//! their title, so an admin testing a role is not misled.
 	static bool IsGameMasterExempt()
 	{
-		if (!s_Local || s_Local.m_sGuard != QM_Config.GUARD_REMOVE)
+		if (!IsGuardRemoving())
 			return false;
 
 		SCR_EditorManagerEntity editor = SCR_EditorManagerEntity.GetInstance();
