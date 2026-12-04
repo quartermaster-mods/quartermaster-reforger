@@ -257,14 +257,22 @@ modded class SCR_InventoryMenuUI
 
 	protected void QM_OnArsenalFilterNext()
 	{
-		int now = System.GetTickCount();
-		if (now - m_iQM_LastFilterStep < QM_FILTER_REPEAT_MS)
+		if (System.GetTickCount() - m_iQM_LastFilterStep < QM_FILTER_REPEAT_MS)
 			return;
 
-		m_iQM_LastFilterStep = now;
+		// Stamped again after the rebuild: a large crate can hold the frame longer than the window, and the second
+		// listener of the same press only runs afterwards
+		m_iQM_LastFilterStep = System.GetTickCount();
 		if (!QM_ArsenalFilter.Next())
 			return;
 
+		QM_RefreshArsenalViews();
+		m_iQM_LastFilterStep = System.GetTickCount();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void QM_RefreshArsenalViews()
+	{
 		NavigationBarUpdate();
 
 		// Rebuild the crate views (SCR_InventoryStorageBaseUI.Refresh, :777); the filter acts while they list

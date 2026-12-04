@@ -12,7 +12,7 @@ class QM_ArsenalFilter
 	protected static string s_sGroup = ALL;
 	//! Prefabs the open crates listed (after hiding) since the inventory opened; groups without any are skipped
 	protected static ref set<ResourceName> s_Listed;
-	//! Wells of the weapons of the active weapon group (item database), for its magazines
+	//! Wells of the listed weapons of the active weapon group, for its magazines
 	protected static ref set<string> s_GroupWells;
 
 	//------------------------------------------------------------------------------------------------
@@ -79,12 +79,17 @@ class QM_ArsenalFilter
 		if (!QM_ItemDatabase.IsFirearm(group))
 			return;
 
+		// Only weapons the crates list (after hiding): magazines of hidden weapons stay out, so a group whose
+		// weapons are all hidden has nothing and is skipped
 		s_GroupWells = new set<string>();
-		array<QM_ItemInfo> items = {};
-		QM_ItemDatabase.Get().GetItems(items);
-		foreach (QM_ItemInfo item : items)
+		if (!s_Listed)
+			return;
+
+		QM_ItemDatabase database = QM_ItemDatabase.Get();
+		foreach (ResourceName prefab : s_Listed)
 		{
-			if (item.m_sCategory != group)
+			QM_ItemInfo item = database.FindOrClassify(prefab);
+			if (!item || item.m_sCategory != group)
 				continue;
 
 			foreach (string well : item.m_aWells)
