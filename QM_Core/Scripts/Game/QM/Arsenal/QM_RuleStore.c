@@ -204,7 +204,10 @@ class QM_RuleStore
 
 		m_Context = new QM_RuleContext();
 		m_Context.m_bUnclassifiedAllow = AllowsUnclassified();
-		m_Context.m_bMedicalKitsAllow = QM_Config.Get().m_bArsenalMedicalKits;
+		QM_Config config = QM_Config.Get();
+		m_Context.m_bMedicalKitsAllow = config.m_bArsenalMedicalKits;
+		m_Context.m_bBlockEnemyWeapons = config.m_sArsenalEnemyWeapons == QM_Config.ENEMY_BLOCK;
+		m_Context.m_bBlockEnemyClothing = config.m_sArsenalEnemyClothing == QM_Config.ENEMY_BLOCK;
 		if (m_IfakFromFile)
 		{
 			foreach (string guid : m_IfakFromFile)

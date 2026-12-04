@@ -12,6 +12,12 @@ class QM_SelfTest
 	protected static const ResourceName CANTEEN = "{630FB4AD4A735264}Prefabs/Items/Equipment/Canteens/Canteen_US_01.et";
 	protected static const ResourceName BANDAGE = "{A81F501D3EF6F38E}Prefabs/Items/Medicine/FieldDressing_01/FieldDressing_US_01.et";
 	protected static const ResourceName MEDICAL_KIT = "{AE578EEA4244D41F}Prefabs/Items/Equipment/Kits/MedicalKit_01/MedicalKit_01_US.et";
+	//! Vanilla arsenal catalogs: InventoryItems_EntityCatalog_USSR.conf:52/327/1504, _US.conf:115/1036
+	protected static const ResourceName USSR_AK74 = "{FA5C25BF66A53DCF}Prefabs/Weapons/Rifles/AK74/Rifle_AK74.et";
+	protected static const ResourceName USSR_MAGAZINE = "{0A84AA5A3884176F}Prefabs/Weapons/Magazines/Magazine_545x39_AK_30rnd_Last_5Tracer.et";
+	protected static const ResourceName USSR_JACKET = "{9F546CCA2582D16F}Prefabs/Characters/Uniforms/Jacket_M88.et";
+	protected static const ResourceName US_M16 = "{3E413771E1834D2F}Prefabs/Weapons/Rifles/M16/Rifle_M16A2.et";
+	protected static const ResourceName US_M67 = "{E8F00BF730225B00}Prefabs/Weapons/Grenades/Grenade_M67.et";
 	protected static const ResourceName SALINE = "{00E36F41CA310E2A}Prefabs/Items/Medicine/SalineBag_01/SalineBag_US_01.et";
 	//! ACE Medical (only checked when the mod is loaded)
 	protected static const ResourceName ACE_EPINEPHRINE = "{5B2FD067D70C1E8F}Prefabs/Items/Medicine/EpinephrineInjection/ACE_Medical_EpinephrineInjection.et";
@@ -37,6 +43,7 @@ class QM_SelfTest
 	{
 		RunMedicalCase();
 		RunMaxCase();
+		RunEnemyCase();
 		RunRoleCase();
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
@@ -234,6 +241,40 @@ class QM_SelfTest
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "max case: " + result);
 
 		SCR_EntityHelper.DeleteEntityAndChildren(character);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! arsenal.enemyWeapons/enemyClothing "block" for a US player: USSR weapons, ammo and uniform denied; US weapons
+	//! and grenades allowed; an "allow" naming the prefab wins; with "allow" in the config nothing is blocked
+	protected static void RunEnemyCase()
+	{
+		QM_RuleContext block = new QM_RuleContext();
+		block.m_bUnclassifiedAllow = true;
+		block.m_bBlockEnemyWeapons = true;
+		block.m_bBlockEnemyClothing = true;
+		QM_RuleContext open = new QM_RuleContext();
+		open.m_bUnclassifiedAllow = true;
+
+		string us = "US";
+		string reason;
+		bool akDenied = !QM_RuleEngine.Evaluate(null, block, USSR_AK74, reason, us);
+		string akReason = reason;
+		bool denied = akDenied && !QM_RuleEngine.Evaluate(null, block, USSR_MAGAZINE, reason, us) && !QM_RuleEngine.Evaluate(null, block, USSR_JACKET, reason, us);
+		bool allowed = QM_RuleEngine.Evaluate(null, block, US_M16, reason, us) && QM_RuleEngine.Evaluate(null, block, US_M67, reason, us);
+
+		QM_RuleProfile profile = ProfileWith(QM_ItemCategory.RIFLE);
+		profile.m_aGroups[0].m_Allow.Insert(QM_LoadoutApplier.ToGuid(USSR_AK74));
+		bool allowWins = QM_RuleEngine.Evaluate(profile, block, USSR_AK74, reason, us);
+		bool openAllows = QM_RuleEngine.Evaluate(null, open, USSR_AK74, reason, us) && QM_RuleEngine.Evaluate(null, open, USSR_JACKET, reason, us);
+		bool ussrOwn = QM_RuleEngine.Evaluate(null, block, USSR_AK74, reason, "USSR");
+
+		bool passed = denied && allowed && allowWins && openAllows && ussrOwn;
+		string result = string.Format("US with block: AK74, 5.45 magazine, M88 jacket denied: %1 (%2); M16, M67 allowed: %3; allow in profile wins: %4; config allow lets all pass: %5; USSR keeps its AK74: %6",
+			denied, akReason, allowed, allowWins, openAllows, ussrOwn);
+		if (passed)
+			QM_Log.Info("Test", "QM_SelfTest_Enemy", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "enemy case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

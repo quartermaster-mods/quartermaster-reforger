@@ -47,6 +47,14 @@ class QM_Config
 	//! everyone but the Game Master, whatever the role profiles say
 	bool m_bArsenalMedicalKits = true;
 
+	//! Items of a hostile faction (only in a hostile faction's arsenal catalog, not in the player's own):
+	//! weapons and their ammo, and uniforms, vests and helmets. ENEMY_ALLOW or ENEMY_BLOCK.
+	string m_sArsenalEnemyWeapons = ENEMY_ALLOW;
+	string m_sArsenalEnemyClothing = ENEMY_ALLOW;
+
+	static const string ENEMY_ALLOW = "allow";
+	static const string ENEMY_BLOCK = "block";
+
 	static const string GUARD_REMOVE = "remove";
 	static const string GUARD_LOG = "log";
 	static const string GUARD_OFF = "off";
@@ -207,6 +215,9 @@ class QM_Config
 			if (context.ReadValue("medicalKits", medicalKits))
 				m_bArsenalMedicalKits = medicalKits;
 
+			m_sArsenalEnemyWeapons = ReadEnemySwitch(context, "enemyWeapons", m_sArsenalEnemyWeapons);
+			m_sArsenalEnemyClothing = ReadEnemySwitch(context, "enemyClothing", m_sArsenalEnemyClothing);
+
 			context.EndObject();
 		}
 
@@ -221,7 +232,8 @@ class QM_Config
 
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits);
-		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3", m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits);
+		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5",
+			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
 	}
 
@@ -292,6 +304,8 @@ class QM_Config
 		context.WriteValue("guard", m_sArsenalGuard);
 		context.WriteValue("guardPickups", m_bArsenalGuardPickups);
 		context.WriteValue("medicalKits", m_bArsenalMedicalKits);
+		context.WriteValue("enemyWeapons", m_sArsenalEnemyWeapons);
+		context.WriteValue("enemyClothing", m_sArsenalEnemyClothing);
 		context.EndObject();
 
 		return context.SaveToFile(QM_Paths.CONFIG);
@@ -308,5 +322,21 @@ class QM_Config
 			return m_sSourceKits;
 
 		return QM_SourceRegistry.OWN;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "allow" or "block"; anything else keeps the current value with a warning
+	protected static string ReadEnemySwitch(notnull JsonLoadContext context, string key, string current)
+	{
+		string text;
+		if (!context.ReadValue(key, text) || text.IsEmpty())
+			return current;
+
+		text.ToLower();
+		if (text == ENEMY_ALLOW || text == ENEMY_BLOCK)
+			return text;
+
+		QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("arsenal.%1 '%2' is unknown (allow or block), using '%3'", key, text, current));
+		return current;
 	}
 }

@@ -2,8 +2,9 @@
 //! Profile of the player: the role's "whitelist", else the faction's default, else the "*" default.
 //! - With a profile: a group releases the item's category (narrowed by the group's "allow" if it has one), or the
 //!   prefab is in any "allow"; "deny" wins; with "ammo": "derived" magazines that fit an allowed weapon's well pass.
-//! - Without a profile: every role may carry what its faction's arsenal offers, other catalogued items as well
-//!   (items of other factions stay allowed until arsenal.enemyWeapons/enemyClothing exist).
+//! - Without a profile: every role may carry what its faction's arsenal offers, other catalogued items as well.
+//! - arsenal.enemyWeapons/enemyClothing "block": weapons, ammo and uniforms, vests, helmets of a hostile faction are
+//!   denied for every role, unless the profile names the prefab in an "allow".
 //! - Items no arsenal catalog lists follow "unclassified" (default deny), unless a profile allows the prefab.
 //! The Game Master is exempt.
 class QM_RuleEngine
@@ -21,14 +22,89 @@ class QM_RuleEngine
 		if (faction)
 			factionKey = faction.GetFactionKey();
 
-		return Evaluate(ProfileOf(playerId, factionKey), QM_RuleStore.Get().GetContext(), prefab, reason);
+		return Evaluate(ProfileOf(playerId, factionKey), QM_RuleStore.Get().GetContext(), prefab, reason, factionKey);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: is the prefab an item of a hostile faction that arsenal.enemyWeapons/enemyClothing block for this
+	//! player? The inventory guard asks this for picked up items even with arsenal.guardPickups off.
+	static bool IsEnemyBlocked(int playerId, notnull IEntity character, ResourceName prefab, out string reason)
+	{
+		if (prefab.IsEmpty() || IsGameMaster(playerId))
+			return false;
+
+		string factionKey;
+		SCR_Faction faction = FactionOf(character);
+		if (faction)
+			factionKey = faction.GetFactionKey();
+
+		reason = EnemyReason(QM_RuleStore.Get().GetContext(), QM_ItemDatabase.Get().FindOrClassify(prefab), factionKey);
+		if (reason.IsEmpty())
+			return false;
+
+		QM_RuleProfile profile = ProfileOf(playerId, factionKey);
+		return !profile || !IsInAnyAllow(profile, QM_LoadoutApplier.ToGuid(prefab));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return why the item is blocked as an item of a hostile faction, empty if it is not
+	static string EnemyReason(notnull QM_RuleContext context, QM_ItemInfo info, string factionKey)
+	{
+		if (!info || factionKey.IsEmpty())
+			return string.Empty;
+
+		string category = info.m_sCategory;
+		bool weapon = QM_ItemDatabase.IsFirearm(category) || category == QM_ItemCategory.AMMO;
+		bool clothing = category == QM_ItemCategory.UNIFORM || category == QM_ItemCategory.VEST || category == QM_ItemCategory.HELMET;
+		string key;
+		if (weapon && context.m_bBlockEnemyWeapons)
+			key = "enemyWeapons";
+		else if (clothing && context.m_bBlockEnemyClothing)
+			key = "enemyClothing";
+		else
+			return string.Empty;
+
+		string enemy = EnemyFactionOf(info, factionKey);
+		if (enemy.IsEmpty())
+			return string.Empty;
+
+		return string.Format("item of hostile faction %1 (arsenal.%2: block)", enemy, key);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! An item is the enemy's when the player's own faction catalog does not list it (extraItems included) and the
+	//! catalog of a faction hostile to the player's does (Faction.IsFactionEnemy, generated/Faction/Faction.c:18).
+	//! Items in no catalog, or only in neutral or friendly factions' catalogs, are not.
+	//! \return the hostile faction's key, empty if the item is not the enemy's
+	static string EnemyFactionOf(notnull QM_ItemInfo info, string factionKey)
+	{
+		if (factionKey.IsEmpty() || info.m_aFactions.IsEmpty() || info.m_aFactions.Contains(factionKey))
+			return string.Empty;
+
+		FactionManager factionManager = GetGame().GetFactionManager();
+		if (!factionManager)
+			return string.Empty;
+
+		Faction own = factionManager.GetFactionByKey(factionKey);
+		if (!own)
+			return string.Empty;
+
+		foreach (string key : info.m_aFactions)
+		{
+			Faction other = factionManager.GetFactionByKey(key);
+			if (other && own.IsFactionEnemy(other))
+				return key;
+		}
+
+		return string.Empty;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! The rule model itself, the same on the server and on the owner (QM_ClientRules): no player, file or GM lookups
 	//! \param profile the player's profile, null if neither the role nor the faction names one
 	//! \param context the switches that apply to every profile (QM_RuleContext)
-	static bool Evaluate(QM_RuleProfile profile, notnull QM_RuleContext context, ResourceName prefab, out string reason)
+	//! \param factionKey the player's faction, for items of a hostile faction; empty: not checked
+	static bool Evaluate(QM_RuleProfile profile, notnull QM_RuleContext context, ResourceName prefab, out string reason, string factionKey = string.Empty)
 	{
 		if (prefab.IsEmpty())
 			return true;
@@ -45,6 +121,14 @@ class QM_RuleEngine
 		if (profile && profile.m_Deny.Contains(guid))
 		{
 			reason = string.Format("denied by profile '%1'", profile.m_sId);
+			return false;
+		}
+
+		// An "allow" that names the prefab is a deliberate release and wins over the hostile faction block
+		string enemy = EnemyReason(context, info, factionKey);
+		if (!enemy.IsEmpty() && !(profile && IsInAnyAllow(profile, guid)))
+		{
+			reason = enemy;
 			return false;
 		}
 
@@ -278,4 +362,7 @@ class QM_RuleContext
 	bool m_bMedicalKitsAllow = true;
 	//! GUIDs of the IFAK items ("medicalIfak" in whitelist.json, else QM_RuleStore.GetDefaultIfak)
 	ref set<string> m_Ifak = new set<string>();
+	//! arsenal.enemyWeapons / arsenal.enemyClothing "block" in config.json
+	bool m_bBlockEnemyWeapons;
+	bool m_bBlockEnemyClothing;
 }

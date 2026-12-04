@@ -88,7 +88,9 @@ class QM_InventoryGuard
 
 		IEntity known;
 		bool fresh = !id.IsValid() || !s_mKnown || !s_mKnown.Find(id, known) || known != item;
-		if (!fresh && !config.m_bArsenalGuardPickups)
+		// Without arsenal.guardPickups, picked up items are only checked against arsenal.enemyWeapons/enemyClothing
+		bool enemyOnly = !fresh && !config.m_bArsenalGuardPickups;
+		if (enemyOnly && !QM_RuleStore.Get().GetContext().m_bBlockEnemyWeapons && !QM_RuleStore.Get().GetContext().m_bBlockEnemyClothing)
 			return;
 
 		if (IsPartOfItsWeapon(storageOwner, character, now))
@@ -96,9 +98,17 @@ class QM_InventoryGuard
 
 		string reason;
 		int max = -1;
-		bool allowed = QM_RuleEngine.IsAllowed(playerId, character, prefab, reason);
-		if (allowed && !QM_RuleEngine.ExceedsMax(playerId, character, prefab, 0, reason, max))
-			return;
+		if (enemyOnly)
+		{
+			if (!QM_RuleEngine.IsEnemyBlocked(playerId, character, prefab, reason))
+				return;
+		}
+		else
+		{
+			bool allowed = QM_RuleEngine.IsAllowed(playerId, character, prefab, reason);
+			if (allowed && !QM_RuleEngine.ExceedsMax(playerId, character, prefab, 0, reason, max))
+				return;
+		}
 
 		string name = NameOf(item, prefab);
 		string source = "spawned by another mod or system";
