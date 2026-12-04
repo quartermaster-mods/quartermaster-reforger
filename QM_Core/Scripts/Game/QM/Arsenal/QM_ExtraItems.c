@@ -4,6 +4,9 @@
 //!   "extraItems": { "BWAR": ["RHS_USAF:optic", "RHS_AFRF:launcher", "{GUID}Prefabs/.../Item.et"], "US": ["RHS_USAF"] }
 //!
 //! Entry forms: a faction key (its whole arsenal), "faction:category" (QM_ItemCategory), or one prefab.
+//! Weapons bring their ammo: magazines whose well fits a muzzle of an added weapon (QM_ItemInfo.m_aWells; a rocket
+//! fits its launcher the same way, Launcher_RPG7_base.et:116 and Ammo_Rocket_PG7VM.et:35). The suffix ":noammo"
+//! ("RHS_AFRF:launcher:noammo") adds the weapons alone.
 //! The server reads the spec and replicates it through the game mode; every machine then adds the matching
 //! catalog entries to the target faction's item catalog (SCR_EntityCatalog.QM_AddSharedEntry), so crates show the
 //! items on the client and the server lets players take them. Which of them a role may take is decided by the
@@ -13,6 +16,9 @@ class QM_ExtraItems
 {
 	//! One spec line per entry: "targetFaction|entry"
 	protected static string s_sApplied;
+
+	//! Entry suffix: add the weapons without their matching ammo
+	static const string NO_AMMO = ":noammo";
 	protected static bool s_bApplied;
 
 	//------------------------------------------------------------------------------------------------
@@ -138,6 +144,13 @@ class QM_ExtraItems
 	{
 		SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
 
+		bool withAmmo = true;
+		if (entry.EndsWith(NO_AMMO))
+		{
+			withAmmo = false;
+			entry = entry.Substring(0, entry.Length() - NO_AMMO.Length());
+		}
+
 		// One prefab
 		if (entry.Contains("/") || entry.EndsWith(".et"))
 		{
@@ -152,6 +165,9 @@ class QM_ExtraItems
 			}
 
 			outEntries.Insert(catalogEntry);
+			if (withAmmo)
+				AddMatchingAmmo(entry, outEntries, null, database);
+
 			return true;
 		}
 
@@ -196,7 +212,88 @@ class QM_ExtraItems
 			outEntries.Insert(catalogEntry);
 		}
 
+		if (withAmmo)
+			AddMatchingAmmo(entry, outEntries, sourceCatalog, database);
+
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Adds the magazines that fit the wells of the weapons in outEntries. They come from the source catalog if there is
+	//! one (a faction entry), otherwise from every catalog the item database knows (a single prefab).
+	protected static void AddMatchingAmmo(string entry, notnull array<SCR_EntityCatalogEntry> outEntries, SCR_EntityCatalog sourceCatalog, notnull QM_ItemDatabase database)
+	{
+		set<string> wells = new set<string>();
+		set<ResourceName> listed = new set<ResourceName>();
+		foreach (SCR_EntityCatalogEntry catalogEntry : outEntries)
+		{
+			listed.Insert(catalogEntry.GetPrefab());
+			QM_ItemInfo info = database.Find(catalogEntry.GetPrefab());
+			if (!info || !QM_ItemDatabase.IsFirearm(info.m_sCategory))
+				continue;
+
+			foreach (string well : info.m_aWells)
+				wells.Insert(well);
+		}
+
+		if (wells.IsEmpty())
+			return;
+
+		int added;
+		if (sourceCatalog)
+		{
+			array<SCR_EntityCatalogEntry> candidates = {};
+			sourceCatalog.GetEntityListWithData(SCR_ArsenalItem, candidates);
+			foreach (SCR_EntityCatalogEntry candidate : candidates)
+			{
+				if (!listed.Contains(candidate.GetPrefab()) && FitsWells(database.Find(candidate.GetPrefab()), wells))
+				{
+					listed.Insert(candidate.GetPrefab());
+					outEntries.Insert(candidate);
+					added++;
+				}
+			}
+		}
+		else
+		{
+			SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
+			array<QM_ItemInfo> items = {};
+			database.GetItems(items);
+			foreach (QM_ItemInfo item : items)
+			{
+				if (listed.Contains(item.m_sPrefab) || !FitsWells(item, wells))
+					continue;
+
+				SCR_EntityCatalogEntry ammoEntry = catalogs.GetEntryWithPrefabFromAnyCatalog(EEntityCatalogType.ITEM, item.m_sPrefab);
+				if (!ammoEntry)
+					ammoEntry = FindInEditorFactions(item.m_sPrefab, database);
+
+				if (ammoEntry && ammoEntry.GetEntityDataOfType(SCR_ArsenalItem))
+				{
+					listed.Insert(item.m_sPrefab);
+					outEntries.Insert(ammoEntry);
+					added++;
+				}
+			}
+		}
+
+		if (added > 0)
+			QM_Log.Info("Arsenal", "QM_ExtraItems_Added", string.Format("'%1' brings %2 matching ammo items", entry, added));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool FitsWells(QM_ItemInfo info, notnull set<string> wells)
+	{
+		if (!info || info.m_sCategory != QM_ItemCategory.AMMO)
+			return false;
+
+		foreach (string well : info.m_aWells)
+		{
+			if (wells.Contains(well))
+				return true;
+		}
+
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------

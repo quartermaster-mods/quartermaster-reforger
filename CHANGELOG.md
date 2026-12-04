@@ -18,6 +18,7 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 ### Added (M4 arsenal whitelist, in progress)
 - Item database: at start QM reads the arsenal catalogs of every faction in the mission (vanilla and mods) and sorts each item into a QM category, with magazine wells for weapons and magazines. The server log shows a summary (`QM_Items_Scanned`).
 - Extra arsenal items per faction: `extraItems` in `$profile:Quartermaster/whitelist.json` adds items of other factions or mods to a faction's arsenal crates, without a compat mod. An entry is a faction key (its whole arsenal), `faction:category` (for example `RHS_USAF:optic`) or a single prefab. Source factions that are not in the mission are read from the editor faction manager of the loaded mods, so RHS items can be added in a vanilla US/USSR mission.
+- Weapons added through `extraItems` bring their matching ammo (magazines, belts, rockets and grenades that fit a muzzle of the weapon). Add `:noammo` to an entry to add the weapons alone, for example `RHS_AFRF:launcher:noammo`.
 
 ### Added (M3 roles and spawn rules, in progress)
 - `roles.json` in `$profile:Quartermaster/`, created with the default catalog (squad leader, team leader, rifleman, MG gunner, grenadier, medic, radio operator, engineer, anti-tank, marksman; faction `*` = every playable faction).
