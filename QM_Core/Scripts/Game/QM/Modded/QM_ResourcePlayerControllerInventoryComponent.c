@@ -7,11 +7,6 @@ modded class SCR_ResourcePlayerControllerInventoryComponent
 	//------------------------------------------------------------------------------------------------
 	override protected void RpcAsk_ArsenalRequestItem_(RplId resourceComponentRplId, RplId storageComponentRplId, ResourceName resourceNameItem, EResourceType resourceType)
 	{
-		// M4 diagnosis (QM_InventoryDiagnosis): marks takes that came through a crate, so other paths stand out
-		SCR_PlayerController requester = SCR_PlayerController.Cast(GetOwner());
-		if (requester)
-			QM_Log.Info("Arsenal", "QM_Item_Requested", string.Format("player %1 takes %2 from an arsenal crate", requester.GetPlayerId(), FilePath.StripPath(resourceNameItem)));
-
 		if (QM_TakeCheck.IsRefused(SCR_PlayerController.Cast(GetOwner()), resourceComponentRplId, resourceNameItem))
 			return;
 
@@ -19,14 +14,54 @@ modded class SCR_ResourcePlayerControllerInventoryComponent
 	}
 }
 
-//! Decides whether a player may take an item from an arsenal. M4 fills this with the role rule profiles;
-//! until then every take is allowed (the M1 test rule that refused machine guns is gone).
+//! Decides whether a player may take an item from an arsenal: the role's rules (QM_RuleEngine), refused takes are
+//! named to the player. The inventory guard checks the same rules for items that arrive any other way.
 class QM_TakeCheck
 {
 	//------------------------------------------------------------------------------------------------
 	static bool IsRefused(SCR_PlayerController controller, RplId resourceComponentRplId, ResourceName item)
 	{
-		return false;
+		if (!controller || QM_Config.Get().m_sArsenalGuard == QM_Config.GUARD_OFF)
+			return false;
+
+		int playerId = controller.GetPlayerId();
+		IEntity character = controller.GetControlledEntity();
+		if (!character)
+			return false;
+
+		string reason;
+		if (QM_RuleEngine.IsAllowed(playerId, character, item, reason))
+		{
+			QM_InventoryGuard.NoteArsenalTake(playerId, item);
+			return false;
+		}
+
+		bool refuse = QM_Config.Get().m_sArsenalGuard == QM_Config.GUARD_REMOVE;
+		string verb = "would refuse (arsenal.guard=log)";
+		if (refuse)
+			verb = "refuses";
+
+		QM_Log.Info("Arsenal", "QM_Arsenal_Blocked", string.Format("player %1: %2 taking %3: %4", playerId, verb, FilePath.StripPath(item), reason));
+		if (!refuse)
+			return false;
+
+		QM_LockerService.Notify(playerId, "QM_Arsenal_Blocked", NameOf(item));
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Display name from the item's catalog entry (SCR_EntityCatalogEntry.GetEntityUiInfo, :74), else the file name
+	protected static string NameOf(ResourceName item)
+	{
+		SCR_EntityCatalogEntry entry;
+		SCR_EntityCatalogManagerComponent catalogManager = SCR_EntityCatalogManagerComponent.GetInstance();
+		if (catalogManager)
+			entry = catalogManager.GetEntryWithPrefabFromAnyCatalog(EEntityCatalogType.ITEM, item);
+
+		if (entry && entry.GetEntityUiInfo() && !entry.GetEntityUiInfo().GetName().IsEmpty())
+			return entry.GetEntityUiInfo().GetName();
+
+		return FilePath.StripExtension(FilePath.StripPath(item));
 	}
 
 	//------------------------------------------------------------------------------------------------
