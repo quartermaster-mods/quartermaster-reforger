@@ -7,6 +7,11 @@ modded class SCR_ResourcePlayerControllerInventoryComponent
 	//------------------------------------------------------------------------------------------------
 	override protected void RpcAsk_ArsenalRequestItem_(RplId resourceComponentRplId, RplId storageComponentRplId, ResourceName resourceNameItem, EResourceType resourceType)
 	{
+		// M4 diagnosis (QM_InventoryDiagnosis): marks takes that came through a crate, so other paths stand out
+		SCR_PlayerController requester = SCR_PlayerController.Cast(GetOwner());
+		if (requester)
+			QM_Log.Info("Arsenal", "QM_Item_Requested", string.Format("player %1 takes %2 from an arsenal crate", requester.GetPlayerId(), FilePath.StripPath(resourceNameItem)));
+
 		if (QM_TakeCheck.IsRefused(SCR_PlayerController.Cast(GetOwner()), resourceComponentRplId, resourceNameItem))
 			return;
 
