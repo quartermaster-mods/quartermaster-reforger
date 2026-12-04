@@ -89,7 +89,7 @@ def render(rows, language):
     lines += [" }", " Texts {"]
     lines += [f'  "{texts[language]}"' for _, texts in rows]
     lines += [" }", "}", ""]
-    return "\r\n".join(lines)
+    return "\n".join(lines)
 
 
 def main():
