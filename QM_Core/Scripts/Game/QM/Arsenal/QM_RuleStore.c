@@ -122,6 +122,9 @@ class QM_RuleStore
 	protected ref map<string, ref QM_RuleProfile> m_mProfiles = new map<string, ref QM_RuleProfile>();
 	protected ref map<string, string> m_mFactionDefaults = new map<string, string>();
 	protected string m_sUnclassified = UNCLASSIFIED_DENY;
+	//! IFAK item GUIDs from "medicalIfak"; null: the list is missing, the default applies (GetDefaultIfak)
+	protected ref set<string> m_IfakFromFile;
+	protected ref QM_RuleContext m_Context;
 
 	//------------------------------------------------------------------------------------------------
 	//! Server only. Loads the file on first use.
@@ -164,6 +167,55 @@ class QM_RuleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The switches that apply to every profile, built once (whitelist.json and config.json are read at start only)
+	QM_RuleContext GetContext()
+	{
+		if (m_Context)
+			return m_Context;
+
+		m_Context = new QM_RuleContext();
+		m_Context.m_bUnclassifiedAllow = AllowsUnclassified();
+		m_Context.m_bMedicalKitsAllow = QM_Config.Get().m_bArsenalMedicalKits;
+		if (m_IfakFromFile)
+		{
+			foreach (string guid : m_IfakFromFile)
+				m_Context.m_Ifak.Insert(guid);
+		}
+		else
+		{
+			array<ResourceName> defaults = {};
+			GetDefaultIfak(defaults);
+			foreach (ResourceName prefab : defaults)
+				m_Context.m_Ifak.Insert(QM_LoadoutApplier.ToGuid(prefab));
+		}
+
+		return m_Context;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The IFAK when whitelist.json has no "medicalIfak": what every soldier carries to treat himself and a buddy,
+	//! without the medic's drugs and infusions (Ben, 4 December 2026). GUIDs from the arsenal catalogs:
+	//! InventoryItems_EntityCatalog_US.conf:1155/1174/1184, _USSR.conf:857/876, and the ACE Medical catalogs
+	//! (ACE_InventoryItems_EntityCatalog_Medical.conf in ACE Medical Core, Breathing and Circulation). Prefab paths
+	//! only, no ACE classes: without ACE these entries match nothing. A local list, no static table (CLAUDE.md rule 3).
+	static void GetDefaultIfak(notnull array<ResourceName> outPrefabs)
+	{
+		outPrefabs.Copy({
+			"{A81F501D3EF6F38E}Prefabs/Items/Medicine/FieldDressing_01/FieldDressing_US_01.et",
+			"{C3F1FA1E2EC2B345}Prefabs/Items/Medicine/FieldDressing_01/FieldDressing_USSR_01.et",
+			"{D70216B1B2889129}Prefabs/Items/Medicine/Tourniquet_01/Tourniquet_US_01.et",
+			"{80E75A71C29190DB}Prefabs/Items/Medicine/Tourniquet_01/Tourniquet_USSR_01.et",
+			"{0D9A5DCF89AE7AA9}Prefabs/Items/Medicine/MorphineInjection_01/MorphineInjection_01.et",
+			"{5B2FD067D70C1E8F}Prefabs/Items/Medicine/EpinephrineInjection/ACE_Medical_EpinephrineInjection.et",
+			"{79379D4E43B29B88}Prefabs/Items/Medicine/ChestSeal/ACE_Medical_ChestSeal.et",
+			"{661744F5F88B401C}Prefabs/Items/Medicine/NCDKit/ACE_Medical_NCDKit.et",
+			"{498EBFCE4936F47B}Prefabs/Items/Medicine/KingLT/ACE_Medical_KingLT.et",
+			"{FDFA3EAC0D60C65F}Prefabs/Items/Medicine/OxygenMask/ACE_Medical_OxygenMask.et",
+			"{58CF3AB87C441295}Prefabs/Items/Medicine/AmmoniumCarbonatePackage/ACE_Medical_AmmoniumCarbonatePackage.et"
+		});
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Load()
 	{
 		if (!FileIO.FileExists(QM_Paths.WHITELIST))
@@ -190,6 +242,26 @@ class QM_RuleStore
 				QM_Log.Warn("Arsenal", "QM_Whitelist_Invalid", string.Format("unclassified '%1' is unknown, using '%2'", unclassified, m_sUnclassified));
 		}
 
+		array<string> ifak = {};
+		if (context.ReadValue("medicalIfak", ifak))
+		{
+			m_IfakFromFile = new set<string>();
+			foreach (string ifakPrefab : ifak)
+			{
+				if (!ifakPrefab.IsEmpty())
+					m_IfakFromFile.Insert(QM_LoadoutApplier.ToGuid(ifakPrefab));
+			}
+		}
+
+		// "everyone": one group added to every profile (for example the IFAK for all roles)
+		QM_RuleGroup everyone;
+		set<string> everyoneDeny = new set<string>();
+		if (context.DoesObjectExist("everyone") && context.StartObject("everyone"))
+		{
+			everyone = ReadGroup(context, "everyone", "everyone", everyoneDeny);
+			context.EndObject();
+		}
+
 		set<string> wanted = new set<string>();
 		ReadFactionDefaults(context, wanted);
 
@@ -214,9 +286,19 @@ class QM_RuleStore
 				profile = ReadProfile(context, id);
 
 			if (profile)
+			{
+				if (everyone)
+					profile.m_aGroups.Insert(everyone);
+
+				foreach (string denied : everyoneDeny)
+					profile.m_Deny.Insert(denied);
+
 				m_mProfiles.Set(id, profile);
+			}
 			else
+			{
 				missing += " " + id;
+			}
 		}
 
 		if (hasProfiles)
@@ -230,8 +312,16 @@ class QM_RuleStore
 		foreach (string factionKey, string id : m_mFactionDefaults)
 			defaults += string.Format(" %1=%2", factionKey, id);
 
-		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4; named but not defined (faction arsenal applies):%5",
-			m_mProfiles.Count(), summary, defaults, m_sUnclassified, missing));
+		string ifakSource = "default";
+		if (m_IfakFromFile)
+			ifakSource = string.Format("%1 from medicalIfak", m_IfakFromFile.Count());
+
+		string everyoneText = "none";
+		if (everyone)
+			everyoneText = string.Format("%1 categories, %2 allowed, %3 denied", everyone.m_aCategories.Count(), everyone.m_Allow.Count(), everyoneDeny.Count());
+
+		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4; IFAK: %5; everyone: %6; named but not defined (faction arsenal applies):%7",
+			m_mProfiles.Count(), summary, defaults, m_sUnclassified, ifakSource, everyoneText, missing));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -317,7 +407,11 @@ class QM_RuleStore
 		{
 			category.TrimInPlace();
 			category.ToLower();
-			if (QM_ItemCategory.IsKnown(category))
+			// medical_medic is every medical item, the same as medical
+			if (category == QM_ItemCategory.MEDICAL_MEDIC)
+				category = QM_ItemCategory.MEDICAL;
+
+			if (QM_ItemCategory.IsKnownInProfiles(category))
 				group.m_aCategories.Insert(category);
 			else
 				QM_Log.Warn("Arsenal", "QM_Whitelist_Invalid", string.Format("profile '%1', group '%2': unknown category '%3'", profileId, name, category));

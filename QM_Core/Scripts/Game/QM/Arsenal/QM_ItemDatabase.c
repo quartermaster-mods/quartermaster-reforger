@@ -21,6 +21,11 @@ class QM_ItemCategory
 	static const string TOOL = "tool";
 	static const string MISC = "misc";
 
+	//! Profile categories only (whitelist.json), never an item's category: the medical items of the IFAK list, and all
+	//! medical items (the same as "medical")
+	static const string MEDICAL_IFAK = "medical_ifak";
+	static const string MEDICAL_MEDIC = "medical_medic";
+
 	//------------------------------------------------------------------------------------------------
 	static bool IsKnown(string category)
 	{
@@ -34,6 +39,13 @@ class QM_ItemCategory
 			return true;
 
 		return category == RADIO || category == MEDICAL || category == TOOL || category == MISC;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Names a whitelist profile may use: the item categories plus medical_ifak and medical_medic
+	static bool IsKnownInProfiles(string category)
+	{
+		return IsKnown(category) || category == MEDICAL_IFAK || category == MEDICAL_MEDIC;
 	}
 }
 

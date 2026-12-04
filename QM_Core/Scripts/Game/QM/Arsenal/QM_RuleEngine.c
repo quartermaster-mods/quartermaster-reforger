@@ -21,21 +21,19 @@ class QM_RuleEngine
 		if (faction)
 			factionKey = faction.GetFactionKey();
 
-		QM_RuleStore rules = QM_RuleStore.Get();
-		return Evaluate(ProfileOf(playerId, factionKey), rules.AllowsUnclassified(), QM_Config.Get().m_bArsenalMedicalKits, prefab, reason);
+		return Evaluate(ProfileOf(playerId, factionKey), QM_RuleStore.Get().GetContext(), prefab, reason);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! The rule model itself, the same on the server and on the owner (QM_ClientRules): no player, file or GM lookups
 	//! \param profile the player's profile, null if neither the role nor the faction names one
-	//! \param unclassifiedAllow "unclassified": "allow" in whitelist.json
-	//! \param medicalKitsAllow arsenal.medicalKits in config.json; false takes medical kits out before any profile
-	static bool Evaluate(QM_RuleProfile profile, bool unclassifiedAllow, bool medicalKitsAllow, ResourceName prefab, out string reason)
+	//! \param context the switches that apply to every profile (QM_RuleContext)
+	static bool Evaluate(QM_RuleProfile profile, notnull QM_RuleContext context, ResourceName prefab, out string reason)
 	{
 		if (prefab.IsEmpty())
 			return true;
 
-		if (!medicalKitsAllow && QM_ItemDatabase.Get().IsMedicalKit(prefab))
+		if (!context.m_bMedicalKitsAllow && QM_ItemDatabase.Get().IsMedicalKit(prefab))
 		{
 			reason = "medical kits are off (arsenal.medicalKits: false)";
 			return false;
@@ -53,7 +51,7 @@ class QM_RuleEngine
 		bool catalogued = info && info.m_bCatalogued;
 		if (!profile)
 		{
-			if (catalogued || unclassifiedAllow)
+			if (catalogued || context.m_bUnclassifiedAllow)
 				return true;
 
 			reason = "in no arsenal catalog (unclassified: deny)";
@@ -64,9 +62,9 @@ class QM_RuleEngine
 		if (info)
 			category = info.m_sCategory;
 
-		if (AllowsByGroups(profile, category, guid))
+		if (AllowsByGroups(profile, context, category, guid))
 		{
-			if (catalogued || unclassifiedAllow || IsInAnyAllow(profile, guid))
+			if (catalogued || context.m_bUnclassifiedAllow || IsInAnyAllow(profile, guid))
 				return true;
 
 			reason = "in no arsenal catalog (unclassified: deny)";
@@ -124,11 +122,14 @@ class QM_RuleEngine
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool AllowsByGroups(notnull QM_RuleProfile profile, string category, string guid)
+	//! \param context null where only weapons are asked (derived ammo): medical_ifak does not matter there
+	protected static bool AllowsByGroups(notnull QM_RuleProfile profile, QM_RuleContext context, string category, string guid)
 	{
+		// medical_ifak releases the medical items of the IFAK list (whitelist.json "medicalIfak")
+		bool ifakItem = context && category == QM_ItemCategory.MEDICAL && context.m_Ifak.Contains(guid);
 		foreach (QM_RuleGroup group : profile.m_aGroups)
 		{
-			if (group.m_aCategories.Contains(category))
+			if (group.m_aCategories.Contains(category) || (ifakItem && group.m_aCategories.Contains(QM_ItemCategory.MEDICAL_IFAK)))
 			{
 				if (group.m_Allow.IsEmpty() || group.m_Allow.Contains(guid))
 					return true;
@@ -188,7 +189,7 @@ class QM_RuleEngine
 				continue;
 
 			string guid = QM_LoadoutApplier.ToGuid(item.m_sPrefab);
-			if (profile.m_Deny.Contains(guid) || !AllowsByGroups(profile, item.m_sCategory, guid))
+			if (profile.m_Deny.Contains(guid) || !AllowsByGroups(profile, null, item.m_sCategory, guid))
 				continue;
 
 			foreach (string well : item.m_aWells)
@@ -198,4 +199,17 @@ class QM_RuleEngine
 		profile.m_Wells = wells;
 		return wells;
 	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! What applies to every profile: built on the server by QM_RuleStore from whitelist.json and config.json, sent to the
+//! owner with the profile (QM_ClientRules)
+class QM_RuleContext
+{
+	//! "unclassified": "allow" in whitelist.json
+	bool m_bUnclassifiedAllow;
+	//! arsenal.medicalKits in config.json; false takes medical kits out before any profile
+	bool m_bMedicalKitsAllow = true;
+	//! GUIDs of the IFAK items ("medicalIfak" in whitelist.json, else QM_RuleStore.GetDefaultIfak)
+	ref set<string> m_Ifak = new set<string>();
 }

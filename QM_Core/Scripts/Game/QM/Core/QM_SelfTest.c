@@ -12,6 +12,10 @@ class QM_SelfTest
 	protected static const ResourceName CANTEEN = "{630FB4AD4A735264}Prefabs/Items/Equipment/Canteens/Canteen_US_01.et";
 	protected static const ResourceName BANDAGE = "{A81F501D3EF6F38E}Prefabs/Items/Medicine/FieldDressing_01/FieldDressing_US_01.et";
 	protected static const ResourceName MEDICAL_KIT = "{AE578EEA4244D41F}Prefabs/Items/Equipment/Kits/MedicalKit_01/MedicalKit_01_US.et";
+	protected static const ResourceName SALINE = "{00E36F41CA310E2A}Prefabs/Items/Medicine/SalineBag_01/SalineBag_US_01.et";
+	//! ACE Medical (only checked when the mod is loaded)
+	protected static const ResourceName ACE_EPINEPHRINE = "{5B2FD067D70C1E8F}Prefabs/Items/Medicine/EpinephrineInjection/ACE_Medical_EpinephrineInjection.et";
+	protected static const ResourceName ACE_METOPROLOL = "{D0434D5215B54181}Prefabs/Items/Medicine/MetoprololInjection/ACE_Medical_MetoprololInjection.et";
 	protected static const ResourceName TOURNIQUET = "{D70216B1B2889129}Prefabs/Items/Medicine/Tourniquet_01/Tourniquet_US_01.et";
 	protected static const ResourceName LOCKER = "{5CB9B2942AEB610F}Prefabs/QM_Locker.et";
 
@@ -125,16 +129,62 @@ class QM_SelfTest
 		// arsenal.medicalKits takes out the medical kit and nothing else
 		QM_ItemDatabase database = QM_ItemDatabase.Get();
 		bool kitFound = database.IsMedicalKit(MEDICAL_KIT) && !database.IsMedicalKit(BANDAGE) && !database.IsMedicalKit(TOURNIQUET);
-		string reason;
-		bool kitRefused = !QM_RuleEngine.Evaluate(null, true, false, MEDICAL_KIT, reason) && QM_RuleEngine.Evaluate(null, true, false, BANDAGE, reason);
+		QM_RuleContext kitsOff = new QM_RuleContext();
+		kitsOff.m_bUnclassifiedAllow = true;
+		kitsOff.m_bMedicalKitsAllow = false;
+		bool kitRefused = !Allows(null, kitsOff, MEDICAL_KIT) && Allows(null, kitsOff, BANDAGE);
 
-		bool passed = bandage == QM_ItemCategory.MEDICAL && tourniquet == QM_ItemCategory.MEDICAL && canteen != QM_ItemCategory.MEDICAL && mismatches.IsEmpty() && kitFound && kitRefused;
+		// IFAK and medic profiles with the default IFAK list
+		QM_RuleContext context = new QM_RuleContext();
+		array<ResourceName> ifakPrefabs = {};
+		QM_RuleStore.GetDefaultIfak(ifakPrefabs);
+		foreach (ResourceName ifakPrefab : ifakPrefabs)
+			context.m_Ifak.Insert(QM_LoadoutApplier.ToGuid(ifakPrefab));
+
+		QM_RuleProfile ifakProfile = ProfileWith(QM_ItemCategory.MEDICAL_IFAK);
+		QM_RuleProfile medicProfile = ProfileWith(QM_ItemCategory.MEDICAL);
+		bool ifakRight = Allows(ifakProfile, context, BANDAGE) && Allows(ifakProfile, context, TOURNIQUET)
+			&& !Allows(ifakProfile, context, SALINE) && !Allows(ifakProfile, context, MEDICAL_KIT);
+		bool medicRight = Allows(medicProfile, context, BANDAGE) && Allows(medicProfile, context, SALINE) && Allows(medicProfile, context, MEDICAL_KIT);
+
+		string ace = "not loaded";
+		Resource aceResource = Resource.Load(ACE_EPINEPHRINE);
+		if (aceResource && aceResource.IsValid())
+		{
+			bool aceRight = Allows(ifakProfile, context, ACE_EPINEPHRINE) && !Allows(ifakProfile, context, ACE_METOPROLOL) && Allows(medicProfile, context, ACE_METOPROLOL);
+			ace = string.Format("%1", aceRight);
+			ifakRight = ifakRight && aceRight;
+		}
+
+		bool passed = bandage == QM_ItemCategory.MEDICAL && tourniquet == QM_ItemCategory.MEDICAL && canteen != QM_ItemCategory.MEDICAL && mismatches.IsEmpty() && kitFound && kitRefused
+			&& ifakRight && medicRight;
 		string text = string.Format("bandage=%1 tourniquet=%2 canteen=%3; %4 catalogued medical items, from components alone not medical:%5; medical kit recognised alone: %6, refused with medicalKits off (bandage still allowed): %7",
 			bandage, tourniquet, canteen, checkedItems, mismatches, kitFound, kitRefused);
+		text += string.Format("; medical_ifak (bandage, tourniquet yes; saline, kit no): %1, medical_medic (all): %2, ACE epinephrine in IFAK, metoprolol medic only: %3", ifakRight, medicRight, ace);
 		if (passed)
 			QM_Log.Info("Test", "QM_SelfTest_Medical", text);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "medical classification: " + text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool Allows(QM_RuleProfile profile, QM_RuleContext context, ResourceName prefab)
+	{
+		string reason;
+		return QM_RuleEngine.Evaluate(profile, context, prefab, reason);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A test profile with one group that releases one category
+	protected static QM_RuleProfile ProfileWith(string category)
+	{
+		QM_RuleProfile profile = new QM_RuleProfile();
+		profile.m_sId = "selftest_" + category;
+		QM_RuleGroup group = new QM_RuleGroup();
+		group.m_sName = "equipment";
+		group.m_aCategories.Insert(category);
+		profile.m_aGroups.Insert(group);
+		return profile;
 	}
 
 	//------------------------------------------------------------------------------------------------
