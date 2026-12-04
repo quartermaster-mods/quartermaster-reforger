@@ -24,6 +24,7 @@ QM_Notice_More,%1 and %2 more,%1 et %2 autres,%1 e altri %2,%1 und %2 weitere,%1
 QM_Arsenal_Filter,Filter: %1,Filtre : %1,Filtro: %1,Filter: %1,Filtro: %1,Filtr: %1,Filtr: %1,Фильтр: %1,フィルター: %1,필터: %1,Filtro: %1,筛选: %1,Фільтр: %1
 QM_Arsenal_FilterButton,Filter,Filtre,Filtro,Filter,Filtro,Filtr,Filtr,Фильтр,フィルター,필터,Filtro,筛选,Фільтр
 QM_Arsenal_FilterTitle,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2
+QM_Arsenal_GameMaster,Game Master: all items visible,Maître du jeu : tous les objets visibles,Game Master: tutti gli oggetti visibili,Game Master: alle Items sichtbar,Game Master: todos los objetos visibles,Game Master: všechny předměty viditelné,Game Master: wszystkie przedmioty widoczne,Game Master: все предметы видны,ゲームマスター: 全アイテム表示中,게임 마스터: 모든 아이템 표시,Game Master: todos os itens visíveis,游戏主控：显示所有物品,Game Master: усі предмети видимі
 QM_Filter_rifle,Rifles,Fusils,Fucili,Gewehre,Fusiles,Pušky,Karabiny,Винтовки,ライフル,소총,Fuzis,步枪,Гвинтівки
 QM_Filter_mg,Machine guns,Mitrailleuses,Mitragliatrici,Maschinengewehre,Ametralladoras,Kulomety,Karabiny maszynowe,Пулемёты,機関銃,기관총,Metralhadoras,机枪,Кулемети
 QM_Filter_sniper,Sniper rifles,Fusils de précision,Fucili di precisione,Scharfschützengewehre,Fusiles de francotirador,Odstřelovací pušky,Karabiny snajperskie,Снайперские винтовки,狙撃銃,저격소총,Fuzis de precisão,狙击步枪,Снайперські гвинтівки

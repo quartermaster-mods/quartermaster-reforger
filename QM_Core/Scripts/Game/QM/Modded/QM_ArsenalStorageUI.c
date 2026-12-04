@@ -126,11 +126,11 @@ modded class SCR_InventoryStorageBaseUI
 
 	//------------------------------------------------------------------------------------------------
 	//! A crate shown in the vicinity panel gets its name in the "TextC" title (SCR_InventoryStorageBaseUI.c:1441);
-	//! QM adds the active filter group
+	//! QM adds the active filter group and the Game Master notice
 	override protected void FindAndSetTitleName(Widget targetTitle, BaseInventoryStorageComponent targetStorage)
 	{
 		super.FindAndSetTitleName(targetTitle, targetStorage);
-		if (!targetTitle || !QM_ArsenalTiming.IsArsenal(targetStorage) || !QM_ArsenalFilter.IsActive())
+		if (!targetTitle || !QM_ArsenalTiming.IsArsenal(targetStorage) || !QM_ArsenalFilter.HasLabelExtras())
 			return;
 
 		TextWidget titleNameWidget = TextWidget.Cast(targetTitle.FindAnyWidget("TextC"));

@@ -137,6 +137,18 @@ class QM_ClientRules
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Owner: would crates hide items, but the local player is Game Master and sees everything? Crates say so in
+	//! their title, so an admin testing a role is not misled.
+	static bool IsGameMasterExempt()
+	{
+		if (!s_Local || s_Local.m_sGuard != QM_Config.GUARD_REMOVE)
+			return false;
+
+		SCR_EditorManagerEntity editor = SCR_EditorManagerEntity.GetInstance();
+		return editor && !editor.IsLimited();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Owner: may the local player take the prefab? Prefabs the item database did not know are evaluated once.
 	static bool IsAllowed(ResourceName prefab)
 	{

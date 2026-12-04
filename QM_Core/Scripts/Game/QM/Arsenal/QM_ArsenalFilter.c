@@ -158,15 +158,29 @@ class QM_ArsenalFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Header text for a crate: "<crate name> · Filter: MG" while a group is active
+	//! Does a crate title carry more than the crate name (active filter, Game Master notice)?
+	static bool HasLabelExtras()
+	{
+		return IsActive() || QM_ClientRules.IsGameMasterExempt();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Header text for a crate: "<crate name> · Filter: MG" while a group is active, followed by
+	//! "· Game Master: all items visible" while crates would hide items but the player is Game Master
 	static string Label(string crateName)
 	{
-		if (!IsActive())
-			return crateName;
-
 		// QM_Text translates parameters that are string table keys (the crate name usually is one)
-		string filter = QM_Text.Get("QM_Arsenal_Filter", QM_Text.Get("QM_Filter_" + s_sGroup));
-		return QM_Text.Get("QM_Arsenal_FilterTitle", crateName, filter);
+		string label = crateName;
+		if (IsActive())
+		{
+			string filter = QM_Text.Get("QM_Arsenal_Filter", QM_Text.Get("QM_Filter_" + s_sGroup));
+			label = QM_Text.Get("QM_Arsenal_FilterTitle", label, filter);
+		}
+
+		if (QM_ClientRules.IsGameMasterExempt())
+			label = QM_Text.Get("QM_Arsenal_FilterTitle", label, QM_Text.Get("QM_Arsenal_GameMaster"));
+
+		return label;
 	}
 
 	//------------------------------------------------------------------------------------------------
