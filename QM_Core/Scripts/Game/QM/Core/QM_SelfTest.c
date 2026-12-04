@@ -20,6 +20,7 @@ class QM_SelfTest
 	protected static const ResourceName US_M67 = "{E8F00BF730225B00}Prefabs/Weapons/Grenades/Grenade_M67.et";
 	protected static const ResourceName SALINE = "{00E36F41CA310E2A}Prefabs/Items/Medicine/SalineBag_01/SalineBag_US_01.et";
 	//! ACE Medical (only checked when the mod is loaded)
+	protected static const ResourceName RHS_HARRIS_BIPOD = "{23D34FB66BBC8BEE}Prefabs/Weapons/Attachments/Bipods/harris_bipod/rhs_lt706_harris.et";
 	protected static const ResourceName ACE_EPINEPHRINE = "{5B2FD067D70C1E8F}Prefabs/Items/Medicine/EpinephrineInjection/ACE_Medical_EpinephrineInjection.et";
 	protected static const ResourceName ACE_METOPROLOL = "{D0434D5215B54181}Prefabs/Items/Medicine/MetoprololInjection/ACE_Medical_MetoprololInjection.et";
 	protected static const ResourceName TOURNIQUET = "{D70216B1B2889129}Prefabs/Items/Medicine/Tourniquet_01/Tourniquet_US_01.et";
@@ -45,6 +46,7 @@ class QM_SelfTest
 		RunMaxCase();
 		RunEnemyCase();
 		RunItemRuleSourceCase();
+		RunBipodCase();
 		RunSpawnSweepCase();
 		RunRoleCase();
 		RunBaseKitCase();
@@ -326,6 +328,34 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_ItemRuleSource", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "item rule source case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Loose bipods are classified as "bipod" (needs a mod with one, RHS here); the item database counts them
+	protected static void RunBipodCase()
+	{
+		array<QM_ItemInfo> items = {};
+		QM_ItemDatabase.Get().GetItems(items);
+		int bipods;
+		foreach (QM_ItemInfo item : items)
+		{
+			if (item.m_sCategory == QM_ItemCategory.BIPOD)
+				bipods++;
+		}
+
+		Resource resource = Resource.Load(RHS_HARRIS_BIPOD);
+		if (!resource || !resource.IsValid())
+		{
+			QM_Log.Info("Test", "QM_SelfTest_Bipod", string.Format("RHS not loaded, Harris bipod not checked; bipods in the item database: %1", bipods));
+			return;
+		}
+
+		string category = QM_ItemDatabase.ClassifyFromComponents(RHS_HARRIS_BIPOD);
+		string result = string.Format("RHS Harris bipod classified as '%1'; bipods in the item database: %2", category, bipods);
+		if (category == QM_ItemCategory.BIPOD)
+			QM_Log.Info("Test", "QM_SelfTest_Bipod", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "bipod case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

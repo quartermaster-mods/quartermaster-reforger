@@ -297,7 +297,7 @@ class QM_ItemDatabase
 		if (category.IsEmpty() || IsFirearm(category))
 		{
 			string fromSource = ClassifySource(resource, outWells);
-			// A weapon attachment without sights (suppressor, flash hider, grenade launcher, bipod) stays an attachment
+			// A weapon attachment without sights or bipod type (suppressor, flash hider, grenade launcher) stays an attachment
 			if (fromSource == QM_ItemCategory.MISC && item.GetItemType() == SCR_EArsenalItemType.WEAPON_ATTACHMENT)
 				return QM_ItemCategory.ATTACHMENT;
 
@@ -360,7 +360,44 @@ class QM_ItemDatabase
 		if (IsMedicalSource(source))
 			return QM_ItemCategory.MEDICAL;
 
+		if (IsBipodSource(source))
+			return QM_ItemCategory.BIPOD;
+
 		return QM_ItemCategory.MISC;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A loose bipod: a weapon attachment whose attachment type is a bipod rail type, for example
+	//! AttachmentRIS1913Bipod (RHS rhs_lt706_harris.et: InventoryItemComponent > Attributes > CustomAttributes >
+	//! WeaponAttachmentAttributes (generated/InventorySystem/WeaponAttachmentAttributes.c:12) > AttachmentType). Read from the prefab source (BaseContainer.GetObject and
+	//! GetObjectArray as in SCR_ComponentHelper.c:61 and SCR_PrefabPreviewEntity.c:97); the type is matched by name,
+	//! because mods define their own bipod types.
+	protected static bool IsBipodSource(notnull IEntitySource source)
+	{
+		IEntityComponentSource item = SCR_BaseContainerTools.FindComponentSource(source, InventoryItemComponent);
+		if (!item)
+			return false;
+
+		BaseContainer attributes = item.GetObject("Attributes");
+		if (!attributes)
+			return false;
+
+		BaseContainerList custom = attributes.GetObjectArray("CustomAttributes");
+		if (!custom)
+			return false;
+
+		for (int i, count = custom.Count(); i < count; i++)
+		{
+			BaseContainer entry = custom.Get(i);
+			if (!entry || !entry.GetClassName().ToType() || !entry.GetClassName().ToType().IsInherited(WeaponAttachmentAttributes))
+				continue;
+
+			BaseContainer type = entry.GetObject("AttachmentType");
+			if (type && type.GetClassName().Contains("Bipod"))
+				return true;
+		}
+
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
