@@ -75,6 +75,9 @@ class QM_Config
 			return;
 		}
 
+		// JsonLoadContext skips missing objects by default (LoadContainerContext.c:18-23): StartObject succeeds for a
+		// section that is not in the file and the EndObject after it leaves the wrong level. Optional sections are
+		// therefore checked with DoesObjectExist (LoadContext.c:37) first.
 		JsonLoadContext context = new JsonLoadContext();
 		if (!context.LoadFromFile(QM_Paths.CONFIG))
 		{
@@ -92,7 +95,7 @@ class QM_Config
 		string text;
 		int number;
 
-		if (context.StartObject("cost"))
+		if (context.DoesObjectExist("cost") && context.StartObject("cost"))
 		{
 			if (context.ReadValue("mode", text))
 			{
@@ -106,7 +109,7 @@ class QM_Config
 			context.EndObject();
 		}
 
-		if (context.StartObject("locker"))
+		if (context.DoesObjectExist("locker") && context.StartObject("locker"))
 		{
 			if (context.ReadValue("defaultCooldownSec", number))
 				m_iLockerCooldownSec = Math.Max(0, number);
@@ -117,7 +120,7 @@ class QM_Config
 			context.EndObject();
 		}
 
-		if (context.StartObject("capture"))
+		if (context.DoesObjectExist("capture") && context.StartObject("capture"))
 		{
 			if (context.ReadValue("allowed", text))
 			{
@@ -131,7 +134,7 @@ class QM_Config
 			context.EndObject();
 		}
 
-		if (context.StartObject("roles"))
+		if (context.DoesObjectExist("roles") && context.StartObject("roles"))
 		{
 			if (context.ReadValue("limitScope", text))
 			{
@@ -149,7 +152,7 @@ class QM_Config
 			context.EndObject();
 		}
 
-		if (context.StartObject("spawn"))
+		if (context.DoesObjectExist("spawn") && context.StartObject("spawn"))
 		{
 			ReadNames(context, "respawnPoints", m_aSpawnRespawnPoints);
 			ReadNames(context, "joinPoints", m_aSpawnJoinPoints);
@@ -170,7 +173,7 @@ class QM_Config
 			context.EndObject();
 		}
 
-		if (context.StartObject("sources"))
+		if (context.DoesObjectExist("sources") && context.StartObject("sources"))
 		{
 			if (context.ReadValue("roles", text) && !text.IsEmpty())
 				m_sSourceRoles = text;
@@ -181,7 +184,7 @@ class QM_Config
 			context.EndObject();
 		}
 
-		if (context.StartObject("arsenal"))
+		if (context.DoesObjectExist("arsenal") && context.StartObject("arsenal"))
 		{
 			if (context.ReadValue("guard", text) && !text.IsEmpty())
 			{
@@ -199,7 +202,7 @@ class QM_Config
 			context.EndObject();
 		}
 
-		if (context.StartObject("radio"))
+		if (context.DoesObjectExist("radio") && context.StartObject("radio"))
 		{
 			bool retune;
 			if (context.ReadValue("retuneAfterLoadout", retune))

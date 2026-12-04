@@ -87,6 +87,7 @@ class QM_RuleStore
 			return;
 		}
 
+		// Missing objects: see QM_Config.Load (skipEmptyObjects, LoadContainerContext.c:18-23)
 		JsonLoadContext context = new JsonLoadContext();
 		if (!context.LoadFromFile(QM_Paths.WHITELIST))
 		{
@@ -118,19 +119,23 @@ class QM_RuleStore
 				wanted.Insert(role.m_sWhitelist);
 		}
 
-		if (context.StartObject("profiles"))
+		// The default role catalog names a profile per role; a missing one is normal, not an error
+		string missing;
+		bool hasProfiles = context.DoesObjectExist("profiles") && context.StartObject("profiles");
+		foreach (string id : wanted)
 		{
-			foreach (string id : wanted)
-			{
-				QM_RuleProfile profile = ReadProfile(context, id);
-				if (profile)
-					m_mProfiles.Set(id, profile);
-				else
-					QM_Log.Warn("Arsenal", "QM_Whitelist_Invalid", string.Format("profile '%1' is named by a role or factionDefaults but missing in whitelist.json; the faction's arsenal applies", id));
-			}
+			QM_RuleProfile profile;
+			if (hasProfiles)
+				profile = ReadProfile(context, id);
 
-			context.EndObject();
+			if (profile)
+				m_mProfiles.Set(id, profile);
+			else
+				missing += " " + id;
 		}
+
+		if (hasProfiles)
+			context.EndObject();
 
 		string summary;
 		foreach (string id, QM_RuleProfile profile : m_mProfiles)
@@ -140,14 +145,14 @@ class QM_RuleStore
 		foreach (string factionKey, string id : m_mFactionDefaults)
 			defaults += string.Format(" %1=%2", factionKey, id);
 
-		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4",
-			m_mProfiles.Count(), summary, defaults, m_sUnclassified));
+		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4; named but not defined (faction arsenal applies):%5",
+			m_mProfiles.Count(), summary, defaults, m_sUnclassified, missing));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void ReadFactionDefaults(notnull JsonLoadContext context, notnull set<string> wanted)
 	{
-		if (!context.StartObject("factionDefaults"))
+		if (!context.DoesObjectExist("factionDefaults") || !context.StartObject("factionDefaults"))
 			return;
 
 		array<string> keys = {ANY_FACTION};
@@ -175,7 +180,7 @@ class QM_RuleStore
 	//------------------------------------------------------------------------------------------------
 	protected QM_RuleProfile ReadProfile(notnull JsonLoadContext context, string id)
 	{
-		if (!context.StartObject(id))
+		if (!context.DoesObjectExist(id) || !context.StartObject(id))
 			return null;
 
 		QM_RuleProfile profile = new QM_RuleProfile();
@@ -185,27 +190,30 @@ class QM_RuleStore
 		array<string> groups = {"primary", "secondary", "ammo", "attachments", "clothing", "equipment", "radio", "tools"};
 		foreach (string name : groups)
 		{
-			// A group is an object, or the string "derived" for ammo
-			// TODO(verify-api): StartObject on a string value returns false without an error
-			if (context.StartObject(name))
+			// "ammo" may be the string "derived". DoesObjectExist on a key whose value is a string is the suspected cause of a
+			// dedicated server crash (12/2026), so the string is read first and only "ammo" is ever read as a string.
+			if (name == "ammo")
 			{
-				QM_RuleGroup group = ReadGroup(context, id, name, profile.m_Deny);
-				context.EndObject();
-				if (group)
-					profile.m_aGroups.Insert(group);
+				string text;
+				if (context.ReadValue(name, text) && !text.IsEmpty())
+				{
+					text.ToLower();
+					if (text == "derived")
+						profile.m_bDerivedAmmo = true;
+					else
+						QM_Log.Warn("Arsenal", "QM_Whitelist_Invalid", string.Format("profile '%1': \"ammo\" must be an object or \"derived\"", id));
 
-				continue;
+					continue;
+				}
 			}
 
-			string text;
-			if (!context.ReadValue(name, text) || text.IsEmpty())
+			if (!context.DoesObjectExist(name) || !context.StartObject(name))
 				continue;
 
-			text.ToLower();
-			if (name == "ammo" && text == "derived")
-				profile.m_bDerivedAmmo = true;
-			else
-				QM_Log.Warn("Arsenal", "QM_Whitelist_Invalid", string.Format("profile '%1': group '%2' must be an object%3", id, name, Ternary(name == "ammo", " or \"derived\"")));
+			QM_RuleGroup group = ReadGroup(context, id, name, profile.m_Deny);
+			context.EndObject();
+			if (group)
+				profile.m_aGroups.Insert(group);
 		}
 
 		context.EndObject();

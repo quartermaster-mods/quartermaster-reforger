@@ -35,7 +35,7 @@ class QM_ExtraItems
 			return string.Empty;
 		}
 
-		if (!context.StartObject("extraItems"))
+		if (!context.DoesObjectExist("extraItems") || !context.StartObject("extraItems"))
 			return string.Empty;
 
 		// JSON objects cannot be listed by key, so ask for every faction of the mission

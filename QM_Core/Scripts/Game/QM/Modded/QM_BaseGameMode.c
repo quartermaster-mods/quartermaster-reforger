@@ -35,6 +35,7 @@ modded class SCR_BaseGameMode
 			Replication.BumpMe();
 		}
 
+		QM_RuleStore.Get();
 		QM_SelfTest.RunIfRequested();
 	}
 
