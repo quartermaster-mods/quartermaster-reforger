@@ -37,6 +37,16 @@ class QM_Config
 	//! After an applied base kit or loadout and after a group change, tune the radio to the group frequencies again
 	bool m_bRadioRetuneAfterLoadout = true;
 
+	//! Inventory guard (M4): remove disallowed items (GUARD_REMOVE), only log them (GUARD_LOG) or off (GUARD_OFF)
+	string m_sArsenalGuard = GUARD_REMOVE;
+
+	//! The guard also checks items picked up from the ground, the dead and vehicles; off: only newly spawned items
+	bool m_bArsenalGuardPickups = false;
+
+	static const string GUARD_REMOVE = "remove";
+	static const string GUARD_LOG = "log";
+	static const string GUARD_OFF = "off";
+
 	//! Source of truth per subsystem (sources.*): "qm" or the ID of a registered provider
 	string m_sSourceRoles = QM_SourceRegistry.OWN;
 	string m_sSourceKits = QM_SourceRegistry.OWN;
@@ -171,6 +181,24 @@ class QM_Config
 			context.EndObject();
 		}
 
+		if (context.StartObject("arsenal"))
+		{
+			if (context.ReadValue("guard", text) && !text.IsEmpty())
+			{
+				text.ToLower();
+				if (text == GUARD_REMOVE || text == GUARD_LOG || text == GUARD_OFF)
+					m_sArsenalGuard = text;
+				else
+					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("arsenal.guard '%1' is unknown, using '%2'", text, m_sArsenalGuard));
+			}
+
+			bool pickups;
+			if (context.ReadValue("guardPickups", pickups))
+				m_bArsenalGuardPickups = pickups;
+
+			context.EndObject();
+		}
+
 		if (context.StartObject("radio"))
 		{
 			bool retune;
@@ -182,6 +210,7 @@ class QM_Config
 
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits);
+		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2", m_sArsenalGuard, m_bArsenalGuardPickups);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
 	}
 
@@ -246,6 +275,11 @@ class QM_Config
 
 		context.StartObject("radio");
 		context.WriteValue("retuneAfterLoadout", m_bRadioRetuneAfterLoadout);
+		context.EndObject();
+
+		context.StartObject("arsenal");
+		context.WriteValue("guard", m_sArsenalGuard);
+		context.WriteValue("guardPickups", m_bArsenalGuardPickups);
 		context.EndObject();
 
 		return context.SaveToFile(QM_Paths.CONFIG);

@@ -9,6 +9,9 @@ class QM_BaseKit
 	//! \param[out] report short description of the result for the log
 	static bool Apply(notnull IEntity character, QM_Role role, int playerId, out string report)
 	{
+		// The base kit is exempt from the inventory guard (the character may already be controlled at this point)
+		QM_InventoryGuard.Suspend(playerId);
+
 		QM_BaseKitEntry entry;
 		QM_KitProvider kits = QM_SourceRegistry.GetKits();
 		if (role && kits)

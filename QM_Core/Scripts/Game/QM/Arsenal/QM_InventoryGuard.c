@@ -1,82 +1,198 @@
-//! M4 diagnosis for the inventory guard: logs on the server every item that lands in a player's inventory and
-//! whether the player's faction arsenal lists it. Loadout mods such as Bacon Loadout Editor spawn items themselves
-//! and skip the vanilla take check (RpcAsk_ArsenalRequestItem_), so the guard has to act on the inventory.
-//! OnItemAdded runs after the server completed an insert or move (InventoryStorageManagerComponent.c:115-116);
-//! SCR_InventoryStorageManagerComponent overrides it at SCR_InventoryStorageManagerComponent.c:531.
-//! Temporary: removed or turned into the guard once the test shows which paths it sees.
-modded class SCR_InventoryStorageManagerComponent
+//! Inventory guard (design: Arsenal whitelist, Enforcement; M4). Loadout editor mods such as Bacon Loadout Editor
+//! spawn items through their own RPCs and skip the take check (RpcAsk_ArsenalRequestItem_), so the server checks
+//! every item that lands in a player's inventory, whatever put it there, and removes what the player's role may not
+//! carry (QM_RuleEngine). OnItemAdded runs after the server completed an insert or move
+//! (InventoryStorageManagerComponent.c:115-116, SCR_InventoryStorageManagerComponent.c:531); the M4 diagnosis showed
+//! it on the dedicated server for crate takes and for Bacon.
+//!
+//! Which items are checked:
+//! - Newly spawned items only, unless arsenal.guardPickups is on: picking up from the ground, the dead and vehicles
+//!   stays free. An item counts as known once it left any scripted inventory (characters alive or dead, vehicles):
+//!   ScriptedInventoryStorageManagerComponent.OnItemRemoved (:19; SCR_InventoryStorageManagerComponent.c:547 and
+//!   SCR_ArsenalInventoryStorageManagerComponent.c:97 call super). Everything else is new: spawned by an arsenal,
+//!   a loadout editor mod or a script. InventoryItemComponent is an engine class and cannot be modded, so there is
+//!   no spawn time per item. Items a mission or a GM placed on the ground count as new as well.
+//! - Parts of a weapon that arrive with it (fixed magazines such as a shotgun tube, built-in handguards, the
+//!   attachments of a weapon spawned as a whole) belong to the weapon and are not checked on their own: the weapon
+//!   entered the same player's inventory within SAME_SPAWN_MS. Something attached later to a weapon is checked.
+//! - QM's own loadouts (locker, base kits) are exempt while they are applied (Suspend), the Game Master always
+//!   (QM_RuleEngine), identity items always.
+class QM_InventoryGuard
 {
+	//! A crate take this recent names the source in the log
+	static const float RECENT_TAKE_MS = 2000;
+
+	//! A part that arrives within this time after its weapon belongs to it
+	static const float SAME_SPAWN_MS = 100;
+
+	//! QM's own loadouts are exempt for this long after they were applied
+	static const float SUSPEND_MS = 3000;
+
+	protected static ref map<int, float> s_mSuspendedUntil;
+	protected static ref map<int, ResourceName> s_mLastTake;
+	protected static ref map<int, float> s_mLastTakeAt;
+	//! Items that left a scripted inventory once (RplId); picking them up again is free with guardPickups off
+	protected static ref set<RplId> s_Known;
+	//! When an item last entered a player's inventory (RplId), for the weapon part rule
+	protected static ref map<RplId, float> s_mAddedAt;
+
 	//------------------------------------------------------------------------------------------------
-	override protected void OnItemAdded(BaseInventoryStorageComponent storageOwner, IEntity item)
+	//! Exempts the player's inventory for SUSPEND_MS, while QM applies a loadout (QM_LoadoutApplier.Apply)
+	static void Suspend(int playerId)
 	{
-		super.OnItemAdded(storageOwner, item);
-
-		// TODO(verify-api): the comment at InventoryStorageManagerComponent.c:115 says "performed locally after server
-		// completed"; the test shows whether it also runs on the dedicated server
-		if (!item || !Replication.IsServer())
-			return;
-
-		int playerId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(GetOwner());
 		if (playerId <= 0)
 			return;
 
-		QM_InventoryDiagnosis.LogReceived(playerId, GetOwner(), storageOwner, item);
+		if (!s_mSuspendedUntil)
+			s_mSuspendedUntil = new map<int, float>();
+
+		s_mSuspendedUntil.Set(playerId, Now() + SUSPEND_MS);
 	}
-}
 
-//------------------------------------------------------------------------------------------------
-class QM_InventoryDiagnosis
-{
 	//------------------------------------------------------------------------------------------------
-	static void LogReceived(int playerId, IEntity character, BaseInventoryStorageComponent storageOwner, IEntity item)
+	//! The take check passed a crate take; the guard log names the source of the item
+	static void NoteArsenalTake(int playerId, ResourceName prefab)
 	{
-		ResourceName prefab = PrefabOf(item);
-
-		string target = "?";
-		if (storageOwner && storageOwner.GetOwner())
+		if (!s_mLastTake)
 		{
-			if (storageOwner.GetOwner() == character)
-				target = "character";
-			else
-				target = FilePath.StripPath(PrefabOf(storageOwner.GetOwner()));
+			s_mLastTake = new map<int, ResourceName>();
+			s_mLastTakeAt = new map<int, float>();
 		}
 
-		SCR_Faction faction;
-		// Characters carry SCR_CharacterFactionAffiliationComponent, which is no SCR_FactionAffiliationComponent;
-		// both derive from FactionAffiliationComponent (SCR_CharacterFactionAffiliationComponent.c:6, SCR_FactionAffiliationComponent.c:10)
-		FactionAffiliationComponent affiliation = FactionAffiliationComponent.Cast(character.FindComponent(FactionAffiliationComponent));
-		if (affiliation)
-			faction = SCR_Faction.Cast(affiliation.GetAffiliatedFaction());
-
-		string factionKey = "-";
-		if (faction)
-			factionKey = faction.GetFactionKey();
-
-		string category = "-";
-		QM_ItemInfo info = QM_ItemDatabase.Get().Find(prefab);
-		if (info)
-			category = info.m_sCategory;
-
-		QM_Log.Info("Arsenal", "QM_Item_Received", string.Format("player %1 got %2 [%3] into %4; in %5 arsenal: %6",
-			playerId, FilePath.StripPath(prefab), category, target, factionKey, IsInArsenal(prefab, faction)));
+		s_mLastTake.Set(playerId, prefab);
+		s_mLastTakeAt.Set(playerId, Now());
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Same lookup as the vanilla take check: faction catalog, else the general catalog
-	//! (SCR_ResourcePlayerControllerInventoryComponent.c:473, QM_TakeCheck.FindArsenalItem)
-	static bool IsInArsenal(ResourceName prefab, SCR_Faction faction)
+	//! Server: called for every item added to a player character's inventory
+	static void OnItemAdded(int playerId, notnull SCR_InventoryStorageManagerComponent manager, BaseInventoryStorageComponent storageOwner, notnull IEntity item)
 	{
-		SCR_EntityCatalogManagerComponent catalogManager = SCR_EntityCatalogManagerComponent.GetInstance();
-		if (!catalogManager || prefab.IsEmpty())
+		QM_Config config = QM_Config.Get();
+		if (config.m_sArsenalGuard == QM_Config.GUARD_OFF || IsSuspended(playerId))
+			return;
+
+		if (item.FindComponent(SCR_IdentityInventoryItemComponent))
+			return;
+
+		IEntity character = manager.GetOwner();
+		ResourceName prefab = PrefabOf(item);
+		RplId id = IdOf(item);
+		float now = Now();
+		if (!s_mAddedAt)
+			s_mAddedAt = new map<RplId, float>();
+
+		if (id.IsValid())
+			s_mAddedAt.Set(id, now);
+
+		bool fresh = !id.IsValid() || !s_Known || !s_Known.Contains(id);
+		if (!fresh && !config.m_bArsenalGuardPickups)
+			return;
+
+		if (IsPartOfItsWeapon(storageOwner, character, now))
+			return;
+
+		string reason;
+		if (QM_RuleEngine.IsAllowed(playerId, character, prefab, reason))
+			return;
+
+		string name = NameOf(item, prefab);
+		string source = "spawned by another mod or system";
+		if (!fresh)
+			source = "picked up";
+		else if (IsRecentArsenalTake(playerId, prefab))
+			source = "taken from an arsenal crate";
+
+		bool remove = config.m_sArsenalGuard == QM_Config.GUARD_REMOVE;
+		string verb = "would remove (arsenal.guard=log)";
+		if (remove)
+			verb = "removes";
+
+		QM_Log.Info("Arsenal", "QM_Guard_Removed", string.Format("player %1: %2 %3 [%4], %5: %6", playerId, verb, FilePath.StripPath(prefab), CategoryOf(prefab), source, reason));
+
+		if (remove)
+			GetGame().GetCallqueue().CallLater(Remove, 0, false, manager, item, playerId, name);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Deletes the item like the vanilla refund does (SCR_ResourcePlayerControllerInventoryComponent.c:684) and names it
+	//! to the player. Called one frame after OnItemAdded, outside the inventory operation.
+	protected static void Remove(SCR_InventoryStorageManagerComponent manager, IEntity item, int playerId, string name)
+	{
+		if (!item)
+			return;
+
+		if (!manager || !manager.TryDeleteItem(item))
+			RplComponent.DeleteRplEntity(item, false);
+
+		QM_LockerService.Notify(playerId, "QM_Arsenal_Removed", name);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: an item left a scripted inventory; picking it up again is not a new item
+	static void NoteKnown(IEntity item)
+	{
+		RplId id = IdOf(item);
+		if (!id.IsValid())
+			return;
+
+		if (!s_Known)
+			s_Known = new set<RplId>();
+
+		s_Known.Insert(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A magazine or attachment that arrives in a weapon which entered the inventory just before is part of it
+	protected static bool IsPartOfItsWeapon(BaseInventoryStorageComponent storageOwner, IEntity character, float now)
+	{
+		if (!storageOwner)
 			return false;
 
-		SCR_EntityCatalogEntry entry;
-		if (faction)
-			entry = catalogManager.GetEntryWithPrefabFromGeneralOrFactionCatalog(EEntityCatalogType.ITEM, prefab, faction);
-		else
-			entry = catalogManager.GetEntryWithPrefabFromCatalog(EEntityCatalogType.ITEM, prefab);
+		IEntity parent = storageOwner.GetOwner();
+		if (!parent || parent == character || !parent.FindComponent(BaseWeaponComponent))
+			return false;
 
-		return entry && entry.GetEntityDataOfType(SCR_ArsenalItem);
+		float parentAddedAt;
+		return s_mAddedAt.Find(IdOf(parent), parentAddedAt) && now - parentAddedAt <= SAME_SPAWN_MS;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static RplId IdOf(IEntity entity)
+	{
+		if (!entity)
+			return RplId.Invalid();
+
+		RplComponent rpl = RplComponent.Cast(entity.FindComponent(RplComponent));
+		if (!rpl)
+			return RplId.Invalid();
+
+		return rpl.Id();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsSuspended(int playerId)
+	{
+		if (!s_mSuspendedUntil)
+			return false;
+
+		float until;
+		return s_mSuspendedUntil.Find(playerId, until) && Now() <= until;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsRecentArsenalTake(int playerId, ResourceName prefab)
+	{
+		if (!s_mLastTake || s_mLastTake.Get(playerId) != prefab)
+			return false;
+
+		return Now() - s_mLastTakeAt.Get(playerId) <= RECENT_TAKE_MS;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static float Now()
+	{
+		// World time in ms, as SCR_AmbientVehicleSpawnPointComponent.c:260 uses it
+		return GetGame().GetWorld().GetWorldTime();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -86,5 +202,62 @@ class QM_InventoryDiagnosis
 			return ResourceName.Empty;
 
 		return entity.GetPrefabData().GetPrefabName();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Display name (often a string table key, QM_Text translates it on the client); file name as fallback
+	protected static string NameOf(IEntity item, ResourceName prefab)
+	{
+		InventoryItemComponent component = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
+		if (component)
+		{
+			UIInfo info = component.GetUIInfo();
+			if (info && !info.GetName().IsEmpty())
+				return info.GetName();
+		}
+
+		return FilePath.StripExtension(FilePath.StripPath(prefab));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string CategoryOf(ResourceName prefab)
+	{
+		QM_ItemInfo info = QM_ItemDatabase.Get().Find(prefab);
+		if (info)
+			return info.m_sCategory;
+
+		return "-";
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! Items leaving a character's (alive or dead) or a vehicle's inventory become known (see QM_InventoryGuard)
+modded class ScriptedInventoryStorageManagerComponent
+{
+	//------------------------------------------------------------------------------------------------
+	override protected void OnItemRemoved(BaseInventoryStorageComponent storageOwner, IEntity item)
+	{
+		super.OnItemRemoved(storageOwner, item);
+
+		// An arsenal hands out new items; they must stay new for the guard
+		if (item && Replication.IsServer() && !SCR_ArsenalInventoryStorageManagerComponent.Cast(this))
+			QM_InventoryGuard.NoteKnown(item);
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+modded class SCR_InventoryStorageManagerComponent
+{
+	//------------------------------------------------------------------------------------------------
+	override protected void OnItemAdded(BaseInventoryStorageComponent storageOwner, IEntity item)
+	{
+		super.OnItemAdded(storageOwner, item);
+
+		if (!item || !Replication.IsServer())
+			return;
+
+		int playerId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(GetOwner());
+		if (playerId > 0)
+			QM_InventoryGuard.OnItemAdded(playerId, this, storageOwner, item);
 	}
 }

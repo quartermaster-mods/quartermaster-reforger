@@ -58,6 +58,9 @@ class QM_LoadoutApplier
 			return false;
 		}
 
+		// QM's own loadouts are exempt from the inventory guard while they are applied (they were checked when saved)
+		QM_InventoryGuard.Suspend(GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(character));
+
 		EnsureStorageTypes();
 
 		// Character prefabs of the same faction can define the same storage in different prefabs, which changes
