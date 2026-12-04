@@ -2,7 +2,7 @@
 
 3 December 2026 · Ben
 
-This is version 1.2 of the Quartermaster design and the single source for implementation. Version 1.0 was frozen on 1 December 2026; 1.1 added console-first usability the same day. 1.2 (3 December 2026) rebuilds the document around what M1 to M3 actually built, adds the integration model (we play nice with others), and takes over the ideas from MCF and GTG Groups and Radios that fit QM's doctrine. An update on 4 December 2026 records the M4 item rules and inventory guard as built and tested, and adds three backlog ideas: a category filter, a loader menu and a Bacon compat add-on. Every API statement was checked against the vanilla scripts; file and line are cited where it matters. The decision history stays in the German working document.
+This is version 1.2 of the Quartermaster design and the single source for implementation. Version 1.0 was frozen on 1 December 2026; 1.1 added console-first usability the same day. 1.2 (3 December 2026) rebuilds the document around what M1 to M3 actually built, adds the integration model (we play nice with others), and takes over the ideas from MCF and GTG Groups and Radios that fit QM's doctrine. An update on 4 December 2026 records the M4 item rules, inventory guard, crate hiding and category filter as built and tested, and adds two backlog ideas: a loader menu and a Bacon compat add-on. Every API statement was checked against the vanilla scripts; file and line are cited where it matters. The decision history stays in the German working document.
 
 ## Summary
 
@@ -69,7 +69,7 @@ The first release 9.0.0 covers M1 to M5: QM Core with locker, roles, spawn rules
 | Roles only the GM assigns | Could | 9.1.0 (M6): `gmOnly` in roles.json, for example commander or pilot |
 | Capture rights configurable (admin, GM) | Could | First stage: admin via config.json |
 | Whitelist editor in the GM | Could | After the first release |
-| Category filter in arsenal crates | Should | M4, next to hiding: the player picks a category (MG) and sees only those items and the ammo that fits them. Helps most in unrestricted arsenals. At most two steps with a controller |
+| Category filter in arsenal crates | Should | Built and tested in M4: the player steps through categories (MG) and sees only those items and the ammo that fits them. Helps most in unrestricted arsenals. One key: Ctrl+F, gamepad left stick click |
 | Loader menu for vehicles and crates | Could | Backlog 9.4 (Ben, 4 December 2026): only in areas the admin defines (within X m of an arsenal, at a vehicle service point, or both), a menu lists every item the player may see; any number go into the vehicle or crate. Charged against supplies in cost modes with supplies. Area, rules and room checked on the server |
 | Bacon Loadout Editor compat (QM\_BaconCompat) | Could | Only with Bacon's written permission (his license forbids adapting; asked on 4 December 2026). A separate add-on: Bacon's arsenal cache waits until QM's extra items are in, Bacon asks QM's rules before it spawns an item, optional category filter in Bacon's menu. Alternative: Bacon adds a validation callback and a cache rebuild himself |
 | Settings per scenario | Could | Backlog after 9.0.0: optional roles.json and whitelist.json per scenario |
@@ -184,7 +184,7 @@ The responsibilities are binding; class names may still change. Classes marked w
 | `QM_QuickSlots` | Service | Asks the owner for its quick bar after a capture, stores it next to the loadout string, sends it back after an applied loadout |
 | `QM_OwnRoleProvider`, `QM_OwnKitProvider` | Providers | QM's own sources for roles and kits (roles.json and its baseKits) |
 | `QM_ItemDatabase`, `QM_RuleEngine` (M4) | Services | Scan the arsenal catalogs of all loaded mods and classify items; evaluate a rule profile, derive ammo, count `max` |
-| `QM_ArsenalFilter` (M4) | Client hook | Hides disallowed items in `SCR_InventoryStorageBaseUI.GetAllItems` and its override in SCR\_InventoryOpenedStorageArsenalUI |
+| `QM_ArsenalFilter` (M4) | Client hook | Built: hides disallowed items before the crate builds previews, while `SCR_InventoryStorageBaseUI.GetAllItems` and its override in SCR\_InventoryOpenedStorageArsenalUI list (see Crate hiding and category filter) |
 | `QM_InventoryGuard` (M4) | Service | Server: checks every item that enters a player's inventory, whatever put it there, against the role (and with the switches against pickups and the faction); removes disallowed items and names them to the player. Weapons keep their fixed magazines |
 | `QM_CompatGuard` (M4) | Service | Detects known neighbours by add-on GUID (loadout editors, GTG, MCF) and logs hints |
 | `QM_GroupService` (M7) | Service | Creates predefined groups with names, sizes, frequencies and access lists; keeps them and their texts; a modded SCR\_PlayerControllerGroupComponent.CanPlayerJoinGroup lets menu and server refuse players who are not on a group's list |
@@ -496,7 +496,7 @@ Vanilla already tunes a player's radio to the group frequency on spawn: `SCR_Gro
 
 ## Arsenal whitelist
 
-Disallowed items are hidden in every arsenal crate and blocked on the server; a “locked” display stays available as a fallback switch. Hiding starts from `SCR_InventoryStorageBaseUI.GetAllItems()` and its override in SCR\_InventoryOpenedStorageArsenalUI; QM filters both results, because both list the arsenal's prefabs.
+Disallowed items are hidden in every arsenal crate and blocked on the server; a “locked” display stays available as a fallback switch. Hiding starts from `SCR_InventoryStorageBaseUI.GetAllItems()` and its override in SCR\_InventoryOpenedStorageArsenalUI; both take their prefabs from SCR\_ArsenalComponent.GetAvailablePrefabs, where QM drops hidden prefabs before any preview or slot exists (built in M4, see Crate hiding and category filter).
 
 **Rule model:**
 
@@ -529,6 +529,15 @@ Disallowed items are hidden in every arsenal crate and blocked on the server; a 
 - **Exempt:** QM's own loadouts (locker, base kit) for 3 s after they are applied, the Game Master, identity items.
 - **Removal:** one frame later with `TryDeleteItem`, else `RplComponent.DeleteRplEntity`, as the vanilla refund does (SCR\_ResourcePlayerControllerInventoryComponent.c:684). The log line `QM_Guard_Removed` names player, prefab, category, source (crate, another mod, pickup) and reason.
 - **JSON files:** optional objects are checked with `DoesObjectExist` before `StartObject`, because `JsonLoadContext` skips missing objects by default (LoadContainerContext.c:18–23) and a missing section would shift everything read after it.
+
+**Crate hiding and category filter (built and tested in M4, 4 December 2026):**
+
+- **Rules reach the owner at spawn.** With every spawn the server sends the player's profile (`SCR_PlayerController` RplProp `m_sQM_ItemRules`, set in `QM_SpawnService.Publish`). The owner evaluates its whole item database once with the same rule model as the server (`QM_RuleEngine.Evaluate`) and keeps an allowed set: 1,630 items in 8 ms on the dev client. Opening a crate is then a lookup, which matters most on consoles.
+- **Hidden before anything is built.** Both crate views take their prefabs from `SCR_ArsenalComponent.GetAvailablePrefabs` (SCR\_InventoryStorageBaseUI.c:1481, SCR\_InventoryOpenedStorageArsenalUI.c:22) and then build one preview entity and one slot per prefab. QM marks the view while it lists, and the modded `GetAvailablePrefabs` drops hidden prefabs only then; the server and the arsenal storage manager (SCR\_ArsenalInventoryStorageManagerComponent.c:129, 147) still get the full list. A restricted role's crate builds fewer slots and opens faster (MG gunner: 170 of 381 items).
+- **Only with `arsenal.guard` `remove`**, never for the Game Master (local editor manager, `IsLimited`, SCR\_EditorManagerEntity.c:539, 841). The server check stays: a forged take is still refused. `arsenal.display` `locked` (greyed out instead of hidden) stays open.
+- **Category filter:** one key steps through All, Rifles, Machine guns, Sniper rifles, Launchers, Pistols, Ammunition, Attachments, Clothing and Equipment. A weapon group also shows the magazines whose well fits its weapons. Groups with nothing in the open crates are skipped; the filter acts at the same point as hiding, so a filtered crate builds only its few slots, and it resets when the inventory opens.
+- **Key:** input action `QM_ArsenalFilterNext` in `InventoryContext`, added by an override of `Configs/System/chimeraInputCommon.conf` (`ActionRefs +{…}`, the way ACE, Bacon and CERTII add theirs). Keyboard Ctrl+F (F alone equips; QM blocks equipping while Ctrl is held), gamepad left stick click, which the inventory leaves free. The navigation bar shows a QM button ("Filter" or "Filter: Machine guns") while a crate is open; QM appends it in `SCR_NavigationBarUI.FillFromConfig` (:115), so no config override is needed. The crate title shows the active group.
+- **Bacon's menu** keeps its own list from its server cache; hiding and filtering there belong to QM\_BaconCompat.
 
 **Item database:** at server start, and on every client, QM scans the arsenal catalogs of all loaded mods per faction and classifies every item. `arsenal.adminCatalog` adds prefabs that no catalog lists. The database is built at runtime, never as a static table.
 
