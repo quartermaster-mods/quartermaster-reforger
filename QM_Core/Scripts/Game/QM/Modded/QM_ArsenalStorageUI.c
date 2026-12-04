@@ -15,6 +15,7 @@ class QM_ArsenalTiming
 	//! Nesting depth of arsenal views being built (the opened-storage view calls the base view)
 	protected static int s_iBuilding;
 	protected static int s_iHidden;
+	protected static int s_iFiltered;
 
 	//------------------------------------------------------------------------------------------------
 	static void Begin()
@@ -36,17 +37,29 @@ class QM_ArsenalTiming
 	//! Called by SCR_ArsenalComponent.GetAvailablePrefabs: removes hidden prefabs while a view builds
 	static void Filter(notnull array<ResourceName> prefabs)
 	{
-		if (s_iBuilding == 0 || !QM_ClientRules.IsHiding())
+		if (s_iBuilding == 0)
 			return;
 
 		// A view may ask more than once while it builds; the log counts the last list
+		bool hiding = QM_ClientRules.IsHiding();
+		bool filtering = QM_ArsenalFilter.IsActive();
 		s_iHidden = 0;
+		s_iFiltered = 0;
 		for (int i = prefabs.Count() - 1; i >= 0; i--)
 		{
-			if (!QM_ClientRules.IsAllowed(prefabs[i]))
+			ResourceName prefab = prefabs[i];
+			if (hiding && !QM_ClientRules.IsAllowed(prefab))
 			{
 				prefabs.Remove(i);
 				s_iHidden++;
+				continue;
+			}
+
+			QM_ArsenalFilter.NoteListed(prefab);
+			if (filtering && !QM_ArsenalFilter.Matches(prefab))
+			{
+				prefabs.Remove(i);
+				s_iFiltered++;
 			}
 		}
 	}
@@ -67,7 +80,22 @@ class QM_ArsenalTiming
 				faction = arsenal.GetAssignedFaction().GetFactionKey();
 		}
 
-		QM_Log.Info("Arsenal", "QM_Arsenal_Opened", string.Format("%1 (faction %2): %3 items listed, %4 hidden, in %5 ms", crate, faction, items, s_iHidden, ms));
+		string filter;
+		if (QM_ArsenalFilter.IsActive())
+			filter = string.Format(", filter %1 left out %2", QM_ArsenalFilter.GetGroup(), s_iFiltered);
+
+		QM_Log.Info("Arsenal", "QM_Arsenal_Opened", string.Format("%1 (faction %2): %3 items listed, %4 hidden%5, in %6 ms", crate, faction, items, s_iHidden, filter, ms));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Display name of a storage, as SCR_InventoryStorageBaseUI.c:160-166 reads it (often a string table key)
+	static string NameOf(BaseInventoryStorageComponent storage)
+	{
+		ItemAttributeCollection attributes = storage.GetAttributes();
+		if (!attributes || !attributes.GetUIInfo())
+			return string.Empty;
+
+		return attributes.GetUIInfo().GetName();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -95,6 +123,20 @@ modded class SCR_InventoryStorageBaseUI
 		QM_ArsenalTiming.End();
 		QM_ArsenalTiming.Log(pStorage, pItemsInStorage.Count(), System.GetTickCount() - start);
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A crate shown in the vicinity panel gets its name in the "TextC" title (SCR_InventoryStorageBaseUI.c:1441);
+	//! QM adds the active filter group
+	override protected void FindAndSetTitleName(Widget targetTitle, BaseInventoryStorageComponent targetStorage)
+	{
+		super.FindAndSetTitleName(targetTitle, targetStorage);
+		if (!targetTitle || !QM_ArsenalTiming.IsArsenal(targetStorage) || !QM_ArsenalFilter.IsActive())
+			return;
+
+		TextWidget titleNameWidget = TextWidget.Cast(targetTitle.FindAnyWidget("TextC"));
+		if (titleNameWidget)
+			titleNameWidget.SetText(QM_ArsenalFilter.Label(QM_ArsenalTiming.NameOf(targetStorage)));
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -108,6 +150,10 @@ modded class SCR_InventoryOpenedStorageArsenalUI
 		super.GetAllItems(pItemsInStorage, pStorage);
 		QM_ArsenalTiming.End();
 		QM_ArsenalTiming.Log(m_Storage, pItemsInStorage.Count(), System.GetTickCount() - start);
+
+		// The opened crate shows its name in "StorageName", set once in Init (SCR_InventoryStorageBaseUI.c:107, 166)
+		if (m_wStorageName && m_Storage)
+			m_wStorageName.SetText(QM_ArsenalFilter.Label(QM_ArsenalTiming.NameOf(m_Storage)));
 	}
 }
 
@@ -121,5 +167,57 @@ modded class SCR_ArsenalComponent
 		bool result = super.GetAvailablePrefabs(availablePrefabs);
 		QM_ArsenalTiming.Filter(availablePrefabs);
 		return result;
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! The filter key in the inventory (QM_ArsenalFilterNext, Configs/System/chimeraInputCommon.conf)
+modded class SCR_InventoryMenuUI
+{
+	//------------------------------------------------------------------------------------------------
+	override void OnMenuOpen()
+	{
+		QM_ArsenalFilter.Reset();
+		super.OnMenuOpen();
+		InputManager input = GetGame().GetInputManager();
+		input.RemoveActionListener("QM_ArsenalFilterNext", EActionTrigger.DOWN, QM_OnArsenalFilterNext);
+		input.AddActionListener("QM_ArsenalFilterNext", EActionTrigger.DOWN, QM_OnArsenalFilterNext);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! SCR_InventoryMenuUI.c:3109, removes the vanilla listeners the same way (:3132)
+	override protected void Action_CloseInventory()
+	{
+		GetGame().GetInputManager().RemoveActionListener("QM_ArsenalFilterNext", EActionTrigger.DOWN, QM_OnArsenalFilterNext);
+		QM_ArsenalFilter.Reset();
+		super.Action_CloseInventory();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! F alone equips (Inventory_Equip, SCR_InventoryMenuUI.c:1350); with Ctrl it is the filter key and must not
+	//! take the focused crate item as well
+	override protected void Action_EquipItem()
+	{
+		if (GetGame().GetInputManager().GetActionValue("QM_ArsenalFilterModifier") > 0)
+			return;
+
+		super.Action_EquipItem();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void QM_OnArsenalFilterNext()
+	{
+		if (!QM_ArsenalFilter.Next())
+			return;
+
+		// Rebuild the crate views (SCR_InventoryStorageBaseUI.Refresh, :777); the filter acts while they list
+		if (m_pStorageLootUI)
+			m_pStorageLootUI.Refresh();
+
+		foreach (SCR_InventoryOpenedStorageUI openedStorage : m_aOpenedStoragesUI)
+		{
+			if (SCR_InventoryOpenedStorageArsenalUI.Cast(openedStorage))
+				openedStorage.Refresh();
+		}
 	}
 }

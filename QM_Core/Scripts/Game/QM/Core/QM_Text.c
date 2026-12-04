@@ -36,6 +36,17 @@ class QM_Text
 			case "QM_Arsenal_Removed": return "Removed: %1. Your role may not carry it.";
 			case "QM_Arsenal_Blocked": return "Not allowed for your role: %1";
 			case "QM_Notice_More": return "%1 and %2 more";
+			case "QM_Arsenal_Filter": return "Filter: %1";
+			case "QM_Arsenal_FilterTitle": return "%1 · %2";
+			case "QM_Filter_rifle": return "Rifles";
+			case "QM_Filter_mg": return "Machine guns";
+			case "QM_Filter_sniper": return "Sniper rifles";
+			case "QM_Filter_launcher": return "Launchers";
+			case "QM_Filter_pistol": return "Pistols";
+			case "QM_Filter_ammo": return "Ammunition";
+			case "QM_Filter_attachments": return "Attachments";
+			case "QM_Filter_clothing": return "Clothing";
+			case "QM_Filter_equipment": return "Equipment";
 			case "QM_Locker_TakeName": return "Take loadout: %1";
 			case "QM_Locker_CaptureName": return "Capture loadout";
 			case "QM_Locker_Applied": return "Loadout equipped: %1";

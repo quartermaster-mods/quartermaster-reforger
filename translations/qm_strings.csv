@@ -20,3 +20,14 @@ QM_BaseKit_NoRole,You have no Quartermaster role. Pick one in the deploy menu.,V
 QM_Arsenal_Removed,Removed: %1. Your role may not carry it.,Retiré : %1. Votre rôle ne peut pas le porter.,Rimosso: %1. Il tuo ruolo non può portarlo.,Entfernt: %1. Deine Rolle darf das nicht tragen.,Retirado: %1. Tu rol no puede llevarlo.,Odebráno: %1. Tvoje role to nesmí nosit.,Usunięto: %1. Twoja rola nie może tego nosić.,Изъято: %1. Вашей роли это не положено.,削除されました: %1。あなたの役割では携行できません。,제거됨: %1. 현재 역할은 이 물품을 휴대할 수 없습니다.,Removido: %1. Sua função não pode carregar isso.,已移除：%1。你的角色不能携带此物品。,Вилучено: %1. Вашій ролі це не дозволено.
 QM_Arsenal_Blocked,Not allowed for your role: %1,Non autorisé pour votre rôle : %1,Non consentito per il tuo ruolo: %1,Für deine Rolle nicht erlaubt: %1,No permitido para tu rol: %1,Pro tvou roli nepovoleno: %1,Niedozwolone dla twojej roli: %1,Недоступно для вашей роли: %1,あなたの役割では使用できません: %1,현재 역할에 허용되지 않음: %1,Não permitido para sua função: %1,你的角色不允许：%1,Недоступно для вашої ролі: %1
 QM_Notice_More,%1 and %2 more,%1 et %2 autres,%1 e altri %2,%1 und %2 weitere,%1 y %2 más,%1 a %2 další,%1 i %2 innych,%1 и ещё %2,%1 ほか %2 件,%1 외 %2개,%1 e mais %2,%1 等另外 %2 项,%1 та ще %2
+QM_Arsenal_Filter,Filter: %1,Filtre : %1,Filtro: %1,Filter: %1,Filtro: %1,Filtr: %1,Filtr: %1,Фильтр: %1,フィルター: %1,필터: %1,Filtro: %1,筛选: %1,Фільтр: %1
+QM_Arsenal_FilterTitle,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2,%1 · %2
+QM_Filter_rifle,Rifles,Fusils,Fucili,Gewehre,Fusiles,Pušky,Karabiny,Винтовки,ライフル,소총,Fuzis,步枪,Гвинтівки
+QM_Filter_mg,Machine guns,Mitrailleuses,Mitragliatrici,Maschinengewehre,Ametralladoras,Kulomety,Karabiny maszynowe,Пулемёты,機関銃,기관총,Metralhadoras,机枪,Кулемети
+QM_Filter_sniper,Sniper rifles,Fusils de précision,Fucili di precisione,Scharfschützengewehre,Fusiles de francotirador,Odstřelovací pušky,Karabiny snajperskie,Снайперские винтовки,狙撃銃,저격소총,Fuzis de precisão,狙击步枪,Снайперські гвинтівки
+QM_Filter_launcher,Launchers,Lance-roquettes,Lanciarazzi,Raketenwerfer,Lanzacohetes,Raketomety,Granatniki,Гранатомёты,ランチャー,발사기,Lança-foguetes,发射器,Гранатомети
+QM_Filter_pistol,Pistols,Pistolets,Pistole,Pistolen,Pistolas,Pistole,Pistolety,Пистолеты,拳銃,권총,Pistolas,手枪,Пістолети
+QM_Filter_ammo,Ammunition,Munitions,Munizioni,Munition,Munición,Munice,Amunicja,Боеприпасы,弾薬,탄약,Munição,弹药,Боєприпаси
+QM_Filter_attachments,Attachments,Accessoires,Accessori,Anbauteile,Accesorios,Doplňky,Dodatki,Обвесы,アタッチメント,부착물,Acessórios,配件,Обвіси
+QM_Filter_clothing,Clothing,Vêtements,Abbigliamento,Kleidung,Ropa,Oblečení,Odzież,Одежда,衣類,의류,Roupas,服装,Одяг
+QM_Filter_equipment,Equipment,Équipement,Equipaggiamento,Ausrüstung,Equipo,Vybavení,Wyposażenie,Снаряжение,装備,장비,Equipamento,装备,Спорядження
