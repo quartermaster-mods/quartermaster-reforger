@@ -43,6 +43,10 @@ class QM_Config
 	//! The guard also checks items picked up from the ground, the dead and vehicles; off: only newly spawned items
 	bool m_bArsenalGuardPickups = false;
 
+	//! Medical kits (the medic bag, a heal station players carry) may be taken from arsenals; false takes them out for
+	//! everyone but the Game Master, whatever the role profiles say
+	bool m_bArsenalMedicalKits = true;
+
 	static const string GUARD_REMOVE = "remove";
 	static const string GUARD_LOG = "log";
 	static const string GUARD_OFF = "off";
@@ -199,6 +203,10 @@ class QM_Config
 			if (context.ReadValue("guardPickups", pickups))
 				m_bArsenalGuardPickups = pickups;
 
+			bool medicalKits;
+			if (context.ReadValue("medicalKits", medicalKits))
+				m_bArsenalMedicalKits = medicalKits;
+
 			context.EndObject();
 		}
 
@@ -213,7 +221,7 @@ class QM_Config
 
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits);
-		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2", m_sArsenalGuard, m_bArsenalGuardPickups);
+		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3", m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
 	}
 
@@ -283,6 +291,7 @@ class QM_Config
 		context.StartObject("arsenal");
 		context.WriteValue("guard", m_sArsenalGuard);
 		context.WriteValue("guardPickups", m_bArsenalGuardPickups);
+		context.WriteValue("medicalKits", m_bArsenalMedicalKits);
 		context.EndObject();
 
 		return context.SaveToFile(QM_Paths.CONFIG);

@@ -80,6 +80,8 @@ class QM_ItemDatabase
 	protected static ref QM_ItemDatabase s_Instance;
 
 	protected ref map<ResourceName, ref QM_ItemInfo> m_mItems = new map<ResourceName, ref QM_ItemInfo>();
+	//! Prefabs checked for being a medical kit (arsenal.medicalKits), filled on demand
+	protected ref map<ResourceName, bool> m_mMedicalKits = new map<ResourceName, bool>();
 
 	//------------------------------------------------------------------------------------------------
 	static QM_ItemDatabase Get()
@@ -347,6 +349,26 @@ class QM_ItemDatabase
 			return QM_ItemCategory.MEDICAL;
 
 		return QM_ItemCategory.MISC;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A medical kit: an item that heals others as a support station (SCR_HealSupportStationComponent,
+	//! MedicalKit_01_base.et:77). Checked once per prefab.
+	bool IsMedicalKit(ResourceName prefab)
+	{
+		bool isKit;
+		if (m_mMedicalKits.Find(prefab, isKit))
+			return isKit;
+
+		Resource resource = Resource.Load(prefab);
+		if (resource && resource.IsValid())
+		{
+			IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
+			isKit = source && SCR_BaseContainerTools.FindComponentSource(source, SCR_HealSupportStationComponent);
+		}
+
+		m_mMedicalKits.Insert(prefab, isKit);
+		return isKit;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -22,17 +22,24 @@ class QM_RuleEngine
 			factionKey = faction.GetFactionKey();
 
 		QM_RuleStore rules = QM_RuleStore.Get();
-		return Evaluate(ProfileOf(playerId, factionKey), rules.AllowsUnclassified(), prefab, reason);
+		return Evaluate(ProfileOf(playerId, factionKey), rules.AllowsUnclassified(), QM_Config.Get().m_bArsenalMedicalKits, prefab, reason);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! The rule model itself, the same on the server and on the owner (QM_ClientRules): no player, file or GM lookups
 	//! \param profile the player's profile, null if neither the role nor the faction names one
 	//! \param unclassifiedAllow "unclassified": "allow" in whitelist.json
-	static bool Evaluate(QM_RuleProfile profile, bool unclassifiedAllow, ResourceName prefab, out string reason)
+	//! \param medicalKitsAllow arsenal.medicalKits in config.json; false takes medical kits out before any profile
+	static bool Evaluate(QM_RuleProfile profile, bool unclassifiedAllow, bool medicalKitsAllow, ResourceName prefab, out string reason)
 	{
 		if (prefab.IsEmpty())
 			return true;
+
+		if (!medicalKitsAllow && QM_ItemDatabase.Get().IsMedicalKit(prefab))
+		{
+			reason = "medical kits are off (arsenal.medicalKits: false)";
+			return false;
+		}
 
 		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
 		string guid = QM_LoadoutApplier.ToGuid(prefab);

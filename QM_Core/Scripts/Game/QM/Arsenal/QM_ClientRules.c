@@ -8,12 +8,14 @@ class QM_ClientRules
 
 	protected ref QM_RuleProfile m_Profile;
 	protected bool m_bUnclassifiedAllow;
+	protected bool m_bMedicalKitsAllow = true;
 	protected string m_sGuard = QM_Config.GUARD_REMOVE;
 	protected ref set<ResourceName> m_Allowed = new set<ResourceName>();
 	protected ref set<ResourceName> m_Denied = new set<ResourceName>();
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: "guard;unclassifiedAllow~profile" (profile text of QM_RuleProfile.Encode, empty without a profile)
+	//! Server: "guard;unclassifiedAllow;medicalKitsAllow~profile" (profile text of QM_RuleProfile.Encode, empty without
+	//! a profile)
 	static string EncodeFor(int playerId)
 	{
 		string factionKey;
@@ -25,12 +27,16 @@ class QM_ClientRules
 		if (QM_RuleStore.Get().AllowsUnclassified())
 			unclassifiedAllow = 1;
 
+		int medicalKitsAllow;
+		if (QM_Config.Get().m_bArsenalMedicalKits)
+			medicalKitsAllow = 1;
+
 		string profileText;
 		QM_RuleProfile profile = QM_RuleEngine.ProfileOf(playerId, factionKey);
 		if (profile)
 			profileText = profile.Encode();
 
-		return string.Format("%1;%2~%3", QM_Config.Get().m_sArsenalGuard, unclassifiedAllow, profileText);
+		return string.Format("%1;%2;%3~%4", QM_Config.Get().m_sArsenalGuard, unclassifiedAllow, medicalKitsAllow, profileText);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -46,7 +52,7 @@ class QM_ClientRules
 
 		array<string> header = {};
 		encoded.Substring(0, split).Split(";", header, false);
-		if (header.Count() < 2)
+		if (header.Count() < 3)
 		{
 			s_Local = null;
 			return;
@@ -55,6 +61,7 @@ class QM_ClientRules
 		QM_ClientRules rules = new QM_ClientRules();
 		rules.m_sGuard = header[0];
 		rules.m_bUnclassifiedAllow = header[1].ToInt() == 1;
+		rules.m_bMedicalKitsAllow = header[2].ToInt() == 1;
 		rules.m_Profile = QM_RuleProfile.Decode(encoded.Substring(split + 1, encoded.Length() - split - 1));
 		rules.Build();
 		s_Local = rules;
@@ -81,7 +88,7 @@ class QM_ClientRules
 	protected bool Classify(ResourceName prefab)
 	{
 		string reason;
-		if (QM_RuleEngine.Evaluate(m_Profile, m_bUnclassifiedAllow, prefab, reason))
+		if (QM_RuleEngine.Evaluate(m_Profile, m_bUnclassifiedAllow, m_bMedicalKitsAllow, prefab, reason))
 		{
 			m_Allowed.Insert(prefab);
 			return true;

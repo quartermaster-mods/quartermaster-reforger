@@ -11,6 +11,7 @@ class QM_SelfTest
 	protected static const ResourceName CAMPAIGN_GRENADIER = "{3E18CC9634468249}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_GL.et";
 	protected static const ResourceName CANTEEN = "{630FB4AD4A735264}Prefabs/Items/Equipment/Canteens/Canteen_US_01.et";
 	protected static const ResourceName BANDAGE = "{A81F501D3EF6F38E}Prefabs/Items/Medicine/FieldDressing_01/FieldDressing_US_01.et";
+	protected static const ResourceName MEDICAL_KIT = "{AE578EEA4244D41F}Prefabs/Items/Equipment/Kits/MedicalKit_01/MedicalKit_01_US.et";
 	protected static const ResourceName TOURNIQUET = "{D70216B1B2889129}Prefabs/Items/Medicine/Tourniquet_01/Tourniquet_US_01.et";
 	protected static const ResourceName LOCKER = "{5CB9B2942AEB610F}Prefabs/QM_Locker.et";
 
@@ -121,9 +122,15 @@ class QM_SelfTest
 				mismatches += string.Format(" %1=%2", FilePath.StripPath(item.m_sPrefab), fromComponents);
 		}
 
-		bool passed = bandage == QM_ItemCategory.MEDICAL && tourniquet == QM_ItemCategory.MEDICAL && canteen != QM_ItemCategory.MEDICAL && mismatches.IsEmpty();
-		string text = string.Format("bandage=%1 tourniquet=%2 canteen=%3; %4 catalogued medical items, from components alone not medical:%5",
-			bandage, tourniquet, canteen, checkedItems, mismatches);
+		// arsenal.medicalKits takes out the medical kit and nothing else
+		QM_ItemDatabase database = QM_ItemDatabase.Get();
+		bool kitFound = database.IsMedicalKit(MEDICAL_KIT) && !database.IsMedicalKit(BANDAGE) && !database.IsMedicalKit(TOURNIQUET);
+		string reason;
+		bool kitRefused = !QM_RuleEngine.Evaluate(null, true, false, MEDICAL_KIT, reason) && QM_RuleEngine.Evaluate(null, true, false, BANDAGE, reason);
+
+		bool passed = bandage == QM_ItemCategory.MEDICAL && tourniquet == QM_ItemCategory.MEDICAL && canteen != QM_ItemCategory.MEDICAL && mismatches.IsEmpty() && kitFound && kitRefused;
+		string text = string.Format("bandage=%1 tourniquet=%2 canteen=%3; %4 catalogued medical items, from components alone not medical:%5; medical kit recognised alone: %6, refused with medicalKits off (bandage still allowed): %7",
+			bandage, tourniquet, canteen, checkedItems, mismatches, kitFound, kitRefused);
 		if (passed)
 			QM_Log.Info("Test", "QM_SelfTest_Medical", text);
 		else
