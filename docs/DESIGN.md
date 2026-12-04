@@ -2,7 +2,7 @@
 
 3 December 2026 · Ben
 
-This is version 1.2 of the Quartermaster design and the single source for implementation. Version 1.0 was frozen on 1 December 2026; 1.1 added console-first usability the same day. 1.2 (3 December 2026) rebuilds the document around what M1 to M3 actually built, adds the integration model (we play nice with others), and takes over the ideas from MCF and GTG Groups and Radios that fit QM's doctrine. Every API statement was checked against the vanilla scripts; file and line are cited where it matters. The decision history stays in the German working document.
+This is version 1.2 of the Quartermaster design and the single source for implementation. Version 1.0 was frozen on 1 December 2026; 1.1 added console-first usability the same day. 1.2 (3 December 2026) rebuilds the document around what M1 to M3 actually built, adds the integration model (we play nice with others), and takes over the ideas from MCF and GTG Groups and Radios that fit QM's doctrine. An update on 4 December 2026 records the M4 item rules and inventory guard as built and tested, and adds three backlog ideas: a category filter, a loader menu and a Bacon compat add-on. Every API statement was checked against the vanilla scripts; file and line are cited where it matters. The decision history stays in the German working document.
 
 ## Summary
 
@@ -69,6 +69,9 @@ The first release 9.0.0 covers M1 to M5: QM Core with locker, roles, spawn rules
 | Roles only the GM assigns | Could | 9.1.0 (M6): `gmOnly` in roles.json, for example commander or pilot |
 | Capture rights configurable (admin, GM) | Could | First stage: admin via config.json |
 | Whitelist editor in the GM | Could | After the first release |
+| Category filter in arsenal crates | Should | M4, next to hiding: the player picks a category (MG) and sees only those items and the ammo that fits them. Helps most in unrestricted arsenals. At most two steps with a controller |
+| Loader menu for vehicles and crates | Could | Backlog 9.4 (Ben, 4 December 2026): only in areas the admin defines (within X m of an arsenal, at a vehicle service point, or both), a menu lists every item the player may see; any number go into the vehicle or crate. Charged against supplies in cost modes with supplies. Area, rules and room checked on the server |
+| Bacon Loadout Editor compat (QM\_BaconCompat) | Could | Only with Bacon's written permission (his license forbids adapting; asked on 4 December 2026). A separate add-on: Bacon's arsenal cache waits until QM's extra items are in, Bacon asks QM's rules before it spawns an item, optional category filter in Bacon's menu. Alternative: Bacon adds a validation callback and a cache rebuild himself |
 | Settings per scenario | Could | Backlog after 9.0.0: optional roles.json and whitelist.json per scenario |
 | Role names per language set by the admin | Could | Backlog after 9.0.0. Until then the role name in roles.json is a string table key (translated per player, used by the default catalog) or plain text (shown as written) |
 | MCF as source of truth | Could | QM MCF-Compat (M8), parked until MCF offers a query API |
@@ -294,6 +297,8 @@ QM categories: rifle, mg, pistol, launcher, sniper, grenade, explosive, optic, b
 
 - `factionDefaults` maps a faction key, or `*`, to the profile of every role of that faction without its own `whitelist`.
 - `max` limits how many of one prefab a player may carry; the take check and the inventory guard count what the player already has.
+- A role with neither its own profile nor a faction default may carry everything its faction's arsenal offers. Profiles that roles.json names but whitelist.json does not define are listed once in `QM_Whitelist_Loaded`, not as errors: the default role catalog names a profile per role.
+- `extraItems` (built in M4) adds items of other factions or mods to a faction's arsenal at mission start, per faction key: a source faction and category such as `"US": ["RHS_USAF:rifle", "RHS_AFRF:launcher"]`, or a prefab. Weapons bring the magazines of their source catalog that fit their wells (an RPG-7 brings its rockets); `:noammo` after an entry opts out.
 
 **groups.json** (M7, only read with `sources.groups` set to `qm`)
 
@@ -399,7 +404,7 @@ config.json holds every server setting; a missing key takes its default.
 | `spawn.radioBackpack` | string | `group` | Radio backpack spawns: `off`, `group` (own group) or `faction` |
 | `radio.retuneAfterLoadout` | bool | true | After QM applies a base kit or loadout, and after a group change, the radio is tuned to the group frequencies again |
 | `arsenal.display` | string | `hide` | Disallowed items: `hide` or `locked` |
-| `arsenal.unclassified` | string | `deny` | Items without an arsenal entry: `deny` or `allow` |
+| `arsenal.guard` | string | `remove` | Take check and inventory guard: `remove` (refuse and remove), `log` (only log what would be refused or removed, for trying out rules on a live server) or `off`. Items without an arsenal entry follow `unclassified` in whitelist.json |
 | `arsenal.adminCatalog` | list | empty | Prefabs added to the item database by hand |
 | `arsenal.guardPickups` | bool | false | The inventory guard also checks items picked up from the ground, the dead and vehicles. Off: only newly spawned items (arsenal, loadout editor mods, locker) are checked |
 | `arsenal.enemyWeapons` | bool | false | Players may not take or pick up weapons of another faction, nor their ammo, from any source |
@@ -501,7 +506,7 @@ Disallowed items are hidden in every arsenal crate and blocked on the server; a 
 4. `deny` removes single prefabs, also from released categories.
 5. `max` limits how many of one prefab a player may carry, for example two AT rockets. The take check and the inventory guard count what the player already has.
 6. Ammo is derived: magazines whose `BaseMagazineWell` fits a muzzle of an allowed weapon. The MG role sees belts, no rifle magazines. The magazine wells are read from the prefab sources, because `GetMagazineWell()` only works on spawned entities.
-7. Items without an arsenal entry, common for mod content, follow `arsenal.unclassified` (default: deny) and can be added by prefab. Vanilla arsenal crates already refuse items without a catalog entry on take, so this switch matters for locker loadouts, captures and the admin catalog.
+7. Items without an arsenal entry, common for mod content, follow `unclassified` in whitelist.json (default: deny) and can be added by prefab. Vanilla arsenal crates already refuse items without a catalog entry on take, so this switch matters for locker loadouts, captures and the admin catalog.
 
 **Enforcement:**
 
@@ -512,9 +517,18 @@ Disallowed items are hidden in every arsenal crate and blocked on the server; a 
 | Loadouts of the QM locker | Checked against their roles at server start; mismatches become admin warnings |
 | Picking up from the ground, from the dead, from vehicles | Free by default, so a rifleman can take over a fallen gunner's MG. With `arsenal.guardPickups` on, the inventory guard checks these items too |
 | Items of another faction | Allowed by default. `arsenal.enemyWeapons` and `arsenal.enemyClothing` let the inventory guard block them from any source, loot included. An item counts as enemy when it is only in another faction's arsenal catalog and not in the player's own; items in no catalog or in several stay allowed, so mod content is not blocked by mistake. Catalog overlaps (FIA) and the ammo link are checked in the paks before M4 |
-| Loadout editor mods (Bacon Loadout Editor, WCS Loadout Editor) | They spawn items past the arsenal, so the take check never sees them. The inventory guard checks on the server every item newly spawned into a player's inventory, whatever spawned it |
-| Removed items | Whenever the server removes an item, the player gets a notification that names it (`QM_Arsenal_Removed`). Weapons keep their fixed magazines, such as a shotgun's tube: they never count as an item and are never removed |
+| Loadout editor mods (Bacon Loadout Editor, WCS Loadout Editor) | They spawn items past the arsenal, so the take check never sees them. The inventory guard checks on the server every item newly spawned into a player's inventory, whatever spawned it (tested with Bacon Loadout Editor on 4 December 2026). Bacon's saved loadouts still need a test on a server with a backend: the dev server has no Identity IDs, so Bacon refuses them there |
+| Removed items | Whenever the server removes an item, the player gets a notification that names it (`QM_Arsenal_Removed`). Notices that arrive while a menu is open (inventory, loadout editor) wait until every menu is closed and are shown as one hint with at most four names, the rest counted ("… and 13 more"). Parts that arrive with their weapon (fixed magazines such as a shotgun's tube, the attachments of a weapon spawned as a whole) belong to it and are never checked on their own |
 | Game Master | Exempt |
+
+**Inventory guard (built and tested in M4, 4 December 2026):**
+
+- **Hook:** a modded `SCR_InventoryStorageManagerComponent.OnItemAdded` (:531) on the server, for player characters only. It fires for crate takes and for Bacon Loadout Editor alike.
+- **New or known:** `InventoryItemComponent` is an engine class and cannot be modded, so an item has no spawn time. Instead an item becomes known once it leaves a scripted inventory (characters alive or dead, vehicles) through `ScriptedInventoryStorageManagerComponent.OnItemRemoved` (:19); arsenal crates are excluded, so their items stay new. Known items are picked up freely unless `arsenal.guardPickups` is on. The guard keeps the entity next to its RplId, because the engine hands a deleted item's RplId to a new item.
+- **Known gap:** items a mission or a GM placed on the ground never left an inventory and count as new, so picking them up is checked.
+- **Exempt:** QM's own loadouts (locker, base kit) for 3 s after they are applied, the Game Master, identity items.
+- **Removal:** one frame later with `TryDeleteItem`, else `RplComponent.DeleteRplEntity`, as the vanilla refund does (SCR\_ResourcePlayerControllerInventoryComponent.c:684). The log line `QM_Guard_Removed` names player, prefab, category, source (crate, another mod, pickup) and reason.
+- **JSON files:** optional objects are checked with `DoesObjectExist` before `StartObject`, because `JsonLoadContext` skips missing objects by default (LoadContainerContext.c:18–23) and a missing section would shift everything read after it.
 
 **Item database:** at server start, and on every client, QM scans the arsenal catalogs of all loaded mods per faction and classifies every item. `arsenal.adminCatalog` adds prefabs that no catalog lists. The database is built at runtime, never as a static table.
 
@@ -610,6 +624,9 @@ Every message has one key that serves as string key for players and as code in t
 | `QM_Roles_PoolFull` | Admin log | The role pool is full; the named factions get no QM roles |
 | `QM_Arsenal_Blocked` (M4) | Player | Take refused by the server |
 | `QM_Arsenal_Removed` (M4) | Player | The server removed an item (`%1`) and why |
+| `QM_Notice_More` (M4) | Player | End of a long item list in a notice: %1 and %2 more |
+| `QM_Guard_Removed` (M4) | Admin log | The inventory guard removed an item, or would have with arsenal.guard set to log: player, prefab, category, source, reason |
+| `QM_Whitelist_Loaded`, `QM_Whitelist_Invalid` (M4) | Admin log | Profiles, faction defaults and unclassified at start, plus profiles named but not defined; an unknown category or a malformed group |
 | `QM_Spawn_Refused` (M3) | Admin log | The server refused a spawn point the player may not use |
 | `QM_Source_Missing` | Admin log | A configured source is not registered; fallback used |
 | `QM_Compat_Detected` (M4) | Admin log | A known neighbour mod is loaded, with a hint |
@@ -720,6 +737,8 @@ The biggest risk was Gate 1, which is why M1 was a prototype and not a feature. 
 | Deploy menu list differs between server and client | Players spawn with a different role than they picked | Fixed pool of role slots in the same order everywhere; only the slot table is replicated |
 | Captured loadout carries the specialist labels of its author | Players gain another role's perks | Labels reset from the role after every applied loadout |
 | Loadout editor mods in the modset | Whitelist bypassed | Inventory guard removes disallowed items on the server, whatever spawned them (M4); QM\_CompatGuard names the mods at start |
+| Loadout editor mods cache the arsenal at start | Bacon misses QM's extra items when QM finishes later (Bacon reads them 33 ms after the arsenal manager's init) | An "arsenal ready" event in QM\_Api; QM\_BaconCompat if Bacon agrees. Works today only because QM finishes first |
+| Unpacked add-ons on Linux servers | With a packed mod that uses lower-case scripts/, the server silently drops QM's unpacked Scripts/ folder (dev server only; Workshop paks are not affected) | Dev server loads QM through a symlink tree with lower-case folder names; the packed QM is tested on the Linux server before 9.0.0 |
 | Inventory quirks (items listed twice, items that refuse deletion, asynchronous operations) | Duplicated or missing items | De-duplicated item lists, undeletable items kept and logged, target and actual check after applying |
 | Arsenal hiding breaks with game updates or other inventory mods | Players see disallowed items; the server still blocks them | Small hook via `GetAllItems`; locked fallback; tests with the group's modset |
 | Mod items without or with wrong arsenal categories | Items missing or wrongly allowed | Default deny, admin catalog, category mapping fixed in M4 |
