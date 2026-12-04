@@ -1,0 +1,219 @@
+//! Extra arsenal items per faction (whitelist.json "extraItems"). The admin adds items of other factions or mods to a
+//! faction's arsenal, for example RHS optics to the Bundeswehr:
+//!
+//!   "extraItems": { "BWAR": ["RHS_USAF:optic", "RHS_AFRF:launcher", "{GUID}Prefabs/.../Item.et"], "US": ["RHS_USAF"] }
+//!
+//! Entry forms: a faction key (its whole arsenal), "faction:category" (QM_ItemCategory), or one prefab.
+//! The server reads the spec and replicates it through the game mode; every machine then adds the matching
+//! catalog entries to the target faction's item catalog (SCR_EntityCatalog.QM_AddSharedEntry), so crates show the
+//! items on the client and the server lets players take them. Which of them a role may take is decided by the
+//! whitelist profiles, not here. Prefabs that no arsenal catalog lists cannot be added yet.
+class QM_ExtraItems
+{
+	//! One spec line per entry: "targetFaction|entry"
+	protected static string s_sApplied;
+	protected static bool s_bApplied;
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: reads "extraItems" from whitelist.json. \return the spec, empty if there is none
+	static string LoadSpec()
+	{
+		if (!FileIO.FileExists(QM_Paths.WHITELIST))
+			return string.Empty;
+
+		JsonLoadContext context = new JsonLoadContext();
+		if (!context.LoadFromFile(QM_Paths.WHITELIST))
+		{
+			QM_Log.Error("Arsenal", "QM_Whitelist_Invalid", "whitelist.json is not valid JSON, no extra items are added");
+			return string.Empty;
+		}
+
+		if (!context.StartObject("extraItems"))
+			return string.Empty;
+
+		// JSON objects cannot be listed by key, so ask for every faction of the mission
+		string spec;
+		array<Faction> factions = {};
+		GetGame().GetFactionManager().GetFactionsList(factions);
+		foreach (Faction faction : factions)
+		{
+			string key = faction.GetFactionKey();
+			array<string> entries = {};
+			if (!context.ReadValue(key, entries) || !entries)
+				continue;
+
+			foreach (string entry : entries)
+			{
+				entry.TrimInPlace();
+				if (!entry.IsEmpty())
+					spec += key + "|" + entry + "\n";
+			}
+		}
+
+		context.EndObject();
+		return spec;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every machine: adds the items of the spec once. Retries until the faction catalogs are ready.
+	static void Apply(string spec)
+	{
+		if (s_bApplied || spec.IsEmpty())
+		{
+			if (s_bApplied && spec != s_sApplied)
+				QM_Log.Warn("Arsenal", "QM_ExtraItems_Added", "extra items changed during the mission; the change applies after a restart");
+
+			return;
+		}
+
+		if (!AreCatalogsReady())
+		{
+			GetGame().GetCallqueue().CallLater(Apply, 500, false, spec);
+			return;
+		}
+
+		s_bApplied = true;
+		s_sApplied = spec;
+
+		// The database records the original catalogs first, so "faction:category" and the enemy rule see the
+		// factions as configured by their mods
+		QM_ItemDatabase database = QM_ItemDatabase.Get();
+		FactionManager factionManager = GetGame().GetFactionManager();
+
+		map<string, int> addedPerFaction = new map<string, int>();
+		array<string> lines = {};
+		spec.Split("\n", lines, true);
+		foreach (string line : lines)
+		{
+			int separator = line.IndexOf("|");
+			if (separator < 1)
+				continue;
+
+			string targetKey = line.Substring(0, separator);
+			string entry = line.Substring(separator + 1, line.Length() - separator - 1);
+
+			SCR_Faction target = SCR_Faction.Cast(factionManager.GetFactionByKey(targetKey));
+			SCR_EntityCatalog targetCatalog;
+			if (target)
+				targetCatalog = target.GetFactionEntityCatalogOfType(EEntityCatalogType.ITEM, false);
+
+			if (!targetCatalog)
+			{
+				QM_Log.Warn("Arsenal", "QM_ExtraItems_Invalid", string.Format("faction '%1' has no item catalog, '%2' is skipped", targetKey, entry));
+				continue;
+			}
+
+			array<SCR_EntityCatalogEntry> found = {};
+			if (!Resolve(entry, factionManager, database, found))
+				continue;
+
+			int added;
+			foreach (SCR_EntityCatalogEntry catalogEntry : found)
+			{
+				if (!targetCatalog.QM_AddSharedEntry(catalogEntry))
+					continue;
+
+				added++;
+				QM_ItemInfo info = database.Find(catalogEntry.GetPrefab());
+				if (info && !info.m_aFactions.Contains(targetKey))
+					info.m_aFactions.Insert(targetKey);
+			}
+
+			addedPerFaction.Set(targetKey, addedPerFaction.Get(targetKey) + added);
+			if (added == 0)
+				QM_Log.Info("Arsenal", "QM_ExtraItems_Added", string.Format("%1: '%2' adds nothing new (%3 matching items already listed)", targetKey, entry, found.Count()));
+		}
+
+		string summary;
+		foreach (string key, int count : addedPerFaction)
+			summary += string.Format(" %1=+%2", key, count);
+
+		QM_Log.Info("Arsenal", "QM_ExtraItems_Added", "extra arsenal items:" + summary);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return false (and a warning) if the entry names nothing usable
+	protected static bool Resolve(string entry, notnull FactionManager factionManager, notnull QM_ItemDatabase database, notnull array<SCR_EntityCatalogEntry> outEntries)
+	{
+		SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
+
+		// One prefab
+		if (entry.Contains("/") || entry.EndsWith(".et"))
+		{
+			SCR_EntityCatalogEntry catalogEntry = catalogs.GetEntryWithPrefabFromAnyCatalog(EEntityCatalogType.ITEM, entry);
+			if (!catalogEntry || !catalogEntry.GetEntityDataOfType(SCR_ArsenalItem))
+			{
+				QM_Log.Warn("Arsenal", "QM_ExtraItems_Invalid", string.Format("'%1' is in no arsenal catalog and cannot be added yet", entry));
+				return false;
+			}
+
+			outEntries.Insert(catalogEntry);
+			return true;
+		}
+
+		// A faction's arsenal, whole or one category
+		string sourceKey = entry;
+		string category;
+		int separator = entry.IndexOf(":");
+		if (separator > 0)
+		{
+			sourceKey = entry.Substring(0, separator);
+			category = entry.Substring(separator + 1, entry.Length() - separator - 1);
+			category.ToLower();
+			if (!QM_ItemCategory.IsKnown(category))
+			{
+				QM_Log.Warn("Arsenal", "QM_ExtraItems_Invalid", string.Format("'%1': unknown category '%2'", entry, category));
+				return false;
+			}
+		}
+
+		SCR_Faction source = SCR_Faction.Cast(factionManager.GetFactionByKey(sourceKey));
+		SCR_EntityCatalog sourceCatalog;
+		if (source)
+			sourceCatalog = source.GetFactionEntityCatalogOfType(EEntityCatalogType.ITEM, false);
+
+		if (!sourceCatalog)
+		{
+			QM_Log.Warn("Arsenal", "QM_ExtraItems_Invalid", string.Format("'%1': faction '%2' is not in this mission or has no item catalog", entry, sourceKey));
+			return false;
+		}
+
+		array<SCR_EntityCatalogEntry> entries = {};
+		sourceCatalog.GetEntityListWithData(SCR_ArsenalItem, entries);
+		foreach (SCR_EntityCatalogEntry catalogEntry : entries)
+		{
+			// The identity item stays with its faction (GetIdentityItemForCharacter takes the first one it finds)
+			if (catalogEntry.GetEntityDataOfType(SCR_EntityCatalogIdentityItemData))
+				continue;
+
+			if (!category.IsEmpty())
+			{
+				QM_ItemInfo info = database.Find(catalogEntry.GetPrefab());
+				if (!info || info.m_sCategory != category)
+					continue;
+			}
+
+			outEntries.Insert(catalogEntry);
+		}
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool AreCatalogsReady()
+	{
+		if (!SCR_EntityCatalogManagerComponent.GetInstance() || !GetGame().GetFactionManager())
+			return false;
+
+		array<Faction> factions = {};
+		GetGame().GetFactionManager().GetFactionsList(factions);
+		foreach (Faction faction : factions)
+		{
+			SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+			if (scrFaction && !scrFaction.QM_IsCatalogReady())
+				return false;
+		}
+
+		return true;
+	}
+}

@@ -5,6 +5,7 @@ class QM_Paths
 	static const string CONFIG = "$profile:Quartermaster/config.json";
 	static const string LOADOUTS = "$profile:Quartermaster/loadouts.json";
 	static const string ROLES = "$profile:Quartermaster/roles.json";
+	static const string WHITELIST = "$profile:Quartermaster/whitelist.json";
 
 	//------------------------------------------------------------------------------------------------
 	//! \return true if the directory exists or was created

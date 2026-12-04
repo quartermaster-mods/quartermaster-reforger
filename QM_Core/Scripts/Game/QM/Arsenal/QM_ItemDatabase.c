@@ -20,6 +20,21 @@ class QM_ItemCategory
 	static const string MEDICAL = "medical";
 	static const string TOOL = "tool";
 	static const string MISC = "misc";
+
+	//------------------------------------------------------------------------------------------------
+	static bool IsKnown(string category)
+	{
+		if (category == RIFLE || category == MG || category == PISTOL || category == LAUNCHER || category == SNIPER)
+			return true;
+
+		if (category == GRENADE || category == EXPLOSIVE || category == AMMO || category == OPTIC || category == BIPOD)
+			return true;
+
+		if (category == ATTACHMENT || category == UNIFORM || category == VEST || category == HELMET || category == BACKPACK)
+			return true;
+
+		return category == RADIO || category == MEDICAL || category == TOOL || category == MISC;
+	}
 }
 
 //------------------------------------------------------------------------------------------------

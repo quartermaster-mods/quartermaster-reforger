@@ -2,6 +2,16 @@
 //! and not at the first locker use. QM needs no component on the game mode prefab and works with any game mode.
 modded class SCR_BaseGameMode
 {
+	//! Extra arsenal items per faction (QM_ExtraItems spec), read by the server, applied on every machine
+	[RplProp(onRplName: "QM_OnExtraItemsChanged")]
+	protected string m_sQM_ExtraItems;
+
+	//------------------------------------------------------------------------------------------------
+	protected void QM_OnExtraItemsChanged()
+	{
+		QM_ExtraItems.Apply(m_sQM_ExtraItems);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	protected override void OnGameStart()
 	{
@@ -18,6 +28,13 @@ modded class SCR_BaseGameMode
 		QM_Radio.Init();
 		QM_LoadoutApplier.EnsureStorageTypes();
 		QM_ItemDatabase.Get();
+		m_sQM_ExtraItems = QM_ExtraItems.LoadSpec();
+		if (!m_sQM_ExtraItems.IsEmpty())
+		{
+			QM_ExtraItems.Apply(m_sQM_ExtraItems);
+			Replication.BumpMe();
+		}
+
 		QM_SelfTest.RunIfRequested();
 	}
 

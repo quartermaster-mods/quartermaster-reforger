@@ -15,6 +15,10 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 - Player notifications as hints, texts in English and German.
 - `-qmSelfTest` startup parameter: server-side self-test without players.
 
+### Added (M4 arsenal whitelist, in progress)
+- Item database: at start QM reads the arsenal catalogs of every faction in the mission (vanilla and mods) and sorts each item into a QM category, with magazine wells for weapons and magazines. The server log shows a summary (`QM_Items_Scanned`).
+- Extra arsenal items per faction: `extraItems` in `$profile:Quartermaster/whitelist.json` adds items of other factions or mods to a faction's arsenal crates, without a compat mod. An entry is a faction key (its whole arsenal), `faction:category` (for example `RHS_USAF:optic`) or a single prefab. The source faction must be part of the mission's faction manager.
+
 ### Added (M3 roles and spawn rules, in progress)
 - `roles.json` in `$profile:Quartermaster/`, created with the default catalog (squad leader, team leader, rifleman, MG gunner, grenadier, medic, radio operator, engineer, anti-tank, marksman; faction `*` = every playable faction).
 - QM roles replace the vanilla loadouts of a faction in the deploy menu, also for players in a group in Conflict. Up to 64 role slots; names use the vanilla role texts, so they show in every game language.
