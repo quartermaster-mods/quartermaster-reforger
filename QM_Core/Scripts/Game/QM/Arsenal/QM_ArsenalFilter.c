@@ -166,7 +166,7 @@ class QM_ArsenalFilter
 
 	//------------------------------------------------------------------------------------------------
 	//! Header text for a crate: "<crate name> · Filter: MG" while a group is active, followed by
-	//! "· Game Master: all items visible" while crates would hide items but the player is Game Master
+	//! "· GM: all visible" while crates would hide items but the player is Game Master
 	static string Label(string crateName)
 	{
 		// QM_Text translates parameters that are string table keys (the crate name usually is one)
