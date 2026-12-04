@@ -44,6 +44,7 @@ class QM_SelfTest
 		RunMedicalCase();
 		RunMaxCase();
 		RunEnemyCase();
+		RunSpawnSweepCase();
 		RunRoleCase();
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
@@ -275,6 +276,81 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_Enemy", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "enemy case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The spawn sweep's selection on a vanilla grenadier: a profile without rifles and with "max" 3 for his
+	//! magazine selects the rifle and the loose magazines over 3 (the loaded one counts and stays), nothing else
+	protected static void RunSpawnSweepCase()
+	{
+		IEntity character = Spawn(CAMPAIGN_GRENADIER, Vector(1185, 2, 3285));
+		if (!character)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "spawn sweep case: could not spawn " + CAMPAIGN_GRENADIER);
+			return;
+		}
+
+		QM_RuleProfile profile = new QM_RuleProfile();
+		profile.m_sId = "selftest_norifle";
+		QM_RuleGroup group = new QM_RuleGroup();
+		group.m_sName = "all_but_rifles";
+		foreach (string category : {QM_ItemCategory.MG, QM_ItemCategory.PISTOL, QM_ItemCategory.LAUNCHER, QM_ItemCategory.SNIPER, QM_ItemCategory.AMMO,
+			QM_ItemCategory.GRENADE, QM_ItemCategory.EXPLOSIVE, QM_ItemCategory.OPTIC, QM_ItemCategory.BIPOD, QM_ItemCategory.ATTACHMENT, QM_ItemCategory.UNIFORM,
+			QM_ItemCategory.VEST, QM_ItemCategory.HELMET, QM_ItemCategory.BACKPACK, QM_ItemCategory.RADIO, QM_ItemCategory.MEDICAL, QM_ItemCategory.TOOL, QM_ItemCategory.MISC})
+		{
+			group.m_aCategories.Insert(category);
+		}
+
+		profile.m_aGroups.Insert(group);
+		QM_RuleContext context = new QM_RuleContext();
+		context.m_bUnclassifiedAllow = true;
+
+		// The rifle and its loaded magazine
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		array<IEntity> listed = {};
+		manager.GetItems(listed);
+		IEntity rifle;
+		ResourceName magazinePrefab;
+		foreach (IEntity item : listed)
+		{
+			BaseWeaponComponent weapon;
+			if (item)
+				weapon = BaseWeaponComponent.Cast(item.FindComponent(BaseWeaponComponent));
+
+			if (!rifle && weapon && weapon.GetCurrentMagazine() && QM_ItemDatabase.Get().FindOrClassify(QM_InventoryGuard.PrefabOf(item)).m_sCategory == QM_ItemCategory.RIFLE)
+			{
+				rifle = item;
+				magazinePrefab = QM_InventoryGuard.PrefabOf(weapon.GetCurrentMagazine().GetOwner());
+			}
+		}
+
+		int carried = QM_RuleEngine.CountCarried(character, magazinePrefab);
+		group.m_mMax.Set(QM_LoadoutApplier.ToGuid(magazinePrefab), 3);
+
+		array<IEntity> selected = {};
+		array<string> reasons = {};
+		array<int> maxima = {};
+		int checkedItems = QM_InventoryGuard.SelectForRemoval(character, profile, context, "US", selected, reasons, maxima);
+
+		int magazines;
+		int others;
+		foreach (IEntity item : selected)
+		{
+			if (QM_InventoryGuard.PrefabOf(item) == magazinePrefab)
+				magazines++;
+			else if (item != rifle)
+				others++;
+		}
+
+		bool passed = rifle && selected.Contains(rifle) && magazines == carried - 3 && others == 0;
+		string result = string.Format("%1 items checked; rifle %2 selected: %3; magazines carried %4 (max 3), surplus selected %5; other items selected %6",
+			checkedItems, FilePath.StripPath(QM_InventoryGuard.PrefabOf(rifle)), selected.Contains(rifle), carried, magazines, others);
+		if (passed)
+			QM_Log.Info("Test", "QM_SelfTest_SpawnSweep", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "spawn sweep case: " + result);
+
+		SCR_EntityHelper.DeleteEntityAndChildren(character);
 	}
 
 	//------------------------------------------------------------------------------------------------

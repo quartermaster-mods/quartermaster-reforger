@@ -72,6 +72,10 @@ modded class SCR_BaseGameMode
 		super.OnPlayerSpawnFinalize_S(requestComponent, handlerComponent, data, entity);
 
 		if (IsMaster() && requestComponent)
+		{
 			QM_SpawnService.OnPlayerSpawned(requestComponent.GetPlayerId());
+			// After gear that other mods hand out right after the spawn has arrived
+			GetGame().GetCallqueue().CallLater(QM_InventoryGuard.SweepAfterSpawn, 500, false, requestComponent.GetPlayerId(), entity);
+		}
 	}
 }

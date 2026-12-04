@@ -129,6 +129,135 @@ class QM_InventoryGuard
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: a player spawned (QM_BaseGameMode.OnPlayerSpawnFinalize_S). Checks once what the character carries:
+	//! gear from a vanilla or saved arsenal loadout or another mod may have arrived before the player controlled the
+	//! character, past OnItemAdded. Skipped while QM's own base kit or locker loadout is being applied (Suspend).
+	static void SweepAfterSpawn(int playerId, IEntity character)
+	{
+		QM_Config config = QM_Config.Get();
+		if (!character || playerId <= 0 || config.m_sArsenalGuard == QM_Config.GUARD_OFF)
+			return;
+
+		if (IsSuspended(playerId))
+		{
+			QM_Log.Info("Arsenal", "QM_Guard_SpawnSweep", string.Format("player %1: skipped, QM applied the role's base kit or a locker loadout", playerId));
+			return;
+		}
+
+		if (QM_RuleEngine.IsGameMaster(playerId))
+			return;
+
+		string factionKey;
+		SCR_Faction faction = QM_RuleEngine.FactionOf(character);
+		if (faction)
+			factionKey = faction.GetFactionKey();
+
+		array<IEntity> items = {};
+		array<string> reasons = {};
+		array<int> maxima = {};
+		int checkedItems = SelectForRemoval(character, QM_RuleEngine.ProfileOf(playerId, factionKey), QM_RuleStore.Get().GetContext(), factionKey, items, reasons, maxima);
+
+		bool remove = config.m_sArsenalGuard == QM_Config.GUARD_REMOVE;
+		string verb = "would remove (arsenal.guard=log)";
+		if (remove)
+			verb = "removes";
+
+		SCR_InventoryStorageManagerComponent manager = SCR_InventoryStorageManagerComponent.Cast(character.FindComponent(SCR_InventoryStorageManagerComponent));
+		foreach (int i, IEntity item : items)
+		{
+			ResourceName prefab = PrefabOf(item);
+			QM_Log.Info("Arsenal", "QM_Guard_Removed", string.Format("player %1: %2 %3 [%4], carried at spawn: %5", playerId, verb, FilePath.StripPath(prefab), CategoryOf(prefab), reasons[i]));
+			if (remove)
+				Remove(manager, item, playerId, NameOf(item, prefab), maxima[i]);
+		}
+
+		QM_Log.Info("Arsenal", "QM_Guard_SpawnSweep", string.Format("player %1: %2 items checked, %3 not allowed", playerId, checkedItems, items.Count()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The rule model applied to everything a character carries, without player lookups (self-test too).
+	//! Items inside a weapon (magazine, attachment) go with their weapon and are not selected, but a loaded magazine
+	//! counts towards "max". Of a prefab over its "max", only the surplus is selected.
+	//! \param[out] outMax per selected item the "max" it exceeds, -1 if it is not allowed at all
+	//! \return how many items were checked
+	static int SelectForRemoval(notnull IEntity character, QM_RuleProfile profile, notnull QM_RuleContext context, string factionKey, notnull array<IEntity> outItems, notnull array<string> outReasons, notnull array<int> outMax)
+	{
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+			return 0;
+
+		array<IEntity> listed = {};
+		manager.GetItems(listed);
+		set<IEntity> items = new set<IEntity>();
+		foreach (IEntity listedItem : listed)
+		{
+			if (listedItem)
+				items.Insert(listedItem);
+		}
+
+		// Kept so far per prefab GUID, for "max"; items inside weapons first, they always stay
+		map<string, int> kept = new map<string, int>();
+		array<IEntity> loose = {};
+		foreach (IEntity item : items)
+		{
+			if (IsInsideWeapon(item, character))
+				Keep(kept, item);
+			else
+				loose.Insert(item);
+		}
+
+		int checkedItems;
+		foreach (IEntity item : loose)
+		{
+			if (item.FindComponent(SCR_IdentityInventoryItemComponent))
+				continue;
+
+			checkedItems++;
+			ResourceName prefab = PrefabOf(item);
+			string reason;
+			if (!QM_RuleEngine.Evaluate(profile, context, prefab, reason, factionKey))
+			{
+				outItems.Insert(item);
+				outReasons.Insert(reason);
+				outMax.Insert(-1);
+				continue;
+			}
+
+			string guid = QM_LoadoutApplier.ToGuid(prefab);
+			int max = -1;
+			if (profile)
+				max = profile.MaxOf(guid);
+
+			if (max >= 0 && kept.Get(guid) >= max)
+			{
+				outItems.Insert(item);
+				outReasons.Insert(string.Format("max %1 of profile '%2' reached", max, profile.m_sId));
+				outMax.Insert(max);
+				continue;
+			}
+
+			Keep(kept, item);
+		}
+
+		return checkedItems;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void Keep(notnull map<string, int> kept, IEntity item)
+	{
+		string guid = QM_LoadoutApplier.ToGuid(PrefabOf(item));
+		kept.Set(guid, kept.Get(guid) + 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A magazine or attachment in a weapon the character carries
+	protected static bool IsInsideWeapon(notnull IEntity item, IEntity character)
+	{
+		IEntity parent = item.GetParent();
+		return parent && parent != character && parent.FindComponent(BaseWeaponComponent);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Deletes the item like the vanilla refund does (SCR_ResourcePlayerControllerInventoryComponent.c:684) and names it
 	//! to the player. Called one frame after OnItemAdded, outside the inventory operation.
 	//! \param max the "max" that was exceeded, -1 if the item is not allowed at all
