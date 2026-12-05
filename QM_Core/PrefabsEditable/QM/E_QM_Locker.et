@@ -1,0 +1,19 @@
+GenericEntity : "{5CB9B2942AEB610F}Prefabs/QM_Locker.et" {
+ ID "F0DBA538AC2A0552"
+ components {
+  SCR_EditableSystemComponent "{6B0A141103F4E7FA}" : "{6FA0A85CFC5420AD}Prefabs/Editor/Components/Systems_SCR_EditableEntityComponent.ct" {
+   m_UIInfo SCR_EditableEntityUIInfo "{58D2A1BEBFDC56CC}" {
+    Name "#QM_Locker_Name"
+    Description "#QM_Editor_LockerDescription"
+    Icon "{EA975C03DF5422AD}UI/Textures/Editor/EditableEntities/Systems/EditableEntity_System_Arsenal.edds"
+    m_Image "{7EDEAAC89131B224}UI/Textures/EditorPreviews/Auto/Systems/Arsenal/ArsenalBoxes/US/E_ArsenalBox_US.edds"
+    m_aAuthoredLabels {
+     280
+    }
+    m_aAutoLabels {
+     7 122
+    }
+   }
+  }
+ }
+}
