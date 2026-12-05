@@ -13,6 +13,7 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 - Cooldown per player (`locker.defaultCooldownSec`, or `cooldownSec` per loadout).
 - Cost modes Auto and Free: in Conflict, Auto charges the vanilla supply cost from the stock of the base the locker stands in (the base must belong to the player's faction); outside a base the loadout is refused.
 - Player notifications as hints, texts in English and German.
+- The locker reads QUARTERMASTER instead of EQUIPMENT on the front and the lid, in the game's own stencil letters.
 - The Game Master can place the locker ("Quartermaster locker" in the content browser), in any game mode; scenarios can still place it in the World Editor. QM adds it to the Game Master's placeable entities without overriding vanilla configs, so other mods' additions stay intact.
 - `-qmSelfTest` startup parameter: server-side self-test without players.
 

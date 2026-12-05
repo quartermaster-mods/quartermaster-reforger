@@ -1,0 +1,8 @@
+MatPBRDecal {
+ AlphaTest 0.2
+ AlphaMul 1.2
+ BlendMode AlphaBlend
+ MetalnessScale 0
+ BCRMap "{3B1986E80B9D9189}Assets/QM/Locker/Data/QM_Locker_decal_BCR.edds"
+ OpacityMap "{18AF8858F378CB4C}Assets/QM/Locker/Data/QM_Locker_decal_A.edds"
+}

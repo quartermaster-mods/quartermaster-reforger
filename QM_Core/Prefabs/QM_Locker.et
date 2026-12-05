@@ -3,6 +3,12 @@ GenericEntity : "{42894F191BC9EDE1}Prefabs/Props/Core/AmmoBox_Base.et" {
  components {
   MeshObject "{5872F0EB7FA40561}" {
    Object "{62A30D148D0D93B0}Assets/Props/Military/AmmoBox/EquipmentBoxWooden_01/EquipmentBoxWooden_Equipment_01.xob"
+   Materials {
+    MaterialAssignClass "{6B0A243BD73E0B9E}" {
+     SourceMaterial "EquipmentBoxWooden_decal"
+     AssignedMaterial "{43C9640E21951047}Assets/QM/Locker/Data/QM_Locker_decal.emat"
+    }
+   }
   }
   RigidBody "{5872F0EB7DFB5A9D}" {
    ResponseIndex "SmallDestructible"
