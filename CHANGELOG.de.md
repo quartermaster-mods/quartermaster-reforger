@@ -1,0 +1,83 @@
+# Änderungsprotokoll
+
+Alle wichtigen Änderungen an Quartermaster, auf Deutsch. Maßgeblich ist das englische [CHANGELOG.md](CHANGELOG.md); bei Abweichungen gilt es.
+Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
+Versionen: `<Reforger-Minor>.<Feature>.<Patch>` (erstes Release `9.0.0`), `0.x.y` während der Entwicklung.
+Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
+Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
+
+## [Unveröffentlicht]
+
+### Neu
+- Auf der Kiste steht vorne und auf dem Deckel QUARTERMASTER statt EQUIPMENT, in der Schablonenschrift des Spiels.
+- Der Game Master kann die Kiste platzieren („Quartiermeister-Kiste“ im Content Browser), in jedem Spielmodus; Szenarien können sie weiterhin im World Editor setzen. QM fügt sie den platzierbaren Objekten des Game Masters hinzu, ohne vanilla-Configs zu überschreiben, sodass Ergänzungen anderer Mods erhalten bleiben.
+- Spielertexte kommen jetzt aus der String-Tabelle der Mod, in allen 13 Sprachen des Spiels (Deutsch geprüft, die anderen Entwürfe); vorher sah jeder Spieler den englischen Ersatztext.
+- Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 9.0.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
+
+## [0.4.0] - 2026-12-04 (M4 Arsenal-Whitelist)
+
+### Neu
+- Item-Datenbank: Beim Start liest QM die Arsenal-Kataloge aller Fraktionen der Mission (vanilla und Mods) und ordnet jedes Item einer QM-Kategorie zu, bei Waffen und Magazinen mit Magazinschacht. Das Server-Log zeigt eine Zusammenfassung (`QM_Items_Scanned`).
+- Zusätzliche Arsenal-Items pro Fraktion: `extraItems` in `$profile:Quartermaster/whitelist.json` bringt Items anderer Fraktionen oder Mods in die Arsenalkisten einer Fraktion, ohne Compat-Mod. Ein Eintrag ist ein Fraktionsschlüssel (deren ganzes Arsenal), `fraktion:kategorie` (zum Beispiel `RHS_USAF:optic`) oder ein einzelnes Prefab. Quellfraktionen, die nicht in der Mission sind, liest QM aus dem Editor-Fraktionsmanager der geladenen Mods, sodass RHS-Items auch in einer vanilla-Mission mit US/USSR verfügbar sind.
+- Waffen aus `extraItems` bringen ihre passende Munition mit (Magazine, Gurte, Raketen und Granaten, die in eine Mündung der Waffe passen). Mit `:noammo` am Eintrag kommen nur die Waffen, zum Beispiel `RHS_AFRF:launcher:noammo`.
+- Item-Regeln pro Rolle: `profiles` und `factionDefaults` in `whitelist.json`. Das Feld `whitelist` einer Rolle nennt ihr Profil; ein Profil gibt Kategorien pro Gruppe frei (`primary`, `secondary`, `ammo`, `attachments`, `clothing`, `equipment`, `radio`, `tools`), eingegrenzt mit `allow` und `deny`; `"ammo": "derived"` erlaubt die Magazine der erlaubten Waffen. Ohne Profil darf eine Rolle nehmen, was das Arsenal ihrer Fraktion bietet.
+- Arsenalkisten verweigern Items, die die Rolle nicht nehmen darf, und nennen sie dem Spieler.
+- Inventarwächter: Der Server entfernt neu erzeugte Items, die die Rolle nicht tragen darf, egal woher sie kommen (zum Beispiel von einer Loadout-Editor-Mod wie dem Bacon Loadout Editor), und nennt sie dem Spieler. Aufheben vom Boden, von Toten und aus Fahrzeugen bleibt frei, außer `arsenal.guardPickups` ist an. `arsenal.guard` in `config.json`: `remove` (Standard), `log` (nur protokollieren, was entfernt würde) oder `off`. Der Game Master und QMs eigene Loadouts sind ausgenommen.
+- Arsenalkisten blenden die Items aus, die die Rolle nicht nehmen darf (bei `arsenal.guard` `remove`). Die Regeln jedes Spielers werden einmal nach dem Spawn ausgewertet, dadurch öffnen sich Kisten für eingeschränkte Rollen schneller.
+- Sanitätsmaterial außerhalb der Arsenal-Kataloge (zum Beispiel aus Mods) wird als `medical` erkannt: Verbrauchsmaterial mit Heilwirkung und Sanitätstaschen. Die Feldflasche bleibt `misc`.
+- Nach jedem Spawn prüft der Server einmal, was der Charakter trägt, und entfernt, was die Rolle nicht haben darf (vanilla oder gespeicherte Arsenal-Loadouts, Ausrüstung, die andere Mods beim Spawn verteilen). QMs eigene Grundausstattungen und Kisten-Loadouts sind ausgenommen.
+- Die vanilla-Kistenaktion zum Speichern eines Loadouts ist ausgeblendet, solange die Fraktion des Spielers QM-Rollen hat: QM ersetzt das gespeicherte Loadout im Einsatzmenü durch seine Rollen, Speichern bewirkte also nichts. Nutze stattdessen die Quartiermeister-Kiste.
+- `arsenal.enemyWeapons` und `arsenal.enemyClothing` in `config.json` (`allow` als Standard, `block`): sperren Waffen samt Munition sowie Uniformen, Westen und Helme einer feindlichen Fraktion für jede Rolle, aus jeder Quelle, auch aufgehobene Beute (auch bei ausgeschaltetem `arsenal.guardPickups`). Ein Item gilt als feindlich, wenn der Katalog der eigenen Fraktion es nicht führt und der einer feindlichen Fraktion schon; ein `allow` im Rollenprofil, das das Prefab nennt, hat Vorrang. Kisten blenden diese Items aus.
+- `max` in den Gruppen von `whitelist.json` begrenzt, wie viele Exemplare eines Prefabs eine Rolle tragen darf, zum Beispiel `"max": { "<Splittergranaten-Prefab>": 2 }`. Gezählt wird alles, was der Charakter trägt, auch ein Magazin in der Waffe. Wer mehr aus der Kiste nehmen will, bekommt eine Meldung; ein Item, das auf anderem Weg kommt (andere Mods, Aufheben bei `arsenal.guardPickups`), wird entfernt. Grundausstattungen und Kisten-Loadouts dürfen mehr enthalten; der Game Master hat kein Limit.
+- Sanitätsmaterial aufgeteilt in IFAK und Sanitäter: Die Profilkategorie `medical_ifak` gibt die IFAK-Items frei (Verband, Tourniquet, Morphin; mit ACE auch Epinephrin, Chest Seal, NCD-Kit, King LT, Sauerstoffmaske, Riechsalz), `medical_medic` (wie `medical`) gibt alles Sanitätsmaterial frei. `whitelist.json` nimmt die IFAK-Liste aus `medicalIfak` (fehlt sie, gilt eine eingebaute Liste) und eine Gruppe `everyone`, die jedes Profil bekommt, zum Beispiel `{ "categories": ["medical_ifak"] }`.
+- `arsenal.medicalKits` in `config.json` (Standard `true`): `false` nimmt die Sanitätstasche (Medic Bag) für alle Rollen außer dem Game Master aus jedem Arsenal. Verbände, Tourniquets und anderes Sanitätsmaterial bleiben.
+- Kategoriefilter in Arsenalkisten: Strg+F (Gamepad: linken Stick drücken) schaltet durch Alle, Gewehre, Maschinengewehre, Scharfschützengewehre, Raketenwerfer, Pistolen, Munition, Granaten, Sanität, Anbauteile, Kleidung und Ausrüstung. Eine Waffengruppe zeigt auch die Munition, die zu ihren Waffen passt; eine Gruppe, deren Waffen alle ausgeblendet sind, wird übersprungen. Gruppen ohne Items in der Kiste werden übersprungen; der Filter setzt sich zurück, wenn das Inventar öffnet. Ist der Spieler Game Master und würden Kisten Items ausblenden, zeigen Kistentitel und Filterknopf „GM: voller QM-Zugriff“; wirst du Game Master oder hörst damit auf, sagt dir ein Popup, was Kisten zeigen.
+- Item-Regeln aus anderen Mods: `sources.itemRules` in `config.json` wählt einen registrierten `QM_ItemRuleProvider` (siehe docs/API.md); QM setzt die Regeln weiterhin in Kisten, bei der Entnahmeprüfung und im Inventarwächter durch. Fehlt die genannte Quelle, entscheidet `sources.itemRuleFallback`: `lockAll` (Standard, jedes Item verweigert), `qm` (whitelist.json) oder `unfiltered`.
+- Lose Zweibeine (zum Beispiel das RHS-Harris-Zweibein) gelten als `bipod` statt `attachment`, sodass ein Profil sie einzeln freigeben kann; die Filtergruppe Anbauteile zeigt sie weiterhin.
+
+## [0.3.0] - 2026-12-03 (M3 Rollen und Spawn-Regeln)
+
+### Neu
+- `roles.json` in `$profile:Quartermaster/`, beim ersten Start mit dem Standardkatalog angelegt (Truppführer, Teamführer, Schütze, MG-Schütze, Grenadier, Sanitäter, Funker, Pionier, Panzerabwehr, Zielfernrohrschütze; Fraktion `*` = jede spielbare Fraktion).
+- QM-Rollen ersetzen die vanilla-Loadouts einer Fraktion im Einsatzmenü, auch für Spieler in einer Gruppe in Conflict. Bis zu 64 Rollenplätze; die Namen nutzen die Rollentexte des Spiels und erscheinen so in jeder Spielsprache.
+- Grundausstattung beim Spawn: `baseKits` (ein Loadout-String pro Fraktion) pro Rolle in `roles.json`, sonst automatisch: Oberteil, Hose, Schuhe, Funkgerät, Karte und Kompass des gespawnten Charakters; alles andere wird entfernt.
+- Rollenkennzeichen: `vanillaRole` gibt dem Charakter das Spezialistenkennzeichen des Spiels (Sanitäter: `ROLE_MEDIC`, Pionier: `ROLE_SAPPER`), auch nach einem Loadout aus der Kiste.
+- Icons im Einsatzmenü pro Rolle aus dem Charakterkatalog der Fraktion (`iconLabel`).
+- Rollenlimits (`roles.limitScope`: `none`, `group`, `faction`; `limit` pro Rolle in `roles.json`) und Rollensperre nach dem ersten Spawn (`roles.lockAfterFirstChoice`, standardmäßig an, bleibt über Reconnects bis zum Serverneustart). Volle oder gesperrte Rollen verschwinden aus dem Einsatzmenü, das sich jetzt auch im geöffneten Zustand aktualisiert; der Server verweigert sie ebenfalls.
+- Kistenaktion „Als Grundausstattung speichern: <Rolle>“: Admins (`capture.allowed`) speichern ihre aktuelle Ausrüstung als Grundausstattung ihrer Rolle für ihre Fraktion.
+- Spawn-Regeln (`spawn` in `config.json`): `respawnPoints` und `joinPoints` nennen die Entity-Namen der vanilla-Spawnpunkte, die Spieler für Respawns und für ihren ersten Spawn seit dem Serverstart nutzen dürfen (`*` am Ende passt auf ein Präfix, etwa `QM_Spawn_North_*`). Einsatzmenü und Karte zeigen nur diese Punkte, der Server verweigert andere (`QM_Spawn_Refused`). Eine Fraktion ohne einen gelisteten Punkt behält alle ihre Punkte. Ohne Listen ändert sich nichts. Das Missionsheader-Feld `m_sQM_RespawnPoints` überschreibt `respawnPoints`.
+- Spawns am Funkrucksack (`spawn.radioBackpack`): `group` (Standard, nur das Funkgerät eines Mitglieds der eigenen Gruppe), `faction` (vanilla) oder `off`. Aufgestellte Funkgeräte, Spieler-Spawnpunkte und Funkfahrzeuge behalten ihre vanilla-Regeln.
+- Funk-Neueinstellung (`radio.retuneAfterLoadout`, standardmäßig an): Nach einer Grundausstattung oder einem Kisten-Loadout und nach dem Wechsel in eine andere Gruppe wird das Funkgerät wieder auf die Gruppenfrequenz gestellt (vanilla stellt nur beim Spawn ein). Funktioniert mit vanilla-Gruppen und mit Gruppen-Mods, die diese nutzen.
+- Schnellleiste: „Ausrüstung aufnehmen“ und „Als Grundausstattung speichern“ merken sich auch die Items in den Schnellplätzen 5–10 (`quickSlots` in `loadouts.json` und `roles.json`); nach dem Loadout oder dem Spawn mit Grundausstattung liegen sie wieder auf denselben Plätzen. Der vanilla-Loadout-String speichert die Schnellleiste nicht.
+- Öffentliche API für andere Mods (`QM_Api`, docs/API.md): Rollen- und Ausstattungsquellen können aus einer anderen Mod kommen (`sources.roles`, `sources.kits` in `config.json`, Standard `qm`); Abfragen für Rolle und Sperre eines Spielers; Ereignisse für Rollen-Spawn, Rollensperre, angewendete Grundausstattung und angewendetes Loadout. Ist eine eingestellte Quelle nicht registriert, wird das protokolliert (`QM_Source_Missing`) und QM nutzt die eigene.
+
+## [0.2.0] - 2026-12-02 (M2 Loadout-Kiste)
+
+### Neu
+- `config.json` und `loadouts.json` in `$profile:Quartermaster/`, beim ersten Start mit Standardwerten angelegt, eingerückt geschrieben.
+- Kiste mit bis zu 12 Plätzen: „Ausrüstung nehmen: <Name>“ bietet die Loadouts der Fraktion des Spielers an; „Ausrüstung aufnehmen“ speichert die aktuelle Ausrüstung in `loadouts.json` (wer erfassen darf: `capture.allowed`).
+- Abklingzeit pro Spieler (`locker.defaultCooldownSec` oder `cooldownSec` pro Loadout).
+- Kostenmodi Auto und Free: In Conflict zieht Auto die vanilla-Versorgungskosten vom Vorrat der Basis ab, in der die Kiste steht (die Basis muss der Fraktion des Spielers gehören); außerhalb einer Basis wird das Loadout verweigert.
+- Spielerhinweise als Hints, Texte auf Englisch und Deutsch.
+- Startparameter `-qmSelfTest`: serverseitiger Selbsttest ohne Spieler.
+
+### Behoben
+- Das Loadout einer anderen Rolle zu nehmen (Grenadier auf einem leichten Panzerabwehrschützen) brach auf halbem Weg ab und ließ den Charakter halb angezogen zurück. QM entfernt jetzt zuerst nicht gelistete Items, bevor neue hinzukommen, nennt den fehlgeschlagenen Platz im Log und stellt die vorherige Ausrüstung wieder her, wenn ein Schritt scheitert.
+
+### Entfernt
+- M1-Testregel, die Maschinengewehre in Arsenalen verweigerte.
+
+## [0.1.0] - 2026-12-02 (M1 Prototyp)
+
+### Neu
+- Loadout-Anwendung: erfasst vanilla-Loadout-Strings und wendet sie auf dem Server über die aktuelle Ausrüstung an, mit Fraktionsprüfung, Prüfung des Charakter-Prefabs, Zurücksetzen des Rollenkennzeichens und einem Soll-Ist-Vergleich.
+- Test-Kiste als Prefab mit „Ausrüstung aufnehmen“ und „Ausrüstung nehmen“ (1 Sekunde halten).
+- Serverseitige Entnahmeprüfung im Arsenal (`RpcAsk_ArsenalRequestItem_`), M1-Testregel: keine Maschinengewehre.
+- Testszenario „QM test (Arland)“ für einen lokalen dedizierten Server.
+
+### Geprüft
+- Gate 1 auf einem lokalen dedizierten Server mit echtem Client bestanden: Ein auf einem Charakter-Prefab erfasstes Loadout lässt sich mit allen Items auf ein anderes anwenden; die Entnahmeprüfung verweigert auf dem Server.
+
+### Neu
+- Repository-Grundgerüst: README, Lizenzhinweis, Haftungsausschluss, Änderungsprotokoll, Git-Einstellungen, CLAUDE.md, Übersetzungstabelle.
+- Design 1.1 in docs/DESIGN.md (1.0 eingefroren am 1. Dezember 2026; 1.1 ergänzt Console-first-Bedienung, den API-Abgleich mit den vanilla-Skripten und den Release-Umfang 9.0.0 = M1 bis M5).

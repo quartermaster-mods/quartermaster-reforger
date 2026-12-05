@@ -38,7 +38,7 @@
 
 ## Versioning
 
-`<Reforger minor>.<feature>.<patch>`, all add-ons share one number. Update `CHANGELOG.md` with every user-visible change.
+`<Reforger minor>.<feature>.<patch>`, all add-ons share one number. Update `CHANGELOG.md` with every user-visible change. `CHANGELOG.de.md` is the German version for German communities (an exception to the English-only rule, like the German README section): it translates every entry, uses the German game strings from `translations/qm_strings.csv` for quoted UI texts and keeps config keys as they are. Update it with each release at the latest; no release tag without the German section.
 
 ## Localization
 

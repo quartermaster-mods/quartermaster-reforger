@@ -4,6 +4,7 @@ All notable changes to Quartermaster are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions: `<Reforger minor>.<feature>.<patch>` (first release `9.0.0`), `0.x.y` during development.
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
+German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
