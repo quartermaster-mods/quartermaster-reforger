@@ -1,6 +1,6 @@
 key,en_us,fr_fr,it_it,de_de,es_es,cs_cz,pl_pl,ru_ru,ja_jp,ko_kr,pt_br,zh_cn,uk_ua
 QM_Locker_Title,Quartermaster,Intendant,Quartermaster,Quartiermeister,Quartermaster,Quartermaster,Quartermaster,Quartermaster,Quartermaster,Quartermaster,Quartermaster,Quartermaster,Quartermaster
-QM_Locker_Name,Loadout locker,Casier d'équipement,Armadietto equipaggiamento,Ausrüstungskiste,Taquilla de equipamiento,Skříňka s výstrojí,Szafka z wyposażeniem,Шкафчик снаряжения,装備ロッカー,장비 보관함,Armário de equipamento,装备储物柜,Шафка зі спорядженням
+QM_Locker_Name,Quartermaster crate,Caisse de l'intendant,Cassa del quartiermastro,Quartiermeister-Kiste,Caja del intendente,Bedna zásobovače,Skrzynia kwatermistrza,Ящик интенданта,補給係の木箱,보급관 상자,Caixa do intendente,军需官箱,Ящик інтенданта
 QM_Locker_TakeName,Take loadout: %1,Prendre l'équipement : %1,Prendi equipaggiamento: %1,Ausrüstung nehmen: %1,Tomar equipamiento: %1,Vzít výstroj: %1,Weź wyposażenie: %1,Взять снаряжение: %1,装備を取る: %1,장비 가져가기: %1,Pegar equipamento: %1,领取装备：%1,Взяти спорядження: %1
 QM_Locker_CaptureName,Capture loadout,Enregistrer l'équipement,Registra equipaggiamento,Ausrüstung aufnehmen,Registrar equipamiento,Uložit výstroj,Zapisz wyposażenie,Сохранить снаряжение,装備を登録,장비 등록,Registrar equipamento,记录装备,Зберегти спорядження
 QM_Locker_Applied,Loadout equipped: %1,Équipement pris : %1,Equipaggiamento indossato: %1,Ausrüstung angelegt: %1,Equipamiento listo: %1,Výstroj nasazena: %1,Wyposażenie założone: %1,Снаряжение получено: %1,装備を装着しました: %1,장비 착용 완료: %1,Equipamento aplicado: %1,已装备：%1,Спорядження отримано: %1
