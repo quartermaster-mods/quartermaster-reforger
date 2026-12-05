@@ -2,7 +2,7 @@
 
 Role-based loadouts and arsenal control for Arma Reforger: free, group- and faction-agnostic, with no dependencies on other mods.
 
-> **Status:** in development (0.x). Nothing is on the Workshop yet. The design (version 1.1) lives in [docs/DESIGN.md](docs/DESIGN.md).
+> **Status:** in development (0.x). Nothing is on the Workshop yet. The design (version 1.2) lives in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Add-ons
 
@@ -37,7 +37,7 @@ Usually not. Mods such as "BW Mod to US Arsenal" only put one mod's items into a
 
 ## Configuration
 
-Server files live in `$profile:Quartermaster/` (`config.json`, `loadouts.json`, `roles.json`, `whitelist.json`, `player-history.json`). The full reference is in [docs/DESIGN.md](docs/DESIGN.md), section Configuration.
+Server files live in `$profile:Quartermaster/` (`config.json`, `roles.json`, `whitelist.json`, `loadouts.json`). Setup, every key and the log checks are in the [admin guide](docs/ADMIN.md), with example files in [docs/examples/](docs/examples/). Other mods plug in through the provider interfaces in [docs/API.md](docs/API.md).
 
 ## Versioning
 
@@ -45,7 +45,7 @@ Versions follow the same scheme as WCS: `<Reforger minor>.<feature>.<patch>`. Th
 
 ## Translations
 
-English is the default, German the first translation. All strings live in [translations/qm_strings.csv](translations/qm_strings.csv) (UTF-8, one row per key, one column per language). To add or fix a language, edit the CSV on GitHub and open a pull request; no Workbench needed.
+QM ships all 13 game languages: English is the source, German is reviewed, the other languages are drafts that native speakers are welcome to correct. All strings live in [translations/qm_strings.csv](translations/qm_strings.csv) (UTF-8, one row per key, one column per language). To fix a language, edit the CSV on GitHub and open a pull request; no Workbench needed. Rules: [translations/README.md](translations/README.md).
 
 ## License and disclaimer
 
@@ -55,4 +55,4 @@ Licensed under the [Arma Public License Share Alike (APL-SA)](LICENSE). QM is a 
 
 ## Deutsch
 
-Quartermaster (QM) bringt rollenbasierte Loadouts und eine Arsenal-Whitelist nach Arma Reforger: kostenlos, gruppen- und fraktionsagnostisch, ohne Abhängigkeit zu anderen Mods. QM Core regelt Rollenwahl, Basisausrüstung, Arsenal-Filter, Loadout-Kiste und Kosten; QM Muster liest eine Slotliste per URL; QM MCF-Compat ist die optionale Brücke zum Milsim Creator Framework. Arsenal-Compat-Mods, die nur Items einer Mod in die Kisten einer anderen Fraktion bringen, braucht es mit QM meist nicht mehr: Das erledigt `extraItems` in `whitelist.json`, solange die Mod ihre Items in vanilla-Arsenal-Katalogen führt. Compat-Mods für Soldaten, Gruppen, Fahrzeuge oder Skripte bleiben nötig. Englisch ist die Standardsprache, Deutsch die erste Übersetzung. Lizenz: APL-SA. Haftungsausschluss: [DISCLAIMER.md](DISCLAIMER.md).
+Quartermaster (QM) bringt rollenbasierte Loadouts und eine Arsenal-Whitelist nach Arma Reforger: kostenlos, gruppen- und fraktionsagnostisch, ohne Abhängigkeit zu anderen Mods. QM Core regelt Rollenwahl, Basisausrüstung, Arsenal-Filter, Loadout-Kiste und Kosten; QM Muster liest eine Slotliste per URL; QM MCF-Compat ist die optionale Brücke zum Milsim Creator Framework. Arsenal-Compat-Mods, die nur Items einer Mod in die Kisten einer anderen Fraktion bringen, braucht es mit QM meist nicht mehr: Das erledigt `extraItems` in `whitelist.json`, solange die Mod ihre Items in vanilla-Arsenal-Katalogen führt. Compat-Mods für Soldaten, Gruppen, Fahrzeuge oder Skripte bleiben nötig. QM spricht alle 13 Sprachen des Spiels; Englisch ist die Quelle, Deutsch ist geprüft. Admins finden alles Nötige in der [Admin-Anleitung](docs/ADMIN.md) (Englisch). Lizenz: APL-SA. Haftungsausschluss: [DISCLAIMER.md](DISCLAIMER.md).

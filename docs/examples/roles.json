@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "roles": [
+    {
+      "id": "sl",
+      "name": "#AR-Role_SquadLeader",
+      "faction": "*",
+      "active": true,
+      "whitelist": "sl",
+      "limit": 1,
+      "iconLabel": "ROLE_LEADER",
+      "aliases": ["#AR-Role_Officer"],
+      "vanillaRole": "",
+      "characterPrefab": "",
+      "baseKits": []
+    },
+    {
+      "id": "rifleman",
+      "name": "#AR-Role_Rifleman",
+      "faction": "*",
+      "active": true,
+      "whitelist": "rifleman",
+      "limit": 0,
+      "iconLabel": "ROLE_RIFLEMAN",
+      "aliases": [],
+      "vanillaRole": "",
+      "characterPrefab": "",
+      "baseKits": []
+    },
+    {
+      "id": "mg",
+      "name": "#AR-Role_MachineGunner",
+      "faction": "*",
+      "active": true,
+      "whitelist": "mg",
+      "limit": 2,
+      "iconLabel": "ROLE_MACHINEGUNNER",
+      "aliases": ["#AR-Role_AutomaticRifleman"],
+      "vanillaRole": "",
+      "characterPrefab": "",
+      "baseKits": []
+    },
+    {
+      "id": "medic",
+      "name": "#AR-Role_Medic",
+      "faction": "*",
+      "active": true,
+      "whitelist": "medic",
+      "limit": 2,
+      "iconLabel": "ROLE_MEDIC",
+      "aliases": ["#AR-Role_CombatMedic"],
+      "vanillaRole": "ROLE_MEDIC",
+      "characterPrefab": "",
+      "baseKits": []
+    },
+    {
+      "id": "pointman",
+      "name": "Pointman",
+      "faction": "US",
+      "active": true,
+      "whitelist": "default",
+      "limit": 1,
+      "iconLabel": "ROLE_SCOUT",
+      "aliases": ["#AR-Role_Scout"],
+      "vanillaRole": "",
+      "characterPrefab": "",
+      "baseKits": []
+    }
+  ]
+}

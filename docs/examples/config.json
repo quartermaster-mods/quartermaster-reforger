@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "cost": {
+    "mode": "auto"
+  },
+  "locker": {
+    "defaultCooldownSec": 60,
+    "slots": 12
+  },
+  "capture": {
+    "allowed": "admin"
+  },
+  "roles": {
+    "limitScope": "faction",
+    "lockAfterFirstChoice": true
+  },
+  "spawn": {
+    "respawnPoints": [],
+    "joinPoints": [],
+    "radioBackpack": "group"
+  },
+  "sources": {
+    "roles": "qm",
+    "kits": "qm",
+    "itemRules": "qm",
+    "itemRuleFallback": "lockAll"
+  },
+  "radio": {
+    "retuneAfterLoadout": true
+  },
+  "arsenal": {
+    "guard": "remove",
+    "guardPickups": false,
+    "medicalKits": true,
+    "enemyWeapons": "block",
+    "enemyClothing": "block"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "unclassified": "deny",
+  "everyone": {
+    "categories": ["medical_ifak"]
+  },
+  "factionDefaults": {
+    "*": "default"
+  },
+  "profiles": {
+    "default": {
+      "primary": { "categories": ["rifle"] },
+      "ammo": "derived",
+      "attachments": { "categories": ["optic", "attachment"] },
+      "clothing": { "categories": ["uniform", "vest", "helmet", "backpack"] },
+      "equipment": { "categories": ["grenade", "tool", "misc"] }
+    },
+    "mg": {
+      "primary": { "categories": ["mg"] },
+      "secondary": { "categories": ["pistol"] },
+      "ammo": "derived",
+      "attachments": { "categories": ["optic", "bipod", "attachment"] },
+      "clothing": { "categories": ["uniform", "vest", "helmet", "backpack"] },
+      "equipment": {
+        "categories": ["grenade", "tool", "misc"],
+        "max": { "{E8F00BF730225B00}Prefabs/Weapons/Grenades/Grenade_M67.et": 2 }
+      }
+    },
+    "medic": {
+      "primary": { "categories": ["rifle"] },
+      "ammo": "derived",
+      "clothing": { "categories": ["uniform", "vest", "helmet", "backpack"] },
+      "equipment": { "categories": ["medical_medic", "grenade", "misc"] }
+    },
+    "rto": {
+      "primary": { "categories": ["rifle"] },
+      "ammo": "derived",
+      "clothing": { "categories": ["uniform", "vest", "helmet", "backpack"] },
+      "radio": { "categories": ["radio"] },
+      "equipment": { "categories": ["grenade", "misc"] }
+    }
+  },
+  "extraItems": {
+    "US": ["BWAR:rifle", "BWAR:optic"]
+  }
+}

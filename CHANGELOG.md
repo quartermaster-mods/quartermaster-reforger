@@ -34,6 +34,7 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 - Item rules from other mods: `sources.itemRules` in `config.json` selects a registered `QM_ItemRuleProvider` (see docs/API.md); QM keeps enforcing the rules in crates, the take check and the inventory guard. If the named source is missing, `sources.itemRuleFallback` decides: `lockAll` (default, every item refused), `qm` (whitelist.json) or `unfiltered`.
 - Loose bipods (for example the RHS Harris bipod) are classified as `bipod` instead of `attachment`, so a profile can release them on their own; the Attachments filter group still shows them.
 - Player texts now come from the mod's string table in all 13 game languages (German reviewed, the others drafts); before, every player saw the English fallback.
+- Admin guide (`docs/ADMIN.md`) with every 9.0.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
 ### Added (M3 roles and spawn rules, in progress)
 - `roles.json` in `$profile:Quartermaster/`, created with the default catalog (squad leader, team leader, rifleman, MG gunner, grenadier, medic, radio operator, engineer, anti-tank, marksman; faction `*` = every playable faction).
