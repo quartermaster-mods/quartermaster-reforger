@@ -7,17 +7,15 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 
 ## [Unreleased]
 
-### Added (M2 locker MVP, in progress)
-- `config.json` and `loadouts.json` in `$profile:Quartermaster/`, created with defaults on first start, written indented.
-- Locker with up to 12 slots: "Take loadout: <name>" offers the loadouts of the player's faction; "Capture loadout" saves the current gear to `loadouts.json` (who may capture: `capture.allowed`).
-- Cooldown per player (`locker.defaultCooldownSec`, or `cooldownSec` per loadout).
-- Cost modes Auto and Free: in Conflict, Auto charges the vanilla supply cost from the stock of the base the locker stands in (the base must belong to the player's faction); outside a base the loadout is refused.
-- Player notifications as hints, texts in English and German.
+### Added
 - The locker reads QUARTERMASTER instead of EQUIPMENT on the front and the lid, in the game's own stencil letters.
 - The Game Master can place the locker ("Quartermaster locker" in the content browser), in any game mode; scenarios can still place it in the World Editor. QM adds it to the Game Master's placeable entities without overriding vanilla configs, so other mods' additions stay intact.
-- `-qmSelfTest` startup parameter: server-side self-test without players.
+- Player texts now come from the mod's string table in all 13 game languages (German reviewed, the others drafts); before, every player saw the English fallback.
+- Admin guide (`docs/ADMIN.md`) with every 9.0.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
-### Added (M4 arsenal whitelist, in progress)
+## [0.4.0] - 2026-12-04 (M4 arsenal whitelist)
+
+### Added
 - Item database: at start QM reads the arsenal catalogs of every faction in the mission (vanilla and mods) and sorts each item into a QM category, with magazine wells for weapons and magazines. The server log shows a summary (`QM_Items_Scanned`).
 - Extra arsenal items per faction: `extraItems` in `$profile:Quartermaster/whitelist.json` adds items of other factions or mods to a faction's arsenal crates, without a compat mod. An entry is a faction key (its whole arsenal), `faction:category` (for example `RHS_USAF:optic`) or a single prefab. Source factions that are not in the mission are read from the editor faction manager of the loaded mods, so RHS items can be added in a vanilla US/USSR mission.
 - Weapons added through `extraItems` bring their matching ammo (magazines, belts, rockets and grenades that fit a muzzle of the weapon). Add `:noammo` to an entry to add the weapons alone, for example `RHS_AFRF:launcher:noammo`.
@@ -35,10 +33,10 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 - Category filter in arsenal crates: Ctrl+F (gamepad: left stick click) steps through All, Rifles, Machine guns, Sniper rifles, Launchers, Pistols, Ammunition, Grenades, Medical, Attachments, Clothing and Equipment. A weapon group also shows the ammunition that fits the weapons it lists, so a group whose weapons are all hidden is skipped. Groups without items in the crate are skipped; the filter resets when the inventory opens. While the player is Game Master and crates would hide items, the crate title and the filter button say "GM: Full QM Access"; becoming Game Master or leaving it shows a popup saying what crates show.
 - Item rules from other mods: `sources.itemRules` in `config.json` selects a registered `QM_ItemRuleProvider` (see docs/API.md); QM keeps enforcing the rules in crates, the take check and the inventory guard. If the named source is missing, `sources.itemRuleFallback` decides: `lockAll` (default, every item refused), `qm` (whitelist.json) or `unfiltered`.
 - Loose bipods (for example the RHS Harris bipod) are classified as `bipod` instead of `attachment`, so a profile can release them on their own; the Attachments filter group still shows them.
-- Player texts now come from the mod's string table in all 13 game languages (German reviewed, the others drafts); before, every player saw the English fallback.
-- Admin guide (`docs/ADMIN.md`) with every 9.0.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
-### Added (M3 roles and spawn rules, in progress)
+## [0.3.0] - 2026-12-03 (M3 roles and spawn rules)
+
+### Added
 - `roles.json` in `$profile:Quartermaster/`, created with the default catalog (squad leader, team leader, rifleman, MG gunner, grenadier, medic, radio operator, engineer, anti-tank, marksman; faction `*` = every playable faction).
 - QM roles replace the vanilla loadouts of a faction in the deploy menu, also for players in a group in Conflict. Up to 64 role slots; names use the vanilla role texts, so they show in every game language.
 - Base kit on spawn: `baseKits` (a loadout string per faction) per role in `roles.json`, otherwise automatic: top, trousers, shoes, radio, map and compass of the spawned character; everything else is removed.
@@ -51,6 +49,16 @@ All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are
 - Radio retune (`radio.retuneAfterLoadout`, default on): after a base kit or locker loadout and after joining another group, the player's radio is set to the group frequency again (vanilla only tunes at spawn). Works with vanilla groups and with group mods that use them.
 - Quick bar: "Capture loadout" and "Save as base kit" also store the items in quick slots 5-10 (`quickSlots` in `loadouts.json` and `roles.json`); after taking the loadout or spawning with the base kit they are back in the same slots. The vanilla loadout string does not keep the quick bar.
 - Public API for other mods (`QM_Api`, docs/API.md): role and kit sources can come from another mod (`sources.roles`, `sources.kits` in `config.json`, default `qm`); queries for a player's role and lock; events for role spawned, role locked, base kit applied and loadout applied. A configured source that is not registered is logged (`QM_Source_Missing`) and QM uses its own.
+
+## [0.2.0] - 2026-12-02 (M2 locker MVP)
+
+### Added
+- `config.json` and `loadouts.json` in `$profile:Quartermaster/`, created with defaults on first start, written indented.
+- Locker with up to 12 slots: "Take loadout: <name>" offers the loadouts of the player's faction; "Capture loadout" saves the current gear to `loadouts.json` (who may capture: `capture.allowed`).
+- Cooldown per player (`locker.defaultCooldownSec`, or `cooldownSec` per loadout).
+- Cost modes Auto and Free: in Conflict, Auto charges the vanilla supply cost from the stock of the base the locker stands in (the base must belong to the player's faction); outside a base the loadout is refused.
+- Player notifications as hints, texts in English and German.
+- `-qmSelfTest` startup parameter: server-side self-test without players.
 
 ### Fixed
 - Taking a loadout of another role (grenadier on a light anti-tank soldier) stopped halfway and left the character half dressed. QM now removes unlisted items before adding new ones, names the failing slot in the log, and restores the previous gear if a step fails.
