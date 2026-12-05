@@ -25,6 +25,7 @@ class QM_SelfTest
 	protected static const ResourceName ACE_METOPROLOL = "{D0434D5215B54181}Prefabs/Items/Medicine/MetoprololInjection/ACE_Medical_MetoprololInjection.et";
 	protected static const ResourceName TOURNIQUET = "{D70216B1B2889129}Prefabs/Items/Medicine/Tourniquet_01/Tourniquet_US_01.et";
 	protected static const ResourceName LOCKER = "{5CB9B2942AEB610F}Prefabs/QM_Locker.et";
+	protected static const ResourceName EDITABLE_LOCKER = "{6D07179F8B04FB04}PrefabsEditable/QM/E_QM_Locker.et";
 
 	protected static const ResourceName CAMPAIGN_ANTI_TANK = "{9F4976C06FD1C839}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_LAT.et";
 
@@ -48,6 +49,7 @@ class QM_SelfTest
 		RunItemRuleSourceCase();
 		RunBipodCase();
 		RunStringTableCase();
+		RunEditableLockerCase();
 		RunSpawnSweepCase();
 		RunRoleCase();
 		RunBaseKitCase();
@@ -345,6 +347,27 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_StringTable", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "string table case: " + result + ", the table is not loaded");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The Game Master's locker loads on the server with an editable entity component, which the server requires
+	//! before it places a prefab (SCR_PlacingEditorComponent.c:438-445), and the content browser reads its UI info
+	//! (SCR_ContentBrowserEditorComponent.c:1486)
+	protected static void RunEditableLockerCase()
+	{
+		Resource resource = Resource.Load(EDITABLE_LOCKER);
+		bool loaded = resource && resource.IsValid();
+		bool editable = loaded && SCR_EditableEntityComponentClass.GetEditableEntitySource(resource);
+		SCR_EditableEntityUIInfo info = SCR_EditableEntityUIInfo.ExtractEditableUIInfoFromPrefab(EDITABLE_LOCKER);
+		string name;
+		if (info)
+			name = WidgetManager.Translate(info.GetName());
+
+		string result = string.Format("loaded: %1, editable component: %2, name in the content browser: '%3'", loaded, editable, name);
+		if (loaded && editable && !name.IsEmpty())
+			QM_Log.Info("Test", "QM_SelfTest_EditableLocker", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "editable locker case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------
