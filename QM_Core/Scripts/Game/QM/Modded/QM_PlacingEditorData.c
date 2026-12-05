@@ -39,6 +39,7 @@ modded class SCR_PlacingEditorComponentClass
 		}
 
 		m_iQM_LockerState = 1;
+		QM_Log.Info("Editor", "QM_Editor_LockerPlaceable", string.Format("the Game Master can place the locker, prefab index %1", m_iPrefabCount));
 		return true;
 	}
 
