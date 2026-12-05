@@ -74,7 +74,7 @@ Prefabs are written with their GUID, as the game shows them in the Workbench res
 
 ## loadouts.json and the locker
 
-The locker (`Prefabs/QM_Locker.et`) is placed in the scenario's world in the World Editor; placing it as Game Master follows in 9.1.0. It offers the loadouts of the player's faction from loadouts.json, up to `locker.slots`, as "Take loadout: <name>" in the action menu, in file order. Loadouts are best captured on the soldier of the role that takes them: if a loadout does not fit the soldier (another soldier prefab than `characterPrefab`), applying it fails, the player keeps their gear and gets a message.
+The **Quartermaster locker** can be placed in two ways: by the Game Master during a session (content browser, search "Quartermaster"), or in the scenario's world in the World Editor (`Prefabs/QM_Locker.et`). It has no faction of its own: it offers the loadouts of the player's faction from loadouts.json, up to `locker.slots`, as "Take loadout: <name>" in the action menu, in file order. Loadouts are best captured on the soldier of the role that takes them: if a loadout does not fit the soldier (another soldier prefab than `characterPrefab`), applying it fails, the player keeps their gear and gets a message.
 
 To add a loadout: dress at the arsenal, go to a locker, choose "Capture loadout" (who may: `capture.allowed`). QM writes it to loadouts.json, named after the role you spawned as; change `name` by hand if you like and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is for the Fixed cost mode of 9.1.0 and is ignored in 9.0.0.
 
@@ -103,4 +103,4 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 
 - **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: the QM category filter is missing there and their search lists hidden items. Taking them is still refused and removed.
 - **Shotguns** with a tube magazine are untested (no mod with a shotgun was available).
-- **Cost modes** Conflict, Supplies and Fixed, the locker menu, GM placement of lockers and GM-only roles come in 9.1.0; predefined groups and QM Muster in 9.2.0.
+- **Cost modes** Conflict, Supplies and Fixed, the locker menu and GM-only roles come in 9.1.0; predefined groups and QM Muster in 9.2.0.
