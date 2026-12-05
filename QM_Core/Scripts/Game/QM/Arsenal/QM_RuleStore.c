@@ -352,7 +352,7 @@ class QM_RuleStore
 		if (everyone)
 			everyoneText = string.Format("%1 categories, %2 allowed, %3 denied", everyone.m_aCategories.Count(), everyone.m_Allow.Count(), everyoneDeny.Count());
 
-		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4; IFAK: %5; everyone: %6; named but not defined (faction arsenal applies):%7",
+		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4; IFAK: %5; everyone: %6; named but not defined (faction default, else the full arsenal applies):%7",
 			m_mProfiles.Count(), summary, defaults, m_sUnclassified, ifakSource, everyoneText, missing));
 	}
 

@@ -54,6 +54,19 @@
       "baseKits": []
     },
     {
+      "id": "rto",
+      "name": "#AR-Role_RadioOperator",
+      "faction": "*",
+      "active": true,
+      "whitelist": "rto",
+      "limit": 1,
+      "iconLabel": "ROLE_RADIOOPERATOR",
+      "aliases": ["#AR-Role_RTO", "#AR-Role_Scout_RTO"],
+      "vanillaRole": "",
+      "characterPrefab": "",
+      "baseKits": []
+    },
+    {
       "id": "pointman",
       "name": "Pointman",
       "faction": "US",
