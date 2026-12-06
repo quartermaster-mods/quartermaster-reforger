@@ -23,7 +23,7 @@ Quartermaster (QM) lets players pick a role in the vanilla deploy menu, spawn wi
 
 The first release 1.9.0 covers M1 to M5: QM Core with locker, roles, spawn rules, arsenal whitelist, inventory guard and the cost modes Auto and Free. The locker menu, the other cost modes and GM-only roles follow in M6, QM Muster and predefined groups in M7. QM MCF-Compat (M8) is parked: on 3 December 2026 the MCF author declined an integration for now, and the provider interfaces keep the door open.
 
-**Status on 3 December 2026:** M1 and M2 are done (Gate 1 passed on 2 December). M3 is built and tested in game with one player: roles in the deploy menu, base kits with their quick bar, role labels, limits and the role lock, spawn rules for join and respawn, radio retune after loadouts and group changes, and the role and kit providers of `QM_Api`. Still open for M3: the test with two players (role limits, radio backpack spawn, group change).
+**Status on 6 December 2026:** M1 to M4 are done (tags v0.1.0 to v0.4.0; Gate 1 passed on 2 December). M5 is far along: all strings in the 13 game languages, the admin guide with example files, and the locker for the Game Master with its own decal are in. Still open for 1.9.0: the test with a group modset, the Workshop pages and the tag; the Workshop is offline until 8 or 9 December at the earliest.
 
 ## Requirements
 
@@ -739,7 +739,7 @@ A milestone is done when every criterion in its row holds on the named environme
 
 ![Roadmap: 8 milestones, 2 gates](img/roadmap.png)
 
-M1 and M2 are done; M3 is built, only its two-player test is open. M1 to M3 took roughly 20 hours, about half the lower estimate. At that pace (forecast of 3 December) 1.9.0 (M5) lands around 10–12 December, M6 around 15 December and M7 around 18–20 December; M4 carries the most risk (item database across mods, inventory guard), and M5's console and Workshop tests do not speed up with the code. The plan assumes 40 hours per week until 10 January, holidays off, about 200 hours, so the first release with 77–171 hours fits even with upper estimates. There is no fixed release date: 1.9.0 ships when M5 is done. The locker menu, the remaining cost modes and GM-only roles follow in M6, QM Muster and predefined groups in M7. QM MCF-Compat (M8) is parked behind Gate 2, a query API in MCF.
+M1 to M4 are done, each well under its lower estimate; M4 was finished on 4 December, more than a week before its plan. 1.9.0 (M5) now waits only for the group modset test and the Workshop, which is offline until 8 or 9 December at the earliest. The plan assumes 40 hours per week until 10 January, holidays off, about 200 hours; at the pace so far M6 and M7 fit before that date too. There is no fixed release date: 1.9.0 ships when M5 is done. Loadouts per locker, the item list menu, the cost modes Conflict, Supplies and Fixed, GM-only roles, the settings page and role icons follow in M6, QM Muster and predefined groups in M7. QM MCF-Compat (M8) is parked behind Gate 2, a query API in MCF.
 
 ## Risks and prototype checks
 
