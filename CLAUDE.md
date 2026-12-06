@@ -38,7 +38,7 @@
 
 ## Versioning
 
-`<Reforger major>.<minor>.<release>` (Ben, 6 December 2026): the first two numbers follow the Reforger version, the last counts QM releases on it, features and fixes alike; first release `1.9.0`, a new Reforger version starts again at `.0` (for example `1.10.0`). All add-ons share one number. Update `CHANGELOG.md` with every user-visible change. `CHANGELOG.de.md` is the German version for German communities (an exception to the English-only rule, like the German README section): it translates every entry, uses the German game strings from `translations/qm_strings.csv` for quoted UI texts and keeps config keys as they are. Update it with each release at the latest; no release tag without the German section.
+`<Reforger major>.<minor>.<release>` (Ben, 6 December 2026): the first two numbers follow the Reforger version, the last counts QM releases on it, features and fixes alike; first release `1.9.0`, a new Reforger version starts again at `.0` (for example `1.10.0`). All add-ons share one number. Update `CHANGELOG.md` with every user-visible change. `CHANGELOG.de.md` is the German version for German communities (an exception to the English-only rule, like the German README section): it translates every entry, uses the German game strings from `translations/qm_strings.csv` for quoted UI texts, keeps config keys as they are and writes "Vanilla" capitalized (a noun in German, Ben, 6 December 2026). Update it with each release at the latest; no release tag without the German section.
 
 ## Localization
 

@@ -9,16 +9,16 @@ QUARTERMASTER (QM) - CORE
 
 Jede Gruppe baut dieselben Dinge immer wieder neu: Wer darf welche Rolle spielen, was darf ein Sanitäter oder ein MG-Schütze aus den Kisten nehmen, und wie kommen Spieler an ihre Ausrüstung, ohne zehn Minuten im Arsenal zu stehen? Quartermaster erledigt das in einer schlanken Mod, für jede Gruppe, jede Fraktion und jeden Spielmodus, und braucht nichts außer Arma Reforger.
 
-Das Ziel: Admins legen Rollen und Ausrüstung einmal in wenigen Dateien fest, Spieler wählen eine Rolle und sind startklar, und der Server sorgt dafür, dass jeder bekommt, was seine Rolle erlaubt. Konsole zuerst: Alles läuft über die vanilla-Menüs, jede Spieleraktion braucht mit dem Controller höchstens zwei Schritte.
+Das Ziel: Admins legen Rollen und Ausrüstung einmal in wenigen Dateien fest, Spieler wählen eine Rolle und sind startklar, und der Server sorgt dafür, dass jeder bekommt, was seine Rolle erlaubt. Konsole zuerst: Alles läuft über die Vanilla-Menüs, jede Spieleraktion braucht mit dem Controller höchstens zwei Schritte.
 
 
 WAS QM MACHT
 
-- Rollen im vanilla-Einsatzmenü, mit Limits pro Gruppe oder Fraktion und optionaler Rollensperre (auch über einen Reconnect hinweg).
+- Rollen im Vanilla-Einsatzmenü, mit Limits pro Gruppe oder Fraktion und optionaler Rollensperre (auch über einen Reconnect hinweg).
 - Grundausstattung beim Spawn: automatisch vom Soldaten der Fraktion, oder eine, die du an der Kiste gespeichert hast.
 - Arsenal-Whitelist pro Rolle: Kisten zeigen nur, was die Rolle nehmen darf, der Server verweigert alles andere, und ein Inventar-Wächter entfernt Items, die auf anderem Weg ankommen (zum Beispiel über Loadout-Editor-Mods). Ein Kategorie-Filter in der Kiste hilft beim Suchen.
 - Quartiermeister-Kiste: fertige Ausrüstungen über das Aktionsmenü („Ausrüstung nehmen“), im Spiel erstellt („Ausrüstung aufnehmen“). Platzierbar im World Editor oder als Game Master während einer Sitzung, in jedem Spielmodus; in Conflict zählt sie zum Game-Master-Budget.
-- Kosten: In Conflict kostet eine Ausrüstung den vanilla-Supply-Preis aus dem Stützpunkt, in dem die Kiste steht; sonst ist sie kostenlos.
+- Kosten: In Conflict kostet eine Ausrüstung den Vanilla-Supply-Preis aus dem Stützpunkt, in dem die Kiste steht; sonst ist sie kostenlos.
 - Spawn-Regeln: erlaubte Spawnpunkte für Beitritt und Respawn, Funkrucksack-Spawns nur für die eigene Gruppe, Funkgerät nach einer Ausrüstung oder einem Gruppenwechsel wieder auf der Gruppenfrequenz.
 - Alle 13 Sprachen des Spiels (Englisch als Quelle, Deutsch geprüft, die anderen sind Entwürfe, die Muttersprachler gern korrigieren dürfen).
 
@@ -27,7 +27,7 @@ ALLE ITEMS IM ARSENAL: KEINE ARSENAL-COMPAT-MODS MEHR
 
 QM findet die Items aller geladenen Mods von selbst: Waffen, Magazine, Optiken, Uniformen, Funkgeräte, Sanitätsmaterial. Mit einer Zeile in whitelist.json bringst du sie in die Kisten jeder Fraktion, zum Beispiel "US": ["BWAR"] für das ganze Bundeswehr-Arsenal, oder nur die Kategorien, die du willst ("BWAR:rifle", "BWAR:optic"). Waffen bringen ihre passende Munition mit.
 
-Arsenal-Compat-Mods, die nur Items einer Mod in die Kisten einer anderen Fraktion bringen, brauchst du damit in den meisten Fällen nicht mehr. Einzige Bedingung: Die Item-Mod führt ihre Items in einem vanilla-Arsenal-Katalog, wie es fast alle tun. Compat-Mods, die Soldaten, Gruppen oder Fahrzeuge umbauen oder die Skripte zweier Mods verbinden, bleiben nötig.
+Arsenal-Compat-Mods, die nur Items einer Mod in die Kisten einer anderen Fraktion bringen, brauchst du damit in den meisten Fällen nicht mehr. Einzige Bedingung: Die Item-Mod führt ihre Items in einem Vanilla-Arsenal-Katalog, wie es fast alle tun. Compat-Mods, die Soldaten, Gruppen oder Fahrzeuge umbauen oder die Skripte zweier Mods verbinden, bleiben nötig.
 
 
 ALLES IST EINSTELLBAR
