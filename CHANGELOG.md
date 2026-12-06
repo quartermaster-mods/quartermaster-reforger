@@ -2,7 +2,7 @@
 
 All notable changes to Quartermaster are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Versions: `<Reforger minor>.<feature>.<patch>` (first release `9.0.0`), `0.x.y` during development.
+Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforger 1.9; every further release raises the last number), `0.x.y` during development.
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
@@ -12,7 +12,7 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 - The locker reads QUARTERMASTER instead of EQUIPMENT on the front and the lid, in the game's own stencil letters.
 - The Game Master can place the locker ("Quartermaster locker" in the content browser), in any game mode; scenarios can still place it in the World Editor. QM adds it to the Game Master's placeable entities without overriding vanilla configs, so other mods' additions stay intact.
 - Player texts now come from the mod's string table in all 13 game languages (German reviewed, the others drafts); before, every player saw the English fallback.
-- Admin guide (`docs/ADMIN.md`) with every 9.0.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
+- Admin guide (`docs/ADMIN.md`) with every 1.9.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
 ## [0.4.0] - 2026-12-04 (M4 arsenal whitelist)
 

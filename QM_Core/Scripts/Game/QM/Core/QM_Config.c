@@ -7,7 +7,7 @@ class QM_Config
 
 	protected static const int VERSION = 1;
 
-	//! auto or free in 9.0.0 (conflict, supplies and fixed from 9.1.0)
+	//! auto or free in 1.9.0 (conflict, supplies and fixed from M6)
 	string m_sCostMode = "auto";
 
 	//! Wait time between two loadouts per player, in seconds

@@ -4,7 +4,7 @@ QM is built so other mods can dock on (design: Integration and extension points)
 can call today. Everything is server side unless noted.
 
 - Entry point: `QM_Api` (QM_Core/Scripts/Game/QM/Api/QM_Api.c).
-- Version: `QM_Api.VERSION` (currently 1). After QM 9.0.0 the API only grows; a breaking change raises
+- Version: `QM_Api.VERSION` (currently 1). After QM 1.9.0 the API only grows; a breaking change raises
   `VERSION` and is announced in CHANGELOG.md.
 - A mod that uses the API depends on QM Core. QM Core never depends on it.
 

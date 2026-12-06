@@ -2,7 +2,7 @@
 
 Alle wichtigen Änderungen an Quartermaster, auf Deutsch. Maßgeblich ist das englische [CHANGELOG.md](CHANGELOG.md); bei Abweichungen gilt es.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
-Versionen: `<Reforger-Minor>.<Feature>.<Patch>` (erstes Release `9.0.0`), `0.x.y` während der Entwicklung.
+Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Reforger 1.9; jedes weitere Release erhöht die letzte Zahl), `0.x.y` während der Entwicklung.
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
@@ -12,7 +12,7 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 - Auf der Kiste steht vorne und auf dem Deckel QUARTERMASTER statt EQUIPMENT, in der Schablonenschrift des Spiels.
 - Der Game Master kann die Kiste platzieren („Quartiermeister-Kiste“ im Content Browser), in jedem Spielmodus; Szenarien können sie weiterhin im World Editor setzen. QM fügt sie den platzierbaren Objekten des Game Masters hinzu, ohne vanilla-Configs zu überschreiben, sodass Ergänzungen anderer Mods erhalten bleiben.
 - Spielertexte kommen jetzt aus der String-Tabelle der Mod, in allen 13 Sprachen des Spiels (Deutsch geprüft, die anderen Entwürfe); vorher sah jeder Spieler den englischen Ersatztext.
-- Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 9.0.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
+- Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
 
 ## [0.4.0] - 2026-12-04 (M4 Arsenal-Whitelist)
 

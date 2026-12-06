@@ -8,8 +8,8 @@ Role-based loadouts and arsenal control for Arma Reforger: free, group- and fact
 
 | Add-on | What it does | Depends on |
 | --- | --- | --- |
-| **QM Core** | Role selection in the vanilla deploy menu, base kit on spawn, role-based whitelist for in-world arsenal crates (disallowed items are hidden and blocked on the server), loadout locker via the action menu (placed in the World Editor or by the Game Master), cost modes Auto and Free (Conflict, Supplies and Fixed from 9.1.0) | Arma Reforger |
-| **QM Muster** (from 9.2.0) | Reads a plain-text slot list (ORBAT) from an admin-defined HTTPS URL and assigns squad and role by Game Identity ID; player history | QM Core |
+| **QM Core** | Role selection in the vanilla deploy menu, base kit on spawn, role-based whitelist for in-world arsenal crates (disallowed items are hidden and blocked on the server), loadout locker via the action menu (placed in the World Editor or by the Game Master), cost modes Auto and Free (Conflict, Supplies and Fixed in a later release) | Arma Reforger |
+| **QM Muster** (later release) | Reads a plain-text slot list (ORBAT) from an admin-defined HTTPS URL and assigns squad and role by Game Identity ID; player history | QM Core |
 | **QM MCF-Compat** (backlog) | Optional bridge to the Milsim Creator Framework: admins choose "QM standalone", "MCF primary" or an explicit advanced mode | QM Core, MCF |
 
 QM Core detects at runtime whether MCF is loaded. It never references MCF directly, so servers without MCF do not need it.
@@ -41,7 +41,7 @@ Server files live in `$profile:Quartermaster/` (`config.json`, `roles.json`, `wh
 
 ## Versioning
 
-Versions follow the same scheme as WCS: `<Reforger minor>.<feature>.<patch>`. The first release for Reforger 1.9 is `9.0.0`; features count `9.1.0`, fixes `9.1.1`; the next Reforger update starts a new first number. During development: `0.x.y`. See [CHANGELOG.md](CHANGELOG.md).
+Versions: `<Reforger major>.<minor>.<release>`. The first two numbers follow the Reforger version, the last counts QM releases on it: the first release for Reforger 1.9 is `1.9.0`, every further release (features or fixes) raises the last number (`1.9.1`, `1.9.2`), and the next Reforger update starts again, for example `1.10.0`. During development: `0.x.y`. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Translations
 

@@ -9,7 +9,7 @@ class QM_Loadout
 	//! Seconds; -1 = use locker.defaultCooldownSec from config.json
 	int m_iCooldownSec = -1;
 
-	//! Only used in the Fixed cost mode (9.1.0)
+	//! Only used in the Fixed cost mode (M6)
 	int m_iCost;
 
 	//! Vanilla loadout string (SCR_PlayerArsenalLoadout format, see QM_LoadoutApplier)

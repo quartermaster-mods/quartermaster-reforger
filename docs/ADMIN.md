@@ -1,6 +1,6 @@
-# Quartermaster: admin guide (9.0.0)
+# Quartermaster: admin guide (1.9.0)
 
-This guide covers what a server admin needs to run QM Core 9.0.0: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
+This guide covers what a server admin needs to run QM Core 1.9.0: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
 
 ## Install
 
@@ -21,7 +21,7 @@ Every server setting. The values below are the defaults; [examples/config.json](
 | `cost.mode` | `auto` | `auto`: in Conflict a locker loadout costs the vanilla supply price, taken from the base the locker stands in; elsewhere free. `free`: always free |
 | `locker.defaultCooldownSec` | `60` | Wait time between two locker loadouts per player |
 | `locker.slots` | `12` | Loadout actions per locker, at most 12 |
-| `capture.allowed` | `admin` | Who may capture loadouts and base kits: `admin`, `gm`, `both`, or `everyone` (test servers only). Game Master rights follow in 9.1.0; until then `gm` and `both` mean server admins |
+| `capture.allowed` | `admin` | Who may capture loadouts and base kits: `admin`, `gm`, `both`, or `everyone` (test servers only). Game Master rights follow in a later release; until then `gm` and `both` mean server admins |
 | `roles.limitScope` | `none` | Where the `limit` of a role counts: `none`, `group` or `faction` |
 | `roles.lockAfterFirstChoice` | `true` | After the first spawn a player keeps the role until the server restarts, also across a reconnect |
 | `spawn.respawnPoints` | `[]` | Entity names of the spawn points allowed for respawns; an entry ending in `*` matches a prefix (`QM_Spawn_North_*`). Empty: every point vanilla offers |
@@ -76,7 +76,7 @@ Prefabs are written with their GUID, as the game shows them in the Workbench res
 
 The **Quartermaster locker** can be placed in two ways: by the Game Master during a session (content browser, search "Quartermaster"), or in the scenario's world in the World Editor (`Prefabs/QM_Locker.et`). It has no faction of its own: it offers the loadouts of the player's faction from loadouts.json, up to `locker.slots`, as "Take loadout: <name>" in the action menu, in file order. Loadouts are best captured on the soldier of the role that takes them: if a loadout does not fit the soldier (another soldier prefab than `characterPrefab`), applying it fails, the player keeps their gear and gets a message.
 
-To add a loadout: dress at the arsenal, go to a locker, choose "Capture loadout" (who may: `capture.allowed`). QM writes it to loadouts.json, named after the role you spawned as; change `name` by hand if you like and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is for the Fixed cost mode of 9.1.0 and is ignored in 9.0.0.
+To add a loadout: dress at the arsenal, go to a locker, choose "Capture loadout" (who may: `capture.allowed`). QM writes it to loadouts.json, named after the role you spawned as; change `name` by hand if you like and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is for the Fixed cost mode of a later release and is ignored in 1.9.0.
 
 Loadout strings (`data`) and `characterPrefab` are written by the game: do not edit them by hand.
 
@@ -99,8 +99,8 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Source_Missing` | A configured provider mod is not loaded; the fallback applies |
 | `QM_Guard_Removed` | The inventory guard removed an item (or would have with `arsenal.guard` set to `log`): player, item, reason |
 
-## Known limits of 9.0.0
+## Known limits of 1.9.0
 
 - **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: the QM category filter is missing there and their search lists hidden items. Taking them is still refused and removed.
 - **Shotguns** with a tube magazine are untested (no mod with a shotgun was available).
-- **Cost modes** Conflict, Supplies and Fixed, the locker menu and GM-only roles come in 9.1.0; predefined groups and QM Muster in 9.2.0.
+- **Cost modes** Conflict, Supplies and Fixed, the locker menu and GM-only roles come in the next feature release; predefined groups and QM Muster after that.

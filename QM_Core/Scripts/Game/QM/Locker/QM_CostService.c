@@ -1,4 +1,4 @@
-//! Cost modes of 9.0.0 (design: Loadout locker and cost modes): free, and auto = Conflict detected
+//! Cost modes of 1.9.0 (design: Loadout locker and cost modes): free, and auto = Conflict detected
 //! (SCR_GameModeCampaign): vanilla supply cost taken from the stock in range of the locker; otherwise free.
 class QM_CostService
 {

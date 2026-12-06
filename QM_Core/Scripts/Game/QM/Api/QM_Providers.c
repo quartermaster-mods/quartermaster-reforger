@@ -1,7 +1,7 @@
 //! Provider base classes (design: Integration and extension points). Another mod or a bridge add-on derives from one,
 //! registers it with QM_Api.RegisterProvider before the game starts, and the admin picks it in config.json
 //! (sources.*). QM ships its own provider for every subsystem. Enforce Script has no interfaces, so these are base
-//! classes whose methods a provider overrides; new methods are only ever added with a default (additive after 9.0.0).
+//! classes whose methods a provider overrides; new methods are only ever added with a default (additive after 1.9.0).
 
 //! Base of every provider
 class QM_Provider : Managed

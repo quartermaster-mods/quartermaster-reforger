@@ -7,7 +7,7 @@ typedef func QM_PlayerResultMethod;
 typedef ScriptInvokerBase<QM_PlayerResultMethod> QM_PlayerResultInvoker;
 
 //! Public entry point for other mods (design: Integration and extension points). Server side unless noted.
-//! Documented in docs/API.md. After 9.0.0 changes are additive; a breaking change raises VERSION.
+//! Documented in docs/API.md. After 1.9.0 changes are additive; a breaking change raises VERSION.
 class QM_Api
 {
 	//! Raised only on breaking changes
@@ -21,7 +21,7 @@ class QM_Api
 	//------------------------------------------------------------------------------------------------
 	//! Registers a provider; call it before the game starts (for example in a modded SCR_BaseGameMode.OnGameStart
 	//! before super, or in a component's OnPostInit). The admin selects it with sources.<subsystem> in config.json.
-	//! \param subsystem "roles", "kits" or "itemRules" (9.0.0); "groups" and "spawn" follow with their milestones
+	//! \param subsystem "roles", "kits" or "itemRules" (1.9.0); "groups" and "spawn" follow with their milestones
 	//! \return false if the ID is taken
 	static bool RegisterProvider(string subsystem, string id, notnull QM_Provider provider)
 	{

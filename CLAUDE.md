@@ -11,7 +11,7 @@
 
 ## Hard rules
 
-1. QM Core depends on nothing but Arma Reforger. Never reference MCF or any other mod's classes from QM Core or QM Muster; MCF calls live only in `QM_MCFCompat`. We play nice with others: other mods plug in through provider interfaces and `QM_Api` (one source of truth per subsystem, chosen in `sources.*`); QM never takes over a subsystem another mod owns unless the admin says so. Keep the public API additive after 9.0.0.
+1. QM Core depends on nothing but Arma Reforger. Never reference MCF or any other mod's classes from QM Core or QM Muster; MCF calls live only in `QM_MCFCompat`. We play nice with others: other mods plug in through provider interfaces and `QM_Api` (one source of truth per subsystem, chosen in `sources.*`); QM never takes over a subsystem another mod owns unless the admin says so. Keep the public API additive after 1.9.0.
 2. Server-authoritative: loadouts, checks and costs are applied on the server. The client only displays and hides.
 3. No statically initialized tables or large static arrays (script init budget of large modsets). Load data from JSON at runtime.
 4. Prefix everything with `QM_`: classes, prefabs, mission header fields (`m_sQM_...`), string keys (`QM_...`).
@@ -24,7 +24,7 @@
 
 ## Workflow
 
-- One milestone at a time (roadmap in `docs/DESIGN.md`). Release 9.0.0 is M1 to M5; locker menu and further cost modes come in 9.1.0, QM Muster in 9.2.0. Use plan mode before touching engine behavior.
+- One milestone at a time (roadmap in `docs/DESIGN.md`). Release 1.9.0 is M1 to M5; locker menu and further cost modes come in M6, QM Muster in M7. Name planned work by milestone, not by version: its number depends on the Reforger version and on fixes released before it. Use plan mode before touching engine behavior.
 - Small steps: write one file, Ben compiles, then continue.
 - Logs: ask for filtered output, not whole files, e.g. `grep -E "SCRIPT|ERROR|QM_" console.log | tail -n 200`.
 - After each change, tell Ben exactly what to test (Workbench, Peer Tool or dev server).
@@ -34,11 +34,11 @@
 - Branch `main`; short-lived branches per milestone if useful (`m1-prototype`).
 - Small commits, message style `area: change` (for example `core: apply loadout on server`).
 - Never push, tag or rewrite history without Ben's explicit OK.
-- Tags: `v0.x.y` during development, `v9.0.0` for the first release.
+- Tags: `v0.x.y` during development, `v1.9.0` for the first release, then `v1.9.1` and so on.
 
 ## Versioning
 
-`<Reforger minor>.<feature>.<patch>`, all add-ons share one number. Update `CHANGELOG.md` with every user-visible change. `CHANGELOG.de.md` is the German version for German communities (an exception to the English-only rule, like the German README section): it translates every entry, uses the German game strings from `translations/qm_strings.csv` for quoted UI texts and keeps config keys as they are. Update it with each release at the latest; no release tag without the German section.
+`<Reforger major>.<minor>.<release>` (Ben, 6 December 2026): the first two numbers follow the Reforger version, the last counts QM releases on it, features and fixes alike; first release `1.9.0`, a new Reforger version starts again at `.0` (for example `1.10.0`). All add-ons share one number. Update `CHANGELOG.md` with every user-visible change. `CHANGELOG.de.md` is the German version for German communities (an exception to the English-only rule, like the German README section): it translates every entry, uses the German game strings from `translations/qm_strings.csv` for quoted UI texts and keeps config keys as they are. Update it with each release at the latest; no release tag without the German section.
 
 ## Localization
 
