@@ -17,6 +17,21 @@ class QM_Loadout
 
 	//! Prefab per quick slot (index = slot - 1, empty: no item), reported by the capturing player (QM_QuickSlots)
 	ref array<string> m_aQuickSlots = {};
+
+	//! Role IDs this loadout is meant for (roles.json); empty: open to every role of the faction
+	ref array<string> m_aRoles = {};
+
+	//------------------------------------------------------------------------------------------------
+	bool IsOpen()
+	{
+		return m_aRoles.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsForRole(string roleId)
+	{
+		return !roleId.IsEmpty() && m_aRoles.Contains(roleId);
+	}
 }
 
 //! Server-side store of $profile:Quartermaster/loadouts.json. Loaded at game start, written after a capture.
@@ -69,7 +84,7 @@ class QM_LoadoutStore
 	//------------------------------------------------------------------------------------------------
 	//! Adds a loadout with a unique ID derived from its name and writes the file.
 	//! \return the stored loadout or null if the file could not be written
-	QM_Loadout Add(string name, string factionKey, string characterPrefab, string data)
+	QM_Loadout Add(string name, string factionKey, string characterPrefab, string data, array<string> roles = null)
 	{
 		QM_Loadout loadout = new QM_Loadout();
 		loadout.m_sId = MakeUniqueId(name, factionKey);
@@ -77,6 +92,9 @@ class QM_LoadoutStore
 		loadout.m_sFaction = factionKey;
 		loadout.m_sCharacterPrefab = characterPrefab;
 		loadout.m_sData = data;
+		if (roles)
+			loadout.m_aRoles.Copy(roles);
+
 		m_aLoadouts.Insert(loadout);
 
 		if (!Save())
@@ -142,6 +160,7 @@ class QM_LoadoutStore
 			context.ReadValue("characterPrefab", loadout.m_sCharacterPrefab);
 			context.ReadValue("data", loadout.m_sData);
 			ReadQuickSlots(context, loadout.m_aQuickSlots);
+			ReadRoles(context, loadout.m_aRoles);
 
 			int number;
 			if (context.ReadValue("cooldownSec", number))
@@ -214,6 +233,9 @@ class QM_LoadoutStore
 			context.WriteValue("characterPrefab", loadout.m_sCharacterPrefab);
 			context.WriteValue("cooldownSec", loadout.m_iCooldownSec);
 			context.WriteValue("cost", loadout.m_iCost);
+			if (!loadout.IsOpen())
+				context.WriteValue("roles", loadout.m_aRoles);
+
 			context.WriteValue("data", loadout.m_sData);
 			if (QM_QuickSlots.HasEntries(loadout.m_aQuickSlots))
 				context.WriteValue("quickSlots", loadout.m_aQuickSlots);
@@ -283,6 +305,37 @@ class QM_LoadoutStore
 		array<string> slots = {};
 		if (context.ReadValue("quickSlots", slots) && slots)
 			target.Copy(slots);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "roles": list of role IDs; a missing key or an empty list makes the loadout open to every role
+	protected static void ReadRoles(notnull JsonLoadContext context, notnull array<string> target)
+	{
+		array<string> roles = {};
+		if (!context.ReadValue("roles", roles) || !roles)
+			return;
+
+		foreach (string entry : roles)
+		{
+			string roleId = entry.Trim();
+			if (!roleId.IsEmpty() && !target.Contains(roleId))
+				target.Insert(roleId);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server, after the roles are published: warns about role IDs that the role source does not know.
+	//! The loadout stays: an unknown role only means nobody holds it, so only GM and "all" see the loadout.
+	void CheckRoles()
+	{
+		foreach (QM_Loadout loadout : m_aLoadouts)
+		{
+			foreach (string roleId : loadout.m_aRoles)
+			{
+				if (!QM_RoleService.FindRole(roleId))
+					QM_Log.Warn("Locker", "QM_Config_Invalid", string.Format("loadouts.json '%1': role '%2' is not in the role catalog", loadout.m_sId, roleId));
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -217,14 +217,20 @@ class QM_LockerService
 				name = playerLoadout.GetLoadoutName();
 		}
 
-		QM_Loadout loadout = QM_LoadoutStore.Get().Add(name, factionKey, SCR_ResourceNameUtils.GetPrefabName(user), data);
+		// A player with a QM role captures a loadout for that role; without one the loadout stays open to all
+		array<string> roles = {};
+		string roleId = QM_RoleService.GetRoleId(playerId);
+		if (!roleId.IsEmpty())
+			roles.Insert(roleId);
+
+		QM_Loadout loadout = QM_LoadoutStore.Get().Add(name, factionKey, SCR_ResourceNameUtils.GetPrefabName(user), data, roles);
 		if (!loadout)
 		{
 			Notify(playerId, "QM_Capture_Failed");
 			return;
 		}
 
-		QM_Log.Info("Capture", "QM_Capture_Saved", string.Format("player %1 saved '%2' as %3 (%4)", playerId, loadout.m_sName, loadout.m_sId, factionKey));
+		QM_Log.Info("Capture", "QM_Capture_Saved", string.Format("player %1 saved '%2' as %3 (%4, roles: %5)", playerId, loadout.m_sName, loadout.m_sId, factionKey, roleId));
 		QM_QuickSlots.Request(playerId, "loadout:" + loadout.m_sId);
 		Notify(playerId, "QM_Capture_Saved", loadout.m_sName);
 	}

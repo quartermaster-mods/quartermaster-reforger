@@ -79,6 +79,9 @@ class QM_RoleService
 
 		loadoutManager.QM_SetRoleRules_S(scope, config.m_bRoleLockAfterFirstChoice);
 		QM_Log.Info("Roles", "QM_Roles_Published", string.Format("%1 role slots in the deploy menu, limits per %2, role lock %3", used, config.m_sRoleLimitScope, config.m_bRoleLockAfterFirstChoice));
+
+		// The roles of the locker loadouts can only be checked once the role catalog is known
+		QM_LoadoutStore.Get().CheckRoles();
 	}
 
 	//------------------------------------------------------------------------------------------------
