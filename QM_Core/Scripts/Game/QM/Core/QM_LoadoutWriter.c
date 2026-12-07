@@ -3,13 +3,14 @@
 //! vanilla only returns false, after it may already have replaced part of the gear.
 class QM_LoadoutWriter
 {
-	//! For the running Apply: fill magazines that stay because their prefab already matches
+	//! For the running Apply: replace partly used magazines although their prefab already matches
 	protected static bool s_bRefillMagazines;
 
 	//------------------------------------------------------------------------------------------------
 	//! \param[out] failure path and reason of the first failed step, empty on success
-	//! \param refillMagazines a magazine whose prefab already matches stays in place, as in vanilla; true fills it up
-	//! (a new loadout). Off when the previous gear is put back, so a failed apply never refills anything.
+	//! \param refillMagazines a magazine whose prefab already matches stays in place, as in vanilla; true replaces it
+	//! with a full one if it is partly used (a new loadout). Off when the previous gear is put back, so a failed
+	//! apply never refills anything.
 	static bool Apply(notnull IEntity owner, notnull LoadContext context, out string failure, bool refillMagazines = false)
 	{
 		s_bRefillMagazines = refillMagazines;
@@ -51,7 +52,8 @@ class QM_LoadoutWriter
 			}
 
 			ResourceName currentPrefab = SCR_ResourceNameUtils.GetPrefabName(owner);
-			if (prefab != currentPrefab)
+			// A partly used magazine is replaced as well, so it comes back full
+			if (prefab != currentPrefab || (s_bRefillMagazines && owner && IsPartlyUsedMagazine(owner)))
 			{
 				if (owner && !manager.TryDeleteItem(owner))
 				{
@@ -73,22 +75,18 @@ class QM_LoadoutWriter
 					return false;
 				}
 			}
-			else if (s_bRefillMagazines && owner)
-			{
-				RefillMagazine(owner);
-			}
 		}
 
 		return ApplyStorages(owner, context, manager, path, failure);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Fills a magazine that stays in place, as the Game Master's refill does (SCR_RefillMagazineContextAction.c:100)
-	protected static void RefillMagazine(notnull IEntity item)
+	//! A magazine below its capacity (BaseMagazineComponent.c:23-25). Replacing it instead of SetAmmoCount: a magazine
+	//! filled in place inside a weapon kept showing the old count on the client until the next reload.
+	protected static bool IsPartlyUsedMagazine(notnull IEntity item)
 	{
 		BaseMagazineComponent magazine = BaseMagazineComponent.Cast(item.FindComponent(BaseMagazineComponent));
-		if (magazine && magazine.GetAmmoCount() < magazine.GetMaxAmmoCount())
-			magazine.SetAmmoCount(magazine.GetMaxAmmoCount());
+		return magazine && magazine.GetAmmoCount() < magazine.GetMaxAmmoCount();
 	}
 
 	//------------------------------------------------------------------------------------------------
