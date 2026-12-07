@@ -12,6 +12,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 - Auf der Kiste steht vorne und auf dem Deckel QUARTERMASTER statt EQUIPMENT, in der Schablonenschrift des Spiels.
 - Der Game Master kann die Kiste platzieren („Quartiermeister-Kiste“ im Content Browser), in jedem Spielmodus; Szenarien können sie weiterhin im World Editor setzen. QM fügt sie den platzierbaren Objekten des Game Masters hinzu, ohne Vanilla-Configs zu überschreiben, sodass Ergänzungen anderer Mods erhalten bleiben.
 - Spielertexte kommen jetzt aus der String-Tabelle der Mod, in allen 13 Sprachen des Spiels (Deutsch geprüft, die anderen Entwürfe); vorher sah jeder Spieler den englischen Ersatztext.
+- Kisten-Loadouts pro Rolle: `roles` in loadouts.json nennt die Rollen, für die ein Loadout gedacht ist, und „Ausrüstung aufnehmen“ trägt die Rolle des Aufnehmenden ein. Standardmäßig bietet die Kiste einem Spieler die Loadouts seiner Rolle und offene Loadouts ohne `roles` an; Spieler ohne QM-Rolle und der Game Master sehen alle. Der Server prüft beim Nehmen erneut.
+- `locker.showLoadouts` (`role` oder `all`), `locker.rolelessSeeAll` und `locker.takeAssignsRole` in `config.json`. Mit `takeAssignsRole` bekommt, wer das Loadout einer anderen Rolle nimmt, auch diese Rolle, mit Rollenlimits und Rollensperre wie im Einsatzmenü; `QM_Api.GetOnRoleChanged()` meldet das.
 - Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
 
 ### Behoben

@@ -89,6 +89,7 @@ All are `ScriptInvokerBase` instances; insert a method with the matching signatu
 | --- | --- | --- |
 | `QM_Api.GetOnRoleSpawned()` | `(int playerId, string roleId)` | A player spawned in a QM role |
 | `QM_Api.GetOnRoleLocked()` | `(int playerId, string roleId)` | A player was locked to a role until the restart |
+| `QM_Api.GetOnRoleChanged()` | `(int playerId, string roleId)` | A player got a new role without respawning (a locker loadout of another role, `locker.takeAssignsRole`) |
 | `QM_Api.GetOnBaseKitApplied()` | `(int playerId, string roleId, bool success)` | The base kit was applied at spawn |
 | `QM_Api.GetOnLoadoutApplied()` | `(int playerId, string loadoutId, bool success)` | A locker loadout was applied |
 

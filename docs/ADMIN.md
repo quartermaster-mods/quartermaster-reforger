@@ -21,6 +21,9 @@ Every server setting. The values below are the defaults; [examples/config.json](
 | `cost.mode` | `auto` | `auto`: in Conflict a locker loadout costs the vanilla supply price, taken from the base the locker stands in; elsewhere free. `free`: always free |
 | `locker.defaultCooldownSec` | `60` | Wait time between two locker loadouts per player |
 | `locker.slots` | `12` | Loadout actions per locker, at most 12 |
+| `locker.showLoadouts` | `role` | Which loadouts the locker offers: `role` (the player's own role and open loadouts) or `all` (every loadout of the faction). See [loadouts.json and the locker](#loadoutsjson-and-the-locker) |
+| `locker.rolelessSeeAll` | `true` | Players without a QM role (for example in a faction without QM roles) see every loadout of their faction |
+| `locker.takeAssignsRole` | `false` | Taking another role's loadout also gives the player that role, as if chosen in the deploy menu: role limits and `roles.lockAfterFirstChoice` apply |
 | `capture.allowed` | `admin` | Who may capture loadouts and base kits: `admin`, `gm`, `both`, or `everyone` (test servers only). Game Master rights follow in a later release; until then `gm` and `both` mean server admins |
 | `roles.limitScope` | `none` | Where the `limit` of a role counts: `none`, `group` or `faction` |
 | `roles.lockAfterFirstChoice` | `true` | After the first spawn a player keeps the role until the server restarts, also across a reconnect |
@@ -79,6 +82,20 @@ The **Quartermaster locker** can be placed in two ways: by the Game Master durin
 To add a loadout: dress at the arsenal, go to a locker, choose "Capture loadout" (who may: `capture.allowed`). QM writes it to loadouts.json, named after the role you spawned as; change `name` by hand if you like and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is for the Fixed cost mode of a later release and is ignored in 1.9.0.
 
 Loadout strings (`data`) and `characterPrefab` are written by the game: do not edit them by hand.
+
+### Loadouts per role
+
+`roles` in a loadout lists the role IDs from roles.json it is meant for, for example `"roles": ["gl"]`. A capture writes the role you spawned as; without a QM role, or with `roles` removed or empty, the loadout is open to every role of the faction. Unknown role IDs are logged at start (`QM_Config_Invalid`). Who sees a loadout of another role:
+
+| Setting | A player with another role | A player without a QM role |
+| --- | --- | --- |
+| `showLoadouts` `role`, `rolelessSeeAll` `true` (default) | hidden | shown |
+| `showLoadouts` `role`, `rolelessSeeAll` `false` | hidden | hidden |
+| `showLoadouts` `all` | shown | shown |
+
+Open loadouts and loadouts of the player's own role are always shown; the Game Master sees all. The server checks again on take.
+
+With `takeAssignsRole` on, taking a shown loadout of another role gives the player its role: the first role in `roles` that the player may take, with its whitelist, character labels and the next respawn. A player who already has one of the loadout's roles keeps it. A full role is refused with a message before anything is paid. With `roles.lockAfterFirstChoice` a player who is already locked to a role does not see other roles' loadouts; a player without a role is locked to the new one. The Game Master takes loadouts without a role change.
 
 ## After a start: check the log
 

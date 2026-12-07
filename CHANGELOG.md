@@ -12,6 +12,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 - The locker reads QUARTERMASTER instead of EQUIPMENT on the front and the lid, in the game's own stencil letters.
 - The Game Master can place the locker ("Quartermaster locker" in the content browser), in any game mode; scenarios can still place it in the World Editor. QM adds it to the Game Master's placeable entities without overriding vanilla configs, so other mods' additions stay intact.
 - Player texts now come from the mod's string table in all 13 game languages (German reviewed, the others drafts); before, every player saw the English fallback.
+- Locker loadouts per role: `roles` in loadouts.json lists the roles a loadout is for, and "Capture loadout" fills in the capturer's role. By default the locker offers a player the loadouts of their own role and open loadouts without `roles`; players without a QM role and the Game Master see all. The server checks again on take.
+- `locker.showLoadouts` (`role` or `all`), `locker.rolelessSeeAll` and `locker.takeAssignsRole` in `config.json`. With `takeAssignsRole` taking another role's loadout also gives the player that role, with role limits and the role lock as in the deploy menu; `QM_Api.GetOnRoleChanged()` reports it.
 - Admin guide (`docs/ADMIN.md`) with every 1.9.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
 ### Fixed

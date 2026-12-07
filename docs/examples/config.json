@@ -5,7 +5,10 @@
   },
   "locker": {
     "defaultCooldownSec": 60,
-    "slots": 12
+    "slots": 12,
+    "showLoadouts": "role",
+    "rolelessSeeAll": true,
+    "takeAssignsRole": false
   },
   "capture": {
     "allowed": "admin"
