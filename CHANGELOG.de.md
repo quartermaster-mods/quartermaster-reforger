@@ -19,6 +19,7 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 - Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
 
 ### Behoben
+- Ein Kisten-Loadout scheitert nicht mehr, wenn ein Waffenslot ein Item verweigert, etwa die Granate im Unterlauf-Granatwerfer, solange das Gewehr die aktive Mündung ist: Das Item kommt stattdessen ins Inventar, der Rest des Loadouts wird angelegt.
 - Ein bezahltes Kisten-Loadout, das nicht angelegt werden kann (der Spieler behält seine bisherige Ausrüstung), gibt die Supplies zurück.
 - Die String-Tabellen von QM haben einen eigenen Eintrag im Projekt statt den des Spiels: Vorher nahmen sie den Platz des Spiel-Eintrags ein, was bei manchen Mod-Kombinationen Spieltexte verdecken konnte.
 

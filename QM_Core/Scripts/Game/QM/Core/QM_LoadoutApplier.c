@@ -134,6 +134,8 @@ class QM_LoadoutApplier
 		ResetRoleLabels(character, playerId);
 
 		report = string.Format("applied=%1, same character prefab=%2, items in loadout=%3", applied, samePrefab, target.Count() - 1);
+		if (applied && !QM_LoadoutWriter.GetNotes().IsEmpty())
+			report += ", moved:" + QM_LoadoutWriter.GetNotes();
 		if (!applied)
 			report += string.Format(", failed at %1, previous gear restored=%2", failure, restored);
 		if (!samePrefab)
