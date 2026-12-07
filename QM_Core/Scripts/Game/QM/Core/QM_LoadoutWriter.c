@@ -3,10 +3,16 @@
 //! vanilla only returns false, after it may already have replaced part of the gear.
 class QM_LoadoutWriter
 {
+	//! For the running Apply: fill magazines that stay because their prefab already matches
+	protected static bool s_bRefillMagazines;
+
 	//------------------------------------------------------------------------------------------------
 	//! \param[out] failure path and reason of the first failed step, empty on success
-	static bool Apply(notnull IEntity owner, notnull LoadContext context, out string failure)
+	//! \param refillMagazines a magazine whose prefab already matches stays in place, as in vanilla; true fills it up
+	//! (a new loadout). Off when the previous gear is put back, so a failed apply never refills anything.
+	static bool Apply(notnull IEntity owner, notnull LoadContext context, out string failure, bool refillMagazines = false)
 	{
+		s_bRefillMagazines = refillMagazines;
 		if (!context.StartObject(SCR_PlayerArsenalLoadout.ARSENALLOADOUT_KEY))
 		{
 			failure = "no arsenalLoadout object";
@@ -67,9 +73,22 @@ class QM_LoadoutWriter
 					return false;
 				}
 			}
+			else if (s_bRefillMagazines && owner)
+			{
+				RefillMagazine(owner);
+			}
 		}
 
 		return ApplyStorages(owner, context, manager, path, failure);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Fills a magazine that stays in place, as the Game Master's refill does (SCR_RefillMagazineContextAction.c:100)
+	protected static void RefillMagazine(notnull IEntity item)
+	{
+		BaseMagazineComponent magazine = BaseMagazineComponent.Cast(item.FindComponent(BaseMagazineComponent));
+		if (magazine && magazine.GetAmmoCount() < magazine.GetMaxAmmoCount())
+			magazine.SetAmmoCount(magazine.GetMaxAmmoCount());
 	}
 
 	//------------------------------------------------------------------------------------------------

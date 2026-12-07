@@ -122,7 +122,7 @@ class QM_LoadoutApplier
 		string snapshot = Capture(character);
 
 		string failure;
-		bool applied = QM_LoadoutWriter.Apply(character, context, failure);
+		bool applied = QM_LoadoutWriter.Apply(character, context, failure, true);
 		bool restored;
 		if (!applied && !snapshot.IsEmpty())
 			restored = Restore(character, snapshot);

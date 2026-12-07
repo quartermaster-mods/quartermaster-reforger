@@ -14,6 +14,7 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 - Player texts now come from the mod's string table in all 13 game languages (German reviewed, the others drafts); before, every player saw the English fallback.
 - Locker loadouts per role: `roles` in loadouts.json lists the roles a loadout is for, and "Capture loadout" fills in the capturer's role. By default the locker offers a player the loadouts of their own role and open loadouts without `roles`; players without a QM role and the Game Master see all. The server checks again on take.
 - `locker.showLoadouts` (`role` or `all`), `locker.rolelessSeeAll` and `locker.takeAssignsRole` in `config.json`. With `takeAssignsRole` taking another role's loadout also gives the player that role, with role limits and the role lock as in the deploy menu; `QM_Api.GetOnRoleChanged()` reports it.
+- Taking a locker loadout fills the magazines the player already carries in the right place; before, a half-empty magazine stayed half empty (vanilla keeps items whose prefab already matches).
 - Change or remove locker loadouts in game: after taking a loadout, whoever may capture sees "Overwrite loadout" (the current gear replaces it, name and roles stay) and "Delete loadout".
 - Admin guide (`docs/ADMIN.md`) with every 1.9.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
