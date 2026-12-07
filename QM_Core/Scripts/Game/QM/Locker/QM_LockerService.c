@@ -132,6 +132,8 @@ class QM_LockerService
 		if (user)
 			GetOffer(user, offer);
 
+		// Who may capture also gets the IDs: captures of one role share the name
+		bool canCapture = CanCapture(playerId);
 		string names;
 		foreach (int i, QM_Loadout loadout : offer)
 		{
@@ -139,6 +141,8 @@ class QM_LockerService
 				names += "\n";
 
 			names += loadout.m_sName;
+			if (canCapture)
+				names += "|" + loadout.m_sId;
 		}
 
 		string roleName;
@@ -155,7 +159,7 @@ class QM_LockerService
 			editId = editable.m_sId;
 		}
 
-		controller.QM_SendOffer(names, GetCooldownLeftSec(playerId), CanCapture(playerId), roleName, editName, editId);
+		controller.QM_SendOffer(names, GetCooldownLeftSec(playerId), canCapture, roleName, editName, editId);
 	}
 
 	//------------------------------------------------------------------------------------------------

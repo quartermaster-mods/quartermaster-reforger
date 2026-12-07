@@ -104,12 +104,41 @@ class QM_ClientState
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Entry of the offer: "name", or "name|id" for players who may capture
 	static string GetOfferName(int slot)
 	{
-		if (!s_aNames || slot < 0 || slot >= s_aNames.Count())
-			return string.Empty;
+		string name;
+		string id;
+		GetOfferEntry(slot, name, id);
+		return name;
+	}
 
-		return s_aNames[slot];
+	//------------------------------------------------------------------------------------------------
+	//! \return the loadout ID of the slot, sent only to players who may capture; empty otherwise
+	static string GetOfferId(int slot)
+	{
+		string name;
+		string id;
+		GetOfferEntry(slot, name, id);
+		return id;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void GetOfferEntry(int slot, out string name, out string id)
+	{
+		if (!s_aNames || slot < 0 || slot >= s_aNames.Count())
+			return;
+
+		string entry = s_aNames[slot];
+		int bar = entry.LastIndexOf("|");
+		if (bar < 0)
+		{
+			name = entry;
+			return;
+		}
+
+		name = entry.Substring(0, bar);
+		id = entry.Substring(bar + 1, entry.Length() - bar - 1);
 	}
 
 	//------------------------------------------------------------------------------------------------

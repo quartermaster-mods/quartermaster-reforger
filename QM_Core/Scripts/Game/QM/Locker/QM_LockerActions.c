@@ -42,7 +42,12 @@ class QM_LockerSlotAction : ScriptedUserAction
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = QM_Text.Get("QM_Locker_TakeName", QM_ClientState.GetOfferName(m_iSlot));
+		string id = QM_ClientState.GetOfferId(m_iSlot);
+		if (id.IsEmpty())
+			outName = QM_Text.Get("QM_Locker_TakeName", QM_ClientState.GetOfferName(m_iSlot));
+		else
+			outName = QM_Text.Get("QM_Locker_TakeNameId", QM_ClientState.GetOfferName(m_iSlot), id);
+
 		return true;
 	}
 

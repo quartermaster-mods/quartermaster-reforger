@@ -55,6 +55,7 @@ class QM_Text
 			case "QM_Filter_clothing": return "Clothing";
 			case "QM_Filter_equipment": return "Equipment";
 			case "QM_Locker_TakeName": return "Take loadout: %1";
+			case "QM_Locker_TakeNameId": return "Take loadout: %1 (%2)";
 			case "QM_Locker_CaptureName": return "Capture loadout";
 			case "QM_Locker_Applied": return "Loadout equipped: %1";
 			case "QM_Locker_RoleNow": return "Your role is now %1.";
