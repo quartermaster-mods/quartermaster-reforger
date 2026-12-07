@@ -1,8 +1,28 @@
 //! Applies a loadout string to a character. Same steps as the vanilla SCR_PlayerArsenalLoadout.ApplyLoadoutString
 //! (SCR_PlayerArsenalLoadout.c:383-591), rebuilt from public calls so QM can name the step that fails:
 //! vanilla only returns false, after it may already have replaced part of the gear.
+
+//! A weapon slot that refused its item during an Apply; the item went into the inventory
+class QM_RefusedSlot
+{
+	InventoryStorageManagerComponent m_Manager;
+	BaseInventoryStorageComponent m_Storage;
+	int m_iSlot;
+	ResourceName m_sPrefab;
+}
+
 class QM_LoadoutWriter
 {
+	//! Delay before an item a weapon slot refused is put in again (the weapon has finished its reload or switch)
+	protected static const int RETRY_REFUSED_MS = 2000;
+
+	//! For the running Apply: weapon slots that refused their item
+	protected static ref array<ref QM_RefusedSlot> s_aRefused;
+
+	//! Refused slots waiting for their retry, by ticket
+	protected static ref map<int, ref array<ref QM_RefusedSlot>> s_mRetries;
+	protected static int s_iNextTicket;
+
 	//! For the running Apply: replace partly used magazines although their prefab already matches
 	protected static bool s_bRefillMagazines;
 
@@ -18,6 +38,7 @@ class QM_LoadoutWriter
 	{
 		s_bRefillMagazines = refillMagazines;
 		s_sNotes = string.Empty;
+		s_aRefused = {};
 		if (!context.StartObject(SCR_PlayerArsenalLoadout.ARSENALLOADOUT_KEY))
 		{
 			failure = "no arsenalLoadout object";
@@ -40,7 +61,73 @@ class QM_LoadoutWriter
 			return false;
 		}
 
-		return context.EndObject();
+		if (!context.EndObject())
+			return false;
+
+		ScheduleRetry();
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ScheduleRetry()
+	{
+		if (!s_aRefused || s_aRefused.IsEmpty())
+			return;
+
+		if (!s_mRetries)
+			s_mRetries = new map<int, ref array<ref QM_RefusedSlot>>();
+
+		s_iNextTicket++;
+		s_mRetries.Insert(s_iNextTicket, s_aRefused);
+		s_aRefused = null;
+		GetGame().GetCallqueue().CallLater(RetryRefused, RETRY_REFUSED_MS, false, s_iNextTicket);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Puts items a weapon slot refused into that slot now, if it is still empty
+	//! (TryMoveItemToStorage, InventoryStorageManagerComponent.c:34). Otherwise they stay in the inventory.
+	protected static void RetryRefused(int ticket)
+	{
+		array<ref QM_RefusedSlot> refused;
+		if (!s_mRetries || !s_mRetries.Take(ticket, refused))
+			return;
+
+		foreach (QM_RefusedSlot entry : refused)
+		{
+			if (!entry.m_Manager || !entry.m_Storage || entry.m_Storage.Get(entry.m_iSlot))
+				continue;
+
+			IEntity item = FindLooseItem(entry.m_Manager, entry.m_sPrefab);
+			if (!item)
+				continue;
+
+			bool moved = entry.m_Manager.TryMoveItemToStorage(item, entry.m_Storage, entry.m_iSlot);
+			QM_Log.Info("Locker", "QM_Locker_RefusedRetry", string.Format("%1 into the weapon slot it was refused: %2", FilePath.StripPath(entry.m_sPrefab), moved));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return an item of the prefab in the inventory that is not inside a weapon
+	protected static IEntity FindLooseItem(InventoryStorageManagerComponent manager, ResourceName prefab)
+	{
+		array<IEntity> items = {};
+		manager.GetItems(items);
+		foreach (IEntity item : items)
+		{
+			if (SCR_ResourceNameUtils.GetPrefabName(item) != prefab)
+				continue;
+
+			InventoryItemComponent itemComponent = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
+			if (!itemComponent || !itemComponent.GetParentSlot())
+				continue;
+
+			if (WeaponAttachmentsStorageComponent.Cast(itemComponent.GetParentSlot().GetStorage()))
+				continue;
+
+			return item;
+		}
+
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -77,13 +164,19 @@ class QM_LoadoutWriter
 
 				if (!manager.TrySpawnPrefabToStorage(prefab, parentStorage, slotId))
 				{
-					// A weapon slot can refuse an item: the underbarrel launcher takes its grenade only while it is the
-					// active muzzle, and a magazine slot refuses a new magazine in the frame the old one was deleted.
+					// A weapon slot can refuse an item while the weapon is busy (reload or muzzle switch after a shot).
 					// The item goes into the inventory instead (any storage, InventoryStorageManagerComponent.c:41);
-					// the player loads it by hand. Items carried inside it are not in the loadout string's reach here.
+					// It is put into the weapon again after RETRY_REFUSED_MS (seen: the underbarrel launcher refuses its
+					// grenade while it is still reloading after a shot). Items carried inside it are not handled here.
 					if (inWeapon && manager.TrySpawnPrefabToStorage(prefab))
 					{
 						s_sNotes += string.Format(" %1 into the inventory instead of %2;", FilePath.StripPath(prefab), path);
+						QM_RefusedSlot refused = new QM_RefusedSlot();
+						refused.m_Manager = manager;
+						refused.m_Storage = parentStorage;
+						refused.m_iSlot = slotId;
+						refused.m_sPrefab = prefab;
+						s_aRefused.Insert(refused);
 						return true;
 					}
 

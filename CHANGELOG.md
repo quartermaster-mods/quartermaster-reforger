@@ -19,7 +19,7 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 - Admin guide (`docs/ADMIN.md`) with every 1.9.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
 ### Fixed
-- A locker loadout no longer fails when a weapon slot refuses an item, for example the underbarrel grenade while the rifle is the active muzzle: the item goes into the inventory instead and the rest of the loadout is applied.
+- A locker loadout no longer fails when a weapon slot refuses an item, for example the underbarrel grenade while the launcher is still reloading after a shot: the item goes into the inventory, the rest of the loadout is applied, and the item is put into the weapon 2 seconds later.
 - A paid locker loadout that cannot be applied (the player keeps the previous gear) gives the supplies back.
 - QM's string tables have their own entry in the project instead of the game's: before, they took the place of the game's own string table entry, which could hide game texts with some mod combinations.
 
