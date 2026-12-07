@@ -81,6 +81,7 @@ class QM_LoadoutWriter
 		s_mRetries.Insert(s_iNextTicket, s_aRefused);
 		s_aRefused = null;
 		GetGame().GetCallqueue().CallLater(RetryRefused, RETRY_REFUSED_MS, false, s_iNextTicket);
+		QM_Log.Info("Locker", "QM_Locker_RefusedRetry", string.Format("ticket %1: %2 item(s) scheduled", s_iNextTicket, s_mRetries.Get(s_iNextTicket).Count()));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -90,16 +91,33 @@ class QM_LoadoutWriter
 	{
 		array<ref QM_RefusedSlot> refused;
 		if (!s_mRetries || !s_mRetries.Take(ticket, refused))
+		{
+			QM_Log.Warn("Locker", "QM_Locker_RefusedRetry", string.Format("ticket %1 not found", ticket));
 			return;
+		}
 
 		foreach (QM_RefusedSlot entry : refused)
 		{
-			if (!entry.m_Manager || !entry.m_Storage || entry.m_Storage.Get(entry.m_iSlot))
+			string name = FilePath.StripPath(entry.m_sPrefab);
+			if (!entry.m_Manager || !entry.m_Storage)
+			{
+				QM_Log.Info("Locker", "QM_Locker_RefusedRetry", string.Format("%1: character or weapon gone (manager %2, storage %3)", name, entry.m_Manager, entry.m_Storage));
 				continue;
+			}
+
+			IEntity occupant = entry.m_Storage.Get(entry.m_iSlot);
+			if (occupant)
+			{
+				QM_Log.Info("Locker", "QM_Locker_RefusedRetry", string.Format("%1: weapon slot already holds %2, item stays in the inventory", name, FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(occupant))));
+				continue;
+			}
 
 			IEntity item = FindLooseItem(entry.m_Manager, entry.m_sPrefab);
 			if (!item)
+			{
+				QM_Log.Info("Locker", "QM_Locker_RefusedRetry", string.Format("%1: not found in the inventory any more", name));
 				continue;
+			}
 
 			bool moved = entry.m_Manager.TryMoveItemToStorage(item, entry.m_Storage, entry.m_iSlot);
 			QM_Log.Info("Locker", "QM_Locker_RefusedRetry", string.Format("%1 into the weapon slot it was refused: %2", FilePath.StripPath(entry.m_sPrefab), moved));
