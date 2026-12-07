@@ -14,6 +14,9 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 - Spielertexte kommen jetzt aus der String-Tabelle der Mod, in allen 13 Sprachen des Spiels (Deutsch geprüft, die anderen Entwürfe); vorher sah jeder Spieler den englischen Ersatztext.
 - Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
 
+### Behoben
+- Die String-Tabellen von QM haben einen eigenen Eintrag im Projekt statt den des Spiels: Vorher nahmen sie den Platz des Spiel-Eintrags ein, was bei manchen Mod-Kombinationen Spieltexte verdecken konnte.
+
 ## [0.4.0] - 2026-12-04 (M4 Arsenal-Whitelist)
 
 ### Neu

@@ -10,59 +10,61 @@ GameProject {
    WidgetManagerSettings WidgetManagerSettings "{AC4BE58770485E02}" {
     StringTables {
      StringTableDefinition "{518AE2E5A9361F76}" {
+     }
+     StringTableDefinition "{6B0ED78B8FC5D374}" {
       StringTableSource "{94983415DCB50C61}Language/qm_localization.st"
       Languages {
-       LanguageDefinition "{516CA5DA9BCB536C}" {
-        Code "fr_fr"
-        StringTableRuntime "{F309A9F592D0A15F}Language/qm_localization.fr_fr.conf"
-       }
-       LanguageDefinition "{516CAC1F2A647028}" {
-        Code "it_it"
-        StringTableRuntime "{731526C13FF222A6}Language/qm_localization.it_it.conf"
-       }
-       LanguageDefinition "{516CAC1F2697C5EC}" {
-        Code "de_de"
-        StringTableRuntime "{D31D9B00F0A22C43}Language/qm_localization.de_de.conf"
-       }
-       LanguageDefinition "{516CAC1F1DFCCC41}" {
-        Code "es_es"
-        StringTableRuntime "{48A15CC27453425D}Language/qm_localization.es_es.conf"
-       }
-       LanguageDefinition "{5174991952800A5A}" {
+       LanguageDefinition "{6B0ED78B89F85AEF}" {
         Code "cs_cz"
         StringTableRuntime "{06638133E3013D63}Language/qm_localization.cs_cz.conf"
        }
-       LanguageDefinition "{5174991952C380AF}" {
-        Code "pl_pl"
-        StringTableRuntime "{9FC115052C418D4E}Language/qm_localization.pl_pl.conf"
+       LanguageDefinition "{6B0ED78B89F85B09}" {
+        Code "de_de"
+        StringTableRuntime "{D31D9B00F0A22C43}Language/qm_localization.de_de.conf"
        }
-       LanguageDefinition "{51749919510B618E}" {
-        Code "ru_ru"
-        StringTableRuntime "{1FF79B618AC62282}Language/qm_localization.ru_ru.conf"
+       LanguageDefinition "{6B0ED78B89F85B3B}" {
+        Code "en_us"
+        StringTableRuntime "{8DED114B9A512942}Language/qm_localization.en_us.conf"
        }
-       LanguageDefinition "{5174991950282E55}" {
+       LanguageDefinition "{6B0ED78B89F85B20}" {
+        Code "es_es"
+        StringTableRuntime "{48A15CC27453425D}Language/qm_localization.es_es.conf"
+       }
+       LanguageDefinition "{6B0ED78B89F85B50}" {
+        Code "fr_fr"
+        StringTableRuntime "{F309A9F592D0A15F}Language/qm_localization.fr_fr.conf"
+       }
+       LanguageDefinition "{6B0ED78B89F85B43}" {
+        Code "it_it"
+        StringTableRuntime "{731526C13FF222A6}Language/qm_localization.it_it.conf"
+       }
+       LanguageDefinition "{6B0ED78B89F85B49}" {
         Code "ja_jp"
         StringTableRuntime "{630E9B530183120D}Language/qm_localization.ja_jp.conf"
        }
-       LanguageDefinition "{517499195068397A}" {
+       LanguageDefinition "{6B0ED78B89F85B7F}" {
         Code "ko_kr"
         StringTableRuntime "{C3B0B3FF92AE1132}Language/qm_localization.ko_kr.conf"
        }
-       LanguageDefinition "{5174991ABCBF3C54}" {
+       LanguageDefinition "{6B0ED78B89F85B65}" {
+        Code "pl_pl"
+        StringTableRuntime "{9FC115052C418D4E}Language/qm_localization.pl_pl.conf"
+       }
+       LanguageDefinition "{6B0ED78B89F85B6A}" {
         Code "pt_br"
         StringTableRuntime "{4AB68FC917BF47F4}Language/qm_localization.pt_br.conf"
        }
-       LanguageDefinition "{5174991ABC825E60}" {
-        Code "zh_cn"
-        StringTableRuntime "{4F1FA0AADF484CCA}Language/qm_localization.zh_cn.conf"
+       LanguageDefinition "{6B0ED78B89F85B9F}" {
+        Code "ru_ru"
+        StringTableRuntime "{1FF79B618AC62282}Language/qm_localization.ru_ru.conf"
        }
-       LanguageDefinition "{605EFD17BB8C9F0F}" {
+       LanguageDefinition "{6B0ED78B89F85B80}" {
         Code "uk_ua"
         StringTableRuntime "{95AFCE97E6E89CD7}Language/qm_localization.uk_ua.conf"
        }
-       LanguageDefinition "{5174991ACFFBD1F3}" {
-        Code "en_us"
-        StringTableRuntime "{8DED114B9A512942}Language/qm_localization.en_us.conf"
+       LanguageDefinition "{6B0ED78B89F85BB7}" {
+        Code "zh_cn"
+        StringTableRuntime "{4F1FA0AADF484CCA}Language/qm_localization.zh_cn.conf"
        }
       }
      }
