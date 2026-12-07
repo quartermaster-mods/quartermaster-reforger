@@ -16,6 +16,15 @@ class QM_Config
 	//! Slot actions per locker, at most 12
 	int m_iLockerSlots = 12;
 
+	//! Which locker loadouts a player sees: "role" (own role and open loadouts) or "all" (every loadout of the faction)
+	string m_sLockerShowLoadouts = "role";
+
+	//! Players without a QM role see every loadout of their faction
+	bool m_bLockerRolelessSeeAll = true;
+
+	//! Taking a loadout of another role also gives the player that role (limits and role lock apply)
+	bool m_bLockerTakeAssignsRole = false;
+
 	//! Who may capture loadouts: admin, gm, both, or everyone (test servers only)
 	string m_sCaptureAllowed = "admin";
 
@@ -136,6 +145,22 @@ class QM_Config
 			if (context.ReadValue("slots", number))
 				m_iLockerSlots = Math.ClampInt(number, 1, 12);
 
+			if (context.ReadValue("showLoadouts", text))
+			{
+				text.ToLower();
+				if (text == "role" || text == "all")
+					m_sLockerShowLoadouts = text;
+				else
+					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("locker.showLoadouts '%1' must be role or all, using '%2'", text, m_sLockerShowLoadouts));
+			}
+
+			bool lockerFlag;
+			if (context.ReadValue("rolelessSeeAll", lockerFlag))
+				m_bLockerRolelessSeeAll = lockerFlag;
+
+			if (context.ReadValue("takeAssignsRole", lockerFlag))
+				m_bLockerTakeAssignsRole = lockerFlag;
+
 			context.EndObject();
 		}
 
@@ -249,6 +274,7 @@ class QM_Config
 		}
 
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
+		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole);
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
 		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5",
 			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing);
@@ -292,6 +318,9 @@ class QM_Config
 		context.StartObject("locker");
 		context.WriteValue("defaultCooldownSec", m_iLockerCooldownSec);
 		context.WriteValue("slots", m_iLockerSlots);
+		context.WriteValue("showLoadouts", m_sLockerShowLoadouts);
+		context.WriteValue("rolelessSeeAll", m_bLockerRolelessSeeAll);
+		context.WriteValue("takeAssignsRole", m_bLockerTakeAssignsRole);
 		context.EndObject();
 
 		context.StartObject("capture");
