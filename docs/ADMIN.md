@@ -121,5 +121,7 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 ## Known limits of 1.9.0
 
 - **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: the QM category filter is missing there and their search lists hidden items. Taking them is still refused and removed.
+- **Magazine in the weapon after taking a loadout:** a partly used magazine inside the weapon is filled on the server at once, but the player's ammo display shows the old count until the next shot or reload. Magazines in pouches are replaced and show correctly.
+- **Weapon slots can refuse an item** (seen with the underbarrel grenade launcher): the item then goes into the inventory and the player loads it by hand; the server log notes it as `moved:` in `QM_Locker_Applied`.
 - **Shotguns** with a tube magazine are untested (no mod with a shotgun was available).
 - **Cost modes** Conflict, Supplies and Fixed, the locker menu and GM-only roles come in the next feature release; predefined groups and QM Muster after that.
