@@ -96,4 +96,23 @@ class QM_CostService
 
 		return consumer.RequestConsumtion(needed).GetReason() == EResourceReason.SUFFICIENT;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Gives supplies back to the stock TryPay took them from (a loadout that was paid but could not be applied).
+	//! Same way vanilla refunds arsenal items and fills bases: the DEFAULT supply generator of the stock's
+	//! resource component (SCR_ResourcePlayerControllerInventoryComponent.RpcAsk_ArsenalRefundItem_,
+	//! SCR_CampaignMilitaryBaseComponent.c:2116).
+	//! \return true if the stock took the supplies back
+	static bool Refund(IEntity locker, Faction playerFaction, int amount)
+	{
+		if (amount <= 0)
+			return true;
+
+		SCR_ResourceConsumer consumer = FindStock(locker, playerFaction);
+		if (!consumer || !consumer.GetComponent())
+			return false;
+
+		SCR_ResourceGenerator generator = consumer.GetComponent().GetGenerator(EResourceGeneratorID.DEFAULT, EResourceType.SUPPLIES);
+		return generator && generator.RequestGeneration(amount).GetReason() == EResourceReason.SUFFICIENT;
+	}
 }

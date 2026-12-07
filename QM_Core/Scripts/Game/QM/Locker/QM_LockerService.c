@@ -248,7 +248,8 @@ class QM_LockerService
 			}
 		}
 
-		if (!PayCost(user, locker, loadout, playerId))
+		int paid;
+		if (!PayCost(user, locker, loadout, playerId, paid))
 			return;
 
 		string report;
@@ -256,6 +257,7 @@ class QM_LockerService
 		if (!applied)
 		{
 			QM_Log.Warn("Locker", "QM_Locker_ApplyFailed", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
+			RefundCost(user, locker, loadout, playerId, paid);
 			QM_Api.GetOnLoadoutApplied().Invoke(playerId, loadout.m_sId, false);
 			Notify(playerId, "QM_Locker_ApplyFailed");
 			return;
@@ -291,8 +293,10 @@ class QM_LockerService
 
 	//------------------------------------------------------------------------------------------------
 	//! \return false if the loadout must not be applied (the player was notified)
-	protected static bool PayCost(IEntity user, IEntity locker, QM_Loadout loadout, int playerId)
+	//! \param[out] paid supplies taken, 0 if free
+	protected static bool PayCost(IEntity user, IEntity locker, QM_Loadout loadout, int playerId, out int paid)
 	{
+		paid = 0;
 		if (!QM_CostService.IsCharging())
 			return true;
 
@@ -307,6 +311,7 @@ class QM_LockerService
 		if (QM_CostService.TryPay(locker, faction, cost, needed, available))
 		{
 			QM_Log.Info("Cost", "QM_Cost_Paid", string.Format("player %1, loadout %2: %3 supplies", playerId, loadout.m_sId, needed));
+			paid = needed;
 			return true;
 		}
 
@@ -320,6 +325,24 @@ class QM_LockerService
 		QM_Log.Info("Cost", "QM_Cost_NotEnoughSupplies", string.Format("player %1, loadout %2: %3 needed, %4 available", playerId, loadout.m_sId, needed, available));
 		Notify(playerId, "QM_Cost_NotEnoughSupplies", needed.ToString(), available.ToString());
 		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A paid loadout that could not be applied costs nothing: the supplies go back to the stock
+	protected static void RefundCost(IEntity user, IEntity locker, QM_Loadout loadout, int playerId, int paid)
+	{
+		if (paid <= 0)
+			return;
+
+		Faction faction;
+		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(user);
+		if (character)
+			faction = character.GetFaction();
+
+		if (QM_CostService.Refund(locker, faction, paid))
+			QM_Log.Info("Cost", "QM_Cost_Refunded", string.Format("player %1, loadout %2: %3 supplies back, the loadout was not applied", playerId, loadout.m_sId, paid));
+		else
+			QM_Log.Warn("Cost", "QM_Cost_RefundFailed", string.Format("player %1, loadout %2: %3 supplies could not be given back", playerId, loadout.m_sId, paid));
 	}
 
 	//------------------------------------------------------------------------------------------------
