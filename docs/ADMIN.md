@@ -81,6 +81,8 @@ The **Quartermaster locker** can be placed in two ways: by the Game Master durin
 
 To add a loadout: dress at the arsenal, go to a locker, choose "Capture loadout" (who may: `capture.allowed`). QM writes it to loadouts.json, named after the role you spawned as; change `name` by hand if you like and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is for the Fixed cost mode of a later release and is ignored in 1.9.0.
 
+To change or remove a loadout in game: take it at a locker, then use "Overwrite loadout: <name> (<id>)" (your current gear replaces it; name, roles and cooldown stay, so you can adjust it at the arsenal first) or "Delete loadout: <name> (<id>)". Both act on the loadout you last took or captured and are shown to whoever may capture. Every player's locker updates right away.
+
 Loadout strings (`data`) and `characterPrefab` are written by the game: do not edit them by hand.
 
 ### Loadouts per role

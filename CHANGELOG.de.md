@@ -14,6 +14,7 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 - Spielertexte kommen jetzt aus der String-Tabelle der Mod, in allen 13 Sprachen des Spiels (Deutsch geprüft, die anderen Entwürfe); vorher sah jeder Spieler den englischen Ersatztext.
 - Kisten-Loadouts pro Rolle: `roles` in loadouts.json nennt die Rollen, für die ein Loadout gedacht ist, und „Ausrüstung aufnehmen“ trägt die Rolle des Aufnehmenden ein. Standardmäßig bietet die Kiste einem Spieler die Loadouts seiner Rolle und offene Loadouts ohne `roles` an; Spieler ohne QM-Rolle und der Game Master sehen alle. Der Server prüft beim Nehmen erneut.
 - `locker.showLoadouts` (`role` oder `all`), `locker.rolelessSeeAll` und `locker.takeAssignsRole` in `config.json`. Mit `takeAssignsRole` bekommt, wer das Loadout einer anderen Rolle nimmt, auch diese Rolle, mit Rollenlimits und Rollensperre wie im Einsatzmenü; `QM_Api.GetOnRoleChanged()` meldet das.
+- Kisten-Loadouts im Spiel ändern oder entfernen: Nach dem Nehmen eines Loadouts sieht, wer aufnehmen darf, „Ausrüstung überschreiben“ (die aktuelle Ausrüstung ersetzt es, Name und Rollen bleiben) und „Ausrüstung löschen“.
 - Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
 
 ### Behoben
