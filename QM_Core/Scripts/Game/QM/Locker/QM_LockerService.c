@@ -257,7 +257,11 @@ class QM_LockerService
 		if (!applied)
 		{
 			QM_Log.Warn("Locker", "QM_Locker_ApplyFailed", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
-			RefundCost(user, locker, loadout, playerId, paid);
+			// Only if the player kept nothing of the new loadout, so a failure can never give free gear
+			if (QM_LoadoutApplier.WasGearUnchanged())
+				RefundCost(user, locker, loadout, playerId, paid);
+			else if (paid > 0)
+				QM_Log.Warn("Cost", "QM_Cost_NotRefunded", string.Format("player %1, loadout %2: %3 supplies kept, the previous gear could not be restored completely", playerId, loadout.m_sId, paid));
 			QM_Api.GetOnLoadoutApplied().Invoke(playerId, loadout.m_sId, false);
 			Notify(playerId, "QM_Locker_ApplyFailed");
 			return;

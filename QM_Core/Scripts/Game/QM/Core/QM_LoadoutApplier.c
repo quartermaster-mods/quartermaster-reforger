@@ -9,6 +9,9 @@ class QM_LoadoutApplier
 	//! Delay before the target and actual state are compared, in milliseconds
 	protected static const int VERIFY_DELAY_MS = 1000;
 
+	//! Set by every Apply: false only if a failed apply may have left parts of the new loadout on the character
+	protected static bool s_bLastGearUnchanged;
+
 	//------------------------------------------------------------------------------------------------
 	//! Reading and applying only handle the storage types in ARSENALLOADOUT_COMPONENTS_TO_CHECK,
 	//! which only SCR_ArsenalManagerComponent fills (SCR_ArsenalManagerComponent.c:1694). Fill it when no arsenal manager runs.
@@ -46,6 +49,9 @@ class QM_LoadoutApplier
 	//! \return true if ApplyLoadoutString reported success
 	static bool Apply(notnull IEntity character, string loadout, out string report, int playerId = 0)
 	{
+		// Refusals before QM_LoadoutWriter touches the character leave the gear as it was
+		s_bLastGearUnchanged = true;
+
 		if (!QM_Authority.IsAuthority())
 		{
 			report = "not called on the server";
@@ -121,6 +127,8 @@ class QM_LoadoutApplier
 		if (!applied && !snapshot.IsEmpty())
 			restored = Restore(character, snapshot);
 
+		s_bLastGearUnchanged = !applied && restored;
+
 		// The string carries the labels of the captured character (ROLE_MEDIC etc.). Reset the instance labels,
 		// so only the labels of the character prefab remain. From M3 on, the role sets them.
 		ResetRoleLabels(character, playerId);
@@ -135,6 +143,14 @@ class QM_LoadoutApplier
 			GetGame().GetCallqueue().CallLater(VerifyResult, VERIFY_DELAY_MS, false, character, loadout, playerId);
 
 		return applied;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return after a failed Apply: true if the character wears exactly the previous gear (refused before anything
+	//! was touched, or put back completely); false if the restore failed and parts of the new loadout may remain
+	static bool WasGearUnchanged()
+	{
+		return s_bLastGearUnchanged;
 	}
 
 	//------------------------------------------------------------------------------------------------
