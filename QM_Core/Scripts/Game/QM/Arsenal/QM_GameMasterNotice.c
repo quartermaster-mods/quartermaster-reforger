@@ -31,6 +31,9 @@ class QM_GameMasterNotice
 	//------------------------------------------------------------------------------------------------
 	protected static void OnLimitedChange(bool limited)
 	{
+		// The Game Master sees every locker loadout: ask for the new offer whatever the guard mode
+		QM_ClientState.Invalidate();
+
 		if (!QM_ClientRules.IsGuardRemoving())
 			return;
 

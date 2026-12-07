@@ -117,12 +117,15 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Answer to QM_RequestOffer: the names of the offered loadouts, in slot order
-	static void SendOffer(notnull SCR_PlayerController controller)
+	//! Answer to QM_RequestOffer, and pushed after every spawn: the names of the offered loadouts, in slot order.
+	//! \param user the player's character; null: the controlled entity (at spawn time it may not be set yet)
+	static void SendOffer(notnull SCR_PlayerController controller, IEntity user = null)
 	{
 		int playerId = controller.GetPlayerId();
 		array<QM_Loadout> offer = {};
-		IEntity user = controller.GetControlledEntity();
+		if (!user)
+			user = controller.GetControlledEntity();
+
 		if (user)
 			GetOffer(user, offer);
 
