@@ -7,9 +7,9 @@
 | `features.png` | Workshop screenshot: what QM does |
 | `QM_Core.en.txt`, `QM_Core.de.txt` | summary and description |
 
-The images are drawn from `src/*.html`: the locker in `src/crate.svg`, the QUARTERMASTER stencil in `src/stencil.png`
-(cut from `QM_Core/Assets/QM/Locker/Data/QM_Locker_decal_A.png` and `_BCR.png`), font JetBrains Mono (installed
-system-wide). Render them again with:
+The images are built from `src/*.html`: the locker lid in `src/lid.png` and `src/lid_center.png` is cut from an in-game
+screenshot (6 December 2026, HUD on, so only the lid is used); the QUARTERMASTER stencil in `src/stencil.png` is cut from
+`QM_Core/Assets/QM/Locker/Data/QM_Locker_decal_A.png` and `_BCR.png`; font JetBrains Mono (installed system-wide). Render them again with:
 
 ```
 cd docs/workshop/src
@@ -21,4 +21,5 @@ brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-s
   --screenshot=../thumbnail.png "file://$PWD/thumbnail.html"
 ```
 
-In-game screenshots (locker in the world, deploy menu with roles, arsenal with the filter) are still to come.
+To do: a sharper HUD-off screenshot of the whole locker for the preview, and in-game screenshots of the deploy menu with
+roles and the arsenal with the filter.
