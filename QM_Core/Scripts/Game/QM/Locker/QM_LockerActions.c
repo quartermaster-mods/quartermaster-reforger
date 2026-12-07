@@ -142,3 +142,65 @@ class QM_CaptureLoadoutAction : ScriptedUserAction
 		return false;
 	}
 }
+
+//! Base of the two admin actions on the loadout the user last took or captured (QM_LockerService.GetEditable):
+//! take a loadout, change it at the arsenal, overwrite it; or take it to see it and delete it
+class QM_EditLoadoutActionBase : ScriptedUserAction
+{
+	//------------------------------------------------------------------------------------------------
+	override bool CanBeShownScript(IEntity user)
+	{
+		if (QM_Authority.IsAuthority())
+			return QM_LockerService.GetEditable(QM_LockerService.GetPlayerId(user), QM_LockerService.GetFactionKey(user)) != null;
+
+		QM_ClientState.EnsureOffer();
+		return !QM_ClientState.GetEditId().IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBroadcastScript()
+	{
+		return false;
+	}
+}
+
+//! "Overwrite loadout: <name> (<id>)": the user's current gear replaces the loadout. Captures of one role share
+//! the name, the ID tells them apart.
+class QM_OverwriteLoadoutAction : QM_EditLoadoutActionBase
+{
+	//------------------------------------------------------------------------------------------------
+	override bool GetActionNameScript(out string outName)
+	{
+		outName = QM_Text.Get("QM_Locker_OverwriteName", QM_ClientState.GetEditName(), QM_ClientState.GetEditId());
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
+	{
+		if (!QM_Authority.IsAuthority() || !pUserEntity)
+			return;
+
+		QM_LockerService.Overwrite(pUserEntity);
+	}
+}
+
+//! "Delete loadout: <name> (<id>)": removes the loadout from loadouts.json
+class QM_DeleteLoadoutAction : QM_EditLoadoutActionBase
+{
+	//------------------------------------------------------------------------------------------------
+	override bool GetActionNameScript(out string outName)
+	{
+		outName = QM_Text.Get("QM_Locker_DeleteName", QM_ClientState.GetEditName(), QM_ClientState.GetEditId());
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
+	{
+		if (!QM_Authority.IsAuthority() || !pUserEntity)
+			return;
+
+		QM_LockerService.Delete(pUserEntity);
+	}
+}

@@ -107,6 +107,57 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return the loadout with this ID, or null
+	QM_Loadout Find(string id)
+	{
+		foreach (QM_Loadout loadout : m_aLoadouts)
+		{
+			if (loadout.m_sId == id)
+				return loadout;
+		}
+
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Replaces the gear of a loadout; ID, name, faction, roles and cooldown stay. Writes the file.
+	//! \return false if there is no such loadout or the file could not be written (the old gear is kept)
+	bool Replace(string id, string characterPrefab, string data)
+	{
+		QM_Loadout loadout = Find(id);
+		if (!loadout)
+			return false;
+
+		string oldPrefab = loadout.m_sCharacterPrefab;
+		string oldData = loadout.m_sData;
+		loadout.m_sCharacterPrefab = characterPrefab;
+		loadout.m_sData = data;
+		if (Save())
+			return true;
+
+		loadout.m_sCharacterPrefab = oldPrefab;
+		loadout.m_sData = oldData;
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Removes a loadout and writes the file. \return false if there is no such loadout or the file could not be written
+	bool Remove(string id)
+	{
+		QM_Loadout loadout = Find(id);
+		if (!loadout)
+			return false;
+
+		int index = m_aLoadouts.Find(loadout);
+		m_aLoadouts.RemoveOrdered(index);
+		if (Save())
+			return true;
+
+		m_aLoadouts.InsertAt(loadout, index);
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Reads loadouts.json again (after an admin edited it, or in the self-test)
 	void Reload()
 	{

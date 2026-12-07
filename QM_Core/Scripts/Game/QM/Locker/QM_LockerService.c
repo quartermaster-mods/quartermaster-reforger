@@ -5,6 +5,9 @@ class QM_LockerService
 	//! playerId -> world time (ms) from which the next loadout may be taken. Lives until the server restarts.
 	protected static ref map<int, float> s_mNextAllowedAt;
 
+	//! playerId -> ID of the loadout the player last took or captured; "Overwrite loadout" and "Delete loadout" act on it
+	protected static ref map<int, string> s_mLastLoadout;
+
 	//------------------------------------------------------------------------------------------------
 	static int GetPlayerId(IEntity user)
 	{
@@ -143,7 +146,59 @@ class QM_LockerService
 		if (role)
 			roleName = role.m_sName;
 
-		controller.QM_SendOffer(names, GetCooldownLeftSec(playerId), CanCapture(playerId), roleName);
+		string editName;
+		string editId;
+		QM_Loadout editable = GetEditable(playerId, GetFactionKey(user));
+		if (editable)
+		{
+			editName = editable.m_sName;
+			editId = editable.m_sId;
+		}
+
+		controller.QM_SendOffer(names, GetCooldownLeftSec(playerId), CanCapture(playerId), roleName, editName, editId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: sends every connected player a fresh offer, after loadouts.json changed (capture, overwrite, delete).
+	//! Slot n is the n-th offered loadout, so an old offer would show and take the wrong loadout.
+	static void PushOffers()
+	{
+		array<int> players = {};
+		GetGame().GetPlayerManager().GetPlayers(players);
+		foreach (int playerId : players)
+		{
+			SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+			if (controller)
+				SendOffer(controller);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The loadout "Overwrite loadout" and "Delete loadout" act on: the one the player last took or captured, if the
+	//! player may capture, it still exists and belongs to the player's faction. \return null otherwise
+	static QM_Loadout GetEditable(int playerId, string factionKey)
+	{
+		if (!s_mLastLoadout || !CanCapture(playerId))
+			return null;
+
+		string id;
+		if (!s_mLastLoadout.Find(playerId, id))
+			return null;
+
+		QM_Loadout loadout = QM_LoadoutStore.Get().Find(id);
+		if (!loadout || loadout.m_sFaction != factionKey)
+			return null;
+
+		return loadout;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void RememberLoadout(int playerId, string id)
+	{
+		if (!s_mLastLoadout)
+			s_mLastLoadout = new map<int, string>();
+
+		s_mLastLoadout.Set(playerId, id);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -204,6 +259,7 @@ class QM_LockerService
 
 		QM_Log.Info("Locker", "QM_Locker_Applied", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
 		QM_QuickSlots.SendAfterApply(playerId, loadout.m_aQuickSlots);
+		RememberLoadout(playerId, loadout.m_sId);
 		QM_Api.GetOnLoadoutApplied().Invoke(playerId, loadout.m_sId, true);
 
 		int cooldownSec = loadout.m_iCooldownSec;
@@ -310,7 +366,66 @@ class QM_LockerService
 
 		QM_Log.Info("Capture", "QM_Capture_Saved", string.Format("player %1 saved '%2' as %3 (%4, roles: %5)", playerId, loadout.m_sName, loadout.m_sId, factionKey, roleId));
 		QM_QuickSlots.Request(playerId, "loadout:" + loadout.m_sId);
+		RememberLoadout(playerId, loadout.m_sId);
 		Notify(playerId, "QM_Capture_Saved", loadout.m_sName);
+		PushOffers();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Replaces the gear of the loadout the user last took or captured with the user's current gear.
+	//! Name, roles and cooldown stay; the quick bar is asked for again.
+	static void Overwrite(IEntity user)
+	{
+		int playerId = GetPlayerId(user);
+		if (playerId <= 0)
+			return;
+
+		QM_Loadout loadout = GetEditable(playerId, GetFactionKey(user));
+		if (!loadout)
+		{
+			Notify(playerId, "QM_Capture_NotAllowed");
+			return;
+		}
+
+		string data = QM_LoadoutApplier.Capture(user);
+		if (data.IsEmpty() || !QM_LoadoutStore.Get().Replace(loadout.m_sId, SCR_ResourceNameUtils.GetPrefabName(user), data))
+		{
+			QM_Log.Warn("Capture", "QM_Capture_Failed", string.Format("player %1: could not overwrite %2", playerId, loadout.m_sId));
+			Notify(playerId, "QM_Capture_Failed");
+			return;
+		}
+
+		QM_Log.Info("Capture", "QM_Loadout_Overwritten", string.Format("player %1 overwrote %2 ('%3')", playerId, loadout.m_sId, loadout.m_sName));
+		QM_QuickSlots.Request(playerId, "loadout:" + loadout.m_sId);
+		Notify(playerId, "QM_Loadout_Overwritten", loadout.m_sName);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Removes the loadout the user last took or captured from loadouts.json
+	static void Delete(IEntity user)
+	{
+		int playerId = GetPlayerId(user);
+		if (playerId <= 0)
+			return;
+
+		QM_Loadout loadout = GetEditable(playerId, GetFactionKey(user));
+		if (!loadout)
+		{
+			Notify(playerId, "QM_Capture_NotAllowed");
+			return;
+		}
+
+		string id = loadout.m_sId;
+		string name = loadout.m_sName;
+		if (!QM_LoadoutStore.Get().Remove(id))
+		{
+			Notify(playerId, "QM_Capture_Failed");
+			return;
+		}
+
+		QM_Log.Info("Capture", "QM_Loadout_Deleted", string.Format("player %1 deleted %2 ('%3')", playerId, id, name));
+		Notify(playerId, "QM_Loadout_Deleted", name);
+		PushOffers();
 	}
 
 	//------------------------------------------------------------------------------------------------

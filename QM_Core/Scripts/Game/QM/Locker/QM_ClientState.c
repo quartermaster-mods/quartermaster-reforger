@@ -14,6 +14,8 @@ class QM_ClientState
 	protected static float s_fCooldownUntil;
 	protected static bool s_bCanCapture;
 	protected static string s_sRoleName;
+	protected static string s_sEditName;
+	protected static string s_sEditId;
 
 	//------------------------------------------------------------------------------------------------
 	protected static float Now()
@@ -54,8 +56,10 @@ class QM_ClientState
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void SetOffer(string names, int cooldownLeftSec, bool canCapture, string roleName)
+	static void SetOffer(string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId)
 	{
+		s_sEditName = editName;
+		s_sEditId = editId;
 		if (!s_aNames)
 			s_aNames = {};
 
@@ -74,6 +78,20 @@ class QM_ClientState
 	static string GetRoleName()
 	{
 		return s_sRoleName;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The loadout the local admin last took or captured, which "Overwrite loadout" and "Delete loadout" act on;
+	//! empty ID: none
+	static string GetEditName()
+	{
+		return s_sEditName;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string GetEditId()
+	{
+		return s_sEditId;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -122,7 +140,7 @@ class QM_ClientState
 		}
 
 		// The server state changed (new loadout, cooldown started); ask again before the next display
-		if (key == "QM_Locker_Applied" || key == "QM_Locker_AppliedRole" || key == "QM_Capture_Saved" || key == "QM_BaseKit_Saved" || key == "QM_Locker_Cooldown" || key == "QM_Locker_NotFound")
+		if (key == "QM_Locker_Applied" || key == "QM_Locker_AppliedRole" || key == "QM_Capture_Saved" || key == "QM_BaseKit_Saved" || key == "QM_Loadout_Overwritten" || key == "QM_Loadout_Deleted" || key == "QM_Locker_Cooldown" || key == "QM_Locker_NotFound")
 			Invalidate();
 
 		string text;

@@ -58,6 +58,10 @@ class QM_Text
 			case "QM_Locker_CaptureName": return "Capture loadout";
 			case "QM_Locker_Applied": return "Loadout equipped: %1";
 			case "QM_Locker_RoleNow": return "Your role is now %1.";
+			case "QM_Locker_OverwriteName": return "Overwrite loadout: %1 (%2)";
+			case "QM_Locker_DeleteName": return "Delete loadout: %1 (%2)";
+			case "QM_Loadout_Overwritten": return "Loadout overwritten: %1";
+			case "QM_Loadout_Deleted": return "Loadout deleted: %1";
 			case "QM_Locker_RoleFull": return "This loadout's role is full.";
 			case "QM_Locker_RoleLocked": return "You keep your role until the server restarts.";
 			case "QM_Locker_Cooldown": return "Please wait %1 seconds.";
