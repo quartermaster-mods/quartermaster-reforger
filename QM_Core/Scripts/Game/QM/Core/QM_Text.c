@@ -57,6 +57,9 @@ class QM_Text
 			case "QM_Locker_TakeName": return "Take loadout: %1";
 			case "QM_Locker_CaptureName": return "Capture loadout";
 			case "QM_Locker_Applied": return "Loadout equipped: %1";
+			case "QM_Locker_AppliedRole": return "Loadout equipped: %1. Your role is now %2.";
+			case "QM_Locker_RoleFull": return "This loadout's role is full.";
+			case "QM_Locker_RoleLocked": return "You keep your role until the server restarts.";
 			case "QM_Locker_Cooldown": return "Please wait %1 seconds.";
 			case "QM_Locker_NotFound": return "This loadout is no longer available.";
 			case "QM_Locker_ApplyMismatch": return "Some items of the loadout could not be equipped.";

@@ -54,6 +54,7 @@ class QM_SelfTest
 		RunRoleCase();
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
+		RunLockerRoleFilterCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
@@ -70,7 +71,7 @@ class QM_SelfTest
 			return;
 		}
 
-		QM_Loadout added = QM_LoadoutStore.Get().Add("SelfTest Rifleman", "US", SCR_ResourceNameUtils.GetPrefabName(source), data);
+		QM_Loadout added = QM_LoadoutStore.Get().Add("SelfTest Rifleman", "US", SCR_ResourceNameUtils.GetPrefabName(source), data, {"rifleman"});
 		if (!added)
 		{
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "could not write loadouts.json");
@@ -100,7 +101,13 @@ class QM_SelfTest
 			return;
 		}
 
-		QM_Log.Info("Test", "QM_SelfTest_RoundTrip", string.Format("loadout %1 survived write and read (%2 characters)", reloaded.m_sId, data.Length()));
+		if (!reloaded.IsForRole("rifleman") || reloaded.m_aRoles.Count() != 1)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", string.Format("loadout %1 lost its roles in the file round trip (%2 entries)", reloaded.m_sId, reloaded.m_aRoles.Count()));
+			return;
+		}
+
+		QM_Log.Info("Test", "QM_SelfTest_RoundTrip", string.Format("loadout %1 survived write and read (%2 characters, roles kept)", reloaded.m_sId, data.Length()));
 
 		SCR_Faction us = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey("US"));
 		QM_Log.Info("Test", "QM_SelfTest_Cost", string.Format("vanilla supply cost of the loadout: %1", QM_CostService.ComputeCost(reloaded.m_sData, us)));
@@ -368,6 +375,54 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_EditableLocker", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "editable locker case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Locker role filter (QM_LockerService.IsOffered) for a player without a QM role and without GM rights
+	//! (player ID 0), under the locker.showLoadouts and locker.rolelessSeeAll combinations
+	protected static void RunLockerRoleFilterCase()
+	{
+		QM_Config config = QM_Config.Get();
+		string savedShow = config.m_sLockerShowLoadouts;
+		bool savedRoleless = config.m_bLockerRolelessSeeAll;
+		bool savedAssign = config.m_bLockerTakeAssignsRole;
+		config.m_bLockerTakeAssignsRole = false;
+
+		QM_Loadout open = new QM_Loadout();
+		QM_Loadout grenadier = new QM_Loadout();
+		grenadier.m_aRoles.Insert("gl");
+
+		string failures;
+		config.m_sLockerShowLoadouts = "role";
+		config.m_bLockerRolelessSeeAll = true;
+		failures += ExpectOffered("open, role/rolelessSeeAll", open, true);
+		failures += ExpectOffered("gl, role/rolelessSeeAll", grenadier, true);
+
+		config.m_bLockerRolelessSeeAll = false;
+		failures += ExpectOffered("open, role", open, true);
+		failures += ExpectOffered("gl, role", grenadier, false);
+
+		config.m_sLockerShowLoadouts = "all";
+		failures += ExpectOffered("gl, all", grenadier, true);
+
+		config.m_sLockerShowLoadouts = savedShow;
+		config.m_bLockerRolelessSeeAll = savedRoleless;
+		config.m_bLockerTakeAssignsRole = savedAssign;
+
+		if (failures.IsEmpty())
+			QM_Log.Info("Test", "QM_SelfTest_LockerRoles", "role filter: 5 of 5 combinations as expected");
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "locker role filter:" + failures);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string ExpectOffered(string label, QM_Loadout loadout, bool expected)
+	{
+		bool offered = QM_LockerService.IsOffered(0, "US", loadout);
+		if (offered == expected)
+			return string.Empty;
+
+		return string.Format(" [%1: offered %2, expected %3]", label, offered, expected);
 	}
 
 	//------------------------------------------------------------------------------------------------

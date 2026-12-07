@@ -15,6 +15,7 @@ class QM_Api
 
 	protected static ref QM_PlayerRoleInvoker s_OnRoleSpawned;
 	protected static ref QM_PlayerRoleInvoker s_OnRoleLocked;
+	protected static ref QM_PlayerRoleInvoker s_OnRoleChanged;
 	protected static ref QM_PlayerResultInvoker s_OnBaseKitApplied;
 	protected static ref QM_PlayerResultInvoker s_OnLoadoutApplied;
 
@@ -83,6 +84,16 @@ class QM_Api
 			s_OnRoleLocked = new QM_PlayerRoleInvoker();
 
 		return s_OnRoleLocked;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! (playerId, roleId): a player got a new role without respawning (taking another role's locker loadout)
+	static QM_PlayerRoleInvoker GetOnRoleChanged()
+	{
+		if (!s_OnRoleChanged)
+			s_OnRoleChanged = new QM_PlayerRoleInvoker();
+
+		return s_OnRoleChanged;
 	}
 
 	//------------------------------------------------------------------------------------------------

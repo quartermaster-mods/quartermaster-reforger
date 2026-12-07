@@ -221,14 +221,21 @@ modded class SCR_LoadoutManager
 	//------------------------------------------------------------------------------------------------
 	protected bool QM_FactionOffersRole(string factionKey, string roleId)
 	{
+		return QM_FindRoleSlot(factionKey, roleId) != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the active slot of this role for this faction, or null if the faction does not offer the role
+	QM_RoleSlotLoadout QM_FindRoleSlot(string factionKey, string roleId)
+	{
 		QM_EnsureRoleSlots();
 		foreach (QM_RoleSlotLoadout slot : m_aQM_RoleSlots)
 		{
 			if (slot.QM_IsActive() && slot.GetFactionKey() == factionKey && slot.QM_GetRoleId() == roleId)
-				return true;
+				return slot;
 		}
 
-		return false;
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------

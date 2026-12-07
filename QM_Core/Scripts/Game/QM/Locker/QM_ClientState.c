@@ -122,7 +122,7 @@ class QM_ClientState
 		}
 
 		// The server state changed (new loadout, cooldown started); ask again before the next display
-		if (key == "QM_Locker_Applied" || key == "QM_Capture_Saved" || key == "QM_BaseKit_Saved" || key == "QM_Locker_Cooldown" || key == "QM_Locker_NotFound")
+		if (key == "QM_Locker_Applied" || key == "QM_Locker_AppliedRole" || key == "QM_Capture_Saved" || key == "QM_BaseKit_Saved" || key == "QM_Locker_Cooldown" || key == "QM_Locker_NotFound")
 			Invalidate();
 
 		SCR_HintManagerComponent.ShowCustomHint(QM_Text.Get(key, p1, p2), QM_Text.Get("QM_Locker_Title"), 4);

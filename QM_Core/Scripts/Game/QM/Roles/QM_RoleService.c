@@ -6,6 +6,12 @@ class QM_RoleService
 	//! Locked role per identity ID (playerId as fallback); lives until the server restarts
 	protected static ref map<string, string> s_mLockedRoles;
 
+	//! PickRoleForLoadout results
+	static const int PICK_KEEP = 0;
+	static const int PICK_ASSIGN = 1;
+	static const int PICK_FULL = 2;
+	static const int PICK_LOCKED = 3;
+
 	//------------------------------------------------------------------------------------------------
 	//! Server, at game start: fills the deploy menu slots from roles.json
 	static void PublishRoles()
@@ -231,6 +237,78 @@ class QM_RoleService
 			QM_Log.Info("Roles", "QM_Role_Spawned", string.Format("player %1 spawned as %2 (%3): %4", playerId, roleId, FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(character)), report));
 		else
 			QM_Log.Warn("Roles", "QM_Role_BaseKitFailed", string.Format("player %1 spawned as %2 (%3): %4", playerId, roleId, FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(character)), report));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server, locker.takeAssignsRole: which role taking this loadout gives the player.
+	//! PICK_KEEP: open loadout, the player already has one of its roles, or the faction offers none of them.
+	//! PICK_ASSIGN: outSlot is the first role of the list the player may take (limit and role lock as in the
+	//! deploy menu, QM_CanTakeRole). PICK_LOCKED or PICK_FULL: none may be taken, outReason says why (for the log).
+	static int PickRoleForLoadout(int playerId, string factionKey, notnull QM_Loadout loadout, out QM_RoleSlotLoadout outSlot, out string outReason, bool logNotOffered = false)
+	{
+		if (loadout.IsOpen() || loadout.IsForRole(GetRoleId(playerId)))
+			return PICK_KEEP;
+
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		if (!loadoutManager)
+			return PICK_KEEP;
+
+		string locked = loadoutManager.QM_GetLockedRole(playerId);
+		int result = PICK_KEEP;
+		foreach (string roleId : loadout.m_aRoles)
+		{
+			QM_RoleSlotLoadout slot = loadoutManager.QM_FindRoleSlot(factionKey, roleId);
+			if (!slot)
+				continue;
+
+			string reason;
+			if (loadoutManager.QM_CanTakeRole(slot, playerId, reason))
+			{
+				outSlot = slot;
+				return PICK_ASSIGN;
+			}
+
+			outReason = string.Format("%1: %2", roleId, reason);
+			if (!locked.IsEmpty() && locked != roleId)
+				result = PICK_LOCKED;
+			else if (result != PICK_LOCKED)
+				result = PICK_FULL;
+		}
+
+		if (result == PICK_KEEP && logNotOffered)
+			QM_Log.Warn("Locker", "QM_Locker_RoleNotOffered", string.Format("loadout %1: faction %2 offers none of its roles, the player keeps the current role", loadout.m_sId, factionKey));
+
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: gives the player a role slot without a respawn (locker.takeAssignsRole). The deploy menu selection,
+	//! the role counts, role lock, character labels and the item and spawn rules follow; the base kit does not,
+	//! the locker loadout replaces it. The next respawn uses the new role.
+	static bool AssignRole_S(int playerId, IEntity character, notnull QM_RoleSlotLoadout slot)
+	{
+		string roleId = slot.QM_GetRoleId();
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		PlayerController controller = GetGame().GetPlayerManager().GetPlayerController(playerId);
+		SCR_PlayerLoadoutComponent loadoutComponent;
+		if (controller)
+			loadoutComponent = SCR_PlayerLoadoutComponent.Cast(controller.FindComponent(SCR_PlayerLoadoutComponent));
+
+		if (!loadoutManager || !loadoutComponent || !loadoutComponent.QM_AssignLoadout_S(loadoutManager.GetLoadoutIndex(slot)))
+		{
+			QM_Log.Warn("Roles", "QM_Role_AssignFailed", string.Format("player %1 could not be given role %2 (%3)", playerId, roleId, slot.GetFactionKey()));
+			return false;
+		}
+
+		QM_Role role = FindRole(roleId);
+		LockRole(playerId, roleId);
+		if (character)
+			QM_BaseKit.SetRoleLabels(character, role);
+
+		QM_SpawnService.Publish(playerId);
+		QM_Api.GetOnRoleChanged().Invoke(playerId, roleId);
+		QM_Log.Info("Roles", "QM_Role_Assigned", string.Format("player %1 took a locker loadout and is now %2 (%3)", playerId, roleId, slot.GetFactionKey()));
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------

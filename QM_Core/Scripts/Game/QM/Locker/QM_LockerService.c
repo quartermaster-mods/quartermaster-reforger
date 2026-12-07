@@ -25,10 +25,59 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Faction filter: a player is only offered loadouts of the own faction
+	//! The loadouts a player is offered, in file order, at most locker.slots: own faction only, then the role
+	//! filter (IsOffered). Display and take both use this list, so a hidden loadout cannot be taken either.
 	static int GetOffer(IEntity user, notnull array<QM_Loadout> outLoadouts)
 	{
-		return QM_LoadoutStore.Get().GetForFaction(GetFactionKey(user), QM_Config.Get().m_iLockerSlots, outLoadouts);
+		outLoadouts.Clear();
+		int playerId = GetPlayerId(user);
+		string factionKey = GetFactionKey(user);
+		int maxCount = QM_Config.Get().m_iLockerSlots;
+
+		array<QM_Loadout> faction = {};
+		QM_LoadoutStore.Get().GetForFaction(factionKey, int.MAX, faction);
+		foreach (QM_Loadout loadout : faction)
+		{
+			if (outLoadouts.Count() >= maxCount)
+				break;
+
+			if (IsOffered(playerId, factionKey, loadout))
+				outLoadouts.Insert(loadout);
+		}
+
+		return outLoadouts.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Role filter (design: Loadout locker). Open loadouts (no "roles") and loadouts of the player's own role are
+	//! always offered, the Game Master sees all. Another role's loadout needs locker.showLoadouts "all" or, for a
+	//! player without a QM role, locker.rolelessSeeAll. With locker.takeAssignsRole it is also hidden while the role
+	//! lock keeps the player in another role. A full role stays visible and is refused on take with a message:
+	//! hiding it would shift the slot numbers whenever another player takes or leaves the role.
+	static bool IsOffered(int playerId, string factionKey, notnull QM_Loadout loadout)
+	{
+		if (loadout.IsOpen() || QM_RuleEngine.IsGameMaster(playerId))
+			return true;
+
+		string roleId = QM_RoleService.GetRoleId(playerId);
+		if (loadout.IsForRole(roleId))
+			return true;
+
+		QM_Config config = QM_Config.Get();
+		bool visible = config.m_sLockerShowLoadouts == "all" || (roleId.IsEmpty() && config.m_bLockerRolelessSeeAll);
+		if (!visible || !config.m_bLockerTakeAssignsRole)
+			return visible;
+
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		if (!loadoutManager)
+			return true;
+
+		// The role lock only binds while the faction offers the locked role (QM_CanTakeRole)
+		string locked = loadoutManager.QM_GetLockedRole(playerId);
+		if (locked.IsEmpty() || !loadoutManager.QM_FindRoleSlot(factionKey, locked))
+			return true;
+
+		return loadout.IsForRole(locked);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -119,6 +168,24 @@ class QM_LockerService
 			return;
 		}
 
+		// locker.takeAssignsRole: another role's loadout brings its role; checked before anything is paid
+		QM_RoleSlotLoadout newRole;
+		if (QM_Config.Get().m_bLockerTakeAssignsRole && !QM_RuleEngine.IsGameMaster(playerId))
+		{
+			string reason;
+			int pick = QM_RoleService.PickRoleForLoadout(playerId, GetFactionKey(user), loadout, newRole, reason, true);
+			if (pick == QM_RoleService.PICK_FULL || pick == QM_RoleService.PICK_LOCKED)
+			{
+				QM_Log.Info("Locker", "QM_Locker_RoleRefused", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, reason));
+				if (pick == QM_RoleService.PICK_LOCKED)
+					Notify(playerId, "QM_Locker_RoleLocked");
+				else
+					Notify(playerId, "QM_Locker_RoleFull");
+
+				return;
+			}
+		}
+
 		if (!PayCost(user, locker, loadout, playerId))
 			return;
 
@@ -146,6 +213,13 @@ class QM_LockerService
 				s_mNextAllowedAt = new map<int, float>();
 
 			s_mNextAllowedAt.Set(playerId, GetGame().GetWorld().GetWorldTime() + cooldownSec * 1000);
+		}
+
+		// After the kit, so a failed apply never changes the role
+		if (newRole && QM_RoleService.AssignRole_S(playerId, user, newRole))
+		{
+			Notify(playerId, "QM_Locker_AppliedRole", loadout.m_sName, newRole.GetLoadoutName());
+			return;
 		}
 
 		Notify(playerId, "QM_Locker_Applied", loadout.m_sName);
