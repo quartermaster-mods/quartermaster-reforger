@@ -18,6 +18,7 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 - Admin guide (`docs/ADMIN.md`) with every 1.9.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
 ### Fixed
+- A paid locker loadout that cannot be applied (the player keeps the previous gear) gives the supplies back.
 - QM's string tables have their own entry in the project instead of the game's: before, they took the place of the game's own string table entry, which could hide game texts with some mod combinations.
 
 ## [0.4.0] - 2026-12-04 (M4 arsenal whitelist)
