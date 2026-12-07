@@ -123,6 +123,18 @@ GenericEntity : "{42894F191BC9EDE1}Prefabs/Props/Core/AmmoBox_Base.et" {
      }
      Duration 1
     }
+    QM_OverwriteLoadoutAction "{6B0EF6C5C488421C}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+    }
+    QM_DeleteLoadoutAction "{6B0EF6C5D4236AA7}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 2
+    }
    }
   }
  }
