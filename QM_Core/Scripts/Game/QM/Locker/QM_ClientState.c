@@ -125,7 +125,13 @@ class QM_ClientState
 		if (key == "QM_Locker_Applied" || key == "QM_Locker_AppliedRole" || key == "QM_Capture_Saved" || key == "QM_BaseKit_Saved" || key == "QM_Locker_Cooldown" || key == "QM_Locker_NotFound")
 			Invalidate();
 
-		SCR_HintManagerComponent.ShowCustomHint(QM_Text.Get(key, p1, p2), QM_Text.Get("QM_Locker_Title"), 4);
+		string text;
+		if (key == "QM_Locker_AppliedRole")
+			text = QM_Text.Get("QM_Locker_Applied", p1) + "\n" + QM_Text.Get("QM_Locker_RoleNow", p2);
+		else
+			text = QM_Text.Get(key, p1, p2);
+
+		SCR_HintManagerComponent.ShowCustomHint(text, QM_Text.Get("QM_Locker_Title"), 4);
 	}
 
 	//------------------------------------------------------------------------------------------------

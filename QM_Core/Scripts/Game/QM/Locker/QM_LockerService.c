@@ -221,6 +221,7 @@ class QM_LockerService
 		// After the kit, so a failed apply never changes the role
 		if (newRole && QM_RoleService.AssignRole_S(playerId, user, newRole))
 		{
+			// The client shows QM_Locker_Applied and QM_Locker_RoleNow on two lines
 			Notify(playerId, "QM_Locker_AppliedRole", loadout.m_sName, newRole.GetLoadoutName());
 			return;
 		}
