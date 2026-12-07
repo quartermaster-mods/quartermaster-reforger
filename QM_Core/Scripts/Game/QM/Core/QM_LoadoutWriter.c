@@ -52,8 +52,18 @@ class QM_LoadoutWriter
 			}
 
 			ResourceName currentPrefab = SCR_ResourceNameUtils.GetPrefabName(owner);
-			// A partly used magazine is replaced as well, so it comes back full
-			if (prefab != currentPrefab || (s_bRefillMagazines && owner && IsPartlyUsedMagazine(owner)))
+			// A partly used magazine in a pouch is replaced, so it comes back full. One inside a weapon is filled in place:
+			// a weapon slot refuses a new item in the same frame its old one was deleted (the same "could not spawn,
+			// slot after delete: NULL" an underbarrel grenade hit), and then the restore fails as well.
+			bool inWeapon = WeaponAttachmentsStorageComponent.Cast(parentStorage) != null;
+			bool partlyUsed = s_bRefillMagazines && owner && prefab == currentPrefab && IsPartlyUsedMagazine(owner);
+			if (partlyUsed && inWeapon)
+			{
+				FillMagazine(owner);
+				partlyUsed = false;
+			}
+
+			if (prefab != currentPrefab || partlyUsed)
 			{
 				if (owner && !manager.TryDeleteItem(owner))
 				{
@@ -81,12 +91,21 @@ class QM_LoadoutWriter
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A magazine below its capacity (BaseMagazineComponent.c:23-25). Replacing it instead of SetAmmoCount: a magazine
-	//! filled in place inside a weapon kept showing the old count on the client until the next reload.
+	//! A magazine below its capacity (BaseMagazineComponent.c:23-25)
 	protected static bool IsPartlyUsedMagazine(notnull IEntity item)
 	{
 		BaseMagazineComponent magazine = BaseMagazineComponent.Cast(item.FindComponent(BaseMagazineComponent));
 		return magazine && magazine.GetAmmoCount() < magazine.GetMaxAmmoCount();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Fills a magazine in place, as the Game Master's refill does (SCR_RefillMagazineContextAction.c:100). The server
+	//! count is right at once; the owner's weapon display catches up with the next shot or reload.
+	protected static void FillMagazine(notnull IEntity item)
+	{
+		BaseMagazineComponent magazine = BaseMagazineComponent.Cast(item.FindComponent(BaseMagazineComponent));
+		if (magazine)
+			magazine.SetAmmoCount(magazine.GetMaxAmmoCount());
 	}
 
 	//------------------------------------------------------------------------------------------------
