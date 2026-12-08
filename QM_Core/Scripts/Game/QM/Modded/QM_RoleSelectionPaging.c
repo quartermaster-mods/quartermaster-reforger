@@ -72,8 +72,21 @@ modded class SCR_RoleSelectionMenu
 			order++;
 		}
 
-		if (close)
-			close.SetZOrder(order);
+		if (!close)
+			return;
+
+		close.SetZOrder(order);
+
+		// Right next to "Continue": vanilla lets CloseButton fill the free space and aligns it right
+		// (RoleSelectionMenu.layout:675-678). The first page button takes over that space instead, so both page
+		// buttons sit right before "Continue". Auto is the size mode the layouts write as "SizeMode Auto".
+		if (m_QM_PrevPageButton)
+		{
+			Widget prev = m_QM_PrevPageButton.GetRootWidget();
+			LayoutSlot.SetSizeMode(prev, LayoutSizeMode.Fill);
+			LayoutSlot.SetHorizontalAlign(prev, LayoutHorizontalAlign.Right);
+			LayoutSlot.SetSizeMode(close, LayoutSizeMode.Auto);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
