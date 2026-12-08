@@ -18,7 +18,7 @@ WAS QM KANN
 - Game-Master-Rollen: Rollen wie Kommandant oder Pilot, die nur der Game Master vergibt; der GM kann jedem Spieler jede Rolle geben oder die Rollensperre aufheben.
 - Grundausstattung beim Spawn: automatisch vom Soldaten der Fraktion oder an der Kiste gespeichert.
 - Arsenal-Whitelist pro Rolle: Kisten zeigen nur, was die Rolle nehmen darf, der Server lehnt den Rest ab, und ein Wächter entfernt Items, die anders ankommen. Ein Kategorienfilter hilft beim Suchen.
-- Quartermaster-Kiste: fertige Ausrüstungen pro Rolle über das Aktionsmenü, im Spiel aufgenommen, überschrieben und gelöscht. Im World Editor oder als Game Master in jedem Spielmodus platzierbar. Der GM kann eine Kiste auf eine Fraktion und bestimmte Rollen beschränken; das übersteht einen Neustart mit dem Spielstand.
+- Quartermaster-Kiste: fertige Ausrüstungen pro Rolle über das Aktionsmenü, im Spiel aufgenommen, überschrieben und gelöscht. Im World Editor oder als Game Master in jedem Spielmodus platzierbar. Der GM kann eine Kiste auf eine Fraktion und bestimmte Rollen beschränken, auch über einen Neustart.
 - Kosten: gratis, der Vanilla-Supply-Preis (aus einer Conflict-Basis oder aus Supply-Kisten nahe der QM-Kiste, in jedem Szenario) oder ein fester Preis pro Ausrüstung.
 - Spawn-Regeln: erlaubte Spawnpunkte, Funkrucksack-Spawns nur für die eigene Gruppe, Funk nach Gruppenwechsel neu eingestellt.
 - Alle 13 Spielsprachen (Deutsch geprüft, Korrekturen willkommen).
@@ -31,7 +31,7 @@ QM findet die Items aller geladenen Mods selbst. Eine Zeile in der whitelist.jso
 
 ALLES IST EINSTELLBAR
 
-Vier JSON-Dateien im Serverprofil, beim ersten Start mit sinnvollen Werten angelegt:
+Vier JSON-Dateien im Serverprofil. Der erste Start legt drei an, whitelist.json kommt aus dem Beispiel auf GitHub:
 
 - config.json: Kosten, Kiste, Rechte für Aufnahme und Game Master, Rollenlimits, Spawnpunkte, Funk, Wächter, feindliche Waffen und Kleidung.
 - roles.json: deine Rollen pro Fraktion, mit Icon, Limit, Soldat und Grundausstattung.
