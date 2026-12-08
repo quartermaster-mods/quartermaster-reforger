@@ -48,6 +48,7 @@ class QM_SelfTest
 		RunEnemyCase();
 		RunItemRuleSourceCase();
 		RunBipodCase();
+		RunArsenalSearchCase();
 		RunStringTableCase();
 		RunEditableLockerCase();
 		RunSpawnSweepCase();
@@ -592,6 +593,28 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_Bipod", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "bipod case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Text search in crates (QM_ArsenalFilter): the M16A2's display name is read from its prefab, "m16" keeps it and
+	//! drops the AK-74, an empty search keeps both. The filter state is reset afterwards.
+	protected static void RunArsenalSearchCase()
+	{
+		QM_ArsenalFilter.Reset();
+		string m16Name = QM_ArsenalFilter.NameOf(US_M16);
+		string akName = QM_ArsenalFilter.NameOf(USSR_AK74);
+		QM_ArsenalFilter.SetSearch(" M16 ");
+		bool m16Kept = QM_ArsenalFilter.Matches(US_M16);
+		bool akDropped = !QM_ArsenalFilter.Matches(USSR_AK74);
+		QM_ArsenalFilter.SetSearch("");
+		bool bothWithout = QM_ArsenalFilter.Matches(US_M16) && QM_ArsenalFilter.Matches(USSR_AK74);
+		QM_ArsenalFilter.Reset();
+
+		string result = string.Format("names '%1' and '%2'; search m16 keeps the M16: %3, drops the AK-74: %4; empty search keeps both: %5", m16Name, akName, m16Kept, akDropped, bothWithout);
+		if (m16Kept && akDropped && bothWithout && !m16Name.Contains("rifle_m16"))
+			QM_Log.Info("Test", "QM_SelfTest_ArsenalSearch", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "arsenal search case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

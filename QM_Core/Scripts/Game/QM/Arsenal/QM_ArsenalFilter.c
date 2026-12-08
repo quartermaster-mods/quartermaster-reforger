@@ -2,6 +2,7 @@
 //! through the groups (QM_ArsenalFilterNext: Ctrl+F, gamepad L3); a weapon group shows its weapons and the
 //! magazines that fit them. The filter works with and without item rules and acts where hiding acts, before the
 //! crate builds preview entities and slots (QM_ArsenalTiming.Filter). It resets each time the inventory opens.
+//! The text search (M6, QM_ArsenalSearchBar) narrows further: only items whose name contains the text stay.
 class QM_ArsenalFilter
 {
 	static const string ALL = "all";
@@ -14,6 +15,10 @@ class QM_ArsenalFilter
 	protected static ref set<ResourceName> s_Listed;
 	//! Wells of the listed weapons of the active weapon group, for its magazines
 	protected static ref set<string> s_GroupWells;
+	//! Search text in lower case; empty: no text filter
+	protected static string s_sSearch;
+	//! Display names in lower case per prefab, read once on the client (NameOf)
+	protected static ref map<ResourceName, string> s_mNames;
 
 	//------------------------------------------------------------------------------------------------
 	//! The steps in order; a local list, no static table (CLAUDE.md rule 3)
@@ -28,13 +33,91 @@ class QM_ArsenalFilter
 	{
 		s_sGroup = ALL;
 		s_GroupWells = null;
+		s_sSearch = string.Empty;
 		s_Listed = new set<ResourceName>();
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Does the filter drop anything: a group other than All, or a search text?
 	static bool IsActive()
 	{
+		return s_sGroup != ALL || !s_sSearch.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool IsGroupActive()
+	{
 		return s_sGroup != ALL;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true if the search text changed
+	static bool SetSearch(string text)
+	{
+		text.TrimInPlace();
+		text.ToLower();
+		if (text == s_sSearch)
+			return false;
+
+		s_sSearch = text;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string GetSearch()
+	{
+		return s_sSearch;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Display name of an item in lower case, as the inventory shows it, translated into the game language.
+	//! Read from the prefab: InventoryItemComponent > Attributes > ItemDisplayName > Name (for example
+	//! Grenade_M67.et), the component found as SCR_ComponentHelper.GetInventoryItemComponentSource does
+	//! (SCR_ComponentHelper.c:40). Items without a name are found by their file name.
+	static string NameOf(ResourceName prefab)
+	{
+		if (!s_mNames)
+			s_mNames = new map<ResourceName, string>();
+
+		string name;
+		if (s_mNames.Find(prefab, name))
+			return name;
+
+		name = ReadName(prefab);
+		if (name.IsEmpty())
+			name = FilePath.StripExtension(FilePath.StripPath(prefab));
+
+		name.ToLower();
+		s_mNames.Set(prefab, name);
+		return name;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string ReadName(ResourceName prefab)
+	{
+		Resource resource = Resource.Load(prefab);
+		if (!resource || !resource.IsValid())
+			return string.Empty;
+
+		IEntitySource source = resource.GetResource().ToEntitySource();
+		IEntityComponentSource item = SCR_ComponentHelper.GetInventoryItemComponentSource(source);
+		if (!item)
+			return string.Empty;
+
+		BaseContainer attributes = item.GetObject("Attributes");
+		if (!attributes)
+			return string.Empty;
+
+		BaseContainer display = attributes.GetObject("ItemDisplayName");
+		if (!display)
+			return string.Empty;
+
+		string name;
+		display.Get("Name", name);
+		if (!name.IsEmpty() && name.Get(0) == "#")
+			name = WidgetManager.Translate(name);
+
+		return name;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -48,7 +131,7 @@ class QM_ArsenalFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Steps to the next group that has an item in the open crates
+	//! Steps to the next group that has an item in the open crates (the search text does not count)
 	//! \return false if no crate listed anything since the inventory opened
 	static bool Next()
 	{
@@ -72,7 +155,7 @@ class QM_ArsenalFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void Select(string group)
+	static void Select(string group)
 	{
 		s_sGroup = group;
 		s_GroupWells = null;
@@ -98,14 +181,21 @@ class QM_ArsenalFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool HasAny(string group)
+	//! Has a group items in the open crates? The search text does not count, so the bar stays the same while typing
+	static bool HasAny(string group)
 	{
+		if (group == ALL)
+			return true;
+
+		if (!s_Listed)
+			return false;
+
 		string previous = s_sGroup;
 		Select(group);
 		bool found;
 		foreach (ResourceName prefab : s_Listed)
 		{
-			if (Matches(prefab))
+			if (MatchesGroup(prefab))
 			{
 				found = true;
 				break;
@@ -117,8 +207,18 @@ class QM_ArsenalFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Does the prefab belong to the active group?
+	//! Does the prefab stay: in the active group and, while there is a search text, named with it?
 	static bool Matches(ResourceName prefab)
+	{
+		if (!MatchesGroup(prefab))
+			return false;
+
+		return s_sSearch.IsEmpty() || NameOf(prefab).Contains(s_sSearch);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does the prefab belong to the active group?
+	protected static bool MatchesGroup(ResourceName prefab)
 	{
 		if (s_sGroup == ALL)
 			return true;
@@ -161,7 +261,7 @@ class QM_ArsenalFilter
 	//! Does a crate title carry more than the crate name (active filter, Game Master notice)?
 	static bool HasLabelExtras()
 	{
-		return IsActive() || QM_ClientRules.IsGameMasterExempt();
+		return IsGroupActive() || QM_ClientRules.IsGameMasterExempt();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -171,7 +271,7 @@ class QM_ArsenalFilter
 	{
 		// QM_Text translates parameters that are string table keys (the crate name usually is one)
 		string label = crateName;
-		if (IsActive())
+		if (IsGroupActive())
 		{
 			string filter = QM_Text.Get("QM_Arsenal_Filter", QM_Text.Get("QM_Filter_" + s_sGroup));
 			label = QM_Text.Get("QM_Arsenal_FilterTitle", label, filter);
@@ -189,7 +289,7 @@ class QM_ArsenalFilter
 	static string ButtonLabel()
 	{
 		string label = QM_Text.Get("QM_Arsenal_FilterButton");
-		if (IsActive())
+		if (IsGroupActive())
 			label = QM_Text.Get("QM_Arsenal_Filter", QM_Text.Get("QM_Filter_" + s_sGroup));
 
 		if (QM_ClientRules.IsGameMasterExempt())

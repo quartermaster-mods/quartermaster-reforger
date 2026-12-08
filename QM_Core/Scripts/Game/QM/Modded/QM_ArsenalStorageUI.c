@@ -82,7 +82,7 @@ class QM_ArsenalTiming
 
 		string filter;
 		if (QM_ArsenalFilter.IsActive())
-			filter = string.Format(", filter %1 left out %2", QM_ArsenalFilter.GetGroup(), s_iFiltered);
+			filter = string.Format(", filter %1 '%2' left out %3", QM_ArsenalFilter.GetGroup(), QM_ArsenalFilter.GetSearch(), s_iFiltered);
 
 		QM_Log.Info("Arsenal", "QM_Arsenal_Opened", string.Format("%1 (faction %2): %3 items listed, %4 hidden%5, in %6 ms", crate, faction, items, s_iHidden, filter, ms));
 	}
@@ -113,6 +113,8 @@ modded class SCR_InventoryStorageBaseUI
 	{
 		if (!QM_ArsenalTiming.IsArsenal(pStorage))
 		{
+			// The vicinity panel also shows backpacks and boxes on the ground: no search field there
+			QM_ArsenalSearchBar.Show(m_widget, false);
 			super.GetAllItems(pItemsInStorage, pStorage);
 			return;
 		}
@@ -122,6 +124,7 @@ modded class SCR_InventoryStorageBaseUI
 		super.GetAllItems(pItemsInStorage, pStorage);
 		QM_ArsenalTiming.End();
 		QM_ArsenalTiming.Log(pStorage, pItemsInStorage.Count(), System.GetTickCount() - start);
+		QM_ArsenalSearchBar.Show(m_widget, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -150,6 +153,7 @@ modded class SCR_InventoryOpenedStorageArsenalUI
 		super.GetAllItems(pItemsInStorage, pStorage);
 		QM_ArsenalTiming.End();
 		QM_ArsenalTiming.Log(m_Storage, pItemsInStorage.Count(), System.GetTickCount() - start);
+		QM_ArsenalSearchBar.Show(m_widget, true);
 
 		// The opened crate shows its name in "StorageName", set once in Init (SCR_InventoryStorageBaseUI.c:107, 166)
 		if (m_wStorageName && m_Storage)
@@ -182,6 +186,8 @@ modded class SCR_InventoryMenuUI
 		InputManager input = GetGame().GetInputManager();
 		input.RemoveActionListener("QM_ArsenalFilterNext", EActionTrigger.DOWN, QM_OnArsenalFilterNext);
 		input.AddActionListener("QM_ArsenalFilterNext", EActionTrigger.DOWN, QM_OnArsenalFilterNext);
+		QM_ArsenalSearchBar.GetOnSearch().Remove(QM_RefreshArsenalViews);
+		QM_ArsenalSearchBar.GetOnSearch().Insert(QM_RefreshArsenalViews);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -189,6 +195,8 @@ modded class SCR_InventoryMenuUI
 	override protected void Action_CloseInventory()
 	{
 		GetGame().GetInputManager().RemoveActionListener("QM_ArsenalFilterNext", EActionTrigger.DOWN, QM_OnArsenalFilterNext);
+		QM_ArsenalSearchBar.GetOnSearch().Remove(QM_RefreshArsenalViews);
+		QM_ArsenalSearchBar.Reset();
 		QM_ArsenalFilter.Reset();
 		super.Action_CloseInventory();
 	}
@@ -208,10 +216,10 @@ modded class SCR_InventoryMenuUI
 
 	//------------------------------------------------------------------------------------------------
 	//! F alone equips (Inventory_Equip, SCR_InventoryMenuUI.c:1350); with Ctrl it is the filter key and must not
-	//! take the focused crate item as well
+	//! take the focused crate item as well. While the player types into the search field, F is a letter.
 	override protected void Action_EquipItem()
 	{
-		if (GetGame().GetInputManager().GetActionValue("QM_ArsenalFilterModifier") > 0)
+		if (GetGame().GetInputManager().GetActionValue("QM_ArsenalFilterModifier") > 0 || QM_ArsenalSearchBar.IsWriting())
 			return;
 
 		super.Action_EquipItem();
@@ -257,6 +265,10 @@ modded class SCR_InventoryMenuUI
 
 	protected void QM_OnArsenalFilterNext()
 	{
+		// Ctrl+F while typing is not a filter step
+		if (QM_ArsenalSearchBar.IsWriting())
+			return;
+
 		if (System.GetTickCount() - m_iQM_LastFilterStep < QM_FILTER_REPEAT_MS)
 			return;
 
