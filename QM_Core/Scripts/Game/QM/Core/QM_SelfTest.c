@@ -55,6 +55,7 @@ class QM_SelfTest
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
 		RunLockerRoleFilterCase();
+		RunLockerSettingsCase();
 		RunCostModeCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
@@ -414,6 +415,71 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_LockerRoles", "role filter: 5 of 5 combinations as expected");
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "locker role filter:" + failures);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Loadouts per locker: the settings string round trip, the faction and role filters of QM_LockerComponent on a
+	//! spawned Game Master locker, and the attribute list the edit mode gets
+	protected static void RunLockerSettingsCase()
+	{
+		string failures;
+		IEntity entity = Spawn(EDITABLE_LOCKER, Vector(1190, 2, 3275));
+		QM_LockerComponent locker = QM_LockerComponent.Find(entity);
+		if (!locker)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "locker settings: the locker has no QM_LockerComponent");
+			if (entity)
+				SCR_EntityHelper.DeleteEntityAndChildren(entity);
+
+			return;
+		}
+
+		if (locker.IsRestricted() || !locker.ServesFaction("USSR"))
+			failures += " new locker is restricted;";
+
+		QM_Loadout open = new QM_Loadout();
+		QM_Loadout medic = new QM_Loadout();
+		medic.m_aRoles.Insert("medic");
+		QM_Loadout grenadier = new QM_Loadout();
+		grenadier.m_aRoles.Insert("gl");
+
+		if (!locker.Decode("US|medic,mg"))
+			failures += " decode failed;";
+
+		if (locker.Encode() != "US|medic,mg")
+			failures += string.Format(" encode gave '%1';", locker.Encode());
+
+		if (!locker.ServesFaction("US") || locker.ServesFaction("USSR"))
+			failures += " faction filter;";
+
+		if (!locker.OffersLoadout(medic) || locker.OffersLoadout(grenadier) || locker.OffersLoadout(open))
+			failures += " role filter;";
+
+		if (QM_LockerComponent.GetStateKey(entity) != "US|medic,mg")
+			failures += " state key;";
+
+		if (!locker.Decode(string.Empty) || locker.IsRestricted() || !locker.OffersLoadout(open))
+			failures += " reset;";
+
+		string factionKey;
+		array<string> roles = {};
+		if (QM_LockerComponent.ParseKey("broken", factionKey, roles))
+			failures += " a key without '|' was accepted;";
+
+		SCR_EditorAttributeList list = QM_LockerEditorAttributes.LoadList();
+		int attributes;
+		if (list)
+			attributes = list.GetAttributesCount();
+
+		if (attributes != 2)
+			failures += string.Format(" attribute list has %1 entries;", attributes);
+
+		SCR_EntityHelper.DeleteEntityAndChildren(entity);
+
+		if (failures.IsEmpty())
+			QM_Log.Info("Test", "QM_SelfTest_LockerSettings", "faction and role filter, settings string and attribute list as expected");
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "locker settings:" + failures);
 	}
 
 	//------------------------------------------------------------------------------------------------
