@@ -3,6 +3,9 @@
 //! so it survives respawns and is reset by a server restart.
 class QM_RoleService
 {
+	//! Delay of the base kit for the player who hosts the game (see OnRoleSpawned)
+	protected static const int HOST_BASE_KIT_DELAY_MS = 1000;
+
 	//! Locked role per identity ID (playerId as fallback); lives until the server restarts
 	protected static ref map<string, string> s_mLockedRoles;
 
@@ -223,9 +226,28 @@ class QM_RoleService
 		if (!character)
 			return;
 
-		QM_Role role = FindRole(roleId);
 		LockRole(playerId, roleId);
 
+		// A player who hosts the game (listen server, Workbench) controls the character in the server's own
+		// process: right after the spawn the weapon is still being drawn, and the weapon in hand cannot be deleted
+		// ("could not delete Rifle_M16A2_M203"). Give the character a moment; on a dedicated server apply at once.
+		PlayerController localController = GetGame().GetPlayerController();
+		if (localController && localController.GetPlayerId() == playerId)
+		{
+			GetGame().GetCallqueue().CallLater(ApplyBaseKit, HOST_BASE_KIT_DELAY_MS, false, character, playerId, roleId);
+			return;
+		}
+
+		ApplyBaseKit(character, playerId, roleId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ApplyBaseKit(IEntity character, int playerId, string roleId)
+	{
+		if (!character)
+			return;
+
+		QM_Role role = FindRole(roleId);
 		string report;
 		bool applied = QM_BaseKit.Apply(character, role, playerId, report);
 		QM_BaseKit.SetRoleLabels(character, role);
