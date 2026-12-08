@@ -16,6 +16,17 @@ GenericEntity : "{42894F191BC9EDE1}Prefabs/Props/Core/AmmoBox_Base.et" {
   SCR_DestructionMultiPhaseComponent "{58F89684469E44B1}" {
    m_eMaterialSoundType BREAK_WOOD_SOLID
   }
+  SCR_ResourceComponent "{6B101690CF38D45D}" {
+   m_aConsumers {
+    SCR_ResourceConsumerServicePoint "{6B101690AF4AAF35}" : "{E1B1527D021F6D70}Configs/Resources/Supplies/Consumers/Specific/Consumer_Arsenal.conf" {
+     m_fResourceRange 185
+    }
+   }
+   m_aGenerators {
+    SCR_ResourceGeneratorServicePoint "{6B1016907C9006C0}" : "{533DCE4784CCA188}Configs/Resources/Supplies/Generators/Specific/Generator_Arsenal.conf" {
+    }
+   }
+  }
   SCR_UniversalInventoryStorageComponent "{5476A2F100DF4EFF}" {
    Enabled 0
   }
