@@ -1,5 +1,19 @@
+//! One offer as the server sent it, for lockers with one state key
+class QM_ClientOffer
+{
+	ref array<string> m_aNames = {};
+	float m_fReceivedAt = -1;
+	float m_fRequestedAt = -1;
+	bool m_bCanCapture;
+	string m_sRoleName;
+	string m_sEditName;
+	string m_sEditId;
+}
+
 //! What the local player knows about lockers: the offered loadout names, the cooldown and the capture right.
 //! Filled by owner messages from the server; the client never sees loadouts.json.
+//! Offers are kept per locker state key (QM_LockerComponent): "" for unrestricted lockers, one entry per
+//! combination of faction and roles otherwise, so lockers with the same settings share one offer.
 class QM_ClientState
 {
 	//! Ask again after this long, in milliseconds (faction or file may have changed)
@@ -8,14 +22,8 @@ class QM_ClientState
 	//! Do not ask more often than this while no answer has come, in milliseconds
 	protected static const float RETRY_MS = 5000;
 
-	protected static ref array<string> s_aNames;
-	protected static float s_fReceivedAt = -1;
-	protected static float s_fRequestedAt = -1;
+	protected static ref map<string, ref QM_ClientOffer> s_mOffers;
 	protected static float s_fCooldownUntil;
-	protected static bool s_bCanCapture;
-	protected static string s_sRoleName;
-	protected static string s_sEditName;
-	protected static string s_sEditId;
 
 	//------------------------------------------------------------------------------------------------
 	protected static float Now()
@@ -28,117 +36,168 @@ class QM_ClientState
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Asks the server for a fresh offer when none is known or the known one is old. Cheap to call every frame.
-	static void EnsureOffer()
+	protected static QM_ClientOffer GetEntry(string key, bool create)
 	{
+		if (!s_mOffers)
+		{
+			if (!create)
+				return null;
+
+			s_mOffers = new map<string, ref QM_ClientOffer>();
+		}
+
+		QM_ClientOffer entry = s_mOffers.Get(key);
+		if (!entry && create)
+		{
+			entry = new QM_ClientOffer();
+			s_mOffers.Set(key, entry);
+		}
+
+		return entry;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Asks the server for a fresh offer of this locker (null: an unrestricted one) when none is known or the known
+	//! one is old. Cheap to call every frame.
+	static void EnsureOffer(IEntity locker = null)
+	{
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), true);
 		float now = Now();
-		bool stale = s_fReceivedAt < 0 || now - s_fReceivedAt > REFRESH_MS;
+		bool stale = entry.m_fReceivedAt < 0 || now - entry.m_fReceivedAt > REFRESH_MS;
 		if (!stale)
 			return;
 
-		if (s_fRequestedAt >= 0 && now - s_fRequestedAt < RETRY_MS)
+		if (entry.m_fRequestedAt >= 0 && now - entry.m_fRequestedAt < RETRY_MS)
 			return;
 
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (!controller)
 			return;
 
-		s_fRequestedAt = now;
-		controller.QM_RequestOffer();
+		entry.m_fRequestedAt = now;
+		controller.QM_RequestOffer(locker);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Forces a new request on the next EnsureOffer (after a capture or a respawn)
 	static void Invalidate()
 	{
-		s_fReceivedAt = -1;
-		s_fRequestedAt = -1;
+		if (s_mOffers)
+			s_mOffers.Clear();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void SetOffer(string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId)
+	static void SetOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId)
 	{
-		s_sEditName = editName;
-		s_sEditId = editId;
-		if (!s_aNames)
-			s_aNames = {};
+		// The unrestricted offer also arrives as a push when loadouts or locker settings changed: the offers of
+		// restricted lockers may be outdated as well
+		if (lockerKey.IsEmpty())
+			Invalidate();
 
-		s_aNames.Clear();
+		QM_ClientOffer entry = GetEntry(lockerKey, true);
+		entry.m_aNames.Clear();
 		if (!names.IsEmpty())
-			names.Split("\n", s_aNames, false);
+			names.Split("\n", entry.m_aNames, false);
 
-		s_fReceivedAt = Now();
-		s_fCooldownUntil = s_fReceivedAt + cooldownLeftSec * 1000;
-		s_bCanCapture = canCapture;
-		s_sRoleName = roleName;
+		entry.m_fReceivedAt = Now();
+		entry.m_fRequestedAt = -1;
+
+		// Capture right and edit target depend on the locker (QM_LockerService.ServesPlayer)
+		entry.m_bCanCapture = canCapture;
+		entry.m_sRoleName = roleName;
+		entry.m_sEditName = editName;
+		entry.m_sEditId = editId;
+		s_fCooldownUntil = entry.m_fReceivedAt + cooldownLeftSec * 1000;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Name of the local player's QM role as sent by the server (a string table key or plain text); empty: none
-	static string GetRoleName()
+	static string GetRoleName(IEntity locker)
 	{
-		return s_sRoleName;
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		if (!entry)
+			return string.Empty;
+
+		return entry.m_sRoleName;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! The loadout the local admin last took or captured, which "Overwrite loadout" and "Delete loadout" act on;
 	//! empty ID: none
-	static string GetEditName()
+	static string GetEditName(IEntity locker)
 	{
-		return s_sEditName;
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		if (!entry)
+			return string.Empty;
+
+		return entry.m_sEditName;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static string GetEditId()
+	static string GetEditId(IEntity locker)
 	{
-		return s_sEditId;
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		if (!entry)
+			return string.Empty;
+
+		return entry.m_sEditId;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static int GetOfferCount()
+	//! true once the server answered for this locker's settings
+	static bool IsOfferKnown(IEntity locker)
 	{
-		if (!s_aNames)
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		return entry && entry.m_fReceivedAt >= 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int GetOfferCount(IEntity locker)
+	{
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		if (!entry)
 			return 0;
 
-		return s_aNames.Count();
+		return entry.m_aNames.Count();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Entry of the offer: "name", or "name|id" for players who may capture
-	static string GetOfferName(int slot)
+	static string GetOfferName(IEntity locker, int slot)
 	{
 		string name;
 		string id;
-		GetOfferEntry(slot, name, id);
+		GetOfferEntry(locker, slot, name, id);
 		return name;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! \return the loadout ID of the slot, sent only to players who may capture; empty otherwise
-	static string GetOfferId(int slot)
+	static string GetOfferId(IEntity locker, int slot)
 	{
 		string name;
 		string id;
-		GetOfferEntry(slot, name, id);
+		GetOfferEntry(locker, slot, name, id);
 		return id;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void GetOfferEntry(int slot, out string name, out string id)
+	protected static void GetOfferEntry(IEntity locker, int slot, out string name, out string id)
 	{
-		if (!s_aNames || slot < 0 || slot >= s_aNames.Count())
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		if (!entry || slot < 0 || slot >= entry.m_aNames.Count())
 			return;
 
-		string entry = s_aNames[slot];
-		int bar = entry.LastIndexOf("|");
+		string line = entry.m_aNames[slot];
+		int bar = line.LastIndexOf("|");
 		if (bar < 0)
 		{
-			name = entry;
+			name = line;
 			return;
 		}
 
-		name = entry.Substring(0, bar);
-		id = entry.Substring(bar + 1, entry.Length() - bar - 1);
+		name = line.Substring(0, bar);
+		id = line.Substring(bar + 1, line.Length() - bar - 1);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -152,9 +211,13 @@ class QM_ClientState
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool CanCapture()
+	static bool CanCapture(IEntity locker)
 	{
-		return s_bCanCapture;
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		if (!entry)
+			return false;
+
+		return entry.m_bCanCapture;
 	}
 
 	//------------------------------------------------------------------------------------------------

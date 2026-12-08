@@ -28,14 +28,20 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The loadouts a player is offered, in file order, at most locker.slots: own faction only, then the role
-	//! filter (IsOffered). Display and take both use this list, so a hidden loadout cannot be taken either.
-	static int GetOffer(IEntity user, notnull array<QM_Loadout> outLoadouts)
+	//! The loadouts a player is offered, in file order, at most locker.slots: own faction only, then the locker's
+	//! settings (QM_LockerComponent), then the role filter (IsOffered). Display and take both use this list, so a
+	//! hidden loadout cannot be taken either.
+	//! \param locker the locker entity; null or a locker without QM_LockerComponent: unrestricted
+	static int GetOffer(IEntity user, notnull array<QM_Loadout> outLoadouts, IEntity locker = null)
 	{
 		outLoadouts.Clear();
 		int playerId = GetPlayerId(user);
 		string factionKey = GetFactionKey(user);
 		int maxCount = QM_Config.Get().m_iLockerSlots;
+
+		QM_LockerComponent settings = QM_LockerComponent.Find(locker);
+		if (settings && !settings.ServesFaction(factionKey))
+			return 0;
 
 		array<QM_Loadout> faction = {};
 		QM_LoadoutStore.Get().GetForFaction(factionKey, int.MAX, faction);
@@ -43,6 +49,9 @@ class QM_LockerService
 		{
 			if (outLoadouts.Count() >= maxCount)
 				break;
+
+			if (settings && !settings.OffersLoadout(loadout))
+				continue;
 
 			if (IsOffered(playerId, factionKey, loadout))
 				outLoadouts.Insert(loadout);
@@ -121,6 +130,51 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Does the locker serve this player at all? A locker of another faction serves nobody of the player's faction;
+	//! a locker with roles serves only players in one of them. Capture, base kit, overwrite and delete need this;
+	//! taking is filtered by GetOffer.
+	static bool ServesPlayer(IEntity user, IEntity locker)
+	{
+		QM_LockerComponent settings = QM_LockerComponent.Find(locker);
+		if (!settings)
+			return true;
+
+		if (!settings.ServesFaction(GetFactionKey(user)))
+			return false;
+
+		array<string> roles = {};
+		if (settings.GetRoles(roles) == 0)
+			return true;
+
+		return roles.Contains(QM_RoleService.GetRoleId(GetPlayerId(user)));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! capture.allowed and the locker's faction and roles
+	static bool CanCaptureAt(IEntity user, IEntity locker)
+	{
+		return CanCapture(GetPlayerId(user)) && ServesPlayer(user, locker);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! GetEditable, limited to lockers that serve the player and offer the loadout
+	static QM_Loadout GetEditableAt(IEntity user, IEntity locker)
+	{
+		if (!ServesPlayer(user, locker))
+			return null;
+
+		QM_Loadout loadout = GetEditable(GetPlayerId(user), GetFactionKey(user));
+		if (!loadout)
+			return null;
+
+		QM_LockerComponent settings = QM_LockerComponent.Find(locker);
+		if (settings && !settings.OffersLoadout(loadout))
+			return null;
+
+		return loadout;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void Notify(int playerId, string key, string p1 = string.Empty, string p2 = string.Empty)
 	{
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
@@ -131,7 +185,9 @@ class QM_LockerService
 	//------------------------------------------------------------------------------------------------
 	//! Answer to QM_RequestOffer, and pushed after every spawn: the names of the offered loadouts, in slot order.
 	//! \param user the player's character; null: the controlled entity (at spawn time it may not be set yet)
-	static void SendOffer(notnull SCR_PlayerController controller, IEntity user = null)
+	//! \param locker the locker asked about; null: the offer of an unrestricted locker. The client files the
+	//! answer under the locker's state key, so lockers with the same settings share one offer.
+	static void SendOffer(notnull SCR_PlayerController controller, IEntity user = null, IEntity locker = null)
 	{
 		int playerId = controller.GetPlayerId();
 		array<QM_Loadout> offer = {};
@@ -139,10 +195,10 @@ class QM_LockerService
 			user = controller.GetControlledEntity();
 
 		if (user)
-			GetOffer(user, offer);
+			GetOffer(user, offer, locker);
 
 		// Who may capture also gets the IDs: captures of one role share the name
-		bool canCapture = CanCapture(playerId);
+		bool canCapture = user && CanCaptureAt(user, locker);
 		string names;
 		foreach (int i, QM_Loadout loadout : offer)
 		{
@@ -161,19 +217,41 @@ class QM_LockerService
 
 		string editName;
 		string editId;
-		QM_Loadout editable = GetEditable(playerId, GetFactionKey(user));
+		QM_Loadout editable;
+		if (user)
+			editable = GetEditableAt(user, locker);
+
 		if (editable)
 		{
 			editName = editable.m_sName;
 			editId = editable.m_sId;
 		}
 
-		controller.QM_SendOffer(names, GetCooldownLeftSec(playerId), canCapture, roleName, editName, editId);
+		controller.QM_SendOffer(QM_LockerComponent.GetStateKey(locker), names, GetCooldownLeftSec(playerId), canCapture, roleName, editName, editId);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: sends every connected player a fresh offer, after loadouts.json changed (capture, overwrite, delete).
-	//! Slot n is the n-th offered loadout, so an old offer would show and take the wrong loadout.
+	//! Server: sends one player the offer of an unrestricted locker for the character they control now
+	static void SendOfferToPlayer(int playerId)
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (!controller)
+			return;
+
+		SendOffer(controller);
+
+		IEntity user = controller.GetControlledEntity();
+		array<QM_Loadout> offer = {};
+		if (user)
+			GetOffer(user, offer);
+
+		QM_Log.Info("Locker", "QM_Locker_OfferSent", string.Format("player %1 (role '%2', faction '%3'): %4 loadouts at unrestricted lockers", playerId, QM_RoleService.GetRoleId(playerId), GetFactionKey(user), offer.Count()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: sends every connected player a fresh offer, after loadouts.json or a locker's settings changed.
+	//! Slot n is the n-th offered loadout, so an old offer would show and take the wrong loadout. The client drops
+	//! its offers of restricted lockers on this and asks again when it looks at one.
 	static void PushOffers()
 	{
 		array<int> players = {};
@@ -223,7 +301,7 @@ class QM_LockerService
 			return;
 
 		array<QM_Loadout> offer = {};
-		GetOffer(user, offer);
+		GetOffer(user, offer, locker);
 		if (slot < 0 || slot >= offer.Count())
 		{
 			Notify(playerId, "QM_Locker_NotFound");
@@ -318,12 +396,15 @@ class QM_LockerService
 		if (character)
 			faction = SCR_Faction.Cast(character.GetFaction());
 
-		int cost = QM_CostService.ComputeCost(loadout.m_sData, faction);
+		int cost = QM_CostService.GetCost(loadout, faction);
+		if (cost <= 0)
+			return true;
+
 		int needed;
 		int available;
 		if (QM_CostService.TryPay(locker, faction, cost, needed, available))
 		{
-			QM_Log.Info("Cost", "QM_Cost_Paid", string.Format("player %1, loadout %2: %3 supplies", playerId, loadout.m_sId, needed));
+			QM_Log.Info("Cost", "QM_Cost_Paid", string.Format("player %1, loadout %2: %3 supplies (mode %4, locker at %5, %6)", playerId, loadout.m_sId, needed, QM_Config.Get().m_sCostMode, locker.GetOrigin(), QM_CostService.DescribeStock(QM_CostService.FindStock(locker, faction), locker, faction)));
 			paid = needed;
 			return true;
 		}
@@ -335,7 +416,7 @@ class QM_LockerService
 			return false;
 		}
 
-		QM_Log.Info("Cost", "QM_Cost_NotEnoughSupplies", string.Format("player %1, loadout %2: %3 needed, %4 available", playerId, loadout.m_sId, needed, available));
+		QM_Log.Info("Cost", "QM_Cost_NotEnoughSupplies", string.Format("player %1, loadout %2: %3 needed, %4 available (mode %5, %6)", playerId, loadout.m_sId, needed, available, QM_Config.Get().m_sCostMode, QM_CostService.DescribeStock(QM_CostService.FindStock(locker, faction), locker, faction)));
 		Notify(playerId, "QM_Cost_NotEnoughSupplies", needed.ToString(), available.ToString());
 		return false;
 	}
@@ -360,13 +441,13 @@ class QM_LockerService
 
 	//------------------------------------------------------------------------------------------------
 	//! Saves the user's current gear as a new loadout of the user's faction
-	static void Capture(IEntity user)
+	static void Capture(IEntity user, IEntity locker = null)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
 			return;
 
-		if (!CanCapture(playerId))
+		if (!CanCaptureAt(user, locker))
 		{
 			Notify(playerId, "QM_Capture_NotAllowed");
 			return;
@@ -414,13 +495,13 @@ class QM_LockerService
 	//------------------------------------------------------------------------------------------------
 	//! Replaces the gear of the loadout the user last took or captured with the user's current gear.
 	//! Name, roles and cooldown stay; the quick bar is asked for again.
-	static void Overwrite(IEntity user)
+	static void Overwrite(IEntity user, IEntity locker = null)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
 			return;
 
-		QM_Loadout loadout = GetEditable(playerId, GetFactionKey(user));
+		QM_Loadout loadout = GetEditableAt(user, locker);
 		if (!loadout)
 		{
 			Notify(playerId, "QM_Capture_NotAllowed");
@@ -442,13 +523,13 @@ class QM_LockerService
 
 	//------------------------------------------------------------------------------------------------
 	//! Removes the loadout the user last took or captured from loadouts.json
-	static void Delete(IEntity user)
+	static void Delete(IEntity user, IEntity locker = null)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
 			return;
 
-		QM_Loadout loadout = GetEditable(playerId, GetFactionKey(user));
+		QM_Loadout loadout = GetEditableAt(user, locker);
 		if (!loadout)
 		{
 			Notify(playerId, "QM_Capture_NotAllowed");
@@ -470,13 +551,13 @@ class QM_LockerService
 
 	//------------------------------------------------------------------------------------------------
 	//! Saves the user's current gear as the base kit of the user's role for the user's faction (roles.json)
-	static void CaptureBaseKit(IEntity user)
+	static void CaptureBaseKit(IEntity user, IEntity locker = null)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
 			return;
 
-		if (!CanCapture(playerId))
+		if (!CanCaptureAt(user, locker))
 		{
 			Notify(playerId, "QM_Capture_NotAllowed");
 			return;

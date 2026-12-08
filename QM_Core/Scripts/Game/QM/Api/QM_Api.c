@@ -67,6 +67,30 @@ class QM_Api
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Settings of a loadout locker as one short string, for persistence mods that store it with their own data.
+	//! \return empty for an unrestricted locker or an entity without QM_LockerComponent
+	static string GetLockerState(IEntity locker)
+	{
+		QM_LockerComponent component = QM_LockerComponent.Find(locker);
+		if (!component)
+			return string.Empty;
+
+		return component.Encode();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: restores settings read with GetLockerState. \return false if the entity is no QM locker or the
+	//! string cannot be read
+	static bool SetLockerState(IEntity locker, string state)
+	{
+		QM_LockerComponent component = QM_LockerComponent.Find(locker);
+		if (!component || !QM_Authority.IsAuthority())
+			return false;
+
+		return component.Decode(state);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! (playerId, roleId): a player spawned in a QM role
 	static QM_PlayerRoleInvoker GetOnRoleSpawned()
 	{

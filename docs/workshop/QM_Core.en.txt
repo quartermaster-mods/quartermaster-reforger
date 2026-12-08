@@ -21,7 +21,7 @@ WHAT QM DOES
 - Quartermaster locker: ready loadouts per role via the action menu, captured, overwritten and deleted in game. Place it in the World Editor or as Game Master in any game mode. The GM can limit a single locker to one faction and chosen roles; this survives a restart with the save.
 - Costs: free, the vanilla supply price (from a Conflict base or from supply crates near the locker, in any scenario) or a fixed price per loadout.
 - Spawn rules: allowed spawn points, radio backpack spawns for the own group only, radio retuned after a loadout or group change.
-- All 13 game languages (German reviewed, the others drafts that native speakers are welcome to correct).
+- All 13 game languages (German reviewed, corrections welcome).
 
 
 ALL ITEMS IN THE ARSENAL: NO MORE ARSENAL COMPAT MODS
@@ -31,7 +31,7 @@ QM finds the items of every loaded mod on its own. One line in whitelist.json pu
 
 EVERYTHING IS A SETTING
 
-Four JSON files in the server profile, created with sensible defaults on the first start:
+Four JSON files in the server profile, all created on the first start. whitelist.json starts without rules and explains its keys; the full example is on GitHub:
 
 - config.json: costs, locker, capture and Game Master rights, role limits, spawn points, radio, guard, enemy weapons and clothing.
 - roles.json: your roles per faction, with name, icon, limit, soldier and base kit.

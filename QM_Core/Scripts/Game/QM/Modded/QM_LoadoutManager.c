@@ -24,11 +24,25 @@ modded class SCR_LoadoutManager
 	[RplProp()]
 	protected bool m_bQM_RoleLock;
 
+	//! ui.playerListRoles: QM_PLAYER_LIST_OFF, _FACTION or _ALL
+	[RplProp()]
+	protected int m_iQM_PlayerListRoles = QM_PLAYER_LIST_FACTION;
+
+	static const int QM_PLAYER_LIST_OFF = 0;
+	static const int QM_PLAYER_LIST_FACTION = 1;
+	static const int QM_PLAYER_LIST_ALL = 2;
+
 	//! Locked roles of connected players, one "playerId|roleId" per line
 	[RplProp(onRplName: "QM_OnRoleLocksChanged")]
 	protected string m_sQM_RoleLocks;
 
 	protected ref map<int, string> m_mQM_RoleLocks;
+
+	//! Roles a Game Master gave, one "playerId|roleId" per line (QM_RoleService.GrantRole_S)
+	[RplProp(onRplName: "QM_OnRoleLocksChanged")]
+	protected string m_sQM_RoleGrants;
+
+	protected ref map<int, string> m_mQM_RoleGrants;
 
 	static const int QM_LIMIT_NONE = 0;
 	static const int QM_LIMIT_GROUP = 1;
@@ -85,8 +99,8 @@ modded class SCR_LoadoutManager
 			if (i < lines.Count())
 				lines[i].Split("|", fields, false);
 
-			if (fields.Count() == 7 && !fields[1].IsEmpty())
-				slot.QM_Apply(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5].ToInt(), fields[6]);
+			if (fields.Count() >= 7 && !fields[1].IsEmpty())
+				slot.QM_Apply(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5].ToInt(), fields[6], fields.Count() > 7 && fields[7] == "1");
 			else
 				slot.QM_Clear();
 		}
@@ -94,21 +108,30 @@ modded class SCR_LoadoutManager
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: sets limit scope and role lock from config.json and replicates them
-	void QM_SetRoleRules_S(int limitScope, bool roleLock)
+	void QM_SetRoleRules_S(int limitScope, bool roleLock, int playerListRoles)
 	{
 		m_iQM_LimitScope = limitScope;
 		m_bQM_RoleLock = roleLock;
+		m_iQM_PlayerListRoles = playerListRoles;
 		Replication.BumpMe();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: sets the locked roles of the connected players and replicates them
-	void QM_SetRoleLocks_S(string locks)
+	//! Client and server: who sees role icons in the player list (ui.playerListRoles)
+	int QM_GetPlayerListRoles()
 	{
-		if (locks == m_sQM_RoleLocks)
+		return m_iQM_PlayerListRoles;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: sets the locked roles of the connected players and replicates them
+	void QM_SetRoleLocks_S(string locks, string grants)
+	{
+		if (locks == m_sQM_RoleLocks && grants == m_sQM_RoleGrants)
 			return;
 
 		m_sQM_RoleLocks = locks;
+		m_sQM_RoleGrants = grants;
 		QM_ParseRoleLocks();
 		Replication.BumpMe();
 	}
@@ -122,22 +145,51 @@ modded class SCR_LoadoutManager
 	//------------------------------------------------------------------------------------------------
 	protected void QM_ParseRoleLocks()
 	{
-		m_mQM_RoleLocks = new map<int, string>();
+		m_mQM_RoleLocks = QM_ParsePlayerRoles(m_sQM_RoleLocks);
+		m_mQM_RoleGrants = QM_ParsePlayerRoles(m_sQM_RoleGrants);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static map<int, string> QM_ParsePlayerRoles(string text)
+	{
+		map<int, string> result = new map<int, string>();
 		array<string> lines = {};
-		m_sQM_RoleLocks.Split("\n", lines, true);
+		text.Split("\n", lines, true);
 		foreach (string line : lines)
 		{
 			array<string> fields = {};
 			line.Split("|", fields, false);
 			if (fields.Count() == 2)
-				m_mQM_RoleLocks.Set(fields[0].ToInt(), fields[1]);
+				result.Set(fields[0].ToInt(), fields[1]);
 		}
+
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the role a Game Master gave the player, or empty
+	string QM_GetGrantedRole(int playerId)
+	{
+		if (Replication.IsServer())
+			return QM_RoleService.GetGrantedRoleId(playerId);
+
+		if (!m_mQM_RoleGrants)
+			return string.Empty;
+
+		string roleId;
+		m_mQM_RoleGrants.Find(playerId, roleId);
+		return roleId;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! \return the role the player is locked to, or empty
 	string QM_GetLockedRole(int playerId)
 	{
+		// A role from the Game Master binds like a lock, also without roles.lockAfterFirstChoice
+		string granted = QM_GetGrantedRole(playerId);
+		if (!granted.IsEmpty())
+			return granted;
+
 		if (!m_bQM_RoleLock)
 			return string.Empty;
 
@@ -166,6 +218,13 @@ modded class SCR_LoadoutManager
 	{
 		string factionKey = slot.GetFactionKey();
 		string roleId = slot.QM_GetRoleId();
+
+		// gmOnly: hidden in the deploy menu unless the Game Master gave the player this role
+		if (slot.QM_IsGmOnly() && QM_GetGrantedRole(playerId) != roleId)
+		{
+			reason = "given by the Game Master only";
+			return false;
+		}
 
 		// Role lock: only the locked role, as long as the player's faction offers it
 		string locked = QM_GetLockedRole(playerId);
@@ -236,6 +295,26 @@ modded class SCR_LoadoutManager
 		}
 
 		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every role in the role slot table, each once, in table order, with its display name. The table replicates,
+	//! so server and clients get the same list (the locker roles attribute relies on that order).
+	int QM_GetRoleChoices(notnull array<string> outIds, notnull array<string> outNames)
+	{
+		outIds.Clear();
+		outNames.Clear();
+		QM_EnsureRoleSlots();
+		foreach (QM_RoleSlotLoadout slot : m_aQM_RoleSlots)
+		{
+			if (!slot.QM_IsActive() || outIds.Contains(slot.QM_GetRoleId()))
+				continue;
+
+			outIds.Insert(slot.QM_GetRoleId());
+			outNames.Insert(slot.GetLoadoutName());
+		}
+
+		return outIds.Count();
 	}
 
 	//------------------------------------------------------------------------------------------------

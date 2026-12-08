@@ -248,6 +248,48 @@ class QM_RuleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: writes a whitelist.json without rules on the first start, so admins find the file and its keys.
+	//! It restricts nothing: no profile means no role rules, as without the file. QM never overwrites it.
+	//! Written as text (FileIO.OpenFile, FileHandle.WriteLine, as SCR_FileIOHelper.WriteFileContent,
+	//! SCR_FileIOHelper.c:360-389) to keep the help lines on top and the keys in reading order.
+	static void WriteStarterFile()
+	{
+		if (FileIO.FileExists(QM_Paths.WHITELIST) || !QM_Paths.EnsureDirectory())
+			return;
+
+		FileHandle file = FileIO.OpenFile(QM_Paths.WHITELIST, FileMode.WRITE);
+		if (!file)
+		{
+			QM_Log.Warn("Arsenal", "QM_Whitelist_Invalid", "could not create whitelist.json");
+			return;
+		}
+
+		array<string> lines = {
+			"{",
+			"  \"help\": [",
+			"    \"This file has no rules yet: every role may take what its faction's arsenal offers. QM does not overwrite it.\",",
+			"    \"profiles: what a role may take from arsenal crates. roles.json names each role's profile in its whitelist field.\",",
+			"    \"factionDefaults: the profile for roles without one of their own, per faction key, or * for all factions.\",",
+			"    \"extraItems: items of other factions or mods per faction key. Example: US: [USSR:rifle] adds the USSR rifles to the US crates.\",",
+			"    \"Keep the file valid JSON (no comma after the last entry), else QM ignores all of it. Restart the server after a change.\",",
+			"    \"Full example and reference: https://github.com/quartermaster-mods/quartermaster-reforger (docs/examples/whitelist.json, docs/ADMIN.md)\"",
+			"  ],",
+			"  \"version\": 1,",
+			"  \"unclassified\": \"deny\",",
+			"  \"profiles\": {},",
+			"  \"factionDefaults\": {},",
+			"  \"extraItems\": {}",
+			"}"
+		};
+
+		foreach (string line : lines)
+			file.WriteLine(line);
+
+		file.Close();
+		QM_Log.Info("Arsenal", "QM_Whitelist_Created", "whitelist.json created without rules; see its help lines");
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Load()
 	{
 		if (!FileIO.FileExists(QM_Paths.WHITELIST))

@@ -48,6 +48,9 @@ class QM_Role
 
 	bool m_bActive = true;
 
+	//! Hidden in the deploy menu until a Game Master gives it to a player (GM attribute "QM role")
+	bool m_bGmOnly;
+
 	//------------------------------------------------------------------------------------------------
 	//! \return the base kit for the faction, else the "*" entry, else null
 	QM_BaseKitEntry FindBaseKit(string factionKey)
@@ -199,6 +202,10 @@ class QM_RoleStore
 			if (context.ReadValue("active", active))
 				role.m_bActive = active;
 
+			bool gmOnly;
+			if (context.ReadValue("gmOnly", gmOnly))
+				role.m_bGmOnly = gmOnly;
+
 			ReadBaseKits(context, role);
 
 			context.EndObject();
@@ -331,6 +338,8 @@ class QM_RoleStore
 			context.WriteValue("name", role.m_sName);
 			context.WriteValue("faction", role.m_sFaction);
 			context.WriteValue("active", role.m_bActive);
+			if (role.m_bGmOnly)
+				context.WriteValue("gmOnly", true);
 			context.WriteValue("whitelist", role.m_sWhitelist);
 			context.WriteValue("limit", role.m_iLimit);
 			context.WriteValue("iconLabel", role.m_sIconLabel);

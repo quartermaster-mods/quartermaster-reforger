@@ -15,38 +15,29 @@ class QM_LockerSlotAction : ScriptedUserAction
 		if (QM_Authority.IsAuthority())
 		{
 			array<QM_Loadout> offer = {};
-			return QM_LockerService.GetOffer(user, offer) > m_iSlot;
+			return QM_LockerService.GetOffer(user, offer, GetOwner()) > m_iSlot;
 		}
 
-		QM_ClientState.EnsureOffer();
-		return QM_ClientState.GetOfferCount() > m_iSlot;
+		QM_ClientState.EnsureOffer(GetOwner());
+		return QM_ClientState.GetOfferCount(GetOwner()) > m_iSlot;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override bool CanBePerformedScript(IEntity user)
+	//! Stays performable during the cooldown: the name counts the seconds down and the server answers an early
+	//! press with QM_Locker_Cooldown. A disabled action that becomes enabled while the player looks at it keeps
+	//! the crossed-out key in the vanilla action menu until the player looks away.
+	override bool GetActionNameScript(out string outName)
 	{
-		// The server answers a cooldown with a notification; the client greys the entry out and shows the time
-		if (QM_Authority.IsAuthority() && !IsLocalUser(user))
-			return true;
+		IEntity locker = GetOwner();
+		string id = QM_ClientState.GetOfferId(locker, m_iSlot);
+		if (id.IsEmpty())
+			outName = QM_Text.Get("QM_Locker_TakeName", QM_ClientState.GetOfferName(locker, m_iSlot));
+		else
+			outName = QM_Text.Get("QM_Locker_TakeNameId", QM_ClientState.GetOfferName(locker, m_iSlot), id);
 
 		int left = QM_ClientState.GetCooldownLeftSec();
 		if (left > 0)
-		{
-			SetCannotPerformReason(QM_Text.Get("QM_Locker_Cooldown", left.ToString()));
-			return false;
-		}
-
-		return true;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	override bool GetActionNameScript(out string outName)
-	{
-		string id = QM_ClientState.GetOfferId(m_iSlot);
-		if (id.IsEmpty())
-			outName = QM_Text.Get("QM_Locker_TakeName", QM_ClientState.GetOfferName(m_iSlot));
-		else
-			outName = QM_Text.Get("QM_Locker_TakeNameId", QM_ClientState.GetOfferName(m_iSlot), id);
+			outName += " " + QM_Text.Get("QM_Locker_WaitSuffix", left.ToString());
 
 		return true;
 	}
@@ -66,11 +57,6 @@ class QM_LockerSlotAction : ScriptedUserAction
 		return false;
 	}
 
-	//------------------------------------------------------------------------------------------------
-	protected bool IsLocalUser(IEntity user)
-	{
-		return user && user == SCR_PlayerController.GetLocalControlledEntity();
-	}
 }
 
 //! Saves the user's current gear as the base kit of the user's role (shown with the capture right and a QM role)
@@ -82,17 +68,17 @@ class QM_CaptureBaseKitAction : ScriptedUserAction
 		if (QM_Authority.IsAuthority())
 		{
 			int playerId = QM_LockerService.GetPlayerId(user);
-			return QM_LockerService.CanCapture(playerId) && QM_RoleService.GetRole(playerId);
+			return QM_LockerService.CanCaptureAt(user, GetOwner()) && QM_RoleService.GetRole(playerId);
 		}
 
-		QM_ClientState.EnsureOffer();
-		return QM_ClientState.CanCapture() && !QM_ClientState.GetRoleName().IsEmpty();
+		QM_ClientState.EnsureOffer(GetOwner());
+		return QM_ClientState.CanCapture(GetOwner()) && !QM_ClientState.GetRoleName(GetOwner()).IsEmpty();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = QM_Text.Get("QM_Locker_CaptureBaseKitName", QM_ClientState.GetRoleName());
+		outName = QM_Text.Get("QM_Locker_CaptureBaseKitName", QM_ClientState.GetRoleName(GetOwner()));
 		return true;
 	}
 
@@ -102,7 +88,7 @@ class QM_CaptureBaseKitAction : ScriptedUserAction
 		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
-		QM_LockerService.CaptureBaseKit(pUserEntity);
+		QM_LockerService.CaptureBaseKit(pUserEntity, pOwnerEntity);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -119,10 +105,10 @@ class QM_CaptureLoadoutAction : ScriptedUserAction
 	override bool CanBeShownScript(IEntity user)
 	{
 		if (QM_Authority.IsAuthority())
-			return QM_LockerService.CanCapture(QM_LockerService.GetPlayerId(user));
+			return QM_LockerService.CanCaptureAt(user, GetOwner());
 
-		QM_ClientState.EnsureOffer();
-		return QM_ClientState.CanCapture();
+		QM_ClientState.EnsureOffer(GetOwner());
+		return QM_ClientState.CanCapture(GetOwner());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -138,7 +124,7 @@ class QM_CaptureLoadoutAction : ScriptedUserAction
 		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
-		QM_LockerService.Capture(pUserEntity);
+		QM_LockerService.Capture(pUserEntity, pOwnerEntity);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -156,10 +142,10 @@ class QM_EditLoadoutActionBase : ScriptedUserAction
 	override bool CanBeShownScript(IEntity user)
 	{
 		if (QM_Authority.IsAuthority())
-			return QM_LockerService.GetEditable(QM_LockerService.GetPlayerId(user), QM_LockerService.GetFactionKey(user)) != null;
+			return QM_LockerService.GetEditableAt(user, GetOwner()) != null;
 
-		QM_ClientState.EnsureOffer();
-		return !QM_ClientState.GetEditId().IsEmpty();
+		QM_ClientState.EnsureOffer(GetOwner());
+		return !QM_ClientState.GetEditId(GetOwner()).IsEmpty();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -176,7 +162,7 @@ class QM_OverwriteLoadoutAction : QM_EditLoadoutActionBase
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = QM_Text.Get("QM_Locker_OverwriteName", QM_ClientState.GetEditName(), QM_ClientState.GetEditId());
+		outName = QM_Text.Get("QM_Locker_OverwriteName", QM_ClientState.GetEditName(GetOwner()), QM_ClientState.GetEditId(GetOwner()));
 		return true;
 	}
 
@@ -186,7 +172,7 @@ class QM_OverwriteLoadoutAction : QM_EditLoadoutActionBase
 		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
-		QM_LockerService.Overwrite(pUserEntity);
+		QM_LockerService.Overwrite(pUserEntity, pOwnerEntity);
 	}
 }
 
@@ -196,7 +182,7 @@ class QM_DeleteLoadoutAction : QM_EditLoadoutActionBase
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = QM_Text.Get("QM_Locker_DeleteName", QM_ClientState.GetEditName(), QM_ClientState.GetEditId());
+		outName = QM_Text.Get("QM_Locker_DeleteName", QM_ClientState.GetEditName(GetOwner()), QM_ClientState.GetEditId(GetOwner()));
 		return true;
 	}
 
@@ -206,6 +192,79 @@ class QM_DeleteLoadoutAction : QM_EditLoadoutActionBase
 		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
-		QM_LockerService.Delete(pUserEntity);
+		QM_LockerService.Delete(pUserEntity, pOwnerEntity);
+	}
+}
+
+//! Greyed-out hint at a locker that offers this player nothing because of its settings: "Locker of another faction"
+//! or "Only for other roles". It never names the faction or the roles, so it gives nothing away in
+//! faction against faction scenarios. Never performable.
+class QM_LockerInfoAction : ScriptedUserAction
+{
+	protected static const int NONE = 0;
+	protected static const int OTHER_FACTION = 1;
+	protected static const int OTHER_ROLES = 2;
+
+	//------------------------------------------------------------------------------------------------
+	protected int GetReason(IEntity user)
+	{
+		IEntity locker = GetOwner();
+		string state = QM_LockerComponent.GetStateKey(locker);
+		if (state.IsEmpty() || !user)
+			return NONE;
+
+		string factionKey;
+		array<string> roles = {};
+		QM_LockerComponent.ParseKey(state, factionKey, roles);
+		if (!factionKey.IsEmpty() && factionKey != QM_LockerService.GetFactionKey(user))
+			return OTHER_FACTION;
+
+		if (roles.IsEmpty())
+			return NONE;
+
+		// Roles: only when the player gets nothing here (with locker.showLoadouts "all" other roles may take)
+		if (QM_Authority.IsAuthority())
+		{
+			array<QM_Loadout> offer = {};
+			if (QM_LockerService.GetOffer(user, offer, locker) > 0 || QM_LockerService.ServesPlayer(user, locker))
+				return NONE;
+
+			return OTHER_ROLES;
+		}
+
+		QM_ClientState.EnsureOffer(locker);
+		if (!QM_ClientState.IsOfferKnown(locker) || QM_ClientState.GetOfferCount(locker) > 0 || QM_ClientState.CanCapture(locker))
+			return NONE;
+
+		return OTHER_ROLES;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBeShownScript(IEntity user)
+	{
+		return GetReason(user) != NONE;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBePerformedScript(IEntity user)
+	{
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool GetActionNameScript(out string outName)
+	{
+		if (GetReason(SCR_PlayerController.GetLocalControlledEntity()) == OTHER_FACTION)
+			outName = QM_Text.Get("QM_Locker_OtherFaction");
+		else
+			outName = QM_Text.Get("QM_Locker_OtherRoles");
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBroadcastScript()
+	{
+		return false;
 	}
 }

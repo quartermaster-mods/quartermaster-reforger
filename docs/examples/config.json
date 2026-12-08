@@ -13,6 +13,9 @@
   "capture": {
     "allowed": "both"
   },
+  "gm": {
+    "rights": "all"
+  },
   "roles": {
     "limitScope": "faction",
     "lockAfterFirstChoice": true
@@ -30,6 +33,9 @@
   },
   "radio": {
     "retuneAfterLoadout": true
+  },
+  "ui": {
+    "playerListRoles": "faction"
   },
   "arsenal": {
     "guard": "remove",

@@ -87,38 +87,45 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Client: asks the server for the loadouts this player may take
-	void QM_RequestOffer()
+	//! Client: asks the server for the loadouts this player may take at the locker (null: an unrestricted one)
+	void QM_RequestOffer(IEntity locker = null)
 	{
+		RplId lockerId = SCR_EntityHelper.EntityToRplId(locker);
 		if (QM_Authority.IsAuthority())
-			QM_RpcAsk_Offer();
+			QM_RpcAsk_Offer(lockerId);
 		else
-			Rpc(QM_RpcAsk_Offer);
+			Rpc(QM_RpcAsk_Offer, lockerId);
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! SCR_EntityHelper.RplIdToEntity (SCR_EntityHelper.c:521); an unknown ID gives the unrestricted offer
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void QM_RpcAsk_Offer()
+	protected void QM_RpcAsk_Offer(RplId lockerId)
 	{
-		QM_LockerService.SendOffer(this);
+		IEntity locker;
+		if (lockerId.IsValid())
+			locker = SCR_EntityHelper.RplIdToEntity(lockerId);
+
+		QM_LockerService.SendOffer(this, null, locker);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: sends the offer (names separated by line breaks), the remaining cooldown, the capture right and
-	//! the name of the player's QM role (empty: none) and, for admins, the loadout overwrite and delete act on
-	void QM_SendOffer(string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId)
+	//! Server: sends the offer (names separated by line breaks) for lockers with the given state key, the remaining
+	//! cooldown, the capture right, the name of the player's QM role (empty: none) and, for admins, the loadout
+	//! overwrite and delete act on
+	void QM_SendOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId)
 	{
 		if (QM_IsLocalOnAuthority())
-			QM_RpcDo_Offer(names, cooldownLeftSec, canCapture, roleName, editName, editId);
+			QM_RpcDo_Offer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId);
 		else
-			Rpc(QM_RpcDo_Offer, names, cooldownLeftSec, canCapture, roleName, editName, editId);
+			Rpc(QM_RpcDo_Offer, lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_Offer(string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId)
+	protected void QM_RpcDo_Offer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId)
 	{
-		QM_ClientState.SetOffer(names, cooldownLeftSec, canCapture, roleName, editName, editId);
+		QM_ClientState.SetOffer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId);
 	}
 
 	//------------------------------------------------------------------------------------------------

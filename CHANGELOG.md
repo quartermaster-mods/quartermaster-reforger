@@ -6,6 +6,23 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## [Unreleased: M6]
+
+Work for the release after 1.9.0, on the `m6` branch.
+
+### Added
+- Cost modes `conflict`, `supplies` and `fixed` for `cost.mode`. `supplies` charges the vanilla price from supply containers within 185 m of the locker in any scenario, for example Game Master missions; `fixed` charges the loadout's `cost` from loadouts.json, from the same containers. Only containers of the player's own faction, without a faction, or at a harbor are used, as for players at vanilla supplies. They are free when the scenario has supplies turned off, as vanilla arsenals are. `auto` stays as in 1.9.0.
+- The locker carries a supply consumer and generator like a vanilla arsenal (same configs, 185 m range).
+- Settings per locker: a locker can serve one faction only and only loadouts of chosen roles. The Game Master sets them in the locker's attributes ("Locker faction", "Offered roles"), mission makers on `QM_LockerComponent` in the World Editor. Players of another faction see only a greyed-out "Locker of another faction", without the faction's name; players who get nothing because of the roles see "Only for other roles". Capture, base kit, overwrite and delete are only offered at a locker that serves the player.
+- Game Master changes to lockers survive a server restart that loads the save (`-loadSessionSave`), stored in `$profile:Quartermaster/lockers.json`.
+- `gm.rights` in config.json: `all`, `none`, or a list of functions; `editLocker` covers the locker attributes, `changeRole` the role of a player.
+- API: `QM_Api.GetLockerState` and `SetLockerState`, so other persistence mods can store the locker settings.
+- Roles from the Game Master: the "QM role" attribute of a player's soldier gives the player a role right away and keeps them in it until the GM chooses "Free choice", which also lifts the role lock. `gmOnly` in roles.json hides a role in the deploy menu until the Game Master gives it, for example commander or pilot. `gm.rights` function `changeRole`.
+- The player list shows each player's QM role icon, the same one as in the deploy menu, instead of the icon of the faction's player character that every QM role shares. `ui.playerListRoles` in config.json: `faction` (default, as vanilla), `all` or `off`.
+
+### Changed
+- During the cooldown the take actions stay active and count the seconds down in their name ("Take loadout: Grenadier (12 s)"); an early press gets "Please wait … seconds." Before, the greyed-out key could stay crossed out after the cooldown until the player looked away.
+
 ## [1.9.0] - 2026-12-08 (first Workshop release)
 
 The first public release of QM Core. It contains everything below, the development versions 0.1.0 to 0.4.0 included.
@@ -21,6 +38,9 @@ The first public release of QM Core. It contains everything below, the developme
 - Admin guide (`docs/ADMIN.md`) with every 1.9.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
 ### Fixed
+- The first start now also creates `whitelist.json`, without rules: help lines explain `profiles`, `factionDefaults` and `extraItems`, so admins no longer have to copy the example to find the file. Nothing is restricted until profiles are added (`QM_Whitelist_Created`).
+- Right after a spawn the locker could show no loadouts for up to 30 seconds, even the ones of the player's own role: the server built the offer before the new character counted as the player's. It now sends the offer half a second later and logs it (`QM_Locker_OfferSent`).
+- The inventory guard no longer strips the built-in parts of clothing, for example the pouches, holster and canteen holder of an ALICE vest. No arsenal catalog lists them, so with `unclassified: deny` they counted as unknown items; they now count as part of the item they come with.
 - `capture.allowed` set to `gm` or `both` now lets Game Masters capture, overwrite and delete loadouts; before, only logged-in admins could. The default is now `both`; existing config.json files keep their value.
 - First deploy menu: Q/E (LB/RB on a controller) switch between the pages of the role list. The list shows 6 roles per page, and before, roles from the seventh on could not be reached there. Two buttons at the bottom show the keys and can also be clicked.
 - The deploy menu preview shows each role's own character. In Conflict every role spawns as the faction's player character, so every role was previewed as the rifleman; the preview now shows the role's `characterPrefab`, or else the character its icon comes from.

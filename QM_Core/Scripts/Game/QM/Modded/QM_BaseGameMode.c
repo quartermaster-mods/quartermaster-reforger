@@ -28,6 +28,7 @@ modded class SCR_BaseGameMode
 		QM_Radio.Init();
 		QM_LoadoutApplier.EnsureStorageTypes();
 		QM_ItemDatabase.Get();
+		QM_RuleStore.WriteStarterFile();
 		m_sQM_ExtraItems = QM_ExtraItems.LoadSpec();
 		if (!m_sQM_ExtraItems.IsEmpty())
 		{
@@ -36,6 +37,7 @@ modded class SCR_BaseGameMode
 		}
 
 		QM_RuleStore.Get();
+		QM_LockerStore.Init();
 		QM_SelfTest.RunIfRequested();
 	}
 
@@ -74,10 +76,10 @@ modded class SCR_BaseGameMode
 		if (IsMaster() && requestComponent)
 		{
 			QM_SpawnService.OnPlayerSpawned(requestComponent.GetPlayerId());
-			// The locker offer depends on the role: send the new one, the client would keep the old one up to 30 s
-			SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(requestComponent.GetPlayerId()));
-			if (controller)
-				QM_LockerService.SendOffer(controller, entity);
+			// The locker offer depends on the role: send the new one, the client would keep the old one up to 30 s.
+			// Sent a moment later: right here the new character may not count as the player's controlled entity yet,
+			// and an offer built then came out empty and stayed on the client until the next refresh.
+			GetGame().GetCallqueue().CallLater(QM_LockerService.SendOfferToPlayer, 500, false, requestComponent.GetPlayerId());
 
 			// After gear that other mods hand out right after the spawn has arrived
 			GetGame().GetCallqueue().CallLater(QM_InventoryGuard.SweepAfterSpawn, 500, false, requestComponent.GetPlayerId(), entity);
