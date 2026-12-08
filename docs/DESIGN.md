@@ -267,7 +267,7 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
 - `id`: a-z, 0-9, `_` and `-`, up to 32 characters, unique. `name`: a string table key (translated per player; the default catalog uses the vanilla role keys) or plain text, without `|` or line breaks.
 - `faction`: a faction key, or `*` for every playable faction. `active: false` removes the role from the deploy menu without deleting it.
 - `limit` (0 = none) only takes effect when config.json sets `roles.limitScope` to `group` or `faction`.
-- `gmOnly` (M6): the role is hidden in the deploy menu until a GM assigns it to a player.
+- `gmOnly` (M6): the role is hidden in the deploy menu until a GM assigns it to a player. The GM uses the entity attribute “QM role” of a player's character: a role is given at once (as with locker.takeAssignsRole: slot, labels, item and spawn rules; the gear stays) and binds like a role lock until the GM chooses “Free choice”, which also lifts the lock. The server keeps GM roles per identity and replicates them with the locks, so QM\_CanTakeRole hides gmOnly roles on both sides; limits still apply. gm.rights function changeRole.
 - `iconLabel` (an `EEditableEntityLabel` such as `ROLE_MEDIC`) picks the deploy menu icon from the faction's character catalog, which exists in every game mode, also where the game mode has no role loadouts (Conflict).
 - `aliases` are other names of the role: names of vanilla loadouts, so QM finds the faction's matching character, and role names of other systems.
 - `characterPrefab` sets the spawn character. Empty: the faction's vanilla loadout with the role's name, else with the first matching alias, else the faction's first vanilla loadout.
