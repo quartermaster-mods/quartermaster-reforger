@@ -65,7 +65,8 @@ class QM_RoleService
 					table += "\n";
 
 				ResourceName icon = ResolveIconPrefab(role, faction);
-				table += string.Format("%1|%2|%3|%4|%5|%6", faction.GetFactionKey(), role.m_sId, role.m_sName, prefab, icon, role.m_iLimit);
+				ResourceName preview = ResolvePreviewPrefab(role, prefab, icon);
+				table += string.Format("%1|%2|%3|%4|%5|%6|%7", faction.GetFactionKey(), role.m_sId, role.m_sName, prefab, icon, role.m_iLimit, preview);
 				summary += string.Format(" %1=%2/%3", role.m_sId, FilePath.StripPath(prefab), FilePath.StripPath(icon));
 				used++;
 			}
@@ -180,6 +181,18 @@ class QM_RoleService
 			return ResourceName.Empty;
 
 		return entries[0].GetPrefab();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Character the deploy menu preview shows: the role's characterPrefab if roles.json sets one, else the icon
+	//! character, else the spawn prefab. Without it every role previews its spawn prefab, and in Conflict all
+	//! roles spawn the faction's player character (Campaign_US_Player.et), so every role showed the rifleman.
+	static ResourceName ResolvePreviewPrefab(QM_Role role, ResourceName spawnPrefab, ResourceName iconPrefab)
+	{
+		if (role.m_sCharacterPrefab.IsEmpty() && !iconPrefab.IsEmpty())
+			return iconPrefab;
+
+		return spawnPrefab;
 	}
 
 	//------------------------------------------------------------------------------------------------
