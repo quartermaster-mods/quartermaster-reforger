@@ -19,6 +19,7 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 - Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
 
 ### Behoben
+- Wer das Spiel selbst hostet (oder in Workbench testet), bekam das automatische Basis-Kit statt des Rollen-Kits: Die Waffe in der Hand ließ sich direkt nach dem Spawn nicht austauschen. Das Basis-Kit des Hosts folgt jetzt eine Sekunde später. Der Abgleich nach dem Anlegen meldet auf so einem Host nicht mehr jedes Item als fehlend und überzählig.
 - Ein Kisten-Loadout scheitert nicht mehr, wenn ein Waffenslot ein Item verweigert, etwa die Granate im Unterlauf-Granatwerfer, solange er nach einem Schuss noch nachlädt: Das Item kommt ins Inventar, der Rest des Loadouts wird angelegt, und 2 Sekunden später wird das Item in die Waffe gesteckt.
 - Ein bezahltes Kisten-Loadout, das nicht angelegt werden kann (der Spieler behält seine bisherige Ausrüstung), gibt die Supplies zurück.
 - Die String-Tabellen von QM haben einen eigenen Eintrag im Projekt statt den des Spiels: Vorher nahmen sie den Platz des Spiel-Eintrags ein, was bei manchen Mod-Kombinationen Spieltexte verdecken konnte.
