@@ -309,7 +309,10 @@ class QM_LockerService
 		if (character)
 			faction = SCR_Faction.Cast(character.GetFaction());
 
-		int cost = QM_CostService.ComputeCost(loadout.m_sData, faction);
+		int cost = QM_CostService.GetCost(loadout, faction);
+		if (cost <= 0)
+			return true;
+
 		int needed;
 		int available;
 		if (QM_CostService.TryPay(locker, faction, cost, needed, available))

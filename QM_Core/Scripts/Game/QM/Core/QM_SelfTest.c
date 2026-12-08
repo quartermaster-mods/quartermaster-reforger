@@ -55,6 +55,7 @@ class QM_SelfTest
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
 		RunLockerRoleFilterCase();
+		RunCostModeCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
@@ -413,6 +414,51 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_LockerRoles", "role filter: 5 of 5 combinations as expected");
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "locker role filter:" + failures);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Which modes charge, in and outside Conflict and with supplies off; where the price comes from
+	protected static void RunCostModeCase()
+	{
+		string failures;
+		// mode, Conflict, supplies on, expected
+		failures += ExpectCharging(QM_CostService.MODE_FREE, true, true, false);
+		failures += ExpectCharging(QM_CostService.MODE_AUTO, true, true, true);
+		failures += ExpectCharging(QM_CostService.MODE_AUTO, false, true, false);
+		failures += ExpectCharging(QM_CostService.MODE_CONFLICT, true, true, true);
+		failures += ExpectCharging(QM_CostService.MODE_SUPPLIES, false, true, true);
+		failures += ExpectCharging(QM_CostService.MODE_SUPPLIES, false, false, false);
+		failures += ExpectCharging(QM_CostService.MODE_FIXED, false, true, true);
+		failures += ExpectCharging(QM_CostService.MODE_FIXED, true, false, false);
+
+		QM_Loadout priced = new QM_Loadout();
+		priced.m_iCost = 50;
+		int fixedCost = QM_CostService.GetCostFor(QM_CostService.MODE_FIXED, priced, null);
+		if (fixedCost != 50)
+			failures += string.Format(" [fixed price: %1, expected 50]", fixedCost);
+
+		priced.m_iCost = -5;
+		fixedCost = QM_CostService.GetCostFor(QM_CostService.MODE_FIXED, priced, null);
+		if (fixedCost != 0)
+			failures += string.Format(" [negative fixed price: %1, expected 0]", fixedCost);
+
+		if (QM_CostService.IsKnownMode("cheap"))
+			failures += " [unknown mode 'cheap' accepted]";
+
+		if (failures.IsEmpty())
+			QM_Log.Info("Test", "QM_SelfTest_CostModes", "cost modes: 8 of 8 combinations, fixed price and unknown mode as expected");
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "cost modes:" + failures);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string ExpectCharging(string mode, bool isConflict, bool suppliesEnabled, bool expected)
+	{
+		bool charging = QM_CostService.IsChargingFor(mode, isConflict, suppliesEnabled);
+		if (charging == expected)
+			return string.Empty;
+
+		return string.Format(" [%1, Conflict %2, supplies %3: charging %4, expected %5]", mode, isConflict, suppliesEnabled, charging, expected);
 	}
 
 	//------------------------------------------------------------------------------------------------

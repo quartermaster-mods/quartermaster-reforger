@@ -1,20 +1,69 @@
-//! Cost modes of 1.9.0 (design: Loadout locker and cost modes): free, and auto = Conflict detected
-//! (SCR_GameModeCampaign): vanilla supply cost taken from the stock in range of the locker; otherwise free.
+//! Cost modes (design: Loadout locker and cost modes, config cost.mode):
+//! - auto (default): in Conflict like conflict, otherwise free (the 1.9.0 behavior)
+//! - free: always free
+//! - conflict: vanilla supply cost from the Conflict base the locker stands in
+//! - supplies: vanilla supply cost from the supply containers in range of the locker (its own resource consumer,
+//!   as a vanilla arsenal has, ArsenalBox_Base.et:20-30), in any scenario
+//! - fixed: the loadout's own price (cost in loadouts.json), from the base in Conflict, otherwise from the containers in range
+//! Charging modes are free when the scenario has supplies turned off, as vanilla arsenals are.
 class QM_CostService
 {
 	//! Same floor as vanilla (SCR_ArsenalManagerComponent.LOADOUT_MINIMUM_SUPPLY_COST)
 	protected static const int MINIMUM_COST = 1;
 
+	static const string MODE_AUTO = "auto";
+	static const string MODE_FREE = "free";
+	static const string MODE_CONFLICT = "conflict";
+	static const string MODE_SUPPLIES = "supplies";
+	static const string MODE_FIXED = "fixed";
+
+	//------------------------------------------------------------------------------------------------
+	static bool IsKnownMode(string mode)
+	{
+		return mode == MODE_AUTO || mode == MODE_FREE || mode == MODE_CONFLICT || mode == MODE_SUPPLIES || mode == MODE_FIXED;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	//! \return true if the current cost mode charges supplies
 	static bool IsCharging()
 	{
-		string mode = QM_Config.Get().m_sCostMode;
-		if (mode == "free")
+		return IsChargingFor(QM_Config.Get().m_sCostMode, IsConflict(), SCR_ResourceSystemHelper.IsGlobalResourceTypeEnabled());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Mode rule without the game state, for IsCharging and the self-test
+	//! \param suppliesEnabled supplies are turned on in the scenario (SCR_ResourceSystemHelper.c:9)
+	static bool IsChargingFor(string mode, bool isConflict, bool suppliesEnabled)
+	{
+		if (mode == MODE_FREE)
 			return false;
 
-		// auto
+		if (mode == MODE_AUTO)
+			return isConflict;
+
+		return suppliesEnabled;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsConflict()
+	{
 		return SCR_GameModeCampaign.Cast(GetGame().GetGameMode()) != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Price of a loadout in the current mode: fixed takes the loadout's cost (0 = free), every other mode the vanilla cost
+	static int GetCost(notnull QM_Loadout loadout, SCR_Faction faction)
+	{
+		return GetCostFor(QM_Config.Get().m_sCostMode, loadout, faction);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int GetCostFor(string mode, notnull QM_Loadout loadout, SCR_Faction faction)
+	{
+		if (mode == MODE_FIXED)
+			return Math.Max(0, loadout.m_iCost);
+
+		return ComputeCost(loadout.m_sData, faction);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -37,22 +86,37 @@ class QM_CostService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Supply stock the locker pays from: its own consumer if it has one (added by an admin or another mod),
-	//! otherwise in Conflict the base whose radius the locker stands in, if it belongs to the player's faction.
-	//! The base consumer is the one its arsenals use (SCR_CampaignMilitaryBaseComponent.GetSupplies, .c:2009).
+	//! Supply stock the locker pays from, by cost mode:
+	//! - auto, conflict: the Conflict base whose radius the locker stands in, if it belongs to the player's faction
+	//! - supplies: the locker's own resource consumer, which draws from the supply containers in its range
+	//! - fixed: the base in Conflict, otherwise the locker's own consumer
 	static SCR_ResourceConsumer FindStock(IEntity locker, Faction playerFaction)
 	{
 		if (!locker)
 			return null;
 
-		SCR_ResourceComponent own = SCR_ResourceComponent.FindResourceComponent(locker);
-		if (own)
-		{
-			SCR_ResourceConsumer ownConsumer = own.GetConsumer(EResourceGeneratorID.DEFAULT, EResourceType.SUPPLIES);
-			if (ownConsumer)
-				return ownConsumer;
-		}
+		string mode = QM_Config.Get().m_sCostMode;
+		if (mode == MODE_SUPPLIES || (mode == MODE_FIXED && !IsConflict()))
+			return FindOwnStock(locker);
 
+		return FindBaseStock(locker, playerFaction);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The locker's own consumer (SCR_ResourceComponent on QM_Locker.et, like a vanilla arsenal)
+	protected static SCR_ResourceConsumer FindOwnStock(notnull IEntity locker)
+	{
+		SCR_ResourceComponent own = SCR_ResourceComponent.FindResourceComponent(locker);
+		if (!own)
+			return null;
+
+		return own.GetConsumer(EResourceGeneratorID.DEFAULT, EResourceType.SUPPLIES);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The base consumer is the one the base's arsenals use (SCR_CampaignMilitaryBaseComponent.GetSupplies, .c:2009)
+	protected static SCR_ResourceConsumer FindBaseStock(notnull IEntity locker, Faction playerFaction)
+	{
 		SCR_GameModeCampaign campaign = SCR_GameModeCampaign.Cast(GetGame().GetGameMode());
 		if (!campaign || !campaign.GetBaseManager())
 			return null;

@@ -128,10 +128,10 @@ class QM_Config
 			if (context.ReadValue("mode", text))
 			{
 				text.ToLower();
-				if (text == "auto" || text == "free")
+				if (QM_CostService.IsKnownMode(text))
 					m_sCostMode = text;
 				else
-					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("cost.mode '%1' is not supported in this version, using '%2'", text, m_sCostMode));
+					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("cost.mode '%1' is unknown (auto, free, conflict, supplies, fixed), using '%2'", text, m_sCostMode));
 			}
 
 			context.EndObject();
