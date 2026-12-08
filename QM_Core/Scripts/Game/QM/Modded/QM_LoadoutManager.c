@@ -85,8 +85,8 @@ modded class SCR_LoadoutManager
 			if (i < lines.Count())
 				lines[i].Split("|", fields, false);
 
-			if (fields.Count() == 6 && !fields[1].IsEmpty())
-				slot.QM_Apply(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5].ToInt());
+			if (fields.Count() == 7 && !fields[1].IsEmpty())
+				slot.QM_Apply(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5].ToInt(), fields[6]);
 			else
 				slot.QM_Clear();
 		}

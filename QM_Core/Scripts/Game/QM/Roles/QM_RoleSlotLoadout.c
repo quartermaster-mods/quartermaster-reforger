@@ -7,11 +7,13 @@ class QM_RoleSlotLoadout : SCR_FactionPlayerLoadout
 	protected string m_sQM_RoleId;
 	protected bool m_bQM_Active;
 	protected ResourceName m_sQM_IconPrefab;
+	protected ResourceName m_sQM_PreviewPrefab;
 	protected int m_iQM_Limit;
 
 	//------------------------------------------------------------------------------------------------
-	void QM_Apply(string factionKey, string roleId, string name, ResourceName prefab, ResourceName iconPrefab, int limit)
+	void QM_Apply(string factionKey, string roleId, string name, ResourceName prefab, ResourceName iconPrefab, int limit, ResourceName previewPrefab = ResourceName.Empty)
 	{
+		m_sQM_PreviewPrefab = previewPrefab;
 		m_iQM_Limit = limit;
 		m_sQM_IconPrefab = iconPrefab;
 		m_bQM_Active = !roleId.IsEmpty();
@@ -65,6 +67,18 @@ class QM_RoleSlotLoadout : SCR_FactionPlayerLoadout
 			return null;
 
 		return SCR_EditableEntityUIInfo.Cast(BaseContainerTools.CreateInstanceFromContainer(source.GetObject("m_UIInfo")));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Character the deploy menu preview shows for a QM slot (see QM_RoleService.ResolvePreviewPrefab).
+	//! Empty: not a QM slot or the spawn prefab is the right one, then the vanilla preview applies.
+	static ResourceName QM_GetPreviewPrefab(SCR_BasePlayerLoadout loadout)
+	{
+		QM_RoleSlotLoadout slot = QM_RoleSlotLoadout.Cast(loadout);
+		if (!slot || slot.m_sQM_PreviewPrefab == slot.m_sLoadoutResource)
+			return ResourceName.Empty;
+
+		return slot.m_sQM_PreviewPrefab;
 	}
 
 	//------------------------------------------------------------------------------------------------
