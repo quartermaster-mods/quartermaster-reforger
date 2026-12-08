@@ -144,6 +144,14 @@ class QM_ClientState
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! true once the server answered for this locker's settings
+	static bool IsOfferKnown(IEntity locker)
+	{
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		return entry && entry.m_fReceivedAt >= 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static int GetOfferCount(IEntity locker)
 	{
 		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
