@@ -317,7 +317,7 @@ class QM_LockerService
 		int available;
 		if (QM_CostService.TryPay(locker, faction, cost, needed, available))
 		{
-			QM_Log.Info("Cost", "QM_Cost_Paid", string.Format("player %1, loadout %2: %3 supplies", playerId, loadout.m_sId, needed));
+			QM_Log.Info("Cost", "QM_Cost_Paid", string.Format("player %1, loadout %2: %3 supplies (mode %4, locker at %5, %6)", playerId, loadout.m_sId, needed, QM_Config.Get().m_sCostMode, locker.GetOrigin(), QM_CostService.DescribeStock(QM_CostService.FindStock(locker, faction), locker)));
 			paid = needed;
 			return true;
 		}

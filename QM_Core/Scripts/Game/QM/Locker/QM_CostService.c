@@ -103,6 +103,37 @@ class QM_CostService
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! For the log: the containers a stock draws from, with distance to the locker and their supplies
+	//! (SCR_ResourceConsumer.GetContainerQueue, SCR_ResourceConsumer.c:212; queue GetContainerAt, SCR_ResourceContainerQueue.c:131)
+	static string DescribeStock(SCR_ResourceConsumer consumer, IEntity locker)
+	{
+		if (!consumer)
+			return "no stock";
+
+		SCR_ResourceContainerQueueBase queue = consumer.GetContainerQueue();
+		if (!queue)
+			return "no container queue";
+
+		string text;
+		int count = queue.GetContainerCount();
+		for (int i = 0; i < count; i++)
+		{
+			SCR_ResourceContainer container = queue.GetContainerAt(i);
+			if (!container || !container.GetOwner())
+				continue;
+
+			IEntity owner = container.GetOwner();
+			float distance = -1;
+			if (locker)
+				distance = vector.Distance(locker.GetOrigin(), owner.GetOrigin());
+
+			text += string.Format(" %1 (%2 m, %3)", FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(owner.GetRootParent())), Math.Round(distance), container.GetResourceValue());
+		}
+
+		return string.Format("%1 container(s):%2", count, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The locker's own consumer (SCR_ResourceComponent on QM_Locker.et, like a vanilla arsenal)
 	protected static SCR_ResourceConsumer FindOwnStock(notnull IEntity locker)
 	{
