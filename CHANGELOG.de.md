@@ -12,7 +12,7 @@ Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
 
 ### Neu
 - Textsuche in Arsenalkisten: Ein Suchfeld über der Itemliste blendet jedes Item aus, dessen Name den Text nicht enthält, in der Sprache des Spiels; sie lässt sich mit dem Kategoriefilter kombinieren. Die Kiste baut sich neu auf, sobald man beim Tippen kurz innehält; Enter übernimmt die Suche sofort und gibt die Maus zum Nehmen frei.
-- Kategorieleiste in Arsenalkisten: Unter dem Suchfeld ein Knopf je Kategorie mit Items in den offenen Kisten („Alle“, „Gewehre“, „Munition“ usw.); ein Klick wählt sie, Strg+F oder L3 verschiebt die Markierung durch dieselbe Leiste.
+- Kategorieleiste in Arsenalkisten: Eine Spalte links neben der Kiste mit einem Knopf je Kategorie mit Items in den offenen Kisten („Alle“, „Gewehre“, „Munition“ usw.); ein Klick wählt sie, Strg+F oder L3 verschiebt die Markierung durch dieselbe Leiste.
 
 ## [1.9.0] - 2026-12-08 (erstes Workshop-Release)
 
