@@ -19,12 +19,12 @@ class QM_ArsenalSearchBar
 	static const ResourceName BUTTON_LAYOUT = "{75C912A1C89BE6C2}UI/layouts/WidgetLibrary/Buttons/WLib_ButtonText.layout";
 	static const string BAR_NAME = "QM_ArsenalCategories";
 	protected static const int Z_ORDER = 1000;
-	protected static const float BAR_WIDTH = 220;
 	//! Gap to the crate view, and the top offset: below the view's header (62 + 4 in InventoryContainerGrid.layout)
 	protected static const float BAR_GAP = 8;
 	protected static const float BAR_TOP = 66;
 	protected static const float BUTTON_HEIGHT = 32;
 	protected static const float BUTTON_PADDING = 2;
+	protected static const float TEXT_PADDING = 10;
 	//! Wait this long after the last key before rebuilding: a large crate takes some 60 ms to list
 	protected static const int DEBOUNCE_MS = 300;
 
@@ -124,6 +124,10 @@ class QM_ArsenalSearchBar
 				return;
 
 			size.SetName(BAR_NAME);
+			// As wide as the longest name in the game language; the position is its right edge (alignment 1, 0),
+			// so the width needs no measuring (size to content and alignment as SCR_MapUIElementContainer.c:312-313)
+			FrameSlot.SetSizeToContent(size, true);
+			FrameSlot.SetAlignment(size, 1, 0);
 			bar = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, size);
 			if (!bar)
 				return;
@@ -151,6 +155,8 @@ class QM_ArsenalSearchBar
 				continue;
 
 			LayoutSlot.SetPadding(button, BUTTON_PADDING, BUTTON_PADDING, BUTTON_PADDING, BUTTON_PADDING);
+			// Every button as wide as the widest (SCR_ToolboxComponent.c:52 stretches its buttons the same way)
+			LayoutSlot.SetHorizontalAlign(button, LayoutHorizontalAlign.Stretch);
 			index++;
 
 			SCR_ButtonTextComponent comp = SCR_ButtonTextComponent.Cast(button.FindHandler(SCR_ButtonTextComponent));
@@ -163,6 +169,11 @@ class QM_ArsenalSearchBar
 			comp.SetData(new QM_ArsenalGroupData(group));
 			comp.m_OnClicked.Insert(OnGroupClicked);
 
+			// Some room left and right of the name ("Text" in WLib_ButtonText.layout)
+			Widget text = button.FindAnyWidget("Text");
+			if (text)
+				AlignableSlot.SetPadding(text, TEXT_PADDING, 0, TEXT_PADDING, 0);
+
 			SizeLayoutWidget buttonSize = SizeLayoutWidget.Cast(button.GetChildren());
 			if (buttonSize)
 			{
@@ -173,7 +184,6 @@ class QM_ArsenalSearchBar
 
 		// Only All: nothing to choose
 		size.SetVisible(index > 1);
-		FrameSlot.SetSize(size, BAR_WIDTH, index * (BUTTON_HEIGHT + 2 * BUTTON_PADDING));
 		// The view gets its screen position in the next layout pass
 		GetGame().GetCallqueue().Remove(Place);
 		GetGame().GetCallqueue().CallLater(Place, 0, false);
@@ -193,7 +203,7 @@ class QM_ArsenalSearchBar
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
 		float x, y;
 		s_wView.GetScreenPos(x, y);
-		FrameSlot.SetPos(size, workspace.DPIUnscale(x) - BAR_WIDTH - BAR_GAP, workspace.DPIUnscale(y) + BAR_TOP);
+		FrameSlot.SetPos(size, workspace.DPIUnscale(x) - BAR_GAP, workspace.DPIUnscale(y) + BAR_TOP);
 	}
 
 	//------------------------------------------------------------------------------------------------
