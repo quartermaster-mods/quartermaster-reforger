@@ -15,11 +15,11 @@ class QM_LockerSlotAction : ScriptedUserAction
 		if (QM_Authority.IsAuthority())
 		{
 			array<QM_Loadout> offer = {};
-			return QM_LockerService.GetOffer(user, offer) > m_iSlot;
+			return QM_LockerService.GetOffer(user, offer, GetOwner()) > m_iSlot;
 		}
 
-		QM_ClientState.EnsureOffer();
-		return QM_ClientState.GetOfferCount() > m_iSlot;
+		QM_ClientState.EnsureOffer(GetOwner());
+		return QM_ClientState.GetOfferCount(GetOwner()) > m_iSlot;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -42,11 +42,12 @@ class QM_LockerSlotAction : ScriptedUserAction
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		string id = QM_ClientState.GetOfferId(m_iSlot);
+		IEntity locker = GetOwner();
+		string id = QM_ClientState.GetOfferId(locker, m_iSlot);
 		if (id.IsEmpty())
-			outName = QM_Text.Get("QM_Locker_TakeName", QM_ClientState.GetOfferName(m_iSlot));
+			outName = QM_Text.Get("QM_Locker_TakeName", QM_ClientState.GetOfferName(locker, m_iSlot));
 		else
-			outName = QM_Text.Get("QM_Locker_TakeNameId", QM_ClientState.GetOfferName(m_iSlot), id);
+			outName = QM_Text.Get("QM_Locker_TakeNameId", QM_ClientState.GetOfferName(locker, m_iSlot), id);
 
 		return true;
 	}

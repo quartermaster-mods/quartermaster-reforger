@@ -28,14 +28,20 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The loadouts a player is offered, in file order, at most locker.slots: own faction only, then the role
-	//! filter (IsOffered). Display and take both use this list, so a hidden loadout cannot be taken either.
-	static int GetOffer(IEntity user, notnull array<QM_Loadout> outLoadouts)
+	//! The loadouts a player is offered, in file order, at most locker.slots: own faction only, then the locker's
+	//! settings (QM_LockerComponent), then the role filter (IsOffered). Display and take both use this list, so a
+	//! hidden loadout cannot be taken either.
+	//! \param locker the locker entity; null or a locker without QM_LockerComponent: unrestricted
+	static int GetOffer(IEntity user, notnull array<QM_Loadout> outLoadouts, IEntity locker = null)
 	{
 		outLoadouts.Clear();
 		int playerId = GetPlayerId(user);
 		string factionKey = GetFactionKey(user);
 		int maxCount = QM_Config.Get().m_iLockerSlots;
+
+		QM_LockerComponent settings = QM_LockerComponent.Find(locker);
+		if (settings && !settings.ServesFaction(factionKey))
+			return 0;
 
 		array<QM_Loadout> faction = {};
 		QM_LoadoutStore.Get().GetForFaction(factionKey, int.MAX, faction);
@@ -43,6 +49,9 @@ class QM_LockerService
 		{
 			if (outLoadouts.Count() >= maxCount)
 				break;
+
+			if (settings && !settings.OffersLoadout(loadout))
+				continue;
 
 			if (IsOffered(playerId, factionKey, loadout))
 				outLoadouts.Insert(loadout);
@@ -122,7 +131,9 @@ class QM_LockerService
 	//------------------------------------------------------------------------------------------------
 	//! Answer to QM_RequestOffer, and pushed after every spawn: the names of the offered loadouts, in slot order.
 	//! \param user the player's character; null: the controlled entity (at spawn time it may not be set yet)
-	static void SendOffer(notnull SCR_PlayerController controller, IEntity user = null)
+	//! \param locker the locker asked about; null: the offer of an unrestricted locker. The client files the
+	//! answer under the locker's state key, so lockers with the same settings share one offer.
+	static void SendOffer(notnull SCR_PlayerController controller, IEntity user = null, IEntity locker = null)
 	{
 		int playerId = controller.GetPlayerId();
 		array<QM_Loadout> offer = {};
@@ -130,7 +141,7 @@ class QM_LockerService
 			user = controller.GetControlledEntity();
 
 		if (user)
-			GetOffer(user, offer);
+			GetOffer(user, offer, locker);
 
 		// Who may capture also gets the IDs: captures of one role share the name
 		bool canCapture = CanCapture(playerId);
@@ -159,12 +170,13 @@ class QM_LockerService
 			editId = editable.m_sId;
 		}
 
-		controller.QM_SendOffer(names, GetCooldownLeftSec(playerId), canCapture, roleName, editName, editId);
+		controller.QM_SendOffer(QM_LockerComponent.GetStateKey(locker), names, GetCooldownLeftSec(playerId), canCapture, roleName, editName, editId);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: sends every connected player a fresh offer, after loadouts.json changed (capture, overwrite, delete).
-	//! Slot n is the n-th offered loadout, so an old offer would show and take the wrong loadout.
+	//! Server: sends every connected player a fresh offer, after loadouts.json or a locker's settings changed.
+	//! Slot n is the n-th offered loadout, so an old offer would show and take the wrong loadout. The client drops
+	//! its offers of restricted lockers on this and asks again when it looks at one.
 	static void PushOffers()
 	{
 		array<int> players = {};
@@ -214,7 +226,7 @@ class QM_LockerService
 			return;
 
 		array<QM_Loadout> offer = {};
-		GetOffer(user, offer);
+		GetOffer(user, offer, locker);
 		if (slot < 0 || slot >= offer.Count())
 		{
 			Notify(playerId, "QM_Locker_NotFound");
