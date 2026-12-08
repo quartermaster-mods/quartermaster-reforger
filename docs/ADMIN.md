@@ -4,7 +4,7 @@ This guide covers what a server admin needs to run QM Core 1.9.0: installing, th
 
 ## Install
 
-1. Add **Quartermaster - Core** to the server's mod list. It depends on nothing but Arma Reforger.
+1. Add **Quartermaster (QM) - Core** to the server's mod list. It depends on nothing but Arma Reforger.
 2. Start the server once. QM creates `$profile:Quartermaster/` with `config.json`, `roles.json` (the default role catalog) and `loadouts.json` (empty) and `whitelist.json` without rules: its `help` lines name the keys, and no role is restricted until you add profiles. QM never overwrites an existing file. Keep it valid JSON: a broken file is ignored completely (`QM_Whitelist_Invalid`).
 3. Stop the server, edit the files, start again. QM reads its files at server start; there is no reload while the server runs.
 
