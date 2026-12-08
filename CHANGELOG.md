@@ -21,6 +21,7 @@ The first public release of QM Core. It contains everything below, the developme
 - Admin guide (`docs/ADMIN.md`) with every 1.9.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
 ### Fixed
+- `capture.allowed` set to `gm` or `both` now lets Game Masters capture, overwrite and delete loadouts; before, only logged-in admins could.
 - First deploy menu: Q/E (LB/RB on a controller) switch between the pages of the role list. The list shows 6 roles per page, and before, roles from the seventh on could not be reached there. Two buttons at the bottom show the keys and can also be clicked.
 - The deploy menu preview shows each role's own character. In Conflict every role spawns as the faction's player character, so every role was previewed as the rifleman; the preview now shows the role's `characterPrefab`, or else the character its icon comes from.
 - A player who hosts the game (or tests in Workbench) got the automatic base kit instead of the role's kit: the weapon in hand could not be replaced right after the spawn. The host's base kit now follows one second later. The result check no longer reports every item as missing and extra on such a host.
