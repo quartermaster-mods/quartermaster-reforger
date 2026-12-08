@@ -11,7 +11,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 Work for the release after 1.9.0, on the `m6` branch.
 
 ### Added
-- Text search in arsenal crates: a search field above the item list hides every item whose name does not contain the text, in the game language; it combines with the category filter. The crate rebuilds once you pause typing.
+- Text search in arsenal crates: a search field above the item list hides every item whose name does not contain the text, in the game language; it combines with the category filter. The crate rebuilds once you pause typing; Enter applies the search at once and frees the mouse for taking.
+- Category bar in arsenal crates: below the search field, one button per category that has items in the open crates (All, Rifles, Ammunition and so on); a click picks it, Ctrl+F or L3 moves the highlight through the same bar.
 
 ## [1.9.0] - 2026-12-08 (first Workshop release)
 

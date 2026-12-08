@@ -22,7 +22,7 @@ class QM_ArsenalFilter
 
 	//------------------------------------------------------------------------------------------------
 	//! The steps in order; a local list, no static table (CLAUDE.md rule 3)
-	protected static void GetGroups(notnull array<string> outGroups)
+	static void GetGroups(notnull array<string> outGroups)
 	{
 		outGroups.Copy({ALL, QM_ItemCategory.RIFLE, QM_ItemCategory.MG, QM_ItemCategory.SNIPER, QM_ItemCategory.LAUNCHER,
 			QM_ItemCategory.PISTOL, QM_ItemCategory.AMMO, QM_ItemCategory.GRENADE, QM_ItemCategory.MEDICAL, ATTACHMENTS, CLOTHING, EQUIPMENT});

@@ -6,11 +6,20 @@
 //! the field below those titles; layouts sort their children by Z order (as SCR_PlayerListMenu.c:214 sorts rows).
 //! Typing sets QM_ArsenalFilter's search text; the crate views rebuild once the player pauses (DEBOUNCE_MS), through
 //! the inventory menu that listens to GetOnSearch().
+//! Below the field sits the category bar: a grid (UniformGridLayout, rows and columns set as
+//! SCR_ToolboxMultilineComponent.c:27 does) of vanilla text buttons (WLib_ButtonText.layout, SCR_ButtonTextComponent
+//! made toggleable, SCR_ButtonBaseComponent.c:226-247), one per group with items in the open crates. The active group
+//! is toggled on; a click selects its group; Ctrl+F / L3 steps through the same groups, so the bar follows.
 class QM_ArsenalSearchBar
 {
 	static const ResourceName LAYOUT = "{67B4F07635959DC7}UI/layouts/WidgetLibrary/EditBox/WLib_EditBoxSearch.layout";
 	static const string WIDGET_NAME = "QM_ArsenalSearch";
+	static const ResourceName BUTTON_LAYOUT = "{75C912A1C89BE6C2}UI/layouts/WidgetLibrary/Buttons/WLib_ButtonText.layout";
+	static const string BAR_NAME = "QM_ArsenalCategories";
 	protected static const int Z_ORDER = 1000;
+	protected static const int BAR_COLUMNS = 4;
+	protected static const float BUTTON_HEIGHT = 30;
+	protected static const float BUTTON_PADDING = 2;
 	//! Wait this long after the last key before rebuilding: a large crate takes some 60 ms to list
 	protected static const int DEBOUNCE_MS = 300;
 
@@ -63,11 +72,96 @@ class QM_ArsenalSearchBar
 		}
 
 		field.SetVisible(show);
+		ShowBar(titleLayout, show);
 
 		// A view rebuilt after a take shows the text that still filters it
 		SCR_EditBoxSearchComponent search = SCR_EditBoxSearchComponent.Cast(field.FindHandler(SCR_EditBoxSearchComponent));
 		if (search && !search.IsInWriteMode() && search.GetValue() != QM_ArsenalFilter.GetSearch())
 			search.SetValue(QM_ArsenalFilter.GetSearch());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Builds the category buttons again: which groups have items changes with the crates, the toggle with the group
+	protected static void ShowBar(Widget titleLayout, bool show)
+	{
+		Widget bar = titleLayout.FindAnyWidget(BAR_NAME);
+		if (!bar)
+		{
+			if (!show)
+				return;
+
+			bar = GetGame().GetWorkspace().CreateWidget(WidgetType.UniformGridLayoutWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, titleLayout);
+			if (!bar)
+				return;
+
+			bar.SetName(BAR_NAME);
+			bar.SetZOrder(Z_ORDER + 1);
+		}
+
+		bar.SetVisible(show);
+		if (!show)
+			return;
+
+		Widget child = bar.GetChildren();
+		while (child)
+		{
+			Widget next = child.GetSibling();
+			child.RemoveFromHierarchy();
+			child = next;
+		}
+
+		array<string> groups = {};
+		QM_ArsenalFilter.GetGroups(groups);
+		string active = QM_ArsenalFilter.GetGroup();
+		int index;
+		foreach (string group : groups)
+		{
+			if (group != active && !QM_ArsenalFilter.HasAny(group))
+				continue;
+
+			Widget button = GetGame().GetWorkspace().CreateWidgets(BUTTON_LAYOUT, bar);
+			if (!button)
+				continue;
+
+			UniformGridSlot.SetRow(button, index / BAR_COLUMNS);
+			UniformGridSlot.SetColumn(button, index % BAR_COLUMNS);
+			LayoutSlot.SetPadding(button, BUTTON_PADDING, BUTTON_PADDING, BUTTON_PADDING, BUTTON_PADDING);
+			index++;
+
+			SCR_ButtonTextComponent comp = SCR_ButtonTextComponent.Cast(button.FindHandler(SCR_ButtonTextComponent));
+			if (!comp)
+				continue;
+
+			comp.SetText(QM_Text.Get("QM_Filter_" + group));
+			comp.SetToggleable(true);
+			comp.SetToggled(group == active, false, false, true);
+			comp.SetData(new QM_ArsenalGroupData(group));
+			comp.m_OnClicked.Insert(OnGroupClicked);
+
+			SizeLayoutWidget size = SizeLayoutWidget.Cast(button.GetChildren());
+			if (size)
+			{
+				size.EnableHeightOverride(true);
+				size.SetHeightOverride(BUTTON_HEIGHT);
+			}
+		}
+
+		// Only All: nothing to choose
+		bar.SetVisible(index > 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A category button: select its group (the base class has toggled it already, the rebuild sets every toggle)
+	protected static void OnGroupClicked(SCR_ButtonBaseComponent comp)
+	{
+		QM_ArsenalGroupData data = QM_ArsenalGroupData.Cast(comp.GetData());
+		if (!data)
+			return;
+
+		QM_ArsenalFilter.Select(data.m_sGroup);
+		// The rebuild removes this button, so not inside its own click event
+		GetGame().GetCallqueue().Remove(Fire);
+		GetGame().GetCallqueue().CallLater(Fire, 0, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -145,5 +239,17 @@ class QM_ArsenalSearchBar
 	{
 		if (s_OnSearch)
 			s_OnSearch.Invoke();
+	}
+}
+
+//! The group a category button selects
+class QM_ArsenalGroupData : Managed
+{
+	string m_sGroup;
+
+	//------------------------------------------------------------------------------------------------
+	void QM_ArsenalGroupData(string group)
+	{
+		m_sGroup = group;
 	}
 }
