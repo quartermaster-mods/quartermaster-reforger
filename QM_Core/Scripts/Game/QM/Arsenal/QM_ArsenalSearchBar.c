@@ -78,6 +78,18 @@ class QM_ArsenalSearchBar
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Ends typing: while an edit box is in write mode, vanilla locks the other widgets
+	//! (SCR_EditBoxComponent.c:458), so the next click would only end it. Focus cleared as SCR_ChatPanel.c:240 does.
+	static void StopWriting()
+	{
+		if (!IsWriting())
+			return;
+
+		s_Writing = null;
+		GetGame().GetWorkspace().SetFocusedWidget(null);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The inventory closed: forget the field and any pending rebuild
 	static void Reset()
 	{
@@ -97,10 +109,11 @@ class QM_ArsenalSearchBar
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! SCR_EditBoxComponent.m_OnConfirm (:318): rebuild now
+	//! SCR_EditBoxComponent.m_OnConfirm (:318): Enter ends typing and rebuilds now, so the next click takes an item
 	protected static void OnConfirm(SCR_EditBoxComponent comp, string text)
 	{
 		QM_ArsenalFilter.SetSearch(text);
+		StopWriting();
 		GetGame().GetCallqueue().Remove(Fire);
 		Fire();
 	}

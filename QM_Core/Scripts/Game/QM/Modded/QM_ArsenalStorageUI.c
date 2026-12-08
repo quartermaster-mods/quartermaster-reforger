@@ -265,9 +265,8 @@ modded class SCR_InventoryMenuUI
 
 	protected void QM_OnArsenalFilterNext()
 	{
-		// Ctrl+F while typing is not a filter step
-		if (QM_ArsenalSearchBar.IsWriting())
-			return;
+		// Ctrl+F while typing ends the typing and steps on
+		QM_ArsenalSearchBar.StopWriting();
 
 		if (System.GetTickCount() - m_iQM_LastFilterStep < QM_FILTER_REPEAT_MS)
 			return;
