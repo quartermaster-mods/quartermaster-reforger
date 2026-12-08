@@ -19,7 +19,7 @@ class QM_ArsenalSearchBar
 	static const ResourceName BUTTON_LAYOUT = "{75C912A1C89BE6C2}UI/layouts/WidgetLibrary/Buttons/WLib_ButtonText.layout";
 	static const string BAR_NAME = "QM_ArsenalCategories";
 	protected static const int Z_ORDER = 1000;
-	protected static const float BAR_WIDTH = 150;
+	protected static const float BAR_WIDTH = 220;
 	//! Gap to the crate view, and the top offset: below the view's header (62 + 4 in InventoryContainerGrid.layout)
 	protected static const float BAR_GAP = 8;
 	protected static const float BAR_TOP = 66;
