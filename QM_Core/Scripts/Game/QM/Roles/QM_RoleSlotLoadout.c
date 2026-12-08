@@ -9,10 +9,12 @@ class QM_RoleSlotLoadout : SCR_FactionPlayerLoadout
 	protected ResourceName m_sQM_IconPrefab;
 	protected ResourceName m_sQM_PreviewPrefab;
 	protected int m_iQM_Limit;
+	protected bool m_bQM_GmOnly;
 
 	//------------------------------------------------------------------------------------------------
-	void QM_Apply(string factionKey, string roleId, string name, ResourceName prefab, ResourceName iconPrefab, int limit, ResourceName previewPrefab = ResourceName.Empty)
+	void QM_Apply(string factionKey, string roleId, string name, ResourceName prefab, ResourceName iconPrefab, int limit, ResourceName previewPrefab = ResourceName.Empty, bool gmOnly = false)
 	{
+		m_bQM_GmOnly = gmOnly;
 		m_sQM_PreviewPrefab = previewPrefab;
 		m_iQM_Limit = limit;
 		m_sQM_IconPrefab = iconPrefab;
@@ -39,6 +41,13 @@ class QM_RoleSlotLoadout : SCR_FactionPlayerLoadout
 	bool QM_IsActive()
 	{
 		return m_bQM_Active;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! roles.json gmOnly: only a player the Game Master gave this role may take it
+	bool QM_IsGmOnly()
+	{
+		return m_bQM_GmOnly;
 	}
 
 	//------------------------------------------------------------------------------------------------

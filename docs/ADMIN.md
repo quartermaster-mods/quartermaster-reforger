@@ -25,7 +25,7 @@ Every server setting. The values below are the defaults; [examples/config.json](
 | `locker.rolelessSeeAll` | `true` | Players without a QM role (for example in a faction without QM roles) see every loadout of their faction |
 | `locker.takeAssignsRole` | `false` | Taking another role's loadout also gives the player that role, as if chosen in the deploy menu: role limits and `roles.lockAfterFirstChoice` apply |
 | `capture.allowed` | `admin` | Who may capture loadouts and base kits: `admin`, `gm`, `both`, or `everyone` (test servers only). Game Master rights follow in a later release; until then `gm` and `both` mean server admins |
-| `gm.rights` | `all` | What a Game Master may do with QM: `all`, `none`, or a list of functions. So far one function exists: `editLocker` (the locker attributes, see [Settings per locker](#settings-per-locker)). Example: `"rights": ["editLocker"]` |
+| `gm.rights` | `all` | What a Game Master may do with QM: `all`, `none`, or a list of functions. Functions: `editLocker` (the locker attributes, see [Settings per locker](#settings-per-locker)) and `changeRole` (the "QM role" attribute of a player, see [Roles from the Game Master](#roles-from-the-game-master)). Example: `"rights": ["editLocker"]` |
 | `roles.limitScope` | `none` | Where the `limit` of a role counts: `none`, `group` or `faction` |
 | `roles.lockAfterFirstChoice` | `true` | After the first spawn a player keeps the role until the server restarts, also across a reconnect |
 | `spawn.respawnPoints` | `[]` | Entity names of the spawn points allowed for respawns; an entry ending in `*` matches a prefix (`QM_Spawn_North_*`). Empty: every point vanilla offers |
@@ -53,6 +53,7 @@ The roles players choose in the vanilla deploy menu. The default catalog has ten
 | `name` | Shown in the deploy menu: a string table key (`#AR-Role_Medic`, translated for every player) or plain text |
 | `faction` | Faction key (`US`, `USSR`, `FIA`, mod factions such as `BWAR`), or `*` for every playable faction |
 | `active` | `false` hides the role without deleting it |
+| `gmOnly` | `true`: hidden in the deploy menu until a Game Master gives the role to a player (for example commander or pilot), see [Roles from the Game Master](#roles-from-the-game-master) |
 | `whitelist` | Profile in whitelist.json; a profile that does not exist there means the faction default, else no restriction |
 | `limit` | Players per role, `0` for no limit; counted as set by `roles.limitScope` |
 | `iconLabel` | Deploy menu icon, a vanilla label such as `ROLE_MEDIC`, `ROLE_MACHINEGUNNER` |
@@ -62,6 +63,15 @@ The roles players choose in the vanilla deploy menu. The default catalog has ten
 | `baseKits` | The gear a player spawns with, per faction (`*` for all). Written by the locker action "Save as base kit"; empty: the automatic base kit |
 
 **Base kit:** without a saved kit, a player spawns with uniform, trousers, boots, dog tags, radio, map and compass, and takes everything else from the arsenal. To save a kit: dress at the arsenal as the role, go to a locker, choose "Save as base kit: <role>". It is stored for your faction.
+
+### Roles from the Game Master
+
+Double-click a player's soldier as Game Master (or "Edit attributes" in its context menu). The entity attribute "QM role" shows the role the player is held to:
+
+- **A role:** the player gets it right away, as when choosing it in the deploy menu (role slot for the next respawn, specialist labels, item rules and spawn points); the gear stays. The player keeps this role until the GM frees them, also across a reconnect, and also a `gmOnly` role. Role limits still apply: a full role is refused (`QM_Role_Refused` in the log).
+- **Free choice:** frees the player from the GM role and from the role lock (`roles.lockAfterFirstChoice`); at the next respawn the player picks any role the deploy menu offers.
+
+The buttons list every role of the deploy menu; a role the player's faction does not offer is refused. Who may: `gm.rights` (`changeRole`). The log names every change (`QM_Role_Assigned`, `QM_Role_Released`). GM roles and locks last until the server restarts.
 
 ## whitelist.json
 

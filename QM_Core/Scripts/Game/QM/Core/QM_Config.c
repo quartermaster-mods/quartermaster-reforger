@@ -34,6 +34,7 @@ class QM_Config
 	static const string GM_ALL = "all";
 	static const string GM_NONE = "none";
 	static const string GM_EDIT_LOCKER = "editLocker";
+	static const string GM_CHANGE_ROLE = "changeRole";
 
 	//! Role limits (roles.json "limit"): none, group or faction
 	string m_sRoleLimitScope = "none";

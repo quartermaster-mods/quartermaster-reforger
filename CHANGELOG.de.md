@@ -15,8 +15,9 @@ Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
 - Die QM-Kiste hat wie ein Vanilla-Arsenal einen Supply-Verbraucher und -Erzeuger (dieselben Configs, 185 m Reichweite).
 - Einstellungen je Kiste: Eine Kiste kann nur eine Fraktion bedienen und nur Ausrüstungen bestimmter Rollen anbieten. Der Game Master stellt das in den Attributen der Kiste ein („Fraktion der Kiste“, „Angebotene Rollen“), Missionsbauer am `QM_LockerComponent` im World Editor. Spieler einer anderen Fraktion sehen nur ausgegraut „Kiste einer anderen Fraktion“, ohne den Namen der Fraktion; wer wegen der Rollen nichts bekommt, sieht „Nur für andere Rollen“. Aufnehmen, Grundausstattung, Überschreiben und Löschen gibt es nur an einer Kiste, die den Spieler bedient.
 - Änderungen des Game Masters an Kisten überstehen einen Server-Neustart, der den Spielstand lädt (`-loadSessionSave`); gespeichert in `$profile:Quartermaster/lockers.json`.
-- `gm.rights` in der config.json: `all`, `none` oder eine Liste von Funktionen; `editLocker` steht für die Attribute der Kiste.
+- `gm.rights` in der config.json: `all`, `none` oder eine Liste von Funktionen; `editLocker` steht für die Attribute der Kiste, `changeRole` für die Rolle eines Spielers.
 - API: `QM_Api.GetLockerState` und `SetLockerState`, damit andere Persistenz-Mods die Einstellungen der Kiste speichern können.
+- Rollen vom Game Master: Das Attribut „QM-Rolle“ am Soldaten eines Spielers gibt ihm sofort eine Rolle und hält ihn darin, bis der GM „Freie Wahl“ wählt; das hebt auch die Rollensperre auf. `gmOnly` in der roles.json verbirgt eine Rolle im Einsatzmenü, bis der Game Master sie vergibt, zum Beispiel Kommandant oder Pilot. `gm.rights`-Funktion `changeRole`.
 - Die Spielerliste zeigt für jeden Spieler das Icon seiner QM-Rolle, dasselbe wie im Einsatzmenü, statt des Icons des Fraktions-Soldaten, das sich alle QM-Rollen teilen. `ui.playerListRoles` in der config.json: `faction` (Standard, wie Vanilla), `all` oder `off`.
 
 ### Geändert

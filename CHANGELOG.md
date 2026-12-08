@@ -15,8 +15,9 @@ Work for the release after 1.9.0, on the `m6` branch.
 - The locker carries a supply consumer and generator like a vanilla arsenal (same configs, 185 m range).
 - Settings per locker: a locker can serve one faction only and only loadouts of chosen roles. The Game Master sets them in the locker's attributes ("Locker faction", "Offered roles"), mission makers on `QM_LockerComponent` in the World Editor. Players of another faction see only a greyed-out "Locker of another faction", without the faction's name; players who get nothing because of the roles see "Only for other roles". Capture, base kit, overwrite and delete are only offered at a locker that serves the player.
 - Game Master changes to lockers survive a server restart that loads the save (`-loadSessionSave`), stored in `$profile:Quartermaster/lockers.json`.
-- `gm.rights` in config.json: `all`, `none`, or a list of functions; `editLocker` covers the locker attributes.
+- `gm.rights` in config.json: `all`, `none`, or a list of functions; `editLocker` covers the locker attributes, `changeRole` the role of a player.
 - API: `QM_Api.GetLockerState` and `SetLockerState`, so other persistence mods can store the locker settings.
+- Roles from the Game Master: the "QM role" attribute of a player's soldier gives the player a role right away and keeps them in it until the GM chooses "Free choice", which also lifts the role lock. `gmOnly` in roles.json hides a role in the deploy menu until the Game Master gives it, for example commander or pilot. `gm.rights` function `changeRole`.
 - The player list shows each player's QM role icon, the same one as in the deploy menu, instead of the icon of the faction's player character that every QM role shares. `ui.playerListRoles` in config.json: `faction` (default, as vanilla), `all` or `off`.
 
 ### Changed

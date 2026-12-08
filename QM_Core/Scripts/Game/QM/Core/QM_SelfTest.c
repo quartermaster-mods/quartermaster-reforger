@@ -56,6 +56,7 @@ class QM_SelfTest
 		RunCapturedBaseKitCase();
 		RunLockerRoleFilterCase();
 		RunLockerSettingsCase();
+		RunGmOnlyRoleCase();
 		RunCostModeCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
@@ -471,7 +472,8 @@ class QM_SelfTest
 		if (list)
 			attributes = list.GetAttributesCount();
 
-		if (attributes != 2)
+		// The two locker attributes, and the player role attribute once the config lists it
+		if (attributes < 2)
 			failures += string.Format(" attribute list has %1 entries;", attributes);
 
 		SCR_EntityHelper.DeleteEntityAndChildren(entity);
@@ -480,6 +482,33 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_LockerSettings", "faction and role filter, settings string and attribute list as expected");
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "locker settings:" + failures);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! roles.json gmOnly: a player the Game Master gave nothing cannot take the role (deploy menu check)
+	protected static void RunGmOnlyRoleCase()
+	{
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		if (!loadoutManager)
+		{
+			QM_Log.Info("Test", "QM_SelfTest_GmOnly", "no loadout manager, case skipped");
+			return;
+		}
+
+		QM_RoleSlotLoadout open = new QM_RoleSlotLoadout();
+		open.QM_Apply("US", "selftest_open", "Open", ResourceName.Empty, ResourceName.Empty, 0);
+		QM_RoleSlotLoadout gmOnly = new QM_RoleSlotLoadout();
+		gmOnly.QM_Apply("US", "selftest_pilot", "Pilot", ResourceName.Empty, ResourceName.Empty, 0, ResourceName.Empty, true);
+
+		string reasonOpen;
+		string reasonGm;
+		bool openAllowed = loadoutManager.QM_CanTakeRole(open, 0, reasonOpen);
+		bool gmAllowed = loadoutManager.QM_CanTakeRole(gmOnly, 0, reasonGm);
+		string result = string.Format("open role allowed: %1, gmOnly role without the GM allowed: %2 (%3)", openAllowed, gmAllowed, reasonGm);
+		if (openAllowed && !gmAllowed)
+			QM_Log.Info("Test", "QM_SelfTest_GmOnly", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "gmOnly role: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

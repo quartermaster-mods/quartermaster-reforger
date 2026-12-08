@@ -98,6 +98,10 @@ class QM_LockerEditorAttributes
 			QM_LockerRolesEditorAttribute roles = QM_LockerRolesEditorAttribute.Cast(list.GetAttribute(i));
 			if (roles)
 				roles.QM_Setup();
+
+			QM_PlayerRoleEditorAttribute playerRole = QM_PlayerRoleEditorAttribute.Cast(list.GetAttribute(i));
+			if (playerRole)
+				playerRole.QM_Setup();
 		}
 
 		return list;
