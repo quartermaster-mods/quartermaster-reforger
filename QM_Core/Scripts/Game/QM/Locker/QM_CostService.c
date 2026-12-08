@@ -105,7 +105,7 @@ class QM_CostService
 	//------------------------------------------------------------------------------------------------
 	//! For the log: the containers a stock draws from, with distance to the locker and their supplies
 	//! (SCR_ResourceConsumer.GetContainerQueue, SCR_ResourceConsumer.c:212; queue GetContainerAt, SCR_ResourceContainerQueue.c:131)
-	static string DescribeStock(SCR_ResourceConsumer consumer, IEntity locker)
+	static string DescribeStock(SCR_ResourceConsumer consumer, IEntity locker, Faction playerFaction = null)
 	{
 		if (!consumer)
 			return "no stock";
@@ -127,7 +127,11 @@ class QM_CostService
 			if (locker)
 				distance = vector.Distance(locker.GetOrigin(), owner.GetOrigin());
 
-			text += string.Format(" %1 (%2 m, %3)", FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(owner.GetRootParent())), Math.Round(distance), container.GetResourceValue());
+			string blocked;
+			if (consumer.GetOwner() == locker && !IsUsableBy(container, playerFaction))
+				blocked = ", other faction";
+
+			text += string.Format(" %1 (%2 m, %3%4)", FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(owner.GetRootParent())), Math.Round(distance), container.GetResourceValue(), blocked);
 		}
 
 		return string.Format("%1 container(s):%2", count, text);
@@ -170,6 +174,58 @@ class QM_CostService
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Whether a player of this faction may take supplies from a container, the vanilla rule for players
+	//! (SCR_ResourceComponent.CanBeUsedByCharacter, SCR_ResourceComponent.c:168): no faction, the same faction,
+	//! or a harbor (source base). Needed because the locker itself has no faction: the containers'
+	//! own rights then let it draw from every faction's stock (SCR_ResourceContainer.c:243-247).
+	static bool IsUsableBy(notnull SCR_ResourceContainer container, Faction playerFaction)
+	{
+		if (!playerFaction)
+			return true;
+
+		SCR_ResourceComponent component = container.GetComponent();
+		if (!component)
+			return true;
+
+		FactionAffiliationComponent affiliation = component.GetFactionAffiliationComponent();
+		if (!affiliation)
+			return true;
+
+		Faction stockFaction = affiliation.GetAffiliatedFaction();
+		if (!stockFaction || stockFaction == playerFaction)
+			return true;
+
+		return affiliation.GetOwner().FindComponent(SCR_CampaignSourceBaseComponent) != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The containers in range of the locker's own consumer that the player may use, refreshed first
+	//! like RequestAvailability does (SCR_ResourceConsumer.c:862, SCR_ResourceGrid.UpdateInteractor, SCR_ResourceGrid.c:154)
+	//! \return the supplies in these containers
+	protected static float CollectUsable(notnull SCR_ResourceConsumer consumer, Faction playerFaction, notnull array<SCR_ResourceContainer> usable)
+	{
+		GetGame().GetResourceGrid().UpdateInteractor(consumer);
+
+		SCR_ResourceContainerQueueBase queue = consumer.GetContainerQueue();
+		if (!queue)
+			return 0;
+
+		float total;
+		int count = queue.GetContainerCount();
+		for (int i = 0; i < count; i++)
+		{
+			SCR_ResourceContainer container = queue.GetContainerAt(i);
+			if (!container || !IsUsableBy(container, playerFaction))
+				continue;
+
+			usable.Insert(container);
+			total += container.GetResourceValue();
+		}
+
+		return total;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Takes the cost from the supply stock of the locker (FindStock).
 	//! \param[out] needed the cost after the stock's buy multiplier
 	//! \param[out] available the stock in range, -1 if the locker has no stock at all
@@ -184,6 +240,31 @@ class QM_CostService
 			return false;
 
 		needed = Math.Ceil(cost * consumer.GetBuyMultiplier());
+
+		// The locker's own consumer: only containers of the player's side, taken one by one like
+		// SCR_ResourceConsumer.RequestConsumtion (SCR_ResourceConsumer.c:905-921); DecreaseResourceValue
+		// passes encapsulated containers on to their encapsulator (SCR_ResourceContainer.c:411-422)
+		if (consumer.GetOwner() == locker)
+		{
+			array<SCR_ResourceContainer> usable = {};
+			available = CollectUsable(consumer, playerFaction, usable);
+			if (available < needed)
+				return false;
+
+			float rest = needed;
+			foreach (SCR_ResourceContainer container : usable)
+			{
+				if (rest <= 0)
+					break;
+
+				float used = Math.Min(rest, container.GetResourceValue());
+				if (used > 0 && container.DecreaseResourceValue(used))
+					rest -= used;
+			}
+
+			return rest <= 0;
+		}
+
 		available = consumer.GetAggregatedResourceValue();
 
 		if (consumer.RequestAvailability(needed).GetReason() != EResourceReason.SUFFICIENT)
@@ -206,6 +287,26 @@ class QM_CostService
 		SCR_ResourceConsumer consumer = FindStock(locker, playerFaction);
 		if (!consumer || !consumer.GetComponent())
 			return false;
+
+		// The locker's own consumer: back into containers of the player's side that have room
+		if (consumer.GetOwner() == locker)
+		{
+			array<SCR_ResourceContainer> usable = {};
+			CollectUsable(consumer, playerFaction, usable);
+
+			float rest = amount;
+			foreach (SCR_ResourceContainer container : usable)
+			{
+				if (rest <= 0)
+					break;
+
+				float room = Math.Min(rest, container.GetMaxResourceValue() - container.GetResourceValue());
+				if (room > 0 && container.IncreaseResourceValue(room))
+					rest -= room;
+			}
+
+			return rest <= 0;
+		}
 
 		SCR_ResourceGenerator generator = consumer.GetComponent().GetGenerator(EResourceGeneratorID.DEFAULT, EResourceType.SUPPLIES);
 		return generator && generator.RequestGeneration(amount).GetReason() == EResourceReason.SUFFICIENT;

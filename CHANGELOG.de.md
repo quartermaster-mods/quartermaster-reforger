@@ -11,7 +11,7 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
 
 ### Hinzugefügt
-- Kostenmodi `conflict`, `supplies` und `fixed` für `cost.mode`. `supplies` berechnet den Vanilla-Preis aus Supply-Kisten im Umkreis von 185 m um die QM-Kiste, in jedem Szenario, zum Beispiel in Game-Master-Missionen; `fixed` berechnet den Preis `cost` aus der loadouts.json, aus denselben Kisten. Sind Supplies im Szenario abgeschaltet, sind sie gratis, wie Vanilla-Arsenale. `auto` bleibt wie in 1.9.0.
+- Kostenmodi `conflict`, `supplies` und `fixed` für `cost.mode`. `supplies` berechnet den Vanilla-Preis aus Supply-Kisten im Umkreis von 185 m um die QM-Kiste, in jedem Szenario, zum Beispiel in Game-Master-Missionen; `fixed` berechnet den Preis `cost` aus der loadouts.json, aus denselben Kisten. Dabei zählen nur Kisten der eigenen Fraktion, ohne Fraktion oder am Hafen, wie bei Spielern an Vanilla-Supplies. Sind Supplies im Szenario abgeschaltet, sind sie gratis, wie Vanilla-Arsenale. `auto` bleibt wie in 1.9.0.
 - Die QM-Kiste hat wie ein Vanilla-Arsenal einen Supply-Verbraucher und -Erzeuger (dieselben Configs, 185 m Reichweite).
 
 ## [Unveröffentlicht]
