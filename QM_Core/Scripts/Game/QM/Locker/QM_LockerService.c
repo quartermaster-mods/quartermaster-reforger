@@ -110,14 +110,23 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! capture.allowed from config.json. Game Master rights follow in M6; until then "gm" and "both" accept admins.
+	//! capture.allowed from config.json: admin (logged-in server admins), gm (players with an unlimited editor, the
+	//! same check as the arsenal exemption), both, or everyone
 	static bool CanCapture(int playerId)
 	{
 		string allowed = QM_Config.Get().m_sCaptureAllowed;
 		if (allowed == "everyone")
 			return true;
 
-		return GetGame().GetPlayerManager().HasPlayerRole(playerId, EPlayerRole.ADMINISTRATOR);
+		bool admin = GetGame().GetPlayerManager().HasPlayerRole(playerId, EPlayerRole.ADMINISTRATOR);
+		if (allowed == "admin")
+			return admin;
+
+		bool gameMaster = QM_RuleEngine.IsGameMaster(playerId);
+		if (allowed == "gm")
+			return gameMaster;
+
+		return admin || gameMaster;
 	}
 
 	//------------------------------------------------------------------------------------------------

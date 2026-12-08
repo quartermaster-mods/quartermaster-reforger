@@ -11,7 +11,7 @@
     "takeAssignsRole": false
   },
   "capture": {
-    "allowed": "admin"
+    "allowed": "both"
   },
   "gm": {
     "rights": "all"

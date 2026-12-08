@@ -26,7 +26,7 @@ class QM_Config
 	bool m_bLockerTakeAssignsRole = false;
 
 	//! Who may capture loadouts: admin, gm, both, or everyone (test servers only)
-	string m_sCaptureAllowed = "admin";
+	string m_sCaptureAllowed = "both";
 
 	//! gm.rights: "all", "none", or the functions a Game Master may use (GM_EDIT_LOCKER, ...)
 	ref array<string> m_aGmRights = {GM_ALL};
