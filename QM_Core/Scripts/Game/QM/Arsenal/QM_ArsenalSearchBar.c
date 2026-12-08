@@ -6,9 +6,10 @@
 //! the field below those titles; layouts sort their children by Z order (as SCR_PlayerListMenu.c:214 sorts rows).
 //! Typing sets QM_ArsenalFilter's search text; the crate views rebuild once the player pauses (DEBOUNCE_MS), through
 //! the inventory menu that listens to GetOnSearch().
-//! Below the field sits the category bar: a grid (UniformGridLayout, rows and columns set as
-//! SCR_ToolboxMultilineComponent.c:27 does) of vanilla text buttons (WLib_ButtonText.layout, SCR_ButtonTextComponent
-//! made toggleable, SCR_ButtonBaseComponent.c:226-247), one per group with items in the open crates. The active group
+//! Left of the crate view stands the category bar: a column of vanilla text buttons (WLib_ButtonText.layout,
+//! SCR_ButtonTextComponent made toggleable, SCR_ButtonBaseComponent.c:226-247), one per group with items in the open
+//! crates. It hangs in the view's root overlay ("ContainerRoot" in both grid layouts), pushed out to the left with a
+//! negative slot padding as SCR_TabViewComponent.c:280 pushes its icon out. The active group
 //! is toggled on; a click selects its group; Ctrl+F / L3 steps through the same groups, so the bar follows.
 class QM_ArsenalSearchBar
 {
@@ -17,8 +18,11 @@ class QM_ArsenalSearchBar
 	static const ResourceName BUTTON_LAYOUT = "{75C912A1C89BE6C2}UI/layouts/WidgetLibrary/Buttons/WLib_ButtonText.layout";
 	static const string BAR_NAME = "QM_ArsenalCategories";
 	protected static const int Z_ORDER = 1000;
-	protected static const int BAR_COLUMNS = 4;
-	protected static const float BUTTON_HEIGHT = 30;
+	protected static const float BAR_WIDTH = 150;
+	//! Gap to the crate view, and the top offset: below the view's header (62 + 4 in InventoryContainerGrid.layout)
+	protected static const float BAR_GAP = 8;
+	protected static const float BAR_TOP = 66;
+	protected static const float BUTTON_HEIGHT = 32;
 	protected static const float BUTTON_PADDING = 2;
 	//! Wait this long after the last key before rebuilding: a large crate takes some 60 ms to list
 	protected static const int DEBOUNCE_MS = 300;
@@ -72,7 +76,7 @@ class QM_ArsenalSearchBar
 		}
 
 		field.SetVisible(show);
-		ShowBar(titleLayout, show);
+		ShowBar(viewRoot, show);
 
 		// A view rebuilt after a take shows the text that still filters it
 		SCR_EditBoxSearchComponent search = SCR_EditBoxSearchComponent.Cast(field.FindHandler(SCR_EditBoxSearchComponent));
@@ -82,23 +86,38 @@ class QM_ArsenalSearchBar
 
 	//------------------------------------------------------------------------------------------------
 	//! Builds the category buttons again: which groups have items changes with the crates, the toggle with the group
-	protected static void ShowBar(Widget titleLayout, bool show)
+	protected static void ShowBar(Widget viewRoot, bool show)
 	{
-		Widget bar = titleLayout.FindAnyWidget(BAR_NAME);
+		Widget size = viewRoot.FindAnyWidget(BAR_NAME);
+		Widget bar;
+		if (size)
+			bar = size.GetChildren();
+
 		if (!bar)
 		{
-			if (!show)
+			if (!show || !OverlayWidget.Cast(viewRoot))
 				return;
 
-			bar = GetGame().GetWorkspace().CreateWidget(WidgetType.UniformGridLayoutWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, titleLayout);
+			// SizeLayout (fixed width) holding a VerticalLayout, both by type as SCR_TabViewComponent.c:266 and
+			// SCR_HUDGroupUIComponent.c:127 create them
+			WorkspaceWidget workspace = GetGame().GetWorkspace();
+			SizeLayoutWidget sizeLayout = SizeLayoutWidget.Cast(workspace.CreateWidget(WidgetType.SizeLayoutWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, viewRoot));
+			if (!sizeLayout)
+				return;
+
+			sizeLayout.SetName(BAR_NAME);
+			sizeLayout.EnableWidthOverride(true);
+			sizeLayout.SetWidthOverride(BAR_WIDTH);
+			OverlaySlot.SetHorizontalAlign(sizeLayout, LayoutHorizontalAlign.Left);
+			OverlaySlot.SetVerticalAlign(sizeLayout, LayoutVerticalAlign.Top);
+			OverlaySlot.SetPadding(sizeLayout, -BAR_WIDTH - BAR_GAP, BAR_TOP, 0, 0);
+			size = sizeLayout;
+			bar = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, sizeLayout);
 			if (!bar)
 				return;
-
-			bar.SetName(BAR_NAME);
-			bar.SetZOrder(Z_ORDER + 1);
 		}
 
-		bar.SetVisible(show);
+		size.SetVisible(show);
 		if (!show)
 			return;
 
@@ -123,8 +142,6 @@ class QM_ArsenalSearchBar
 			if (!button)
 				continue;
 
-			UniformGridSlot.SetRow(button, index / BAR_COLUMNS);
-			UniformGridSlot.SetColumn(button, index % BAR_COLUMNS);
 			LayoutSlot.SetPadding(button, BUTTON_PADDING, BUTTON_PADDING, BUTTON_PADDING, BUTTON_PADDING);
 			index++;
 
@@ -138,16 +155,16 @@ class QM_ArsenalSearchBar
 			comp.SetData(new QM_ArsenalGroupData(group));
 			comp.m_OnClicked.Insert(OnGroupClicked);
 
-			SizeLayoutWidget size = SizeLayoutWidget.Cast(button.GetChildren());
-			if (size)
+			SizeLayoutWidget buttonSize = SizeLayoutWidget.Cast(button.GetChildren());
+			if (buttonSize)
 			{
-				size.EnableHeightOverride(true);
-				size.SetHeightOverride(BUTTON_HEIGHT);
+				buttonSize.EnableHeightOverride(true);
+				buttonSize.SetHeightOverride(BUTTON_HEIGHT);
 			}
 		}
 
 		// Only All: nothing to choose
-		bar.SetVisible(index > 1);
+		size.SetVisible(index > 1);
 	}
 
 	//------------------------------------------------------------------------------------------------
