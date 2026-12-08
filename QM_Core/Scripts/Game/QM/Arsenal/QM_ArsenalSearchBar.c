@@ -95,6 +95,7 @@ class QM_ArsenalSearchBar
 	{
 		s_Writing = null;
 		GetGame().GetCallqueue().Remove(Fire);
+		GetGame().GetCallqueue().Remove(StopWriting);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -113,7 +114,9 @@ class QM_ArsenalSearchBar
 	protected static void OnConfirm(SCR_EditBoxComponent comp, string text)
 	{
 		QM_ArsenalFilter.SetSearch(text);
-		StopWriting();
+		// Not inside the edit box's own event: clearing the focus there invokes its handler again
+		// ("ScriptInvoker: Recursive call of Invoke", SCR_EventHandlerComponent.c:51)
+		GetGame().GetCallqueue().CallLater(StopWriting, 0, false);
 		GetGame().GetCallqueue().Remove(Fire);
 		Fire();
 	}

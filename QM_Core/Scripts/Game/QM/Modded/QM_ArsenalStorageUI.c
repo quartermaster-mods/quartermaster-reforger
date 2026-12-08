@@ -265,8 +265,7 @@ modded class SCR_InventoryMenuUI
 
 	protected void QM_OnArsenalFilterNext()
 	{
-		// Ctrl+F while typing ends the typing and steps on
-		QM_ArsenalSearchBar.StopWriting();
+		// While the player types, the edit box keeps Ctrl+F from the inventory (tested 9 December 2026): Enter first
 
 		if (System.GetTickCount() - m_iQM_LastFilterStep < QM_FILTER_REPEAT_MS)
 			return;
