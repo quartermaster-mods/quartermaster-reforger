@@ -36,6 +36,7 @@ modded class SCR_BaseGameMode
 		}
 
 		QM_RuleStore.Get();
+		QM_LockerStore.Init();
 		QM_SelfTest.RunIfRequested();
 	}
 

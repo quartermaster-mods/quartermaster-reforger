@@ -156,6 +156,7 @@ class QM_LockerComponent : ScriptComponent
 		m_aQM_Roles.Copy(roles);
 		m_sQM_StateKey = BuildKey(m_sQM_Faction, m_aQM_Roles);
 		Replication.BumpMe();
+		QM_LockerStore.OnLockerChanged(this);
 		QM_LockerService.PushOffers();
 	}
 
