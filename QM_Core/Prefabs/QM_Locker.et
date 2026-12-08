@@ -148,6 +148,11 @@ GenericEntity : "{42894F191BC9EDE1}Prefabs/Props/Core/AmmoBox_Base.et" {
      }
      Duration 2
     }
+    QM_LockerInfoAction "{6B10F34BFDD648EA}" {
+     ParentContextList {
+      "default"
+     }
+    }
    }
   }
  }
