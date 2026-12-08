@@ -10,6 +10,8 @@ GenericEntity : "{42894F191BC9EDE1}Prefabs/Props/Core/AmmoBox_Base.et" {
     }
    }
   }
+  QM_LockerComponent "{6B10E9C6F271DF36}" {
+  }
   RigidBody "{5872F0EB7DFB5A9D}" {
    ResponseIndex "SmallDestructible"
   }

@@ -7,7 +7,12 @@
 class QM_LockerEditorAttributes
 {
 	//! SCR_EditorAttributeList with the two attributes (UI info, category, layout)
-	static const ResourceName CONFIG = ""; // TODO(Ben): QM_Core/Configs/Editor/QM_LockerAttributes.conf
+	static const ResourceName CONFIG = "{8AE1D2DCD5CFF57F}Configs/Editor/QM_LockerAttributes.conf";
+
+	//! Category "Entity" and button box layouts as the vanilla faction attributes use them (Edit.conf:186-237)
+	static const ResourceName CATEGORY_ENTITY = "{416C6E9ECC3D231D}Configs/Editor/AttributeCategories/Entity.conf";
+	static const ResourceName LAYOUT_SELECTION = "{D1F686225704ADC2}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_ButtonBox_Selection.layout";
+	static const ResourceName LAYOUT_MULTI_SELECTION = "{6E34D64D72CAB7DC}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_ButtonBox_MultiSelection.layout";
 
 	//------------------------------------------------------------------------------------------------
 	static QM_LockerComponent GetLocker(Managed item)
@@ -79,7 +84,37 @@ class QM_LockerEditorAttributes
 			return null;
 		}
 
-		return SCR_EditorAttributeList.Cast(BaseContainerTools.CreateInstanceFromContainer(container.GetResource().ToBaseContainer()));
+		SCR_EditorAttributeList list = SCR_EditorAttributeList.Cast(BaseContainerTools.CreateInstanceFromContainer(container.GetResource().ToBaseContainer()));
+		if (!list)
+			return null;
+
+		// Texts, category and layout come from here, so the config only lists the two classes
+		for (int i = 0, count = list.GetAttributesCount(); i < count; i++)
+		{
+			QM_LockerFactionEditorAttribute faction = QM_LockerFactionEditorAttribute.Cast(list.GetAttribute(i));
+			if (faction)
+				faction.QM_Setup();
+
+			QM_LockerRolesEditorAttribute roles = QM_LockerRolesEditorAttribute.Cast(list.GetAttribute(i));
+			if (roles)
+				roles.QM_Setup();
+		}
+
+		return list;
+	}
+}
+
+//! Attribute name and description set from script (SCR_UIName.Name and SCR_UIDescription.Description are protected,
+//! SCR_UIName.c:8, SCR_UIDescription.c:8)
+class QM_EditorAttributeUIInfo : SCR_EditorAttributeUIInfo
+{
+	//------------------------------------------------------------------------------------------------
+	static QM_EditorAttributeUIInfo Create(LocalizedString name, LocalizedString description)
+	{
+		QM_EditorAttributeUIInfo info = new QM_EditorAttributeUIInfo();
+		info.Name = name;
+		info.Description = description;
+		return info;
 	}
 }
 
@@ -87,6 +122,23 @@ class QM_LockerEditorAttributes
 [BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
 class QM_LockerFactionEditorAttribute : SCR_BasePresetsEditorAttribute
 {
+	//------------------------------------------------------------------------------------------------
+	void QM_Setup()
+	{
+		if (!m_UIInfo)
+			m_UIInfo = QM_EditorAttributeUIInfo.Create("#QM_Locker_AttrFaction_Name", "#QM_Locker_AttrFaction_Description");
+
+		if (m_CategoryConfig.IsEmpty())
+			m_CategoryConfig = QM_LockerEditorAttributes.CATEGORY_ENTITY;
+
+		if (m_Layout.IsEmpty())
+			m_Layout = QM_LockerEditorAttributes.LAYOUT_SELECTION;
+
+		// Text buttons: "All factions" has no icon
+		m_iButtonsOnRow = 4;
+		m_bUseIcon = false;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
 	{
@@ -158,6 +210,22 @@ class QM_LockerFactionEditorAttribute : SCR_BasePresetsEditorAttribute
 [BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
 class QM_LockerRolesEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 {
+	//------------------------------------------------------------------------------------------------
+	void QM_Setup()
+	{
+		if (!m_UIInfo)
+			m_UIInfo = QM_EditorAttributeUIInfo.Create("#QM_Locker_AttrRoles_Name", "#QM_Locker_AttrRoles_Description");
+
+		if (m_CategoryConfig.IsEmpty())
+			m_CategoryConfig = QM_LockerEditorAttributes.CATEGORY_ENTITY;
+
+		if (m_Layout.IsEmpty())
+			m_Layout = QM_LockerEditorAttributes.LAYOUT_MULTI_SELECTION;
+
+		m_iButtonsOnRow = 3;
+		m_bUseIcon = false;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
 	{
