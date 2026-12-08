@@ -17,6 +17,7 @@ Work for the release after 1.9.0, on the `m6` branch.
 - Game Master changes to lockers survive a server restart that loads the save (`-loadSessionSave`), stored in `$profile:Quartermaster/lockers.json`.
 - `gm.rights` in config.json: `all`, `none`, or a list of functions; `editLocker` covers the locker attributes.
 - API: `QM_Api.GetLockerState` and `SetLockerState`, so other persistence mods can store the locker settings.
+- The player list shows each player's QM role icon, the same one as in the deploy menu, instead of the icon of the faction's player character that every QM role shares. `ui.playerListRoles` in config.json: `faction` (default, as vanilla), `all` or `off`.
 
 ### Changed
 - During the cooldown the take actions stay active and count the seconds down in their name ("Take loadout: Grenadier (12 s)"); an early press gets "Please wait … seconds." Before, the greyed-out key could stay crossed out after the cooldown until the player looked away.

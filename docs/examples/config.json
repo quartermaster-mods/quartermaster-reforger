@@ -34,6 +34,9 @@
   "radio": {
     "retuneAfterLoadout": true
   },
+  "ui": {
+    "playerListRoles": "faction"
+  },
   "arsenal": {
     "guard": "remove",
     "guardPickups": false,

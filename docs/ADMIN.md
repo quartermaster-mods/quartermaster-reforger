@@ -32,6 +32,7 @@ Every server setting. The values below are the defaults; [examples/config.json](
 | `spawn.joinPoints` | `[]` | The same for the first spawn after the server start. Empty: the respawn list |
 | `spawn.radioBackpack` | `group` | Radio backpack spawns: `off`, `group` (own group only) or `faction` |
 | `radio.retuneAfterLoadout` | `true` | After a base kit, a locker loadout or a group change, the radio is tuned to the group frequencies again |
+| `ui.playerListRoles` | `faction` | Role icons in the player list: `faction` (as vanilla shows loadout icons: players of the own faction, the Game Master sees all), `all` (every player's role, for coop and PvE) or `off` (the vanilla icon of the soldier) |
 | `arsenal.guard` | `remove` | `remove`: crates hide what the role may not take, the server refuses it and removes it from the inventory. `log`: only log what would be refused or removed (to try rules on a live server). `off` |
 | `arsenal.guardPickups` | `false` | Also check items picked up from the ground, the dead and vehicles. Off: only items that newly appear (arsenal, loadout editor mods) are checked |
 | `arsenal.medicalKits` | `true` | `false`: nobody but the Game Master may take the medic bag, whatever the profiles say |

@@ -17,6 +17,7 @@ Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
 - Änderungen des Game Masters an Kisten überstehen einen Server-Neustart, der den Spielstand lädt (`-loadSessionSave`); gespeichert in `$profile:Quartermaster/lockers.json`.
 - `gm.rights` in der config.json: `all`, `none` oder eine Liste von Funktionen; `editLocker` steht für die Attribute der Kiste.
 - API: `QM_Api.GetLockerState` und `SetLockerState`, damit andere Persistenz-Mods die Einstellungen der Kiste speichern können.
+- Die Spielerliste zeigt für jeden Spieler das Icon seiner QM-Rolle, dasselbe wie im Einsatzmenü, statt des Icons des Fraktions-Soldaten, das sich alle QM-Rollen teilen. `ui.playerListRoles` in der config.json: `faction` (Standard, wie Vanilla), `all` oder `off`.
 
 ### Geändert
 - Während der Wartezeit bleiben die Nehmen-Aktionen aktiv und zählen die Sekunden im Namen herunter („Ausrüstung nehmen: Grenadier (12 s)“); wer zu früh drückt, bekommt „Bitte … Sekunden warten.“ Vorher konnte die ausgegraute Taste nach der Wartezeit durchgestrichen bleiben, bis man wegschaute.

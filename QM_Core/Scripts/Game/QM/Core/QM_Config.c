@@ -53,6 +53,13 @@ class QM_Config
 	//! After an applied base kit or loadout and after a group change, tune the radio to the group frequencies again
 	bool m_bRadioRetuneAfterLoadout = true;
 
+	//! ui.playerListRoles: role icons in the player list for the own faction (faction), everyone (all) or off
+	string m_sUiPlayerListRoles = PLAYER_LIST_FACTION;
+
+	static const string PLAYER_LIST_OFF = "off";
+	static const string PLAYER_LIST_FACTION = "faction";
+	static const string PLAYER_LIST_ALL = "all";
+
 	//! Inventory guard (M4): remove disallowed items (GUARD_REMOVE), only log them (GUARD_LOG) or off (GUARD_OFF)
 	string m_sArsenalGuard = GUARD_REMOVE;
 
@@ -295,8 +302,22 @@ class QM_Config
 			context.EndObject();
 		}
 
+		if (context.DoesObjectExist("ui") && context.StartObject("ui"))
+		{
+			if (context.ReadValue("playerListRoles", text))
+			{
+				text.ToLower();
+				if (text == PLAYER_LIST_OFF || text == PLAYER_LIST_FACTION || text == PLAYER_LIST_ALL)
+					m_sUiPlayerListRoles = text;
+				else
+					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("ui.playerListRoles '%1' is unknown, using '%2'", text, m_sUiPlayerListRoles));
+			}
+
+			context.EndObject();
+		}
+
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
-		summary += string.Format(", gm.rights=%1", JoinRights());
+		summary += string.Format(", gm.rights=%1, ui.playerListRoles=%2", JoinRights(), m_sUiPlayerListRoles);
 		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole);
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
 		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5",
@@ -402,6 +423,10 @@ class QM_Config
 
 		context.StartObject("radio");
 		context.WriteValue("retuneAfterLoadout", m_bRadioRetuneAfterLoadout);
+		context.EndObject();
+
+		context.StartObject("ui");
+		context.WriteValue("playerListRoles", m_sUiPlayerListRoles);
 		context.EndObject();
 
 		context.StartObject("arsenal");

@@ -87,7 +87,13 @@ class QM_RoleService
 		else if (config.m_sRoleLimitScope == "faction")
 			scope = SCR_LoadoutManager.QM_LIMIT_FACTION;
 
-		loadoutManager.QM_SetRoleRules_S(scope, config.m_bRoleLockAfterFirstChoice);
+		int playerList = SCR_LoadoutManager.QM_PLAYER_LIST_FACTION;
+		if (config.m_sUiPlayerListRoles == QM_Config.PLAYER_LIST_OFF)
+			playerList = SCR_LoadoutManager.QM_PLAYER_LIST_OFF;
+		else if (config.m_sUiPlayerListRoles == QM_Config.PLAYER_LIST_ALL)
+			playerList = SCR_LoadoutManager.QM_PLAYER_LIST_ALL;
+
+		loadoutManager.QM_SetRoleRules_S(scope, config.m_bRoleLockAfterFirstChoice, playerList);
 		QM_Log.Info("Roles", "QM_Roles_Published", string.Format("%1 role slots in the deploy menu, limits per %2, role lock %3", used, config.m_sRoleLimitScope, config.m_bRoleLockAfterFirstChoice));
 
 		// The roles of the locker loadouts can only be checked once the role catalog is known

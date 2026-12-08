@@ -24,6 +24,14 @@ modded class SCR_LoadoutManager
 	[RplProp()]
 	protected bool m_bQM_RoleLock;
 
+	//! ui.playerListRoles: QM_PLAYER_LIST_OFF, _FACTION or _ALL
+	[RplProp()]
+	protected int m_iQM_PlayerListRoles = QM_PLAYER_LIST_FACTION;
+
+	static const int QM_PLAYER_LIST_OFF = 0;
+	static const int QM_PLAYER_LIST_FACTION = 1;
+	static const int QM_PLAYER_LIST_ALL = 2;
+
 	//! Locked roles of connected players, one "playerId|roleId" per line
 	[RplProp(onRplName: "QM_OnRoleLocksChanged")]
 	protected string m_sQM_RoleLocks;
@@ -94,11 +102,19 @@ modded class SCR_LoadoutManager
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: sets limit scope and role lock from config.json and replicates them
-	void QM_SetRoleRules_S(int limitScope, bool roleLock)
+	void QM_SetRoleRules_S(int limitScope, bool roleLock, int playerListRoles)
 	{
 		m_iQM_LimitScope = limitScope;
 		m_bQM_RoleLock = roleLock;
+		m_iQM_PlayerListRoles = playerListRoles;
 		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client and server: who sees role icons in the player list (ui.playerListRoles)
+	int QM_GetPlayerListRoles()
+	{
+		return m_iQM_PlayerListRoles;
 	}
 
 	//------------------------------------------------------------------------------------------------
