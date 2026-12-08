@@ -28,6 +28,13 @@ class QM_Config
 	//! Who may capture loadouts: admin, gm, both, or everyone (test servers only)
 	string m_sCaptureAllowed = "admin";
 
+	//! gm.rights: "all", "none", or the functions a Game Master may use (GM_EDIT_LOCKER, ...)
+	ref array<string> m_aGmRights = {GM_ALL};
+
+	static const string GM_ALL = "all";
+	static const string GM_NONE = "none";
+	static const string GM_EDIT_LOCKER = "editLocker";
+
 	//! Role limits (roles.json "limit"): none, group or faction
 	string m_sRoleLimitScope = "none";
 
@@ -178,6 +185,21 @@ class QM_Config
 			context.EndObject();
 		}
 
+		if (context.DoesObjectExist("gm") && context.StartObject("gm"))
+		{
+			// A string ("all", "none", one function) or a list of functions
+			array<string> rights = {};
+			if (context.ReadValue("rights", text) && !text.IsEmpty())
+				rights.Insert(text);
+			else
+				ReadNames(context, "rights", rights);
+
+			if (!rights.IsEmpty())
+				m_aGmRights = rights;
+
+			context.EndObject();
+		}
+
 		if (context.DoesObjectExist("roles") && context.StartObject("roles"))
 		{
 			if (context.ReadValue("limitScope", text))
@@ -274,11 +296,37 @@ class QM_Config
 		}
 
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
+		summary += string.Format(", gm.rights=%1", JoinRights());
 		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole);
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
 		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5",
 			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! gm.rights: may a Game Master use this function?
+	bool HasGmRight(string function)
+	{
+		if (m_aGmRights.Contains(GM_NONE))
+			return false;
+
+		return m_aGmRights.Contains(GM_ALL) || m_aGmRights.Contains(function);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string JoinRights()
+	{
+		string joined;
+		foreach (int i, string right : m_aGmRights)
+		{
+			if (i > 0)
+				joined += ",";
+
+			joined += right;
+		}
+
+		return joined;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -325,6 +373,13 @@ class QM_Config
 
 		context.StartObject("capture");
 		context.WriteValue("allowed", m_sCaptureAllowed);
+		context.EndObject();
+
+		context.StartObject("gm");
+		if (m_aGmRights.Count() == 1)
+			context.WriteValue("rights", m_aGmRights[0]);
+		else
+			context.WriteValue("rights", m_aGmRights);
 		context.EndObject();
 
 		context.StartObject("roles");

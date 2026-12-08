@@ -18,7 +18,7 @@ class QM_LockerComponent : ScriptComponent
 	protected ref array<string> m_aQM_Roles;
 
 	//! "faction|role1,role2"; empty for an unrestricted locker
-	[RplProp()]
+	[RplProp(onRplName: "QM_OnStateKeyChanged")]
 	protected string m_sQM_StateKey;
 
 	//! Lockers with this component in the world, for QM_LockerStore
@@ -77,6 +77,19 @@ class QM_LockerComponent : ScriptComponent
 		// Every machine reads the same World Editor attributes; the game mode may not exist yet here, and
 		// clients get the server's key through replication anyway
 		m_sQM_StateKey = BuildKey(m_sQM_Faction, m_aQM_Roles);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: the settings follow the server's key, so the attributes dialog shows them there as well
+	protected void QM_OnStateKeyChanged()
+	{
+		string factionKey;
+		array<string> roles = {};
+		if (!ParseKey(m_sQM_StateKey, factionKey, roles))
+			return;
+
+		m_sQM_Faction = factionKey;
+		m_aQM_Roles.Copy(roles);
 	}
 
 	//------------------------------------------------------------------------------------------------

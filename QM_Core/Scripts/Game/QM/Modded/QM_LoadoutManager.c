@@ -239,6 +239,26 @@ modded class SCR_LoadoutManager
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Every role in the role slot table, each once, in table order, with its display name. The table replicates,
+	//! so server and clients get the same list (the locker roles attribute relies on that order).
+	int QM_GetRoleChoices(notnull array<string> outIds, notnull array<string> outNames)
+	{
+		outIds.Clear();
+		outNames.Clear();
+		QM_EnsureRoleSlots();
+		foreach (QM_RoleSlotLoadout slot : m_aQM_RoleSlots)
+		{
+			if (!slot.QM_IsActive() || outIds.Contains(slot.QM_GetRoleId()))
+				continue;
+
+			outIds.Insert(slot.QM_GetRoleId());
+			outNames.Insert(slot.GetLoadoutName());
+		}
+
+		return outIds.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return the QM role slot, or null for a vanilla loadout
 	QM_RoleSlotLoadout QM_GetRoleSlot(SCR_BasePlayerLoadout loadout)
 	{
