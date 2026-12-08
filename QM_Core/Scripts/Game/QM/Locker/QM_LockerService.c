@@ -329,7 +329,7 @@ class QM_LockerService
 			return false;
 		}
 
-		QM_Log.Info("Cost", "QM_Cost_NotEnoughSupplies", string.Format("player %1, loadout %2: %3 needed, %4 available", playerId, loadout.m_sId, needed, available));
+		QM_Log.Info("Cost", "QM_Cost_NotEnoughSupplies", string.Format("player %1, loadout %2: %3 needed, %4 available (mode %5, %6)", playerId, loadout.m_sId, needed, available, QM_Config.Get().m_sCostMode, QM_CostService.DescribeStock(QM_CostService.FindStock(locker, faction), locker)));
 		Notify(playerId, "QM_Cost_NotEnoughSupplies", needed.ToString(), available.ToString());
 		return false;
 	}
