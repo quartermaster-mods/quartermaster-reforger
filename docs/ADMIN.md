@@ -18,7 +18,7 @@ Every server setting. The values below are the defaults; [examples/config.json](
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `cost.mode` | `auto` | `auto`: in Conflict a locker loadout costs the vanilla supply price, taken from the base the locker stands in; elsewhere free. `free`: always free |
+| `cost.mode` | `auto` | `auto`: in Conflict like `conflict`, elsewhere free. `free`: always free. `conflict`: the vanilla supply price, taken from the Conflict base the locker stands in (outside a base of the player's faction the loadout is refused). `supplies`: the vanilla supply price, taken from supply containers within 185 m of the locker, in any scenario (for example Game Master missions with supply crates). `fixed`: the loadout's `cost` from loadouts.json, taken from the base in Conflict, elsewhere from containers within 185 m. Every mode but `free` and `auto` is free when the scenario has supplies turned off, as vanilla arsenals are |
 | `locker.defaultCooldownSec` | `60` | Wait time between two locker loadouts per player |
 | `locker.slots` | `12` | Loadout actions per locker, at most 12 |
 | `locker.showLoadouts` | `role` | Which loadouts the locker offers: `role` (the player's own role and open loadouts) or `all` (every loadout of the faction). See [loadouts.json and the locker](#loadoutsjson-and-the-locker) |
@@ -79,7 +79,7 @@ Prefabs are written with their GUID, as the game shows them in the Workbench res
 
 The **Quartermaster locker** can be placed in two ways: by the Game Master during a session (content browser, search "Quartermaster"), or in the scenario's world in the World Editor (`Prefabs/QM_Locker.et`). It has no faction of its own: it offers the loadouts of the player's faction from loadouts.json, up to `locker.slots`, as "Take loadout: <name>" in the action menu, in file order. Loadouts are best captured on the soldier of the role that takes them: if a loadout does not fit the soldier (another soldier prefab than `characterPrefab`), applying it fails, the player keeps their gear and gets a message.
 
-To add a loadout: dress at the arsenal, go to a locker, choose "Capture loadout" (who may: `capture.allowed`). QM writes it to loadouts.json, named after the role you spawned as; change `name` by hand if you like and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is for the Fixed cost mode of a later release and is ignored in 1.9.0.
+To add a loadout: dress at the arsenal, go to a locker, choose "Capture loadout" (who may: `capture.allowed`). QM writes it to loadouts.json, named after the role you spawned as; change `name` by hand if you like and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is the price in the `fixed` cost mode (0 = free) and is ignored in the other modes.
 
 To change or remove a loadout in game: take it at a locker, then use "Overwrite loadout: <name> (<id>)" (your current gear replaces it; name, roles and cooldown stay, so you can adjust it at the arsenal first) or "Delete loadout: <name> (<id>)". Both act on the loadout you last took or captured and are shown to whoever may capture. Every player's locker updates right away.
 
