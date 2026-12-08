@@ -83,17 +83,17 @@ class QM_CaptureBaseKitAction : ScriptedUserAction
 		if (QM_Authority.IsAuthority())
 		{
 			int playerId = QM_LockerService.GetPlayerId(user);
-			return QM_LockerService.CanCapture(playerId) && QM_RoleService.GetRole(playerId);
+			return QM_LockerService.CanCaptureAt(user, GetOwner()) && QM_RoleService.GetRole(playerId);
 		}
 
-		QM_ClientState.EnsureOffer();
-		return QM_ClientState.CanCapture() && !QM_ClientState.GetRoleName().IsEmpty();
+		QM_ClientState.EnsureOffer(GetOwner());
+		return QM_ClientState.CanCapture(GetOwner()) && !QM_ClientState.GetRoleName(GetOwner()).IsEmpty();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = QM_Text.Get("QM_Locker_CaptureBaseKitName", QM_ClientState.GetRoleName());
+		outName = QM_Text.Get("QM_Locker_CaptureBaseKitName", QM_ClientState.GetRoleName(GetOwner()));
 		return true;
 	}
 
@@ -103,7 +103,7 @@ class QM_CaptureBaseKitAction : ScriptedUserAction
 		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
-		QM_LockerService.CaptureBaseKit(pUserEntity);
+		QM_LockerService.CaptureBaseKit(pUserEntity, pOwnerEntity);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -120,10 +120,10 @@ class QM_CaptureLoadoutAction : ScriptedUserAction
 	override bool CanBeShownScript(IEntity user)
 	{
 		if (QM_Authority.IsAuthority())
-			return QM_LockerService.CanCapture(QM_LockerService.GetPlayerId(user));
+			return QM_LockerService.CanCaptureAt(user, GetOwner());
 
-		QM_ClientState.EnsureOffer();
-		return QM_ClientState.CanCapture();
+		QM_ClientState.EnsureOffer(GetOwner());
+		return QM_ClientState.CanCapture(GetOwner());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -139,7 +139,7 @@ class QM_CaptureLoadoutAction : ScriptedUserAction
 		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
-		QM_LockerService.Capture(pUserEntity);
+		QM_LockerService.Capture(pUserEntity, pOwnerEntity);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -157,10 +157,10 @@ class QM_EditLoadoutActionBase : ScriptedUserAction
 	override bool CanBeShownScript(IEntity user)
 	{
 		if (QM_Authority.IsAuthority())
-			return QM_LockerService.GetEditable(QM_LockerService.GetPlayerId(user), QM_LockerService.GetFactionKey(user)) != null;
+			return QM_LockerService.GetEditableAt(user, GetOwner()) != null;
 
-		QM_ClientState.EnsureOffer();
-		return !QM_ClientState.GetEditId().IsEmpty();
+		QM_ClientState.EnsureOffer(GetOwner());
+		return !QM_ClientState.GetEditId(GetOwner()).IsEmpty();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -177,7 +177,7 @@ class QM_OverwriteLoadoutAction : QM_EditLoadoutActionBase
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = QM_Text.Get("QM_Locker_OverwriteName", QM_ClientState.GetEditName(), QM_ClientState.GetEditId());
+		outName = QM_Text.Get("QM_Locker_OverwriteName", QM_ClientState.GetEditName(GetOwner()), QM_ClientState.GetEditId(GetOwner()));
 		return true;
 	}
 
@@ -187,7 +187,7 @@ class QM_OverwriteLoadoutAction : QM_EditLoadoutActionBase
 		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
-		QM_LockerService.Overwrite(pUserEntity);
+		QM_LockerService.Overwrite(pUserEntity, pOwnerEntity);
 	}
 }
 
@@ -197,7 +197,7 @@ class QM_DeleteLoadoutAction : QM_EditLoadoutActionBase
 	//------------------------------------------------------------------------------------------------
 	override bool GetActionNameScript(out string outName)
 	{
-		outName = QM_Text.Get("QM_Locker_DeleteName", QM_ClientState.GetEditName(), QM_ClientState.GetEditId());
+		outName = QM_Text.Get("QM_Locker_DeleteName", QM_ClientState.GetEditName(GetOwner()), QM_ClientState.GetEditId(GetOwner()));
 		return true;
 	}
 
@@ -207,6 +207,6 @@ class QM_DeleteLoadoutAction : QM_EditLoadoutActionBase
 		if (!QM_Authority.IsAuthority() || !pUserEntity)
 			return;
 
-		QM_LockerService.Delete(pUserEntity);
+		QM_LockerService.Delete(pUserEntity, pOwnerEntity);
 	}
 }

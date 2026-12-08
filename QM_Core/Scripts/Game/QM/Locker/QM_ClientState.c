@@ -4,6 +4,10 @@ class QM_ClientOffer
 	ref array<string> m_aNames = {};
 	float m_fReceivedAt = -1;
 	float m_fRequestedAt = -1;
+	bool m_bCanCapture;
+	string m_sRoleName;
+	string m_sEditName;
+	string m_sEditId;
 }
 
 //! What the local player knows about lockers: the offered loadout names, the cooldown and the capture right.
@@ -20,10 +24,6 @@ class QM_ClientState
 
 	protected static ref map<string, ref QM_ClientOffer> s_mOffers;
 	protected static float s_fCooldownUntil;
-	protected static bool s_bCanCapture;
-	protected static string s_sRoleName;
-	protected static string s_sEditName;
-	protected static string s_sEditId;
 
 	//------------------------------------------------------------------------------------------------
 	protected static float Now()
@@ -102,32 +102,45 @@ class QM_ClientState
 		entry.m_fReceivedAt = Now();
 		entry.m_fRequestedAt = -1;
 
-		s_sEditName = editName;
-		s_sEditId = editId;
+		// Capture right and edit target depend on the locker (QM_LockerService.ServesPlayer)
+		entry.m_bCanCapture = canCapture;
+		entry.m_sRoleName = roleName;
+		entry.m_sEditName = editName;
+		entry.m_sEditId = editId;
 		s_fCooldownUntil = entry.m_fReceivedAt + cooldownLeftSec * 1000;
-		s_bCanCapture = canCapture;
-		s_sRoleName = roleName;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Name of the local player's QM role as sent by the server (a string table key or plain text); empty: none
-	static string GetRoleName()
+	static string GetRoleName(IEntity locker)
 	{
-		return s_sRoleName;
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		if (!entry)
+			return string.Empty;
+
+		return entry.m_sRoleName;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! The loadout the local admin last took or captured, which "Overwrite loadout" and "Delete loadout" act on;
 	//! empty ID: none
-	static string GetEditName()
+	static string GetEditName(IEntity locker)
 	{
-		return s_sEditName;
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		if (!entry)
+			return string.Empty;
+
+		return entry.m_sEditName;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static string GetEditId()
+	static string GetEditId(IEntity locker)
 	{
-		return s_sEditId;
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		if (!entry)
+			return string.Empty;
+
+		return entry.m_sEditId;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -190,9 +203,13 @@ class QM_ClientState
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool CanCapture()
+	static bool CanCapture(IEntity locker)
 	{
-		return s_bCanCapture;
+		QM_ClientOffer entry = GetEntry(QM_LockerComponent.GetStateKey(locker), false);
+		if (!entry)
+			return false;
+
+		return entry.m_bCanCapture;
 	}
 
 	//------------------------------------------------------------------------------------------------

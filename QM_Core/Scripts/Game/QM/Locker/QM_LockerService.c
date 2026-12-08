@@ -121,6 +121,51 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Does the locker serve this player at all? A locker of another faction serves nobody of the player's faction;
+	//! a locker with roles serves only players in one of them. Capture, base kit, overwrite and delete need this;
+	//! taking is filtered by GetOffer.
+	static bool ServesPlayer(IEntity user, IEntity locker)
+	{
+		QM_LockerComponent settings = QM_LockerComponent.Find(locker);
+		if (!settings)
+			return true;
+
+		if (!settings.ServesFaction(GetFactionKey(user)))
+			return false;
+
+		array<string> roles = {};
+		if (settings.GetRoles(roles) == 0)
+			return true;
+
+		return roles.Contains(QM_RoleService.GetRoleId(GetPlayerId(user)));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! capture.allowed and the locker's faction and roles
+	static bool CanCaptureAt(IEntity user, IEntity locker)
+	{
+		return CanCapture(GetPlayerId(user)) && ServesPlayer(user, locker);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! GetEditable, limited to lockers that serve the player and offer the loadout
+	static QM_Loadout GetEditableAt(IEntity user, IEntity locker)
+	{
+		if (!ServesPlayer(user, locker))
+			return null;
+
+		QM_Loadout loadout = GetEditable(GetPlayerId(user), GetFactionKey(user));
+		if (!loadout)
+			return null;
+
+		QM_LockerComponent settings = QM_LockerComponent.Find(locker);
+		if (settings && !settings.OffersLoadout(loadout))
+			return null;
+
+		return loadout;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void Notify(int playerId, string key, string p1 = string.Empty, string p2 = string.Empty)
 	{
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
@@ -144,7 +189,7 @@ class QM_LockerService
 			GetOffer(user, offer, locker);
 
 		// Who may capture also gets the IDs: captures of one role share the name
-		bool canCapture = CanCapture(playerId);
+		bool canCapture = user && CanCaptureAt(user, locker);
 		string names;
 		foreach (int i, QM_Loadout loadout : offer)
 		{
@@ -163,7 +208,10 @@ class QM_LockerService
 
 		string editName;
 		string editId;
-		QM_Loadout editable = GetEditable(playerId, GetFactionKey(user));
+		QM_Loadout editable;
+		if (user)
+			editable = GetEditableAt(user, locker);
+
 		if (editable)
 		{
 			editName = editable.m_sName;
@@ -366,13 +414,13 @@ class QM_LockerService
 
 	//------------------------------------------------------------------------------------------------
 	//! Saves the user's current gear as a new loadout of the user's faction
-	static void Capture(IEntity user)
+	static void Capture(IEntity user, IEntity locker = null)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
 			return;
 
-		if (!CanCapture(playerId))
+		if (!CanCaptureAt(user, locker))
 		{
 			Notify(playerId, "QM_Capture_NotAllowed");
 			return;
@@ -420,13 +468,13 @@ class QM_LockerService
 	//------------------------------------------------------------------------------------------------
 	//! Replaces the gear of the loadout the user last took or captured with the user's current gear.
 	//! Name, roles and cooldown stay; the quick bar is asked for again.
-	static void Overwrite(IEntity user)
+	static void Overwrite(IEntity user, IEntity locker = null)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
 			return;
 
-		QM_Loadout loadout = GetEditable(playerId, GetFactionKey(user));
+		QM_Loadout loadout = GetEditableAt(user, locker);
 		if (!loadout)
 		{
 			Notify(playerId, "QM_Capture_NotAllowed");
@@ -448,13 +496,13 @@ class QM_LockerService
 
 	//------------------------------------------------------------------------------------------------
 	//! Removes the loadout the user last took or captured from loadouts.json
-	static void Delete(IEntity user)
+	static void Delete(IEntity user, IEntity locker = null)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
 			return;
 
-		QM_Loadout loadout = GetEditable(playerId, GetFactionKey(user));
+		QM_Loadout loadout = GetEditableAt(user, locker);
 		if (!loadout)
 		{
 			Notify(playerId, "QM_Capture_NotAllowed");
@@ -476,13 +524,13 @@ class QM_LockerService
 
 	//------------------------------------------------------------------------------------------------
 	//! Saves the user's current gear as the base kit of the user's role for the user's faction (roles.json)
-	static void CaptureBaseKit(IEntity user)
+	static void CaptureBaseKit(IEntity user, IEntity locker = null)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
 			return;
 
-		if (!CanCapture(playerId))
+		if (!CanCaptureAt(user, locker))
 		{
 			Notify(playerId, "QM_Capture_NotAllowed");
 			return;
