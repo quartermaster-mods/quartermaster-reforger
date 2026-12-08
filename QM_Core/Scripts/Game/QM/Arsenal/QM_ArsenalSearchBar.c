@@ -8,8 +8,9 @@
 //! the inventory menu that listens to GetOnSearch().
 //! Left of the crate view stands the category bar: a column of vanilla text buttons (WLib_ButtonText.layout,
 //! SCR_ButtonTextComponent made toggleable, SCR_ButtonBaseComponent.c:226-247), one per group with items in the open
-//! crates. It hangs in the view's root overlay ("ContainerRoot" in both grid layouts), pushed out to the left with a
-//! negative slot padding as SCR_TabViewComponent.c:280 pushes its icon out. The active group
+//! crates. The view clips what lies outside it (tested 9 December 2026), so the column hangs in the inventory menu's
+//! root and is placed by the view's screen position, as SCR_WidgetHighlightUIComponent.c:64-67 places a highlight.
+//! One column per menu, next to the arsenal view shown last. The active group
 //! is toggled on; a click selects its group; Ctrl+F / L3 steps through the same groups, so the bar follows.
 class QM_ArsenalSearchBar
 {
@@ -29,6 +30,8 @@ class QM_ArsenalSearchBar
 
 	protected static ref ScriptInvokerVoid s_OnSearch;
 	protected static SCR_EditBoxSearchComponent s_Writing;
+	//! The arsenal view the column stands next to; cleared when the inventory closes (Reset)
+	protected static Widget s_wView;
 
 	//------------------------------------------------------------------------------------------------
 	//! The inventory menu rebuilds the crate views on this
@@ -88,38 +91,43 @@ class QM_ArsenalSearchBar
 	//! Builds the category buttons again: which groups have items changes with the crates, the toggle with the group
 	protected static void ShowBar(Widget viewRoot, bool show)
 	{
-		Widget size = viewRoot.FindAnyWidget(BAR_NAME);
+		if (!show)
+		{
+			// Another storage in the view the column belongs to: hide it until an arsenal view shows again
+			if (viewRoot == s_wView)
+			{
+				Widget old = FindBar(viewRoot);
+				if (old)
+					old.SetVisible(false);
+			}
+
+			return;
+		}
+
+		s_wView = viewRoot;
+		Widget size = FindBar(viewRoot);
 		Widget bar;
 		if (size)
 			bar = size.GetChildren();
 
 		if (!bar)
 		{
-			if (!show || !OverlayWidget.Cast(viewRoot))
+			Widget menuRoot = MenuRootOf(viewRoot);
+			if (!FrameWidget.Cast(menuRoot))
 				return;
 
 			// SizeLayout (fixed width) holding a VerticalLayout, both by type as SCR_TabViewComponent.c:266 and
 			// SCR_HUDGroupUIComponent.c:127 create them
 			WorkspaceWidget workspace = GetGame().GetWorkspace();
-			SizeLayoutWidget sizeLayout = SizeLayoutWidget.Cast(workspace.CreateWidget(WidgetType.SizeLayoutWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, viewRoot));
-			if (!sizeLayout)
+			size = workspace.CreateWidget(WidgetType.SizeLayoutWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, menuRoot);
+			if (!size)
 				return;
 
-			sizeLayout.SetName(BAR_NAME);
-			sizeLayout.EnableWidthOverride(true);
-			sizeLayout.SetWidthOverride(BAR_WIDTH);
-			OverlaySlot.SetHorizontalAlign(sizeLayout, LayoutHorizontalAlign.Left);
-			OverlaySlot.SetVerticalAlign(sizeLayout, LayoutVerticalAlign.Top);
-			OverlaySlot.SetPadding(sizeLayout, -BAR_WIDTH - BAR_GAP, BAR_TOP, 0, 0);
-			size = sizeLayout;
-			bar = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, sizeLayout);
+			size.SetName(BAR_NAME);
+			bar = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, size);
 			if (!bar)
 				return;
 		}
-
-		size.SetVisible(show);
-		if (!show)
-			return;
 
 		Widget child = bar.GetChildren();
 		while (child)
@@ -165,6 +173,49 @@ class QM_ArsenalSearchBar
 
 		// Only All: nothing to choose
 		size.SetVisible(index > 1);
+		FrameSlot.SetSize(size, BAR_WIDTH, index * (BUTTON_HEIGHT + 2 * BUTTON_PADDING));
+		// The view gets its screen position in the next layout pass
+		GetGame().GetCallqueue().Remove(Place);
+		GetGame().GetCallqueue().CallLater(Place, 0, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Left of the view, at the height of its search field
+	protected static void Place()
+	{
+		if (!s_wView)
+			return;
+
+		Widget size = FindBar(s_wView);
+		if (!size)
+			return;
+
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		float x, y;
+		s_wView.GetScreenPos(x, y);
+		FrameSlot.SetPos(size, workspace.DPIUnscale(x) - BAR_WIDTH - BAR_GAP, workspace.DPIUnscale(y) + BAR_TOP);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static Widget FindBar(Widget viewRoot)
+	{
+		Widget menuRoot = MenuRootOf(viewRoot);
+		if (!menuRoot)
+			return null;
+
+		return menuRoot.FindAnyWidget(BAR_NAME);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The topmost widget above the view: the inventory menu's root frame
+	protected static Widget MenuRootOf(Widget w)
+	{
+		while (w && w.GetParent())
+		{
+			w = w.GetParent();
+		}
+
+		return w;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -205,7 +256,9 @@ class QM_ArsenalSearchBar
 	static void Reset()
 	{
 		s_Writing = null;
+		s_wView = null;
 		GetGame().GetCallqueue().Remove(Fire);
+		GetGame().GetCallqueue().Remove(Place);
 		GetGame().GetCallqueue().Remove(StopWriting);
 	}
 
