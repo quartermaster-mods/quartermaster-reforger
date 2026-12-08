@@ -38,6 +38,7 @@ Das erste öffentliche Release von QM Core. Es enthält alles Folgende, auch die
 - Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
 
 ### Behoben
+- Der erste Start legt jetzt auch `whitelist.json` an, ohne Regeln: Hilfezeilen erklären `profiles`, `factionDefaults` und `extraItems`, Admins müssen also nicht mehr das Beispiel kopieren, um die Datei zu finden. Eingeschränkt wird erst, wenn Profile eingetragen sind (`QM_Whitelist_Created`).
 - Direkt nach dem Spawn konnte die Kiste bis zu 30 Sekunden keine Ausrüstungen zeigen, auch nicht die der eigenen Rolle: Der Server berechnete das Angebot, bevor der neue Charakter dem Spieler zugeordnet war. Er schickt es jetzt eine halbe Sekunde später und protokolliert es (`QM_Locker_OfferSent`).
 - Der Wächter entfernt keine fest verbauten Teile von Kleidung mehr, zum Beispiel Taschen, Holster und Feldflaschenhalter einer ALICE-Weste. Kein Arsenal-Katalog führt sie, daher galten sie mit `unclassified: deny` als unbekannte Items; jetzt gehören sie zu dem Stück, mit dem sie kommen.
 - Mit `capture.allowed` auf `gm` oder `both` dürfen Game Master jetzt Ausrüstungen aufnehmen, überschreiben und löschen; vorher nur eingeloggte Admins. Der Standard ist jetzt `both`; bestehende config.json-Dateien behalten ihren Wert.

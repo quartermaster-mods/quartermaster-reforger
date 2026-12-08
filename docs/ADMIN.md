@@ -5,7 +5,7 @@ This guide covers what a server admin needs to run QM Core 1.9.0: installing, th
 ## Install
 
 1. Add **Quartermaster - Core** to the server's mod list. It depends on nothing but Arma Reforger.
-2. Start the server once. QM creates `$profile:Quartermaster/` with `config.json`, `roles.json` (the default role catalog) and `loadouts.json` (empty). `whitelist.json` is not created: without it, no role is restricted.
+2. Start the server once. QM creates `$profile:Quartermaster/` with `config.json`, `roles.json` (the default role catalog) and `loadouts.json` (empty) and `whitelist.json` without rules: its `help` lines name the keys, and no role is restricted until you add profiles. QM never overwrites an existing file. Keep it valid JSON: a broken file is ignored completely (`QM_Whitelist_Invalid`).
 3. Stop the server, edit the files, start again. QM reads its files at server start; there is no reload while the server runs.
 
 `$profile` is the folder given by the server's `-profile` parameter. All QM files stay on the server; players never receive them.
@@ -143,6 +143,7 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Roles_Loaded`, `QM_Roles_Published` | Roles read, and how many deploy menu slots they use |
 | `QM_Whitelist_Loaded` | Profiles, faction defaults, and profiles roles.json names but whitelist.json does not define |
 | `QM_Items_Scanned` | Items found in the arsenal catalogs per faction and category |
+| `QM_Whitelist_Created` | First start: whitelist.json was written without rules |
 | `QM_ExtraItems_Added` | Items `extraItems` added per faction |
 | `QM_Config_Invalid`, `QM_Whitelist_Invalid`, `QM_ExtraItems_Invalid` | A value QM could not use, with the file and the reason; the default applies |
 | `QM_Source_Missing` | A configured provider mod is not loaded; the fallback applies |

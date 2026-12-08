@@ -38,6 +38,7 @@ The first public release of QM Core. It contains everything below, the developme
 - Admin guide (`docs/ADMIN.md`) with every 1.9.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
 ### Fixed
+- The first start now also creates `whitelist.json`, without rules: help lines explain `profiles`, `factionDefaults` and `extraItems`, so admins no longer have to copy the example to find the file. Nothing is restricted until profiles are added (`QM_Whitelist_Created`).
 - Right after a spawn the locker could show no loadouts for up to 30 seconds, even the ones of the player's own role: the server built the offer before the new character counted as the player's. It now sends the offer half a second later and logs it (`QM_Locker_OfferSent`).
 - The inventory guard no longer strips the built-in parts of clothing, for example the pouches, holster and canteen holder of an ALICE vest. No arsenal catalog lists them, so with `unclassified: deny` they counted as unknown items; they now count as part of the item they come with.
 - `capture.allowed` set to `gm` or `both` now lets Game Masters capture, overwrite and delete loadouts; before, only logged-in admins could. The default is now `both`; existing config.json files keep their value.

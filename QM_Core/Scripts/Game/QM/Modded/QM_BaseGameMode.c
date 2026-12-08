@@ -28,6 +28,7 @@ modded class SCR_BaseGameMode
 		QM_Radio.Init();
 		QM_LoadoutApplier.EnsureStorageTypes();
 		QM_ItemDatabase.Get();
+		QM_RuleStore.WriteStarterFile();
 		m_sQM_ExtraItems = QM_ExtraItems.LoadSpec();
 		if (!m_sQM_ExtraItems.IsEmpty())
 		{

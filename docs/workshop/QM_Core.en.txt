@@ -31,7 +31,7 @@ QM finds the items of every loaded mod on its own. One line in whitelist.json pu
 
 EVERYTHING IS A SETTING
 
-Four JSON files in the server profile. The first start creates config.json, roles.json and loadouts.json; whitelist.json starts from the example on GitHub:
+Four JSON files in the server profile, all created on the first start. whitelist.json starts without rules and explains its keys; the full example is on GitHub:
 
 - config.json: costs, locker, capture and Game Master rights, role limits, spawn points, radio, guard, enemy weapons and clothing.
 - roles.json: your roles per faction, with name, icon, limit, soldier and base kit.
