@@ -67,7 +67,7 @@ class QM_InventoryGuard
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: called for every item added to a player character's inventory
-	static void OnItemAdded(int playerId, notnull SCR_InventoryStorageManagerComponent manager, BaseInventoryStorageComponent storageOwner, notnull IEntity item)
+	static void OnItemAdded(int playerId, notnull SCR_InventoryStorageManagerComponent manager, BaseInventoryStorageComponent storageOwner, notnull IEntity item, bool deferred = false)
 	{
 		QM_Config config = QM_Config.Get();
 		if (config.m_sArsenalGuard == QM_Config.GUARD_OFF || IsSuspended(playerId))
@@ -83,7 +83,11 @@ class QM_InventoryGuard
 		if (!s_mAddedAt)
 			s_mAddedAt = new map<RplId, float>();
 
-		if (id.IsValid())
+		// A deferred call keeps the time the item really arrived
+		float addedAt;
+		if (deferred && id.IsValid() && s_mAddedAt.Find(id, addedAt))
+			now = addedAt;
+		else if (id.IsValid())
 			s_mAddedAt.Set(id, now);
 
 		IEntity known;
@@ -95,6 +99,19 @@ class QM_InventoryGuard
 
 		if (IsPartOfItsWeapon(storageOwner, character, now))
 			return;
+
+		if (IsBuiltInPart(item, character))
+		{
+			if (ArrivedWithParent(item, now))
+				return;
+
+			// The parts of a vest may be reported before the vest itself: look again one frame later
+			if (!deferred)
+			{
+				GetGame().GetCallqueue().CallLater(OnItemAddedLater, 0, false, playerId, manager, storageOwner, item);
+				return;
+			}
+		}
 
 		string reason;
 		int max = -1;
@@ -200,7 +217,7 @@ class QM_InventoryGuard
 		array<IEntity> loose = {};
 		foreach (IEntity item : items)
 		{
-			if (IsInsideWeapon(item, character))
+			if (IsInsideWeapon(item, character) || IsBuiltInPart(item, character))
 				Keep(kept, item);
 			else
 				loose.Insert(item);
@@ -247,6 +264,39 @@ class QM_InventoryGuard
 	{
 		string guid = QM_LoadoutApplier.ToGuid(PrefabOf(item));
 		kept.Set(guid, kept.Get(guid) + 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A part that comes with the item it sits in, for example the pouches, holster and canteen holder of an ALICE
+	//! vest: it hangs in another item, not on the character, and no arsenal catalog lists it, so nobody can take it
+	//! on its own. Without this, "unclassified: deny" removed them from a vest the role may wear. Catalogued items
+	//! inside clothing (a rifle in a backpack) are still checked. During play OnItemAdded also asks ArrivedWithParent,
+	//! so an uncatalogued item put into a backpack later is checked as before; the spawn sweep sees parts and
+	//! container together anyway.
+	protected static bool IsBuiltInPart(notnull IEntity item, IEntity character)
+	{
+		IEntity parent = item.GetParent();
+		if (!parent || parent == character)
+			return false;
+
+		QM_ItemInfo info = QM_ItemDatabase.Get().Find(PrefabOf(item));
+		return !info || !info.m_bCatalogued;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void OnItemAddedLater(int playerId, SCR_InventoryStorageManagerComponent manager, BaseInventoryStorageComponent storageOwner, IEntity item)
+	{
+		if (manager && item)
+			OnItemAdded(playerId, manager, storageOwner, item, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Did the item's parent enter the inventory at the same time (SAME_SPAWN_MS), before or after the item?
+	protected static bool ArrivedWithParent(notnull IEntity item, float itemAddedAt)
+	{
+		IEntity parent = item.GetParent();
+		float parentAddedAt;
+		return parent && s_mAddedAt && s_mAddedAt.Find(IdOf(parent), parentAddedAt) && Math.AbsFloat(itemAddedAt - parentAddedAt) <= SAME_SPAWN_MS;
 	}
 
 	//------------------------------------------------------------------------------------------------
