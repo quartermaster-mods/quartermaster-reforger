@@ -6,12 +6,12 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
-## [Unreleased: M6]
+## [1.9.0] - 2026-12-08 (first Workshop release)
 
-Work for the release after 1.9.0, on the `m6` branch.
+The first public release of QM Core. It contains everything below, the development versions 0.1.0 to 0.4.0 included.
 
 ### Added
-- Cost modes `conflict`, `supplies` and `fixed` for `cost.mode`. `supplies` charges the vanilla price from supply containers within 185 m of the locker in any scenario, for example Game Master missions; `fixed` charges the loadout's `cost` from loadouts.json, from the same containers. Only containers of the player's own faction, without a faction, or at a harbor are used, as for players at vanilla supplies. They are free when the scenario has supplies turned off, as vanilla arsenals are. `auto` stays as in 1.9.0.
+- Cost modes `conflict`, `supplies` and `fixed` for `cost.mode`. `supplies` charges the vanilla price from supply containers within 185 m of the locker in any scenario, for example Game Master missions; `fixed` charges the loadout's `cost` from loadouts.json, from the same containers. Only containers of the player's own faction, without a faction, or at a harbor are used, as for players at vanilla supplies. They are free when the scenario has supplies turned off, as vanilla arsenals are.
 - The locker carries a supply consumer and generator like a vanilla arsenal (same configs, 185 m range).
 - Settings per locker: a locker can serve one faction only and only loadouts of chosen roles. The Game Master sets them in the locker's attributes ("Locker faction", "Offered roles"), mission makers on `QM_LockerComponent` in the World Editor. Players of another faction see only a greyed-out "Locker of another faction", without the faction's name; players who get nothing because of the roles see "Only for other roles". Capture, base kit, overwrite and delete are only offered at a locker that serves the player.
 - Game Master changes to lockers survive a server restart that loads the save (`-loadSessionSave`), stored in `$profile:Quartermaster/lockers.json`.
@@ -19,15 +19,6 @@ Work for the release after 1.9.0, on the `m6` branch.
 - API: `QM_Api.GetLockerState` and `SetLockerState`, so other persistence mods can store the locker settings.
 - Roles from the Game Master: the "QM role" attribute of a player's soldier gives the player a role right away and keeps them in it until the GM chooses "Free choice", which also lifts the role lock. `gmOnly` in roles.json hides a role in the deploy menu until the Game Master gives it, for example commander or pilot. `gm.rights` function `changeRole`.
 - The player list shows each player's QM role icon, the same one as in the deploy menu, instead of the icon of the faction's player character that every QM role shares. `ui.playerListRoles` in config.json: `faction` (default, as vanilla), `all` or `off`.
-
-### Changed
-- During the cooldown the take actions stay active and count the seconds down in their name ("Take loadout: Grenadier (12 s)"); an early press gets "Please wait … seconds." Before, the greyed-out key could stay crossed out after the cooldown until the player looked away.
-
-## [1.9.0] - 2026-12-08 (first Workshop release)
-
-The first public release of QM Core. It contains everything below, the development versions 0.1.0 to 0.4.0 included.
-
-### Added
 - The locker reads QUARTERMASTER instead of EQUIPMENT on the front and the lid, in the game's own stencil letters.
 - The Game Master can place the locker ("Quartermaster locker" in the content browser), in any game mode; scenarios can still place it in the World Editor. QM adds it to the Game Master's placeable entities without overriding vanilla configs, so other mods' additions stay intact.
 - Player texts now come from the mod's string table in all 13 game languages (German reviewed, the others drafts); before, every player saw the English fallback.
@@ -36,6 +27,9 @@ The first public release of QM Core. It contains everything below, the developme
 - Taking a locker loadout fills the magazines the player already carries in the right place; before, a half-empty magazine stayed half empty (vanilla keeps items whose prefab already matches).
 - Change or remove locker loadouts in game: after taking a loadout, whoever may capture sees "Overwrite loadout" (the current gear replaces it, name and roles stay) and "Delete loadout".
 - Admin guide (`docs/ADMIN.md`) with every 1.9.0 setting, the log checks and known limits, plus example `config.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
+
+### Changed
+- During the cooldown the take actions stay active and count the seconds down in their name ("Take loadout: Grenadier (12 s)"); an early press gets "Please wait … seconds." Before, the greyed-out key could stay crossed out after the cooldown until the player looked away.
 
 ### Fixed
 - The first start now also creates `whitelist.json`, without rules: help lines explain `profiles`, `factionDefaults` and `extraItems`, so admins no longer have to copy the example to find the file. Nothing is restricted until profiles are added (`QM_Whitelist_Created`).

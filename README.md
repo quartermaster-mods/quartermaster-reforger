@@ -8,7 +8,7 @@ Role-based loadouts and arsenal control for Arma Reforger: free, group- and fact
 
 | Add-on | What it does | Depends on |
 | --- | --- | --- |
-| **QM Core** | Role selection in the vanilla deploy menu, base kit on spawn, role-based whitelist for in-world arsenal crates (disallowed items are hidden and blocked on the server), loadout locker via the action menu (placed in the World Editor or by the Game Master), cost modes Auto and Free (Conflict, Supplies and Fixed in a later release) | Arma Reforger |
+| **QM Core** | Role selection in the vanilla deploy menu, base kit on spawn, role-based whitelist for in-world arsenal crates (disallowed items are hidden and blocked on the server), loadout locker via the action menu (placed in the World Editor or by the Game Master, settings per locker for faction and roles), roles given by the Game Master, role icons in the player list, cost modes Auto, Free, Conflict, Supplies and Fixed | Arma Reforger |
 | **QM Muster** (later release) | Reads a plain-text slot list (ORBAT) from an admin-defined HTTPS URL and assigns squad and role by Game Identity ID; player history | QM Core |
 | **QM MCF-Compat** (backlog) | Optional bridge to the Milsim Creator Framework: admins choose "QM standalone", "MCF primary" or an explicit advanced mode | QM Core, MCF |
 

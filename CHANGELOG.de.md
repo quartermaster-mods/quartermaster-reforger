@@ -6,12 +6,12 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
-## [Unveröffentlicht: M6]
+## [1.9.0] - 2026-12-08 (erstes Workshop-Release)
 
-Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
+Das erste öffentliche Release von QM Core. Es enthält alles Folgende, auch die Entwicklungsversionen 0.1.0 bis 0.4.0.
 
-### Hinzugefügt
-- Kostenmodi `conflict`, `supplies` und `fixed` für `cost.mode`. `supplies` berechnet den Vanilla-Preis aus Supply-Kisten im Umkreis von 185 m um die QM-Kiste, in jedem Szenario, zum Beispiel in Game-Master-Missionen; `fixed` berechnet den Preis `cost` aus der loadouts.json, aus denselben Kisten. Dabei zählen nur Kisten der eigenen Fraktion, ohne Fraktion oder am Hafen, wie bei Spielern an Vanilla-Supplies. Sind Supplies im Szenario abgeschaltet, sind sie gratis, wie Vanilla-Arsenale. `auto` bleibt wie in 1.9.0.
+### Neu
+- Kostenmodi `conflict`, `supplies` und `fixed` für `cost.mode`. `supplies` berechnet den Vanilla-Preis aus Supply-Kisten im Umkreis von 185 m um die QM-Kiste, in jedem Szenario, zum Beispiel in Game-Master-Missionen; `fixed` berechnet den Preis `cost` aus der loadouts.json, aus denselben Kisten. Dabei zählen nur Kisten der eigenen Fraktion, ohne Fraktion oder am Hafen, wie bei Spielern an Vanilla-Supplies. Sind Supplies im Szenario abgeschaltet, sind sie gratis, wie Vanilla-Arsenale.
 - Die QM-Kiste hat wie ein Vanilla-Arsenal einen Supply-Verbraucher und -Erzeuger (dieselben Configs, 185 m Reichweite).
 - Einstellungen je Kiste: Eine Kiste kann nur eine Fraktion bedienen und nur Ausrüstungen bestimmter Rollen anbieten. Der Game Master stellt das in den Attributen der Kiste ein („Fraktion der Kiste“, „Angebotene Rollen“), Missionsbauer am `QM_LockerComponent` im World Editor. Spieler einer anderen Fraktion sehen nur ausgegraut „Kiste einer anderen Fraktion“, ohne den Namen der Fraktion; wer wegen der Rollen nichts bekommt, sieht „Nur für andere Rollen“. Aufnehmen, Grundausstattung, Überschreiben und Löschen gibt es nur an einer Kiste, die den Spieler bedient.
 - Änderungen des Game Masters an Kisten überstehen einen Server-Neustart, der den Spielstand lädt (`-loadSessionSave`); gespeichert in `$profile:Quartermaster/lockers.json`.
@@ -19,15 +19,6 @@ Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
 - API: `QM_Api.GetLockerState` und `SetLockerState`, damit andere Persistenz-Mods die Einstellungen der Kiste speichern können.
 - Rollen vom Game Master: Das Attribut „QM-Rolle“ am Soldaten eines Spielers gibt ihm sofort eine Rolle und hält ihn darin, bis der GM „Freie Wahl“ wählt; das hebt auch die Rollensperre auf. `gmOnly` in der roles.json verbirgt eine Rolle im Einsatzmenü, bis der Game Master sie vergibt, zum Beispiel Kommandant oder Pilot. `gm.rights`-Funktion `changeRole`.
 - Die Spielerliste zeigt für jeden Spieler das Icon seiner QM-Rolle, dasselbe wie im Einsatzmenü, statt des Icons des Fraktions-Soldaten, das sich alle QM-Rollen teilen. `ui.playerListRoles` in der config.json: `faction` (Standard, wie Vanilla), `all` oder `off`.
-
-### Geändert
-- Während der Wartezeit bleiben die Nehmen-Aktionen aktiv und zählen die Sekunden im Namen herunter („Ausrüstung nehmen: Grenadier (12 s)“); wer zu früh drückt, bekommt „Bitte … Sekunden warten.“ Vorher konnte die ausgegraute Taste nach der Wartezeit durchgestrichen bleiben, bis man wegschaute.
-
-## [1.9.0] - 2026-12-08 (erstes Workshop-Release)
-
-Das erste öffentliche Release von QM Core. Es enthält alles Folgende, auch die Entwicklungsversionen 0.1.0 bis 0.4.0.
-
-### Neu
 - Auf der Kiste steht vorne und auf dem Deckel QUARTERMASTER statt EQUIPMENT, in der Schablonenschrift des Spiels.
 - Der Game Master kann die Kiste platzieren („Quartiermeister-Kiste“ im Content Browser), in jedem Spielmodus; Szenarien können sie weiterhin im World Editor setzen. QM fügt sie den platzierbaren Objekten des Game Masters hinzu, ohne Vanilla-Configs zu überschreiben, sodass Ergänzungen anderer Mods erhalten bleiben.
 - Spielertexte kommen jetzt aus der String-Tabelle der Mod, in allen 13 Sprachen des Spiels (Deutsch geprüft, die anderen Entwürfe); vorher sah jeder Spieler den englischen Ersatztext.
@@ -36,6 +27,9 @@ Das erste öffentliche Release von QM Core. Es enthält alles Folgende, auch die
 - Wer ein Kisten-Loadout nimmt, bekommt auch die Magazine aufgefüllt, die schon am richtigen Platz stecken; vorher blieb ein halb leeres Magazin halb leer (Vanilla behält Items, deren Prefab schon passt).
 - Kisten-Loadouts im Spiel ändern oder entfernen: Nach dem Nehmen eines Loadouts sieht, wer aufnehmen darf, „Ausrüstung überschreiben“ (die aktuelle Ausrüstung ersetzt es, Name und Rollen bleiben) und „Ausrüstung löschen“.
 - Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
+
+### Geändert
+- Während der Wartezeit bleiben die Nehmen-Aktionen aktiv und zählen die Sekunden im Namen herunter („Ausrüstung nehmen: Grenadier (12 s)“); wer zu früh drückt, bekommt „Bitte … Sekunden warten.“ Vorher konnte die ausgegraute Taste nach der Wartezeit durchgestrichen bleiben, bis man wegschaute.
 
 ### Behoben
 - Der erste Start legt jetzt auch `whitelist.json` an, ohne Regeln: Hilfezeilen erklären `profiles`, `factionDefaults` und `extraItems`, Admins müssen also nicht mehr das Beispiel kopieren, um die Datei zu finden. Eingeschränkt wird erst, wenn Profile eingetragen sind (`QM_Whitelist_Created`).
