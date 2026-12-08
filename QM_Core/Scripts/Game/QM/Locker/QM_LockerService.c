@@ -231,6 +231,24 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: sends one player the offer of an unrestricted locker for the character they control now
+	static void SendOfferToPlayer(int playerId)
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (!controller)
+			return;
+
+		SendOffer(controller);
+
+		IEntity user = controller.GetControlledEntity();
+		array<QM_Loadout> offer = {};
+		if (user)
+			GetOffer(user, offer);
+
+		QM_Log.Info("Locker", "QM_Locker_OfferSent", string.Format("player %1 (role '%2', faction '%3'): %4 loadouts at unrestricted lockers", playerId, QM_RoleService.GetRoleId(playerId), GetFactionKey(user), offer.Count()));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server: sends every connected player a fresh offer, after loadouts.json or a locker's settings changed.
 	//! Slot n is the n-th offered loadout, so an old offer would show and take the wrong loadout. The client drops
 	//! its offers of restricted lockers on this and asks again when it looks at one.
