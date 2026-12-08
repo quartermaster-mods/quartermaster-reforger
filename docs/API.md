@@ -80,6 +80,8 @@ kit on spawn, the locker and its costs, crate hiding, the take check and the inv
 | `QM_Api.GetRole(playerId)` | The player's `QM_Role`, or `null` |
 | `QM_Api.GetRoles(outRoles)` | The catalog of the role source in charge |
 | `QM_Api.GetLockedRoleId(playerId)` | The role the player is locked to until the restart, or empty |
+| `QM_Api.GetLockerState(locker)` | The settings of a locker (faction and roles) as one short string, empty for an unrestricted locker. For persistence mods that store it with their own data |
+| `QM_Api.SetLockerState(locker, state)` | Server: restores a string from `GetLockerState`; `false` if the entity is no QM locker or the string cannot be read. Treat the string as opaque |
 
 ## Events
 

@@ -13,6 +13,13 @@ Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
 ### Hinzugefügt
 - Kostenmodi `conflict`, `supplies` und `fixed` für `cost.mode`. `supplies` berechnet den Vanilla-Preis aus Supply-Kisten im Umkreis von 185 m um die QM-Kiste, in jedem Szenario, zum Beispiel in Game-Master-Missionen; `fixed` berechnet den Preis `cost` aus der loadouts.json, aus denselben Kisten. Dabei zählen nur Kisten der eigenen Fraktion, ohne Fraktion oder am Hafen, wie bei Spielern an Vanilla-Supplies. Sind Supplies im Szenario abgeschaltet, sind sie gratis, wie Vanilla-Arsenale. `auto` bleibt wie in 1.9.0.
 - Die QM-Kiste hat wie ein Vanilla-Arsenal einen Supply-Verbraucher und -Erzeuger (dieselben Configs, 185 m Reichweite).
+- Einstellungen je Kiste: Eine Kiste kann nur eine Fraktion bedienen und nur Ausrüstungen bestimmter Rollen anbieten. Der Game Master stellt das in den Attributen der Kiste ein („Fraktion der Kiste“, „Angebotene Rollen“), Missionsbauer am `QM_LockerComponent` im World Editor. Spieler einer anderen Fraktion sehen nur ausgegraut „Kiste einer anderen Fraktion“, ohne den Namen der Fraktion; wer wegen der Rollen nichts bekommt, sieht „Nur für andere Rollen“. Aufnehmen, Grundausstattung, Überschreiben und Löschen gibt es nur an einer Kiste, die den Spieler bedient.
+- Änderungen des Game Masters an Kisten überstehen einen Server-Neustart, der den Spielstand lädt (`-loadSessionSave`); gespeichert in `$profile:Quartermaster/lockers.json`.
+- `gm.rights` in der config.json: `all`, `none` oder eine Liste von Funktionen; `editLocker` steht für die Attribute der Kiste.
+- API: `QM_Api.GetLockerState` und `SetLockerState`, damit andere Persistenz-Mods die Einstellungen der Kiste speichern können.
+
+### Geändert
+- Während der Wartezeit bleiben die Nehmen-Aktionen aktiv und zählen die Sekunden im Namen herunter („Ausrüstung nehmen: Grenadier (12 s)“); wer zu früh drückt, bekommt „Bitte … Sekunden warten.“ Vorher konnte die ausgegraute Taste nach der Wartezeit durchgestrichen bleiben, bis man wegschaute.
 
 ## [Unveröffentlicht]
 

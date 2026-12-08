@@ -13,6 +13,9 @@
   "capture": {
     "allowed": "admin"
   },
+  "gm": {
+    "rights": "all"
+  },
   "roles": {
     "limitScope": "faction",
     "lockAfterFirstChoice": true

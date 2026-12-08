@@ -25,6 +25,7 @@ Every server setting. The values below are the defaults; [examples/config.json](
 | `locker.rolelessSeeAll` | `true` | Players without a QM role (for example in a faction without QM roles) see every loadout of their faction |
 | `locker.takeAssignsRole` | `false` | Taking another role's loadout also gives the player that role, as if chosen in the deploy menu: role limits and `roles.lockAfterFirstChoice` apply |
 | `capture.allowed` | `admin` | Who may capture loadouts and base kits: `admin`, `gm`, `both`, or `everyone` (test servers only). Game Master rights follow in a later release; until then `gm` and `both` mean server admins |
+| `gm.rights` | `all` | What a Game Master may do with QM: `all`, `none`, or a list of functions. So far one function exists: `editLocker` (the locker attributes, see [Settings per locker](#settings-per-locker)). Example: `"rights": ["editLocker"]` |
 | `roles.limitScope` | `none` | Where the `limit` of a role counts: `none`, `group` or `faction` |
 | `roles.lockAfterFirstChoice` | `true` | After the first spawn a player keeps the role until the server restarts, also across a reconnect |
 | `spawn.respawnPoints` | `[]` | Entity names of the spawn points allowed for respawns; an entry ending in `*` matches a prefix (`QM_Spawn_North_*`). Empty: every point vanilla offers |
@@ -98,6 +99,24 @@ Loadout strings (`data`) and `characterPrefab` are written by the game: do not e
 Open loadouts and loadouts of the player's own role are always shown; the Game Master sees all. The server checks again on take.
 
 With `takeAssignsRole` on, taking a shown loadout of another role gives the player its role: the first role in `roles` that the player may take, with its whitelist, character labels and the next respawn. A player who already has one of the loadout's roles keeps it. A full role is refused with a message before anything is paid. With `roles.lockAfterFirstChoice` a player who is already locked to a role does not see other roles' loadouts; a player without a role is locked to the new one. The Game Master takes loadouts without a role change.
+
+### Settings per locker
+
+A single locker can serve one faction only, or only some roles. Empty settings (the default) keep the behavior above.
+
+- **Faction:** players of other factions get nothing at this locker. Their action menu shows only a greyed-out "Locker of another faction", which does not name the faction.
+- **Roles:** the locker offers only loadouts made for at least one of the chosen roles. Open loadouts (without `roles`) are not shown there, so a "medic locker" offers medic loadouts only. `showLoadouts` and `rolelessSeeAll` still apply on top. A player who gets nothing there sees a greyed-out "Only for other roles".
+- Capture, base kit, overwrite and delete are only shown at a locker that serves the player, so an admin captures at a locker of their own faction.
+
+**Game Master:** double-click the locker (or its context menu, "Edit attributes"). Under the entity attributes, "Locker faction" picks one faction or "All factions", "Offered roles" picks any of the roles in the deploy menu, none for all. The factions come from the scenario's faction manager, so factions of mods show up too. Who may: `gm.rights` (`editLocker`).
+
+**World Editor:** `QM_LockerComponent` on the locker has the same two settings, `m_sQM_Faction` (faction key such as `US`) and `m_aQM_Roles` (role IDs from roles.json).
+
+**Across a restart:** QM keeps the Game Master's changes in `$profile:Quartermaster/lockers.json`, keyed by the locker's persistence ID. They come back when the server loads its save, the same save that brings back a locker the Game Master placed:
+
+- A dedicated server saves on shutdown by itself. Start it with `-loadSessionSave` to continue the last save; without it the server starts a new playthrough, and QM drops the stored settings (`QM_LockerStore_Cleared` in the log).
+- After loading, the log shows `QM_LockerStore_Applied: settings of N lockers restored`. Entries for lockers that no longer exist are removed a minute later (`QM_LockerStore_Pruned`).
+- Without the vanilla persistence system (`QM_LockerStore_Off`), changes last until the restart. Other persistence mods can store the settings themselves with `QM_Api.GetLockerState` and `SetLockerState` ([API.md](API.md)).
 
 ## After a start: check the log
 

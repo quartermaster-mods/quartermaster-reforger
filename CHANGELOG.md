@@ -13,6 +13,13 @@ Work for the release after 1.9.0, on the `m6` branch.
 ### Added
 - Cost modes `conflict`, `supplies` and `fixed` for `cost.mode`. `supplies` charges the vanilla price from supply containers within 185 m of the locker in any scenario, for example Game Master missions; `fixed` charges the loadout's `cost` from loadouts.json, from the same containers. Only containers of the player's own faction, without a faction, or at a harbor are used, as for players at vanilla supplies. They are free when the scenario has supplies turned off, as vanilla arsenals are. `auto` stays as in 1.9.0.
 - The locker carries a supply consumer and generator like a vanilla arsenal (same configs, 185 m range).
+- Settings per locker: a locker can serve one faction only and only loadouts of chosen roles. The Game Master sets them in the locker's attributes ("Locker faction", "Offered roles"), mission makers on `QM_LockerComponent` in the World Editor. Players of another faction see only a greyed-out "Locker of another faction", without the faction's name; players who get nothing because of the roles see "Only for other roles". Capture, base kit, overwrite and delete are only offered at a locker that serves the player.
+- Game Master changes to lockers survive a server restart that loads the save (`-loadSessionSave`), stored in `$profile:Quartermaster/lockers.json`.
+- `gm.rights` in config.json: `all`, `none`, or a list of functions; `editLocker` covers the locker attributes.
+- API: `QM_Api.GetLockerState` and `SetLockerState`, so other persistence mods can store the locker settings.
+
+### Changed
+- During the cooldown the take actions stay active and count the seconds down in their name ("Take loadout: Grenadier (12 s)"); an early press gets "Please wait … seconds." Before, the greyed-out key could stay crossed out after the cooldown until the player looked away.
 
 ## [Unreleased]
 
