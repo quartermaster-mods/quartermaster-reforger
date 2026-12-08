@@ -21,7 +21,7 @@ Das erste öffentliche Release von QM Core. Es enthält alles Folgende, auch die
 - Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
 
 ### Behoben
-- Mit `capture.allowed` auf `gm` oder `both` dürfen Game Master jetzt Ausrüstungen aufnehmen, überschreiben und löschen; vorher nur eingeloggte Admins.
+- Mit `capture.allowed` auf `gm` oder `both` dürfen Game Master jetzt Ausrüstungen aufnehmen, überschreiben und löschen; vorher nur eingeloggte Admins. Der Standard ist jetzt `both`; bestehende config.json-Dateien behalten ihren Wert.
 - Erstes Einsatzmenü: Q/E (LB/RB am Controller) blättern durch die Seiten der Rollenliste. Die Liste zeigt 6 Rollen pro Seite, vorher waren Rollen ab der siebten dort nicht erreichbar. Zwei Knöpfe unten zeigen die Tasten und lassen sich auch anklicken.
 - Die Vorschau im Einsatzmenü zeigt den Charakter der jeweiligen Rolle. In Conflict spawnt jede Rolle als Spielercharakter der Fraktion, deshalb zeigte die Vorschau jede Rolle als Schützen. Jetzt zeigt sie den `characterPrefab` der Rolle, sonst den Charakter, von dem ihr Icon stammt.
 - Wer das Spiel selbst hostet (oder in Workbench testet), bekam das automatische Basis-Kit statt des Rollen-Kits: Die Waffe in der Hand ließ sich direkt nach dem Spawn nicht austauschen. Das Basis-Kit des Hosts folgt jetzt eine Sekunde später. Der Abgleich nach dem Anlegen meldet auf so einem Host nicht mehr jedes Item als fehlend und überzählig.

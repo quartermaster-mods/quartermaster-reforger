@@ -24,7 +24,7 @@ Every server setting. The values below are the defaults; [examples/config.json](
 | `locker.showLoadouts` | `role` | Which loadouts the locker offers: `role` (the player's own role and open loadouts) or `all` (every loadout of the faction). See [loadouts.json and the locker](#loadoutsjson-and-the-locker) |
 | `locker.rolelessSeeAll` | `true` | Players without a QM role (for example in a faction without QM roles) see every loadout of their faction |
 | `locker.takeAssignsRole` | `false` | Taking another role's loadout also gives the player that role, as if chosen in the deploy menu: role limits and `roles.lockAfterFirstChoice` apply |
-| `capture.allowed` | `admin` | Who may capture loadouts and base kits: `admin` (logged-in server admins), `gm` (players with Game Master rights), `both`, or `everyone` (test servers only) |
+| `capture.allowed` | `both` | Who may capture loadouts and base kits: `admin` (logged-in server admins), `gm` (players with Game Master rights), `both`, or `everyone` (test servers only) |
 | `roles.limitScope` | `none` | Where the `limit` of a role counts: `none`, `group` or `faction` |
 | `roles.lockAfterFirstChoice` | `true` | After the first spawn a player keeps the role until the server restarts, also across a reconnect |
 | `spawn.respawnPoints` | `[]` | Entity names of the spawn points allowed for respawns; an entry ending in `*` matches a prefix (`QM_Spawn_North_*`). Empty: every point vanilla offers |

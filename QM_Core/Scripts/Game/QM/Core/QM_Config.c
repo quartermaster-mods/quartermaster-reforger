@@ -26,7 +26,7 @@ class QM_Config
 	bool m_bLockerTakeAssignsRole = false;
 
 	//! Who may capture loadouts: admin, gm, both, or everyone (test servers only)
-	string m_sCaptureAllowed = "admin";
+	string m_sCaptureAllowed = "both";
 
 	//! Role limits (roles.json "limit"): none, group or faction
 	string m_sRoleLimitScope = "none";
