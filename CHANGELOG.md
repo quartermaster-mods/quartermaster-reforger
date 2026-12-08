@@ -11,7 +11,7 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 Work for the release after 1.9.0, on the `m6` branch.
 
 ### Added
-- Cost modes `conflict`, `supplies` and `fixed` for `cost.mode`. `supplies` charges the vanilla price from supply containers within 185 m of the locker in any scenario, for example Game Master missions; `fixed` charges the loadout's `cost` from loadouts.json. They are free when the scenario has supplies turned off, as vanilla arsenals are. `auto` stays as in 1.9.0.
+- Cost modes `conflict`, `supplies` and `fixed` for `cost.mode`. `supplies` charges the vanilla price from supply containers within 185 m of the locker in any scenario, for example Game Master missions; `fixed` charges the loadout's `cost` from loadouts.json, from the same containers. They are free when the scenario has supplies turned off, as vanilla arsenals are. `auto` stays as in 1.9.0.
 - The locker carries a supply consumer and generator like a vanilla arsenal (same configs, 185 m range).
 
 ## [Unreleased]

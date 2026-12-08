@@ -4,7 +4,7 @@
 //! - conflict: vanilla supply cost from the Conflict base the locker stands in
 //! - supplies: vanilla supply cost from the supply containers in range of the locker (its own resource consumer,
 //!   as a vanilla arsenal has, ArsenalBox_Base.et:20-30), in any scenario
-//! - fixed: the loadout's own price (cost in loadouts.json), from the base in Conflict, otherwise from the containers in range
+//! - fixed: the loadout's own price (cost in loadouts.json), from the supply containers in range like supplies
 //! Charging modes are free when the scenario has supplies turned off, as vanilla arsenals are.
 class QM_CostService
 {
@@ -89,14 +89,14 @@ class QM_CostService
 	//! Supply stock the locker pays from, by cost mode:
 	//! - auto, conflict: the Conflict base whose radius the locker stands in, if it belongs to the player's faction
 	//! - supplies: the locker's own resource consumer, which draws from the supply containers in its range
-	//! - fixed: the base in Conflict, otherwise the locker's own consumer
+	//! - fixed: like supplies (a Conflict base's depot counts when it is in range)
 	static SCR_ResourceConsumer FindStock(IEntity locker, Faction playerFaction)
 	{
 		if (!locker)
 			return null;
 
 		string mode = QM_Config.Get().m_sCostMode;
-		if (mode == MODE_SUPPLIES || (mode == MODE_FIXED && !IsConflict()))
+		if (mode == MODE_SUPPLIES || mode == MODE_FIXED)
 			return FindOwnStock(locker);
 
 		return FindBaseStock(locker, playerFaction);
