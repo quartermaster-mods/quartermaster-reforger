@@ -27,6 +27,7 @@ Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
 - Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `config.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
 
 ### Behoben
+- Erstes Einsatzmenü: Q/E (LB/RB am Controller) blättern durch die Seiten der Rollenliste. Die Liste zeigt 6 Rollen pro Seite, vorher waren Rollen ab der siebten dort nicht erreichbar.
 - Die Vorschau im Einsatzmenü zeigt den Charakter der jeweiligen Rolle. In Conflict spawnt jede Rolle als Spielercharakter der Fraktion, deshalb zeigte die Vorschau jede Rolle als Schützen. Jetzt zeigt sie den `characterPrefab` der Rolle, sonst den Charakter, von dem ihr Icon stammt.
 - Wer das Spiel selbst hostet (oder in Workbench testet), bekam das automatische Basis-Kit statt des Rollen-Kits: Die Waffe in der Hand ließ sich direkt nach dem Spawn nicht austauschen. Das Basis-Kit des Hosts folgt jetzt eine Sekunde später. Der Abgleich nach dem Anlegen meldet auf so einem Host nicht mehr jedes Item als fehlend und überzählig.
 - Ein Kisten-Loadout scheitert nicht mehr, wenn ein Waffenslot ein Item verweigert, etwa die Granate im Unterlauf-Granatwerfer, solange er nach einem Schuss noch nachlädt: Das Item kommt ins Inventar, der Rest des Loadouts wird angelegt, und 2 Sekunden später wird das Item in die Waffe gesteckt.
