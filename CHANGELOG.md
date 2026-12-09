@@ -14,10 +14,20 @@ Work for the release after 1.9.0, on the `m6` branch.
 - Text search in arsenal crates: a search field above the item list hides every item whose name does not contain the text, in the game language; it combines with the category filter. The crate rebuilds once you pause typing; Enter applies the search at once and frees the mouse for taking.
 - Category bar in arsenal crates: a column left of the crate, one button per category that has items in the open crates (All, Rifles, Ammunition and so on); a click picks it, Ctrl+F or L3 moves the highlight through the same bar.
 - Locker menu (`locker.menu` in quartermaster.json, off by default): one action, "Open locker", opens a menu that shows one loadout at a time with its name, cost, a 3D figure of the soldier wearing it and its items grouped as in the arsenal filter. Q/E, the bumpers or the arrows page through the loadouts, Enter or A takes one. With the menu on, the locker drops its "Take loadout" actions; save, base kit, overwrite and delete stay.
+- Quartermaster settings in the Game Master: the vanilla game settings dialog gets a page "Quartermaster" with the simple values of quartermaster.json (cost mode, locker menu, arsenal guard, role lock, capture rights and more); changes apply at once. A "Quartermaster" button in the editor toolbar offers "Save to server" (writes quartermaster.json, the old file stays as `.bak`) and "Reload QM files" (reads all QM files again without a restart; a file with an error is not loaded and the old state stays). Who sees them: `gm.settingsAccess` (`admin` by default, `both` with Game Masters who have the right `settings`, or `none`).
+- Setup page "Quartermaster setup" next to it: the role catalog (keep your own roles or the 10 default roles) and, per playable faction with several camouflage sets in its soldier catalog, the camouflage (for example Bundeswehr Flecktarn or Tropentarn, US Regular or Green Berets). "Apply setup" writes roles.json (the old one as `roles.json.bak`), picks the matching soldier for every role by name, loads it at once and says how many saved loadouts sit on soldiers that changed.
+- `arsenal.sidearmForAll`: every whitelist profile may take pistols.
+- `deploy.roleOnMap`: players pick their role once, on the map next to the spawn point. Joining a faction preselects its first free role, so the first deploy menu no longer asks for the role. If no role is free, the list shows as before.
+- `baseKitItems` in roles.json: items every player of a role (or of every role, at the top level) gets on top of the base kit, with count and faction, for example map, compass and the unit's radio. An item without room is logged as `QM_BaseKit_NoRoom`.
+- Loadout management in the locker menu for whoever may save loadouts: "Manage" (View, Tab) shows every loadout of the faction, switched-off ones included; move it up or down in the offer order, switch it off or on, rename it or delete it (press twice). loadouts.json gets the field `active`; every player's locker updates right away.
 
 ### Changed
 - "Capture loadout" is now called "Save loadout in QM", in all 13 languages.
 - Hand flares count as equipment (category `misc`) in the arsenal filter and in whitelist.json, no longer as pistols: a profile that allows `pistol` no longer allows hand flares.
+
+### Fixed
+- Bundeswehr Tropentarn (3FT) soldiers spawned without map and compass with the automatic base kit. The cause is in the Bundeswehr mod: its 3FT soldiers put the trouser items into the storage of the Flecktarn trousers, so the game spawns none of them. Add them with `baseKitItems`.
+- roles.json written by QM keeps soldier prefabs as readable paths instead of bare GUIDs.
 
 ## [1.9.0] - 2026-12-09 (first Workshop release)
 

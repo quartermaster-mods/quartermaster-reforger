@@ -1,6 +1,6 @@
-# Quartermaster: admin guide (1.9.0)
+# Quartermaster: admin guide (1.9.1)
 
-This guide covers what a server admin needs to run QM Core 1.9.0: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
+This guide covers what a server admin needs to run QM Core 1.9.1: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
 
 ## Install
 
@@ -124,6 +124,19 @@ The menu shows one loadout at a time: its name, the cost, a 3D figure of the sol
 - The menu closes when the player dies or moves more than 5 m away from the locker. The server checks the faction, the roles, the cooldown and the cost again on take, as for the action.
 - Head and face stay those of the player's soldier.
 
+### Managing loadouts in the menu
+
+Whoever may save loadouts at this locker (`capture.allowed`) sees "Manage" in the locker menu (View button on a controller, Tab on the keyboard). It switches to every loadout of your faction, switched-off ones included, and shows the actions for the one on screen:
+
+| Action | Controller | Keyboard |
+| --- | --- | --- |
+| Move up or down in the offer order (the order of loadouts.json) | D-pad up and down | arrow keys up and down |
+| Turn off or on (`"active": false`: never offered) | X | R |
+| Rename (the name dialog) | Y | F |
+| Delete (press twice within four seconds) | R3 | V |
+
+"Done" goes back to the player view. The server checks the right, the distance and the faction again, writes loadouts.json and updates every player's locker at once.
+
 ### Loadouts per role
 
 `roles` in a loadout lists the role IDs from roles.json it is meant for, for example `"roles": ["gl"]`. A capture writes the role you spawned as; without a QM role, or with `roles` removed or empty, the loadout is open to every role of the faction. Unknown role IDs are logged at start (`QM_Config_Invalid`). Who sees a loadout of another role:
@@ -156,6 +169,14 @@ A single locker can serve one faction only, or only some roles. Empty settings (
 - After loading, the log shows `QM_LockerStore_Applied: settings of N lockers restored`. Entries for lockers that no longer exist are removed a minute later (`QM_LockerStore_Pruned`).
 - Without the vanilla persistence system (`QM_LockerStore_Off`), changes last until the restart. Other persistence mods can store the settings themselves with `QM_Api.GetLockerState` and `SetLockerState` ([API.md](API.md)).
 
+## Quartermaster in the Game Master
+
+Admins (and with `gm.settingsAccess` `both` also Game Masters with the right `settings`) find two QM pages in the vanilla game settings of the editor, and a "Quartermaster" button in the editor toolbar.
+
+- **Quartermaster:** the simple values of quartermaster.json. A change applies at once and is lost at the next restart unless saved.
+- **Quartermaster setup:** "Roles" (keep your own roles.json or write the 10 default roles) and, for each playable faction whose soldier catalog has several camouflage sets (for example the Bundeswehr's Flecktarn and Tropentarn), "Camouflage". Nothing changes until "Apply setup": QM then writes roles.json (the old one stays as `roles.json.bak`), gives every role the soldier of the chosen set with the closest name, loads the roles at once and tells you how many saved base kits and loadouts sit on soldiers that changed; save those again.
+- **Toolbar button "Quartermaster":** "Save to server" writes quartermaster.json (the old one stays as `.bak`); "Reload QM files" reads all QM files again without a restart. A file with an error is not loaded, the old state stays, and the log names the error (`QM_Config_Invalid`).
+
 ## After a start: check the log
 
 QM writes one line per event to the server's `console.log`, in the format `[QM][<level>][<area>] <key>: <message>`. After each change, look for these:
@@ -178,10 +199,11 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Source_Missing` | A configured provider mod is not loaded; the fallback applies |
 | `QM_Guard_Removed` | The inventory guard removed an item (or would have with `arsenal.guard` set to `log`): player, item, reason |
 
-## Known limits of 1.9.0
+## Known limits of 1.9.1
 
 - **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: the QM search field and category bar are missing there and their search lists hidden items. Taking them is still refused and removed.
 - **Magazine in the weapon after taking a loadout:** a partly used magazine inside the weapon is filled on the server at once, but the player's ammo display shows the old count until the next shot or reload. Magazines in pouches are replaced and show correctly.
 - **Weapon slots refuse an item while the weapon is busy** (seen: the underbarrel grenade launcher still reloading after a shot): the item goes into the inventory, and QM puts it into the weapon again 2 seconds later (`QM_Locker_RefusedRetry`). If the slot is taken by then, the item stays in the inventory. The server log notes it as `moved:` in `QM_Locker_Applied`.
 - **Shotguns** with a tube magazine are untested (no mod with a shotgun was available).
-- **Not yet in this version:** the locker menu with an item list and a QM settings page come in a later release; predefined groups and QM Muster after that.
+- **baseKitItems** are not checked against the whitelist yet: an item the role may not take is still given at spawn (and removed by the arsenal guard if it is on).
+- **Not yet in this version:** predefined groups and QM Muster come in a later release.
