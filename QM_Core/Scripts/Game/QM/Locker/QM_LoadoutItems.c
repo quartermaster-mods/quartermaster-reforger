@@ -181,14 +181,15 @@ class QM_LoadoutItems
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! listed: false for the parts of an item that are not separate items (the round inside a hand flare)
-	protected static void Walk(notnull LoadContext context, notnull array<ResourceName> order, notnull map<ResourceName, int> counts, int depth, bool listed)
+	//! listed: false for the parts of an item that are not separate items (the round inside a hand flare), with
+	//! everything inside them. counted: false for this item only, its contents still count (pouches on a vest)
+	protected static void Walk(notnull LoadContext context, notnull array<ResourceName> order, notnull map<ResourceName, int> counts, int depth, bool listed, bool counted = true)
 	{
 		ResourceName prefab;
 		if (!context.Read(prefab))
 			return;
 
-		if (listed && depth > 0 && !prefab.IsEmpty())
+		if (listed && counted && depth > 0 && !prefab.IsEmpty())
 		{
 			int count;
 			if (counts.Find(prefab, count))
@@ -222,6 +223,9 @@ class QM_LoadoutItems
 			if (depth > 0 && StorageClass(id) == "SCR_WeaponAttachmentsStorageComponent" && QM_ItemDatabase.IsHandFlare(Braced(prefab)))
 				childrenListed = false;
 
+			// Pouches and holders fixed to a vest or belt (cloth nodes) come with it; their contents count
+			bool childrenCounted = StorageClass(id) != "ClothNodeStorageComponent";
+
 			int slotCount;
 			context.StartMap("slots", slotCount);
 			for (int i = 0; i < slotCount; ++i)
@@ -231,7 +235,7 @@ class QM_LoadoutItems
 					return;
 
 				context.StartObject(slotKey);
-				Walk(context, order, counts, depth + 1, childrenListed);
+				Walk(context, order, counts, depth + 1, childrenListed, childrenCounted);
 				context.EndObject();
 			}
 

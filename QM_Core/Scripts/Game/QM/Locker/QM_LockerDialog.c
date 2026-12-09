@@ -23,7 +23,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	protected static const float HEADER_GAP = 12;
 	protected static const float GROUP_GAP = 10;
 	//! More lines than this go into two columns
-	protected static const int COLUMN_LINES = 21;
+	protected static const int COLUMN_LINES = 30;
 	//! Prefix of a group name in the lines of ShowLines
 	protected static const string HEADING = "#QM#";
 
@@ -377,16 +377,37 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		Clear(m_wColumn1);
 		Clear(m_wColumn2);
 
+		// Split at a group heading between the middle and the end of column 1; a long group (clothing) is split inside
+		// and its heading repeated on top of column 2. What does not fit in two columns ends with "…"
 		int split = lines.Count();
 		if (split > COLUMN_LINES)
 		{
-			for (int i = lines.Count() / 2; i < lines.Count(); i++)
+			split = COLUMN_LINES;
+			for (int i = lines.Count() / 2; i < COLUMN_LINES; i++)
 			{
 				if (lines[i].StartsWith(HEADING))
 				{
 					split = i;
 					break;
 				}
+			}
+
+			if (!lines[split].StartsWith(HEADING))
+			{
+				for (int i = split - 1; i >= 0; i--)
+				{
+					if (lines[i].StartsWith(HEADING))
+					{
+						lines.InsertAt(lines[i], split);
+						break;
+					}
+				}
+			}
+
+			if (lines.Count() > split + COLUMN_LINES)
+			{
+				lines.Resize(split + COLUMN_LINES - 1);
+				lines.Insert("…");
 			}
 		}
 
