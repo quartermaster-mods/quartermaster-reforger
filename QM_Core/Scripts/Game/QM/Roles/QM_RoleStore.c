@@ -27,7 +27,7 @@ class QM_Role
 	//! Whitelist profile (M4)
 	string m_sWhitelist;
 
-	//! Players per group or faction, 0 = no limit; only used when config.json enables role limits
+	//! Players per group or faction, 0 = no limit; only used when quartermaster.json enables role limits
 	int m_iLimit;
 
 	//! Other role names that mean this role: names of vanilla loadouts (for the prefab, see

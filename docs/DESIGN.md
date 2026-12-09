@@ -45,7 +45,7 @@ The first release 1.9.0 covers M1 to M5 and the M6 work finished by 8 December 2
 | Category release with optional single-item list | Must | An MG role sees all MGs or only the listed ones |
 | Removed items are named | Must | Whenever the server removes an item, the player is told which one (M4) |
 | Cost mode configurable | Must | Default “Auto” |
-| GM rights set in config.json | Must | The admin decides what a GM may do |
+| GM rights set in quartermaster.json | Must | The admin decides what a GM may do |
 | Provider interfaces and public API | Must | Other mods plug in as source of truth per subsystem, or read QM's state and events; documented and versioned |
 | One source of truth per subsystem | Must | The admin picks QM or a provider per subsystem, never two at once |
 | License APL-SA | Must |  |
@@ -68,10 +68,10 @@ The first release 1.9.0 covers M1 to M5 and the M6 work finished by 8 December 2
 | Localization by client language | Should | All 13 game languages; English source, German reviewed, the others drafts until a native speaker reviews them |
 | Predefined groups with radio frequencies | Could | M7: groups.json with names, sizes, frequencies and access lists per group; only when the admin sets `sources.groups` to `qm`, so vanilla and group mods such as GTG Groups and Radios stay in charge by default |
 | Roles only the GM assigns | Could | M6: `gmOnly` in roles.json, for example commander or pilot |
-| Capture rights configurable (admin, GM) | Could | First stage: admin via config.json |
+| Capture rights configurable (admin, GM) | Could | First stage: admin via quartermaster.json |
 | Whitelist editor in the GM | Could | After the first release |
-| QM settings page in the Game Master | Should | M6 (Ben, 5 December 2026): a QM category in the Game Master's attribute dialog shows the settings of config.json and the simple switches of the other files to admins; changes apply live on the server. A separate "Save to server" step writes them to $profile:Quartermaster/config.json, keeping the previous file as a backup; without it the files stay as the admin wrote them and the next restart restores them. QM appends its attribute list at runtime, as with the GM locker (SCR\_AttributesManagerEditorComponentClass.m\_AttributeLists, SCR\_AttributesManagerEditorComponent.c:5), without overriding vanilla configs. Vanilla widgets only (checkbox, slider, dropdown, spinbox), so lists such as roles, loadouts and whitelist profiles stay in the files; settings that only take effect after a restart are marked as such. |
-| Role icon in the player list | Should | M6, or a fix in 1.9.0 if the group test confirms it (Ben, 6 December 2026). Vanilla shows a loadout icon per player, taken from the loadout's character prefab (SCR\_PlayerListMenu.c:984, :1037-1046); QM role slots all spawn the faction's player character, so every QM role shows the same icon. A small modded SCR\_PlayerListMenu sets the role's icon (QM\_RoleSlotLoadout.QM\_GetIconInfo, as in the deploy menu). Visibility as vanilla by default: own faction only, the Game Master sees all (:1030, :1034); config.json ui.playerListRoles: faction (default), all (coop and PvE), off. Icon only: a role name column would need an overridden vanilla layout. |
+| QM settings page in the Game Master | Should | M6 (Ben, 5 December 2026): a QM category in the Game Master's attribute dialog shows the settings of quartermaster.json and the simple switches of the other files to admins; changes apply live on the server. A separate "Save to server" step writes them to $profile:Quartermaster/quartermaster.json, keeping the previous file as a backup; without it the files stay as the admin wrote them and the next restart restores them. QM appends its attribute list at runtime, as with the GM locker (SCR\_AttributesManagerEditorComponentClass.m\_AttributeLists, SCR\_AttributesManagerEditorComponent.c:5), without overriding vanilla configs. Vanilla widgets only (checkbox, slider, dropdown, spinbox), so lists such as roles, loadouts and whitelist profiles stay in the files; settings that only take effect after a restart are marked as such. |
+| Role icon in the player list | Should | M6, or a fix in 1.9.0 if the group test confirms it (Ben, 6 December 2026). Vanilla shows a loadout icon per player, taken from the loadout's character prefab (SCR\_PlayerListMenu.c:984, :1037-1046); QM role slots all spawn the faction's player character, so every QM role shows the same icon. A small modded SCR\_PlayerListMenu sets the role's icon (QM\_RoleSlotLoadout.QM\_GetIconInfo, as in the deploy menu). Visibility as vanilla by default: own faction only, the Game Master sees all (:1030, :1034); quartermaster.json ui.playerListRoles: faction (default), all (coop and PvE), off. Icon only: a role name column would need an overridden vanilla layout. |
 | Coalition Squad Interface compat (QM\_CSICompat) | Should | Planned for M6, next to the player list icon (Ben, 6 December 2026): CSI's squad display shows the QM role, and the icon does not change when the player picks up other gear. Leadership stays with CSI: squad and team leader icons come from the group and rank above the override, so CSI keeps showing who actually leads at the moment (Ben: that is right as it is). How: QM draws no icons of its own; it only tells CSI which role a player has (player 12 is AT, player 8 is MG), and CSI shows its own icon. The CSI icon follows from the role's iconLabel in roles.json, so roles an admin adds need no extra setting: ROLE\_RADIOOPERATOR → RTO, ROLE\_SAPPER → ENG, ROLE\_ANTITANK → AT, ROLE\_SHARPSHOOTER → SNIPER, ROLE\_GRENADIER → GREN, ROLE\_MACHINEGUNNER → MG, ROLE\_MEDIC → MEDIC, everything else AUTO. A separate add-on sets CSI's override icon this way when the role spawns (QM\_Api event; server side CSI\_RplBroadcastManager.UpdatePlayerOverrideIcon, CSI\_RplBroadcastManager.c:73) and again after a group change, because CSI resets the override to AUTO then (CSI\_PlayerDataManager.c:200-207). The override only covers RTO, ENG, AT, DEMO, SNIPER, GREN, MG and MEDIC (CSI\_Enums.c:152); other roles (rifleman, squad leader by role) stay AUTO and fall back to CSI's inventory scan (CSI\_ClientSystem.c:215-318). A squad leader can still change a member's override by hand. Uses CSI internals, not a public API: may break with CSI updates; QM Core never references CSI. |
 | Category filter in arsenal crates | Should | Built and tested in M4: the player steps through categories (MG) and sees only those items and the ammo that fits them. Helps most in unrestricted arsenals. One key: Ctrl+F, gamepad left stick click. From 1.9.1 also a text search and a visible category column (M6) |
 | Loader menu for vehicles and crates | Could | Backlog for a later release (Ben, 4 December 2026): only in areas the admin defines (within X m of an arsenal, at a vehicle service point, or both), a menu lists every item the player may see; any number go into the vehicle or crate. Charged against supplies in cost modes with supplies. Area, rules and room checked on the server |
@@ -110,7 +110,7 @@ The server owns all data and decisions; each client only receives what it needs 
 | Client → server | Select loadout, request preview | Locker menu (M6) |
 | Server → owner | Preview item list | Answer to a preview request |
 | Server → owner | Rule profile of the own role | On role change, spawn and join in progress (M4) |
-| Client → server | GM commands: reload slot list, assign or release a slot, change a role | Checked against the GM rights in config.json |
+| Client → server | GM commands: reload slot list, assign or release a slot, change a role | Checked against the GM rights in quartermaster.json |
 | Server → owner | Notification (string key and parameters) | Refusals, removed items, role assignment, results of GM commands |
 
 The client never receives the JSON files. It gets the rule profile of its own role (categories plus allow, deny and max lists) and evaluates it against the item database, which every machine builds from the same loaded mods. The server checks every take again.
@@ -123,7 +123,7 @@ The deploy menu is the one place where server and client must hold the same list
 
 QM is built so other mods can dock on, in both directions. The goal: any framework, MCF included, can become the single source of truth for who plays what with which rules, while QM enforces it in the world.
 
-**Others feed QM (providers).** Every subsystem has a provider interface in QM Core. QM ships its own provider for each, backed by its JSON files; another mod or a bridge add-on registers its provider at game start. config.json picks one source per subsystem (`sources.*`), so no task is ever handled by two systems.
+**Others feed QM (providers).** Every subsystem has a provider interface in QM Core. QM ships its own provider for each, backed by its JSON files; another mod or a bridge add-on registers its provider at game start. quartermaster.json picks one source per subsystem (`sources.*`), so no task is ever handled by two systems.
 
 | Subsystem | Interface | QM's own source | Other possible sources |
 | --- | --- | --- | --- |
@@ -131,7 +131,7 @@ QM is built so other mods can dock on, in both directions. The goal: any framewo
 | Base kits and role kits | `QM_KitProvider` | `baseKits` in roles.json | MCF role kits |
 | Item rules | `QM_ItemRuleProvider` | whitelist.json | MCF item rules |
 | Groups and frequencies | `QM_GroupProvider` | `vanilla` (default: the game mode or a group mod) or groups.json | QM Muster squads, MCF squads |
-| Spawn points | `QM_SpawnProvider` | `spawn.*` in config.json | QM Muster (squad spawn points) |
+| Spawn points | `QM_SpawnProvider` | `spawn.*` in quartermaster.json | QM Muster (squad spawn points) |
 | Permissions | `QM_PermissionProvider` | `gm.rights`, `capture.allowed` | – |
 
 **QM enforces, whatever the source.** Arsenal filter, take check, inventory guard, locker, cost and role labels always run in QM. They are the part that frameworks with their own menus leave out, and the part that works the same on console and PC.
@@ -145,7 +145,7 @@ QM is built so other mods can dock on, in both directions. The goal: any framewo
 **Rules:**
 
 - Interfaces are built with the subsystem they serve: roles and kits in M3 (built, described in docs/API.md), item rules in M4, groups and spawn points in M7. The API is documented in docs/API.md for 1.9.0. After 1.9.0 changes are additive; a breaking change raises `QM_Api.VERSION` and is announced in the changelog.
-- A source named in config.json but not registered at start is logged (`QM_Source_Missing`); QM falls back to its own source. Item rules fall back as set in `sources.itemRuleFallback` (default: lock everything), so a missing rule source never opens the arsenal.
+- A source named in quartermaster.json but not registered at start is logged (`QM_Source_Missing`); QM falls back to its own source. Item rules fall back as set in `sources.itemRuleFallback` (default: lock everything), so a missing rule source never opens the arsenal.
 - Bridges live in their own add-on that depends on QM Core and the other mod (like QM MCF-Compat), so neither side depends on the other. QM Core detects other mods only by add-on GUID (`GameProject.GetLoadedAddons`) to log hints, never through a class reference.
 
 **Known neighbours:**
@@ -165,7 +165,7 @@ The responsibilities are binding; class names may still change. Classes marked w
 | Class | Kind | Job |
 | --- | --- | --- |
 | Modded `SCR_BaseGameMode` | Entry point | OnGameStart loads the files and publishes the role slot table; OnPlayerRegistered and OnPlayerAuditSuccess publish the role locks |
-| `QM_Config` | Data class | config.json |
+| `QM_Config` | Data class | quartermaster.json |
 | `QM_LoadoutStore`, `QM_RoleStore` | Data classes | loadouts.json, roles.json (with `QM_BaseKitEntry` per faction) |
 | `QM_RuleStore` (M4), `QM_GroupStore` (M7) | Data classes | whitelist.json, groups.json |
 | `QM_Paths`, `QM_Log`, `QM_Text`, `QM_Authority` | Helpers | File paths, log lines, player texts with fallback, server check |
@@ -237,7 +237,7 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
 }
 ```
 
-`gameVersion` shows after a game update which loadouts were captured with an older version. `cooldownSec` overrides the default from config.json; `cost` is only used in the Fixed cost mode. QM applies a loadout only to compatible characters (section Loadout locker).
+`gameVersion` shows after a game update which loadouts were captured with an older version. `cooldownSec` overrides the default from quartermaster.json; `cost` is only used in the Fixed cost mode. QM applies a loadout only to compatible characters (section Loadout locker).
 
 **roles.json**
 
@@ -267,7 +267,7 @@ All server files live in `$profile:Quartermaster/` and never leave the server. C
 
 - `id`: a-z, 0-9, `_` and `-`, up to 32 characters, unique. `name`: a string table key (translated per player; the default catalog uses the vanilla role keys) or plain text, without `|` or line breaks.
 - `faction`: a faction key, or `*` for every playable faction. `active: false` removes the role from the deploy menu without deleting it.
-- `limit` (0 = none) only takes effect when config.json sets `roles.limitScope` to `group` or `faction`.
+- `limit` (0 = none) only takes effect when quartermaster.json sets `roles.limitScope` to `group` or `faction`.
 - `gmOnly` (M6): the role is hidden in the deploy menu until a GM assigns it to a player. The GM uses the entity attribute “QM role” of a player's character: a role is given at once (as with locker.takeAssignsRole: slot, labels, item and spawn rules; the gear stays) and binds like a role lock until the GM chooses “Free choice”, which also lifts the lock. The server keeps GM roles per identity and replicates them with the locks, so QM\_CanTakeRole hides gmOnly roles on both sides; limits still apply. gm.rights function changeRole.
 - `iconLabel` (an `EEditableEntityLabel` such as `ROLE_MEDIC`) picks the deploy menu icon from the faction's character catalog, which exists in every game mode, also where the game mode has no role loadouts (Conflict).
 - `aliases` are other names of the role: names of vanilla loadouts, so QM finds the faction's matching character, and role names of other systems.
@@ -304,7 +304,7 @@ QM categories: rifle, mg, pistol, launcher, sniper, grenade, explosive, optic, b
 - `factionDefaults` maps a faction key, or `*`, to the profile of every role of that faction without its own `whitelist`.
 - `max` limits how many of one prefab a player may carry; the take check and the inventory guard count what the player already has (built and tested in M4, 4 December 2026). Counted is every entity of the prefab in the character's storages (\`InventoryStorageManagerComponent.GetItems\`), the magazine loaded in a weapon included (\`BaseWeaponComponent.GetCurrentMagazine\`). If several groups name the same prefab, the highest value applies. A take beyond the limit is refused with the notification \`QM\_Arsenal\_Max\`; an item that arrives another way is removed. Base kits and locker loadouts may hold more, the Game Master has no limit, and crates keep showing the item because the count changes with every take.
 - **Medical in two tiers (built and tested in M4, 4 December 2026):** profiles also take `medical_ifak` and `medical_medic`. `medical_ifak` releases the medical items of the IFAK list, `medical_medic` (the same as `medical`) all of them. The IFAK list comes from `medicalIfak` (prefabs); without it QM uses a built-in default: bandage, tourniquet and morphine, and with ACE epinephrine, chest seal, NCD kit, King LT, oxygen mask and ammonium carbonate (prefab paths only, no ACE classes; local list, no static table). Injections and infusions cannot be told apart from components without mod classes, hence a list. `everyone` is one group that every profile gets in addition, for example the IFAK for all roles; its `deny` joins each profile's deny. Roles without a profile may still carry everything.
-- **`arsenal.medicalKits`** in config.json (default `true`): `false` takes the medical kit (the item with `SCR_HealSupportStationComponent`, MedicalKit\_01\_base.et:77) away from everyone but the Game Master, before any profile, medics included. Base kits and locker loadouts may still contain it.
+- **`arsenal.medicalKits`** in quartermaster.json (default `true`): `false` takes the medical kit (the item with `SCR_HealSupportStationComponent`, MedicalKit\_01\_base.et:77) away from everyone but the Game Master, before any profile, medics included. Base kits and locker loadouts may still contain it.
 - A role with neither its own profile nor a faction default may carry everything its faction's arsenal offers. Profiles that roles.json names but whitelist.json does not define are listed once in `QM_Whitelist_Loaded`, not as errors: the default role catalog names a profile per role.
 - `extraItems` (built in M4) adds items of other factions or mods to a faction's arsenal at mission start, per faction key: a source faction and category such as `"US": ["RHS_USAF:rifle", "RHS_AFRF:launcher"]`, or a prefab. Weapons bring the magazines of their source catalog that fit their wells (an RPG-7 brings its rockets); `:noammo` after an entry opts out. With it QM replaces arsenal compat mods that put one mod's items into another faction's crates, as long as the item mod lists its items in a vanilla arsenal catalog. Verified on 4 December 2026 in the QM test world with the Bundeswehr mod: "BW Mod to US Arsenal" adds 171 BW items to the 182 vanilla US items and keeps those; `"US": ["BWAR"]` adds 241 (the whole BWAR arsenal) and keeps them as well; crates, filter and hiding behave the same. Not replaced: compat mods that rebuild a faction's characters, groups or vehicles (this one also swaps the US character, group and vehicle catalogs), compat mods that join the scripts of two mods, and items no arsenal catalog lists (`QM_ExtraItems.c`). A `replace` switch that hides a faction's own items is a possible later addition.
 
@@ -390,7 +390,9 @@ slot|alpha|medic||
 
 ## Configuration
 
-config.json holds every server setting; a missing key takes its default.
+quartermaster.json holds every server setting; a missing key takes its default.
+
+The file was named `config.json` up to the test builds 0.9.x; admins mistook it for the server's own `config.json`. From 1.9.0 it is `quartermaster.json` (Ben, 9 December 2026). While `quartermaster.json` is missing, QM still reads `Quartermaster/config.json` and logs `QM_Config_OldName`, so servers set up with a test build keep working until the admin renames the file.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -451,7 +453,7 @@ config.json holds every server setting; a missing key takes its default.
 | `m_sQM_MusterUrl` | string | `muster.url`; the domain must still be on the allowlist |
 | `m_iQM_MusterIntervalSec` | int | `muster.intervalSec` |
 
-**Precedence:** GM game settings, then mission header, then config.json, then built-in defaults. Sources, GM rights and the domain allowlist can only be set in config.json.
+**Precedence:** GM game settings, then mission header, then quartermaster.json, then built-in defaults. Sources, GM rights and the domain allowlist can only be set in quartermaster.json.
 
 ## Roles, spawn and restart
 

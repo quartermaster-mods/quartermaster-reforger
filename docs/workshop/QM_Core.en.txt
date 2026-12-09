@@ -33,7 +33,7 @@ EVERYTHING IS A SETTING
 
 Four JSON files in the server profile, all created on the first start. whitelist.json starts without rules and explains its keys; the full example is on GitHub:
 
-- config.json: costs, locker, capture and Game Master rights, role limits, spawn points, radio, guard, enemy weapons and clothing.
+- quartermaster.json: costs, locker, capture and Game Master rights, role limits, spawn points, radio, guard, enemy weapons and clothing.
 - roles.json: your roles per faction, with name, icon, limit, soldier and base kit.
 - whitelist.json: what each role may take, with allow and deny lists, maximum counts and extra items from other mods.
 - loadouts.json: the locker loadouts, written by the game.

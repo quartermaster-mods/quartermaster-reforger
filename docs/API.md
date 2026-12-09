@@ -10,7 +10,7 @@ can call today. Everything is server side unless noted.
 
 ## Providers: feed QM
 
-Each subsystem has one source of truth, chosen by the admin in `config.json`:
+Each subsystem has one source of truth, chosen by the admin in `quartermaster.json`:
 
 ```json
 "sources": { "roles": "qm", "kits": "qm", "itemRules": "qm", "itemRuleFallback": "lockAll" }

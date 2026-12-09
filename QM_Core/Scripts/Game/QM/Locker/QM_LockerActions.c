@@ -149,7 +149,7 @@ class QM_CaptureBaseKitAction : ScriptedUserAction
 	}
 }
 
-//! Saves the user's current gear as a new loadout (capture.allowed in config.json decides who sees it)
+//! Saves the user's current gear as a new loadout (capture.allowed in quartermaster.json decides who sees it)
 class QM_CaptureLoadoutAction : ScriptedUserAction
 {
 	//------------------------------------------------------------------------------------------------

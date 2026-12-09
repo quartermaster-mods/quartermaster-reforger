@@ -110,7 +110,7 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! capture.allowed from config.json: admin (logged-in server admins), gm (players with an unlimited editor, the
+	//! capture.allowed from quartermaster.json: admin (logged-in server admins), gm (players with an unlimited editor, the
 	//! same check as the arsenal exemption), both, or everyone
 	static bool CanCapture(int playerId)
 	{

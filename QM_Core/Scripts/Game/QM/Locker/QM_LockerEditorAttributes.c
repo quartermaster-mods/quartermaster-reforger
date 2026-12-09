@@ -25,7 +25,7 @@ class QM_LockerEditorAttributes
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server only (config.json lives there); on clients the attributes are only read for the preview
+	//! Server only (quartermaster.json lives there); on clients the attributes are only read for the preview
 	static bool MayEdit()
 	{
 		if (!QM_Authority.IsAuthority())

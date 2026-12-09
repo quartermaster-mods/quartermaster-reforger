@@ -33,7 +33,7 @@ ALLES IST EINSTELLBAR
 
 Vier JSON-Dateien im Serverprofil, alle vom ersten Start angelegt. whitelist.json ist leer und erklärt sich, Beispiel auf GitHub:
 
-- config.json: Kosten, Kiste, Rechte für Aufnahme und Game Master, Rollenlimits, Spawnpunkte, Funk, Wächter, feindliche Waffen und Kleidung.
+- quartermaster.json: Kosten, Kiste, Rechte für Aufnahme und Game Master, Rollenlimits, Spawnpunkte, Funk, Wächter, feindliche Waffen und Kleidung.
 - roles.json: deine Rollen pro Fraktion, mit Icon, Limit, Soldat und Grundausstattung.
 - whitelist.json: was jede Rolle nehmen darf, mit Erlaubt- und Verboten-Listen, Höchstmengen und Extra-Items anderer Mods.
 - loadouts.json: die Ausrüstungen der Kiste, vom Spiel geschrieben.
