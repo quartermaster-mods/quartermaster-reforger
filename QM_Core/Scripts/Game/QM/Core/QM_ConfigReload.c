@@ -27,9 +27,6 @@ class QM_ConfigReload
 		string loaded;
 		if (QM_Config.ReloadFile())
 		{
-			QM_SourceRegistry.ClearResolved();
-			QM_SpawnService.Reload();
-			QM_Radio.Init();
 			loaded = Add(loaded, FILE_CONFIG);
 		}
 		else
@@ -39,7 +36,6 @@ class QM_ConfigReload
 
 		if (QM_RoleStore.ReloadFile())
 		{
-			QM_RoleService.PublishRoles();
 			loaded = Add(loaded, FILE_ROLES);
 		}
 		else
@@ -66,14 +62,7 @@ class QM_ConfigReload
 		else
 			outRefused = Add(outRefused, FILE_LOADOUTS);
 
-		// Item and spawn rules and locker offers depend on all four files
-		array<int> players = {};
-		GetGame().GetPlayerManager().GetPlayers(players);
-		foreach (int playerId : players)
-		{
-			QM_SpawnService.Publish(playerId);
-			QM_LockerService.SendOfferToPlayer(playerId);
-		}
+		ApplyAll_S();
 
 		string by = "server";
 		if (byPlayerId > 0)
@@ -87,6 +76,39 @@ class QM_ConfigReload
 
 		QM_Log.Warn("Config", "QM_Config_Reloaded", string.Format("%1 reloaded %2; kept the previous state of %3 (see QM_Config_Invalid above)", by, loaded, outRefused));
 		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: makes the current state of all stores count, after a reload or a change on the Game Master's
+	//! settings page: provider choice, spawn rules, radio, rule switches, role slots and rules, then every
+	//! player's item and spawn rules and locker offer.
+	static void ApplyAll_S()
+	{
+		if (!QM_Authority.IsAuthority())
+			return;
+
+		QM_SourceRegistry.ClearResolved();
+		QM_SpawnService.Reload();
+		QM_Radio.Init();
+		QM_RuleStore.Get().ResetContext();
+		QM_RoleService.PublishRoles();
+
+		array<int> players = {};
+		GetGame().GetPlayerManager().GetPlayers(players);
+		foreach (int playerId : players)
+		{
+			QM_SpawnService.Publish(playerId);
+			QM_LockerService.SendOfferToPlayer(playerId);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: one ApplyAll_S shortly after a batch of settings changes (the attribute dialog writes every changed
+	//! attribute one after the other when the Game Master confirms)
+	static void ScheduleApply_S()
+	{
+		GetGame().GetCallqueue().Remove(ApplyAll_S);
+		GetGame().GetCallqueue().CallLater(ApplyAll_S, 200, false);
 	}
 
 	//------------------------------------------------------------------------------------------------

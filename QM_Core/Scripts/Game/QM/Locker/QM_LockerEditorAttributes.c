@@ -320,6 +320,7 @@ modded class SCR_AttributesManagerEditorComponentClass
 
 	//! The appended attributes live here; m_aAttributes only points to them
 	protected ref SCR_EditorAttributeList m_QM_LockerAttributes;
+	protected ref SCR_EditorAttributeList m_QM_SettingsAttributes;
 
 	//------------------------------------------------------------------------------------------------
 	void QM_AppendLockerAttributes()
@@ -346,6 +347,11 @@ modded class SCR_AttributesManagerEditorComponentClass
 		m_QM_LockerAttributes = QM_LockerEditorAttributes.LoadList();
 		if (m_QM_LockerAttributes)
 			m_QM_LockerAttributes.InsertAllAttributes(m_aAttributes);
+
+		// The QM page of the game settings (QM_SettingsEditorAttributes), after the locker attributes
+		m_QM_SettingsAttributes = QM_SettingsEditorAttributes.LoadList();
+		if (m_QM_SettingsAttributes)
+			m_QM_SettingsAttributes.InsertAllAttributes(m_aAttributes);
 	}
 }
 

@@ -38,6 +38,8 @@ class QM_Config
 	static const string GM_NONE = "none";
 	static const string GM_EDIT_LOCKER = "editLocker";
 	static const string GM_CHANGE_ROLE = "changeRole";
+	//! The QM page in the Game Master's game settings and the Quartermaster toolbar button (1.9.1)
+	static const string GM_SETTINGS = "settings";
 
 	//! Role limits (roles.json "limit"): none, group or faction
 	string m_sRoleLimitScope = "none";
@@ -352,6 +354,110 @@ class QM_Config
 		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5",
 			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: writes the current values to quartermaster.json (GM "Save to server"). The previous file is kept as
+	//! quartermaster.json.bak (FileIO.CopyFile, as SCR_FileIOHelper.c:226).
+	bool SaveWithBackup()
+	{
+		string backup = QM_Paths.CONFIG + ".bak";
+		if (FileIO.FileExists(QM_Paths.CONFIG))
+		{
+			FileIO.DeleteFile(backup);
+			FileIO.CopyFile(QM_Paths.CONFIG, backup);
+		}
+
+		return Save();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The settings the Game Master page shows (QM_SettingsEditorAttributes), read by their JSON key
+	string GetSettingText(string key)
+	{
+		switch (key)
+		{
+			case "cost.mode": return m_sCostMode;
+			case "locker.showLoadouts": return m_sLockerShowLoadouts;
+			case "capture.allowed": return m_sCaptureAllowed;
+			case "roles.limitScope": return m_sRoleLimitScope;
+			case "arsenal.guard": return m_sArsenalGuard;
+			case "ui.playerListRoles": return m_sUiPlayerListRoles;
+		}
+
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return false if the key is not a text setting
+	bool SetSettingText(string key, string value)
+	{
+		switch (key)
+		{
+			case "cost.mode": m_sCostMode = value; return true;
+			case "locker.showLoadouts": m_sLockerShowLoadouts = value; return true;
+			case "capture.allowed": m_sCaptureAllowed = value; return true;
+			case "roles.limitScope": m_sRoleLimitScope = value; return true;
+			case "arsenal.guard": m_sArsenalGuard = value; return true;
+			case "ui.playerListRoles": m_sUiPlayerListRoles = value; return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GetSettingBool(string key)
+	{
+		switch (key)
+		{
+			case "locker.menu": return m_bLockerMenu;
+			case "locker.rolelessSeeAll": return m_bLockerRolelessSeeAll;
+			case "locker.takeAssignsRole": return m_bLockerTakeAssignsRole;
+			case "roles.lockAfterFirstChoice": return m_bRoleLockAfterFirstChoice;
+			case "arsenal.guardPickups": return m_bArsenalGuardPickups;
+			case "arsenal.medicalKits": return m_bArsenalMedicalKits;
+			case "radio.retuneAfterLoadout": return m_bRadioRetuneAfterLoadout;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return false if the key is not a switch
+	bool SetSettingBool(string key, bool value)
+	{
+		switch (key)
+		{
+			case "locker.menu": m_bLockerMenu = value; return true;
+			case "locker.rolelessSeeAll": m_bLockerRolelessSeeAll = value; return true;
+			case "locker.takeAssignsRole": m_bLockerTakeAssignsRole = value; return true;
+			case "roles.lockAfterFirstChoice": m_bRoleLockAfterFirstChoice = value; return true;
+			case "arsenal.guardPickups": m_bArsenalGuardPickups = value; return true;
+			case "arsenal.medicalKits": m_bArsenalMedicalKits = value; return true;
+			case "radio.retuneAfterLoadout": m_bRadioRetuneAfterLoadout = value; return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GetSettingInt(string key)
+	{
+		if (key == "locker.defaultCooldownSec")
+			return m_iLockerCooldownSec;
+
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return false if the key is not a number setting
+	bool SetSettingInt(string key, int value)
+	{
+		if (key != "locker.defaultCooldownSec")
+			return false;
+
+		m_iLockerCooldownSec = Math.Max(0, value);
 		return true;
 	}
 

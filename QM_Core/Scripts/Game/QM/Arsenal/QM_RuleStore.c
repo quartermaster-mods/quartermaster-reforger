@@ -210,6 +210,13 @@ class QM_RuleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: builds the switches again on the next query, after quartermaster.json values changed in the GM
+	void ResetContext()
+	{
+		m_Context = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The switches that apply to every profile, built once (whitelist.json and quartermaster.json are read at start only)
 	QM_RuleContext GetContext()
 	{
