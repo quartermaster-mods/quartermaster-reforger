@@ -5,16 +5,18 @@ This guide covers what a server admin needs to run QM Core 1.9.0: installing, th
 ## Install
 
 1. Add **Quartermaster (QM) - Core** to the server's mod list. It depends on nothing but Arma Reforger.
-2. Start the server once. QM creates `$profile:Quartermaster/` with `config.json`, `roles.json` (the default role catalog) and `loadouts.json` (empty) and `whitelist.json` without rules: its `help` lines name the keys, and no role is restricted until you add profiles. QM never overwrites an existing file. Keep it valid JSON: a broken file is ignored completely (`QM_Whitelist_Invalid`).
+2. Start the server once. QM creates `$profile:Quartermaster/` with `quartermaster.json`, `roles.json` (the default role catalog) and `loadouts.json` (empty) and `whitelist.json` without rules: its `help` lines name the keys, and no role is restricted until you add profiles. QM never overwrites an existing file. Keep it valid JSON: a broken file is ignored completely (`QM_Whitelist_Invalid`).
 3. Stop the server, edit the files, start again. QM reads its files at server start; there is no reload while the server runs.
 
 `$profile` is the folder given by the server's `-profile` parameter. All QM files stay on the server; players never receive them.
 
+The test builds 0.9.x named the settings file `config.json`. QM still reads `Quartermaster/config.json` while `quartermaster.json` is missing and logs `QM_Config_OldName`: rename the file.
+
 **Rules for all files:** valid JSON (a missing comma stops the whole file), a `version` field (currently 1), IDs with a–z, 0–9, `_` and `-`, up to 32 characters. A missing key keeps its default. A file that is not valid JSON is ignored with an error in the log, and QM runs with defaults.
 
-## config.json
+## quartermaster.json
 
-Every server setting. The values below are the defaults; [examples/config.json](examples/config.json) shows all keys.
+Every server setting. The values below are the defaults; [examples/quartermaster.json](examples/quartermaster.json) shows all keys.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -41,7 +43,7 @@ Every server setting. The values below are the defaults; [examples/config.json](
 | `sources.roles`, `sources.kits`, `sources.itemRules` | `qm` | Which mod provides roles, base kits and item rules: `qm` or the ID of another mod that registered as provider ([API.md](API.md)) |
 | `sources.itemRuleFallback` | `lockAll` | If the item rule provider is missing: `lockAll` (crates show nothing), `qm` (whitelist.json) or `unfiltered` |
 
-**Mission header:** `m_sQM_RespawnPoints` (comma-separated entity names) in `game.gameProperties.missionHeader` of the server config overrides `spawn.respawnPoints`, for one scenario without touching config.json.
+**Mission header:** `m_sQM_RespawnPoints` (comma-separated entity names) in `game.gameProperties.missionHeader` of the server config overrides `spawn.respawnPoints`, for one scenario without touching quartermaster.json.
 
 ## roles.json
 
@@ -139,7 +141,8 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 
 | Key | Meaning |
 | --- | --- |
-| `QM_Config_Loaded` | config.json read; the line lists every value in effect |
+| `QM_Config_Loaded` | quartermaster.json read; the line lists every value in effect |
+| `QM_Config_OldName` | QM read the old name `config.json`: rename it to `quartermaster.json` |
 | `QM_Roles_Loaded`, `QM_Roles_Published` | Roles read, and how many deploy menu slots they use |
 | `QM_Whitelist_Loaded` | Profiles, faction defaults, and profiles roles.json names but whitelist.json does not define |
 | `QM_Items_Scanned` | Items found in the arsenal catalogs per faction and category |

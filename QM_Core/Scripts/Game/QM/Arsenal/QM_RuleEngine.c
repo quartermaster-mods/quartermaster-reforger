@@ -368,17 +368,17 @@ class QM_RuleEngine
 }
 
 //------------------------------------------------------------------------------------------------
-//! What applies to every profile: built on the server by QM_RuleStore from whitelist.json and config.json, sent to the
+//! What applies to every profile: built on the server by QM_RuleStore from whitelist.json and quartermaster.json, sent to the
 //! owner with the profile (QM_ClientRules)
 class QM_RuleContext
 {
 	//! "unclassified": "allow" in whitelist.json
 	bool m_bUnclassifiedAllow;
-	//! arsenal.medicalKits in config.json; false takes medical kits out before any profile
+	//! arsenal.medicalKits in quartermaster.json; false takes medical kits out before any profile
 	bool m_bMedicalKitsAllow = true;
 	//! GUIDs of the IFAK items ("medicalIfak" in whitelist.json, else QM_RuleStore.GetDefaultIfak)
 	ref set<string> m_Ifak = new set<string>();
-	//! arsenal.enemyWeapons / arsenal.enemyClothing "block" in config.json
+	//! arsenal.enemyWeapons / arsenal.enemyClothing "block" in quartermaster.json
 	bool m_bBlockEnemyWeapons;
 	bool m_bBlockEnemyClothing;
 }

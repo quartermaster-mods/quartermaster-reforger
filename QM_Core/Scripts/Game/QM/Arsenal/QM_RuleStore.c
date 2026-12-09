@@ -196,7 +196,7 @@ class QM_RuleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The switches that apply to every profile, built once (whitelist.json and config.json are read at start only)
+	//! The switches that apply to every profile, built once (whitelist.json and quartermaster.json are read at start only)
 	QM_RuleContext GetContext()
 	{
 		if (m_Context)

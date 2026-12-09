@@ -37,7 +37,7 @@ Usually not. Mods such as "BW Mod to US Arsenal" only put one mod's items into a
 
 ## Configuration
 
-Server files live in `$profile:Quartermaster/` (`config.json`, `roles.json`, `whitelist.json`, `loadouts.json`). Setup, every key and the log checks are in the [admin guide](docs/ADMIN.md), with example files in [docs/examples/](docs/examples/). Other mods plug in through the provider interfaces in [docs/API.md](docs/API.md).
+Server files live in `$profile:Quartermaster/` (`quartermaster.json`, `roles.json`, `whitelist.json`, `loadouts.json`). Setup, every key and the log checks are in the [admin guide](docs/ADMIN.md), with example files in [docs/examples/](docs/examples/). Other mods plug in through the provider interfaces in [docs/API.md](docs/API.md).
 
 ## Versioning
 

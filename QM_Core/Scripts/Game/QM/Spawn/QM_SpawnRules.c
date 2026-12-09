@@ -1,5 +1,5 @@
 //! Spawn rules (design: Roles, spawn and restart). One evaluation for server and client: the server builds the
-//! rules from config.json and its record of who has spawned; the client uses the copy its player controller got.
+//! rules from quartermaster.json and its record of who has spawned; the client uses the copy its player controller got.
 //!
 //! - Fixed spawn points are named by their entity name. Before a player's first spawn since the server start the
 //!   join list applies (empty: the respawn list), afterwards the respawn list; an empty list allows every point.

@@ -6,7 +6,7 @@ class QM_Loadout
 	string m_sFaction;
 	string m_sCharacterPrefab;
 
-	//! Seconds; -1 = use locker.defaultCooldownSec from config.json
+	//! Seconds; -1 = use locker.defaultCooldownSec from quartermaster.json
 	int m_iCooldownSec = -1;
 
 	//! Only used in the Fixed cost mode (M6)

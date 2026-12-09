@@ -107,7 +107,7 @@ modded class SCR_LoadoutManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: sets limit scope and role lock from config.json and replicates them
+	//! Server: sets limit scope and role lock from quartermaster.json and replicates them
 	void QM_SetRoleRules_S(int limitScope, bool roleLock, int playerListRoles)
 	{
 		m_iQM_LimitScope = limitScope;

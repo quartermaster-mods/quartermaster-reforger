@@ -1,4 +1,4 @@
-//! One source of truth per subsystem (design: Integration and extension points, sources.* in config.json).
+//! One source of truth per subsystem (design: Integration and extension points, sources.* in quartermaster.json).
 //! Providers register by subsystem and ID; the registry answers which provider is in charge and falls back to
 //! QM's own source when the configured one is not registered (QM_Source_Missing).
 class QM_SourceRegistry
@@ -122,7 +122,7 @@ class QM_SourceRegistry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \return true if config.json names a provider for the subsystem that is not registered
+	//! \return true if quartermaster.json names a provider for the subsystem that is not registered
 	static bool IsConfiguredMissing(string subsystem)
 	{
 		return GetSourceId(subsystem) != QM_Config.Get().GetSource(subsystem);

@@ -1,4 +1,4 @@
-//! Server settings from $profile:Quartermaster/config.json (design: Configuration).
+//! Server settings from $profile:Quartermaster/quartermaster.json (design: Configuration).
 //! A missing file is written with the defaults; a missing key keeps its default; an invalid value is logged and ignored.
 //! M2 reads the locker, cost and capture keys; later milestones add the rest of the table.
 class QM_Config
@@ -110,28 +110,36 @@ class QM_Config
 	//------------------------------------------------------------------------------------------------
 	protected void Load()
 	{
-		if (!FileIO.FileExists(QM_Paths.CONFIG))
+		string path = QM_Paths.CONFIG;
+		if (!FileIO.FileExists(path))
 		{
-			if (Save())
-				QM_Log.Info("Config", "QM_Config_Created", QM_Paths.CONFIG);
+			if (!FileIO.FileExists(QM_Paths.CONFIG_OLD))
+			{
+				if (Save())
+					QM_Log.Info("Config", "QM_Config_Created", QM_Paths.CONFIG);
 
-			return;
+				return;
+			}
+
+			// A server set up with a test build before 1.9.0 keeps working until the admin renames the file
+			path = QM_Paths.CONFIG_OLD;
+			QM_Log.Warn("Config", "QM_Config_OldName", "reading Quartermaster/config.json: rename it to quartermaster.json, the old name is read only while quartermaster.json is missing");
 		}
 
 		// JsonLoadContext skips missing objects by default (LoadContainerContext.c:18-23): StartObject succeeds for a
 		// section that is not in the file and the EndObject after it leaves the wrong level. Optional sections are
 		// therefore checked with DoesObjectExist (LoadContext.c:37) first.
 		JsonLoadContext context = new JsonLoadContext();
-		if (!context.LoadFromFile(QM_Paths.CONFIG))
+		if (!context.LoadFromFile(path))
 		{
-			QM_Log.Error("Config", "QM_Config_Invalid", "config.json is not valid JSON, defaults are used");
+			QM_Log.Error("Config", "QM_Config_Invalid", string.Format("%1 is not valid JSON, defaults are used", FilePath.StripPath(path)));
 			return;
 		}
 
 		int version;
 		if (context.ReadValue("version", version) && version > VERSION)
 		{
-			QM_Log.Error("Config", "QM_Config_Invalid", string.Format("config.json version %1 is newer than this QM version (%2), defaults are used", version, VERSION));
+			QM_Log.Error("Config", "QM_Config_Invalid", string.Format("%1 version %2 is newer than this QM version (%3), defaults are used", FilePath.StripPath(path), version, VERSION));
 			return;
 		}
 
