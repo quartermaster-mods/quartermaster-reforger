@@ -1,0 +1,23 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="sc.css"></head><body><div class="bg"></div>
+<div class="top"><img src="../stencil.png"><span class="no">ARSENAL WHITELIST</span></div>
+<div class="t"><h1>All the items.<br>Per role.</h1><h2>Arsenal crates show what the role may take. The server refuses the rest.</h2></div>
+<div class="g">
+<div>Whitelist per role, by category or prefab</div>
+<div>One line puts a mod's items into a faction's arsenal: no arsenal compat mods</div>
+<div>One parent prefab releases a whole family of items</div>
+<div>Weapons bring their ammunition, a guard removes what slips through</div>
+</div>
+<div class="r"><div class="cap">WHITELIST.JSON</div>
+<pre><span class="k">"mg"</span>: {
+  <span class="k">"primary"</span>:     { <span class="k">"categories"</span>: [<span class="s">"mg"</span>] },
+  <span class="k">"secondary"</span>:   { <span class="k">"categories"</span>: [<span class="s">"pistol"</span>] },
+  <span class="k">"ammo"</span>: <span class="s">"derived"</span>,
+  <span class="k">"attachments"</span>: { <span class="k">"categories"</span>: [<span class="s">"optic"</span>] }
+},
+<span class="k">"extraItems"</span>: {
+  <span class="k">"US"</span>: [<span class="s">"BWAR:rifle"</span>, <span class="s">"BWAR:optic"</span>]
+}</pre>
+<div class="flow">
+<div class="st"><i>✓</i><span>The crate hides what the role may not take</span></div>
+<div class="st"><i>✓</i><span>The server checks every take, on PC and console</span></div>
+</div></div><div class="f"><span>Workshop: Quartermaster - Core · free · no dependencies</span><span>open code on GitHub</span></div></body></html>
