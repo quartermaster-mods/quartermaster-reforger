@@ -17,7 +17,7 @@ class QM_ArsenalFilter
 	protected static ref set<string> s_GroupWells;
 	//! Search text in lower case; empty: no text filter
 	protected static string s_sSearch;
-	//! Display names in lower case per prefab, read once on the client (NameOf)
+	//! Display names per prefab, read once on the client (DisplayNameOf)
 	protected static ref map<ResourceName, string> s_mNames;
 
 	//------------------------------------------------------------------------------------------------
@@ -76,6 +76,15 @@ class QM_ArsenalFilter
 	//! (SCR_ComponentHelper.c:40). Items without a name are found by their file name.
 	static string NameOf(ResourceName prefab)
 	{
+		string name = DisplayNameOf(prefab);
+		name.ToLower();
+		return name;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Display name as the inventory shows it (see NameOf), cached
+	static string DisplayNameOf(ResourceName prefab)
+	{
 		if (!s_mNames)
 			s_mNames = new map<ResourceName, string>();
 
@@ -87,9 +96,31 @@ class QM_ArsenalFilter
 		if (name.IsEmpty())
 			name = FilePath.StripExtension(FilePath.StripPath(prefab));
 
-		name.ToLower();
 		s_mNames.Set(prefab, name);
 		return name;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The filter group an item belongs to (GetGroups without All); unknown items count as equipment
+	static string GroupOf(ResourceName prefab)
+	{
+		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+		if (!info)
+			return EQUIPMENT;
+
+		string category = info.m_sCategory;
+		if (category == QM_ItemCategory.OPTIC || category == QM_ItemCategory.BIPOD || category == QM_ItemCategory.ATTACHMENT)
+			return ATTACHMENTS;
+
+		if (category == QM_ItemCategory.UNIFORM || category == QM_ItemCategory.VEST || category == QM_ItemCategory.HELMET || category == QM_ItemCategory.BACKPACK)
+			return CLOTHING;
+
+		array<string> groups = {};
+		GetGroups(groups);
+		if (category != ALL && groups.Contains(category))
+			return category;
+
+		return EQUIPMENT;
 	}
 
 	//------------------------------------------------------------------------------------------------

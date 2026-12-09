@@ -24,6 +24,8 @@ class QM_ClientState
 
 	protected static ref map<string, ref QM_ClientOffer> s_mOffers;
 	protected static float s_fCooldownUntil;
+	//! locker.menu from config.json, sent with every offer
+	protected static bool s_bMenu;
 
 	//------------------------------------------------------------------------------------------------
 	protected static float Now()
@@ -87,8 +89,10 @@ class QM_ClientState
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void SetOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId)
+	static void SetOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, bool menu)
 	{
+		s_bMenu = menu;
+
 		// The unrestricted offer also arrives as a push when loadouts or locker settings changed: the offers of
 		// restricted lockers may be outdated as well
 		if (lockerKey.IsEmpty())
@@ -198,6 +202,13 @@ class QM_ClientState
 
 		name = line.Substring(0, bar);
 		id = line.Substring(bar + 1, line.Length() - bar - 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does the server offer the locker menu (locker.menu)?
+	static bool IsMenuOn()
+	{
+		return s_bMenu;
 	}
 
 	//------------------------------------------------------------------------------------------------

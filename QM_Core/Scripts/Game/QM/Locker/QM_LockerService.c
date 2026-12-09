@@ -227,7 +227,70 @@ class QM_LockerService
 			editId = editable.m_sId;
 		}
 
-		controller.QM_SendOffer(QM_LockerComponent.GetStateKey(locker), names, GetCooldownLeftSec(playerId), canCapture, roleName, editName, editId);
+		controller.QM_SendOffer(QM_LockerComponent.GetStateKey(locker), names, GetCooldownLeftSec(playerId), canCapture, roleName, editName, editId, QM_Config.Get().m_bLockerMenu);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Answer to QM_RequestPreview (locker menu): the item list of one slot of the player's offer, with the cost
+	static void SendPreview(notnull SCR_PlayerController controller, IEntity locker, int slot)
+	{
+		IEntity user = controller.GetControlledEntity();
+		if (!user || !QM_Config.Get().m_bLockerMenu)
+			return;
+
+		array<QM_Loadout> offer = {};
+		GetOffer(user, offer, locker);
+		if (slot < 0 || slot >= offer.Count())
+		{
+			controller.QM_SendPreview(slot, string.Empty, -1, string.Empty);
+			return;
+		}
+
+		QM_Loadout loadout = offer[slot];
+		int cost = -1;
+		if (QM_CostService.IsCharging())
+		{
+			SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(user);
+			SCR_Faction faction;
+			if (character)
+				faction = SCR_Faction.Cast(character.GetFaction());
+
+			cost = QM_CostService.GetCost(loadout, faction);
+		}
+
+		controller.QM_SendPreview(slot, loadout.m_sName, cost, QM_LoadoutItems.Encode(loadout.m_sData));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Answer to QM_RequestTake (locker menu). The action menu gets reach and the controlled character from the engine;
+	//! a message does not, so both are checked here. name: the loadout the player chose; a changed offer refuses.
+	static void TakeFromMenu(notnull SCR_PlayerController controller, IEntity locker, int slot, string name)
+	{
+		int playerId = controller.GetPlayerId();
+		SCR_ChimeraCharacter user = SCR_ChimeraCharacter.Cast(controller.GetControlledEntity());
+		if (!QM_Config.Get().m_bLockerMenu || !user || !locker || !QM_LockerComponent.Find(locker))
+			return;
+
+		// GetCharacterController().IsDead() as in SCR_SpawnArea.c:200
+		if (user.GetCharacterController().IsDead())
+			return;
+
+		float distance = vector.Distance(user.GetOrigin(), locker.GetOrigin());
+		if (distance > QM_LockerDialog.REACH_M)
+		{
+			QM_Log.Warn("Locker", "QM_Locker_OutOfReach", string.Format("player %1: take from %2 m away refused", playerId, distance));
+			return;
+		}
+
+		array<QM_Loadout> offer = {};
+		GetOffer(user, offer, locker);
+		if (slot < 0 || slot >= offer.Count() || offer[slot].m_sName != name)
+		{
+			Notify(playerId, "QM_Locker_NotFound");
+			return;
+		}
+
+		Take(user, locker, slot);
 	}
 
 	//------------------------------------------------------------------------------------------------
