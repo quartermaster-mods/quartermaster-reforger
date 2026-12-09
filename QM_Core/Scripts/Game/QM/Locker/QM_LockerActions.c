@@ -11,15 +11,19 @@ class QM_LockerSlotAction : ScriptedUserAction
 	//------------------------------------------------------------------------------------------------
 	override bool CanBeShownScript(IEntity user)
 	{
-		// The authority (dedicated server, host or single player) decides with its own data
+		// The authority (dedicated server, host or single player) decides with its own data.
+		// With locker.menu on, "Open locker" (QM_LockerMenuAction) replaces the slot actions
 		if (QM_Authority.IsAuthority())
 		{
+			if (QM_Config.Get().m_bLockerMenu)
+				return false;
+
 			array<QM_Loadout> offer = {};
 			return QM_LockerService.GetOffer(user, offer, GetOwner()) > m_iSlot;
 		}
 
 		QM_ClientState.EnsureOffer(GetOwner());
-		return QM_ClientState.GetOfferCount(GetOwner()) > m_iSlot;
+		return !QM_ClientState.IsMenuOn() && QM_ClientState.GetOfferCount(GetOwner()) > m_iSlot;
 	}
 
 	//------------------------------------------------------------------------------------------------
