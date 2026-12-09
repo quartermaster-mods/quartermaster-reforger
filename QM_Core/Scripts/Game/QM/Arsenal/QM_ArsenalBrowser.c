@@ -25,6 +25,8 @@ class QM_ArsenalBrowser
 	static const int ACTION_SUMMARY = 1;
 	static const int ACTION_STATES = 2;
 	static const int ACTION_SET = 3;
+	//! Why a switched-on item is still off (STATE_BLOCKED); arg: the item's GUID
+	static const int ACTION_WHY = 4;
 
 	//! Requested states (ACTION_SET)
 	static const string SET_ON = "1";
@@ -532,7 +534,7 @@ class QM_ArsenalBrowser
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: one request of the browser dialog. gm.settingsAccess decides who may (QM_Config.MayUseSettings).
-	//! \param arg ACTION_STATES: the mod ID; ACTION_SET: "mod\nstate\nGUID,GUID,..."
+	//! \param arg ACTION_SUMMARY and ACTION_STATES: the mod ID; ACTION_SET: "mod\nstate\nGUID,GUID,..."; ACTION_WHY: GUID
 	static void Handle_S(int playerId, int action, string factionKey, string target, string arg)
 	{
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
@@ -549,8 +551,8 @@ class QM_ArsenalBrowser
 		if (target.IsEmpty())
 			target = EVERYONE;
 
-		// Without a faction no crate can be shown or changed
-		if (action != ACTION_TARGETS && (factionKey.IsEmpty() || !GetGame().GetFactionManager().GetFactionByKey(factionKey)))
+		// Without a faction no crate can be shown or changed (the summary covers every faction)
+		if (action != ACTION_TARGETS && action != ACTION_SUMMARY && (factionKey.IsEmpty() || !GetGame().GetFactionManager().GetFactionByKey(factionKey)))
 		{
 			QM_Log.Warn("Arsenal", "QM_Browser_Changed", string.Format("player %1 sent arsenal browser action %2 without a known faction ('%3'); ignored", playerId, action, factionKey));
 			return;
@@ -566,7 +568,13 @@ class QM_ArsenalBrowser
 
 			case ACTION_SUMMARY:
 			{
-				controller.QM_SendArsenal(ACTION_SUMMARY, Get().Summary(factionKey, target));
+				controller.QM_SendArsenal(ACTION_SUMMARY, Get().Summary(target, arg));
+				return;
+			}
+
+			case ACTION_WHY:
+			{
+				controller.QM_SendArsenal(ACTION_WHY, arg + "\n" + Get().WhyOff(factionKey, target, arg));
 				return;
 			}
 
@@ -584,7 +592,7 @@ class QM_ArsenalBrowser
 					return;
 
 				Get().Set_S(playerId, factionKey, target, parts[1], parts[2]);
-				controller.QM_SendArsenal(ACTION_SUMMARY, Get().Summary(factionKey, target));
+				controller.QM_SendArsenal(ACTION_SUMMARY, Get().Summary(target, parts[0]));
 				controller.QM_SendArsenal(ACTION_STATES, Get().States(factionKey, target, parts[0]));
 				return;
 			}
@@ -641,39 +649,91 @@ class QM_ArsenalBrowser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "mod|on|total|switched on" per mod, one line each; switched on counts the browser's on rules, blocked ones too
-	protected string Summary(string factionKey, string target)
+	//! "mod" + "\nfaction|on|total|switched on" per faction of the mission for the items of one mod; switched on
+	//! counts the browser's on rules, blocked ones too
+	protected string Summary(string target, string modId)
 	{
 		array<ResourceName> prefabs = {};
 		GetItems(prefabs);
-		map<string, int> on = new map<string, int>();
-		map<string, int> switchedOn = new map<string, int>();
-		map<string, int> total = new map<string, int>();
-		array<string> order = {};
+		array<ResourceName> ofMod = {};
 		foreach (ResourceName prefab : prefabs)
 		{
-			string mod = ModOf(prefab);
-			if (!total.Contains(mod))
-				order.Insert(mod);
-
-			total.Set(mod, total.Get(mod) + 1);
-			string state = StateOf(prefab, factionKey, target);
-			if (state == STATE_ON || state == STATE_ON_DEFAULT)
-				on.Set(mod, on.Get(mod) + 1);
-
-			if (state == STATE_ON || state == STATE_BLOCKED)
-				switchedOn.Set(mod, switchedOn.Get(mod) + 1);
+			if (ModOf(prefab) == modId)
+				ofMod.Insert(prefab);
 		}
 
-		string text;
-		foreach (string modId : order)
-			text += string.Format("%1|%2|%3|%4\n", modId, on.Get(modId), total.Get(modId), switchedOn.Get(modId));
+		string text = modId;
+		array<Faction> factions = {};
+		GetGame().GetFactionManager().GetFactionsList(factions);
+		foreach (Faction faction : factions)
+		{
+			string key = faction.GetFactionKey();
+			int on;
+			int switchedOn;
+			foreach (ResourceName item : ofMod)
+			{
+				string state = StateOf(item, key, target);
+				if (state == STATE_ON || state == STATE_ON_DEFAULT)
+					on++;
+
+				if (state == STATE_ON || state == STATE_BLOCKED)
+					switchedOn++;
+			}
+
+			text += string.Format("\n%1|%2|%3|%4", key, on, ofMod.Count(), switchedOn);
+		}
 
 		return text;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "GUID" + state character per item of the mod, without separators (16 + 1 characters each)
+	//! The rule that keeps an item off although the browser switched it on: not in the crate, or the reason of the
+	//! rule engine (QM_RuleEngine.Evaluate). A deny that names a parent prefab is shown with its GUID.
+	protected string WhyOff(string factionKey, string target, string guid)
+	{
+		BuildGuidMap();
+		ResourceName prefab = s_mByGuid.Get(guid);
+		if (prefab.IsEmpty())
+			return string.Empty;
+
+		if (!IsInCrate(prefab, factionKey))
+			return "#QM_Browser_NotInCrate";
+
+		if (target == EVERYONE)
+			return string.Empty;
+
+		QM_RuleProfile profile = QM_RuleStore.Get().FindProfile(target);
+		string reason;
+		if (QM_RuleEngine.Evaluate(profile, QM_RuleStore.Get().GetContext(), prefab, reason, factionKey))
+			return string.Empty;
+
+		// Deny of a parent prefab: name its file, the admin looks for it in whitelist.json (ancestors walked as
+		// QM_ItemDatabase.LineageOf does)
+		if (!profile || profile.m_Deny.Contains(guid))
+			return reason;
+
+		Resource resource = Resource.Load(prefab);
+		IEntitySource source;
+		if (resource && resource.IsValid())
+			source = SCR_BaseContainerTools.FindEntitySource(resource);
+
+		if (source)
+			source = source.GetAncestor();
+
+		while (source)
+		{
+			ResourceName parent = source.GetResourceName();
+			if (profile.m_Deny.Contains(QM_LoadoutApplier.ToGuid(parent)))
+				return reason + string.Format(" (deny of the parent prefab %1)", FilePath.StripPath(parent));
+
+			source = source.GetAncestor();
+		}
+
+		return reason;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "mod|faction" + "\n" + "GUID" + state character per item of the mod, without separators (16 + 1 characters each)
 	protected string States(string factionKey, string target, string modId)
 	{
 		array<ResourceName> prefabs = {};
@@ -685,6 +745,6 @@ class QM_ArsenalBrowser
 				text += QM_LoadoutApplier.ToGuid(prefab) + StateOf(prefab, factionKey, target);
 		}
 
-		return modId + "\n" + text;
+		return modId + "|" + factionKey + "\n" + text;
 	}
 }
