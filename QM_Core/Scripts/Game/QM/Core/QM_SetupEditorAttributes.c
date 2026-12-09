@@ -147,6 +147,72 @@ class QM_SetupEditorAttributes
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The current soldier's counterpart in another set: the soldier of that folder whose file name shares the most
+	//! name parts, fewest extra parts on a tie. BWAR_Character_TL_3FT.et -> BWAR_Character_TL.et,
+	//! Character_RHS_USAF_USMC_SL.et -> Character_RHS_USAF_USMC_D_SL.et. Kept first, so the SL stays the SL
+	//! even where the role label would find the officer, and roles whose label the catalog lacks (crew, pilot)
+	//! change as well. \return empty if no soldier of the folder shares a part beyond the common ones
+	static ResourceName FindCounterpart(SCR_Faction faction, string folder, ResourceName current)
+	{
+		if (!faction || current.IsEmpty())
+			return ResourceName.Empty;
+
+		SCR_EntityCatalog catalog = faction.GetFactionEntityCatalogOfType(EEntityCatalogType.CHARACTER, false);
+		if (!catalog)
+			return ResourceName.Empty;
+
+		array<string> currentParts = {};
+		NameParts(current, currentParts);
+
+		array<SCR_EntityCatalogEntry> entries = {};
+		// SCR_EntityCatalog.c:211
+		catalog.GetEntityList(entries);
+		ResourceName best;
+		int bestShared = -1;
+		int bestExtra;
+		int commonShared = int.MAX;
+		array<string> parts = {};
+		foreach (SCR_EntityCatalogEntry entry : entries)
+		{
+			ResourceName prefab = entry.GetPrefab();
+			if (FolderOf(prefab) != folder)
+				continue;
+
+			NameParts(prefab, parts);
+			int shared;
+			foreach (string part : parts)
+			{
+				if (currentParts.Contains(part))
+					shared++;
+			}
+
+			int extra = parts.Count() - shared;
+			commonShared = Math.Min(commonShared, shared);
+			if (shared > bestShared || (shared == bestShared && extra < bestExtra))
+			{
+				best = prefab;
+				bestShared = shared;
+				bestExtra = extra;
+			}
+		}
+
+		// Only the parts every soldier of the folder shares (BWAR, Character) do not identify the role
+		if (bestShared <= commonShared)
+			return ResourceName.Empty;
+
+		return best;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void NameParts(ResourceName prefab, notnull array<string> outParts)
+	{
+		outParts.Clear();
+		string name = FilePath.StripExtension(FilePath.StripPath(prefab.GetPath()));
+		name.ToLower();
+		name.Split("_", outParts, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return the faction's soldier with the role label in that folder, else empty
 	static ResourceName FindSoldier(SCR_Faction faction, string folder, string labelName)
 	{
@@ -298,7 +364,10 @@ class QM_SetupBuilder
 				if (role.m_sFaction != factionKey && role.m_sFaction != QM_RoleStore.ANY_FACTION)
 					continue;
 
-				ResourceName soldier = QM_SetupEditorAttributes.FindSoldier(faction, folder, role.m_sIconLabel);
+				ResourceName soldier = QM_SetupEditorAttributes.FindCounterpart(faction, folder, role.GetCharacterPrefab(factionKey));
+				if (soldier.IsEmpty())
+					soldier = QM_SetupEditorAttributes.FindSoldier(faction, folder, role.m_sIconLabel);
+
 				if (soldier.IsEmpty())
 				{
 					missing += " " + role.m_sId;
