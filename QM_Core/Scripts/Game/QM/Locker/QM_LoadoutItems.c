@@ -217,14 +217,10 @@ class QM_LoadoutItems
 				return;
 
 			// A hand flare is a weapon (WT_HANDGUN) whose round sits in its attachment storage; QM lists hand flares as
-			// misc items (QM_ItemDatabase.IsFlareSource), so their round is not listed again as ammunition
+			// misc items (QM_ItemDatabase.IsHandFlare), so their round is not listed again as ammunition
 			bool childrenListed = listed;
-			if (depth > 0 && StorageClass(id) == "SCR_WeaponAttachmentsStorageComponent")
-			{
-				QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(Braced(prefab));
-				if (info && info.m_sCategory == QM_ItemCategory.MISC)
-					childrenListed = false;
-			}
+			if (depth > 0 && StorageClass(id) == "SCR_WeaponAttachmentsStorageComponent" && QM_ItemDatabase.IsHandFlare(Braced(prefab)))
+				childrenListed = false;
 
 			int slotCount;
 			context.StartMap("slots", slotCount);

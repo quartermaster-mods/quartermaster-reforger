@@ -317,6 +317,18 @@ class QM_ItemDatabase
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! True for a hand flare prefab (see IsFlareSource)
+	static bool IsHandFlare(ResourceName prefab)
+	{
+		Resource resource = Resource.Load(prefab);
+		if (!resource || !resource.IsValid())
+			return false;
+
+		IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
+		return source && IsFlareSource(source);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Hand flares (M127A1, M195 ...): weapons of type Handgun whose item attributes say CommonItemType "FLARE"
 	//! (FlareStarParachute_base.et, attributes of SCR_WeaponAttachmentsStorageComponent)
 	protected static bool IsFlareSource(notnull IEntitySource source)

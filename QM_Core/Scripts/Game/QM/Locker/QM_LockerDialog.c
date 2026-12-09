@@ -127,7 +127,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		LayoutSlot.SetHorizontalAlign(header, LayoutHorizontalAlign.Stretch);
 		LayoutSlot.SetPadding(header, 0, 0, 0, HEADER_GAP);
 
-		m_Previous = CreatePageButton(header, "MenuTabLeft", "‹"); // "<" would open a rich text tag and vanish
+		m_Previous = CreatePageButton(header, "MenuTabLeft", "◄"); // "<" would open a rich text tag and vanish; ◄ ► as in SCR_GenerateControlsSchemePlugin.c:56
 		Widget nameBox = workspace.CreateWidget(WidgetType.OverlayWidgetTypeID, WidgetFlags.VISIBLE, white, 0, header);
 		LayoutSlot.SetSizeMode(nameBox, LayoutSizeMode.Fill);
 		m_wName = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, nameBox));
@@ -138,7 +138,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			m_wName.SetColor(Color.FromInt(UIColors.CONTRAST_COLOR.PackToInt()));
 		}
 
-		m_Next = CreatePageButton(header, "MenuTabRight", "›");
+		m_Next = CreatePageButton(header, "MenuTabRight", "►");
 		bool several = QM_ClientState.GetOfferCount(m_Locker) > 1;
 		if (m_Previous)
 			m_Previous.SetVisible(several, false);
