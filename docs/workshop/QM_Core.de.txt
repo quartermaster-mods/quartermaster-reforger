@@ -14,11 +14,11 @@ Admins richten Rollen und Ausrüstung einmal ein, Spieler wählen eine Rolle und
 
 WAS QM KANN
 
-- Rollen im Vanilla-Einsatzmenü, mit eigenem Icon und eigener Vorschau, Limits pro Gruppe oder Fraktion und optionaler Rollensperre. Das Rollen-Icon steht auch in der Spielerliste.
+- Rollen im Vanilla-Einsatzmenü, auch in Game-Master-Szenarien (sie erscheinen, sobald der GM eine Fraktion spielbar macht), mit eigenem Icon und eigener Vorschau, Limits pro Gruppe oder Fraktion und optionaler Rollensperre. Das Rollen-Icon steht auch in der Spielerliste.
 - Game-Master-Rollen: Rollen wie Kommandant oder Pilot, die nur der Game Master vergibt; der GM kann jedem Spieler jede Rolle geben oder die Rollensperre aufheben.
 - Grundausstattung beim Spawn: automatisch vom Soldaten der Fraktion oder an der Kiste gespeichert.
 - Arsenal-Whitelist pro Rolle: Kisten zeigen nur, was die Rolle nehmen darf, der Server lehnt den Rest ab, und ein Wächter entfernt Items, die anders ankommen. Ein Kategorienfilter hilft beim Suchen.
-- Quartermaster-Kiste: fertige Ausrüstungen pro Rolle über das Aktionsmenü, im Spiel aufgenommen, überschrieben und gelöscht. Im World Editor oder als Game Master in jedem Spielmodus platzierbar. Der GM kann eine Kiste auf eine Fraktion und bestimmte Rollen beschränken, auch über einen Neustart.
+- Quartermaster-Kiste: fertige Ausrüstungen über das Aktionsmenü, die der eigenen Rolle zuerst; im Spiel mit frei wählbarem Namen gespeichert, überschrieben und gelöscht. Im World Editor oder als Game Master in jedem Spielmodus platzierbar. Der GM kann eine Kiste auf eine Fraktion und bestimmte Rollen beschränken, auch über einen Neustart.
 - Kosten: gratis, der Vanilla-Supply-Preis (aus einer Conflict-Basis oder aus Supply-Kisten nahe der QM-Kiste, in jedem Szenario) oder ein fester Preis pro Ausrüstung.
 - Spawn-Regeln: erlaubte Spawnpunkte, Funkrucksack-Spawns nur für die eigene Gruppe, Funk nach Gruppenwechsel neu eingestellt.
 - Alle 13 Spielsprachen (Deutsch geprüft, Korrekturen willkommen).
@@ -26,7 +26,7 @@ WAS QM KANN
 
 ALLE ITEMS IM ARSENAL: SCHLUSS MIT ARSENAL-COMPAT-MODS
 
-QM findet die Items aller geladenen Mods selbst. Eine Zeile in der whitelist.json legt sie in die Kisten jeder Fraktion, zum Beispiel "US": ["BWAR"] für das ganze Bundeswehr-Arsenal oder nur, was du willst ("BWAR:rifle", "BWAR:optic"). Waffen bringen ihre Munition mit. Einzige Bedingung: Die Mod führt ihre Items in einem Vanilla-Arsenal-Katalog, wie fast alle.
+QM findet die Items aller geladenen Mods selbst. Eine Zeile in der whitelist.json legt sie in die Kisten jeder Fraktion, zum Beispiel "US": ["BWAR"] für das ganze Bundeswehr-Arsenal oder nur, was du willst ("BWAR:rifle", "BWAR:optic"). Waffen bringen ihre Munition mit. Mods mit Hilfs-Items (zum Beispiel BON Action Animations) brauchen einen allow-Eintrag für ihr Eltern-Prefab, der alle davon erbenden Items abdeckt. Einzige Bedingung: Die Mod führt ihre Items in einem Vanilla-Arsenal-Katalog, wie fast alle.
 
 
 ALLES IST EINSTELLBAR
@@ -53,9 +53,16 @@ https://github.com/quartermaster-mods/quartermaster-reforger
 Fehler melden, Ideen vorschlagen, Übersetzungen verbessern (eine CSV-Datei). Wir haben Quartermaster gebaut, um der Arma-Reforger-Community etwas zurückzugeben: weniger Arbeit für Admins, mehr Zeit zum gemeinsamen Spielen.
 
 
-ALS NÄCHSTES
+KOMMT IN 1.9.1
 
-Ein Kistenmenü mit Ausrüstungsliste, eine QM-Einstellungsseite, das Coalition Squad Interface und QM Muster: Trupps und Rollen aus einer Slotliste (ORBAT).
+- Kistenmenü: mit Q/E oder den Schultertasten durch die Ausrüstungen blättern, mit 3D-Figur in der Ausrüstung, ihren Items und Kosten.
+- Suchfeld und Kategorienleiste in jeder Arsenal-Kiste.
+- Ausrüstungsverwaltung für Admins im Spiel: sortieren, umbenennen, an- und abschalten, löschen (geplant).
+- QM-Dateien im Spiel neu laden, ohne Serverneustart (geplant).
+
+SPÄTER
+
+Eine QM-Einstellungsseite mit Einrichtungsassistent im Game Master, Extra-Items pro Spieler, das Coalition Squad Interface und QM Muster: Trupps und Rollen aus einer Slotliste (ORBAT).
 
 
 VERSIONEN

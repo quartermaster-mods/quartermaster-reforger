@@ -14,11 +14,11 @@ Admins set up roles and gear once, players pick a role and are ready to go, and 
 
 WHAT QM DOES
 
-- Roles in the vanilla deploy menu, with their own icon and preview, limits per group or faction and an optional role lock. The role icon also shows in the player list.
+- Roles in the vanilla deploy menu, also in Game Master scenarios (they appear when the GM makes a faction playable), with their own icon and preview, limits per group or faction and an optional role lock. The role icon also shows in the player list.
 - Game Master roles: roles such as commander or pilot that only the Game Master hands out; the GM can also give a player any role or lift the role lock.
 - Base kit on spawn: automatic from the faction's soldier, or saved at the locker.
 - Arsenal whitelist per role: crates only show what the role may take, the server refuses the rest, and a guard removes items that arrive another way (for example loadout editor mods). A category filter helps find things.
-- Quartermaster locker: ready loadouts per role via the action menu, captured, overwritten and deleted in game. Place it in the World Editor or as Game Master in any game mode. The GM can limit a single locker to one faction and chosen roles; this survives a restart with the save.
+- Quartermaster locker: ready loadouts via the action menu, the player's own role first; saved with a name of your choice, overwritten and deleted in game. Place it in the World Editor or as Game Master in any game mode. The GM can limit a single locker to one faction and chosen roles; this survives a restart with the save.
 - Costs: free, the vanilla supply price (from a Conflict base or from supply crates near the locker, in any scenario) or a fixed price per loadout.
 - Spawn rules: allowed spawn points, radio backpack spawns for the own group only, radio retuned after a loadout or group change.
 - All 13 game languages (German reviewed, corrections welcome).
@@ -26,7 +26,7 @@ WHAT QM DOES
 
 ALL ITEMS IN THE ARSENAL: NO MORE ARSENAL COMPAT MODS
 
-QM finds the items of every loaded mod on its own. One line in whitelist.json puts them into any faction's crates, for example "US": ["BWAR"] for the whole Bundeswehr arsenal, or only what you want ("BWAR:rifle", "BWAR:optic"). Weapons bring their matching ammunition. The only condition: the mod lists its items in a vanilla arsenal catalog, as almost all do.
+QM finds the items of every loaded mod on its own. One line in whitelist.json puts them into any faction's crates, for example "US": ["BWAR"] for the whole Bundeswehr arsenal, or only what you want ("BWAR:rifle", "BWAR:optic"). Weapons bring their matching ammunition. Mods that hand out helper items (for example BON Action Animations) need one allow entry for their parent prefab, which covers every item that inherits from it. The only condition: the mod lists its items in a vanilla arsenal catalog, as almost all do.
 
 
 EVERYTHING IS A SETTING
@@ -53,9 +53,16 @@ https://github.com/quartermaster-mods/quartermaster-reforger
 Report bugs, suggest features, open pull requests or fix a translation (one CSV file, no Workbench needed). We built Quartermaster to give something back to the Arma Reforger community: less work for admins, more time for playing together.
 
 
-COMING NEXT
+COMING IN 1.9.1
 
-A locker menu with an item list, a QM settings page, the Coalition Squad Interface, and QM Muster: squads and roles from a slot list (ORBAT).
+- Locker menu: page through the loadouts with Q/E or the bumpers, with a 3D figure wearing the kit, its items and cost.
+- Search field and category bar in every arsenal crate.
+- Loadout management for admins in game: sort, rename, switch on or off, delete (planned).
+- Reload the QM files in game without a server restart (planned).
+
+LATER
+
+A QM settings page with a setup assistant in the Game Master, extra items per player, the Coalition Squad Interface, and QM Muster: squads and roles from a slot list (ORBAT).
 
 
 VERSIONS
