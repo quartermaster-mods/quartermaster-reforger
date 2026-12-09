@@ -15,6 +15,9 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	protected IEntity m_Locker;
 	protected string m_sSuggested;
 	protected SCR_EditBoxComponent m_Editbox;
+	//! Enter in the text field confirms twice, through the field (m_OnConfirm) and the dialog's confirm action:
+	//! the first one sends, the second is ignored (one press saved two loadouts in the 1.9.0 retest)
+	protected bool m_bSent;
 
 	//------------------------------------------------------------------------------------------------
 	//! Opens the dialog for this locker (client, from QM_CaptureLoadoutAction)
@@ -137,6 +140,9 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	//------------------------------------------------------------------------------------------------
 	override protected void OnConfirm()
 	{
+		if (m_bSent)
+			return;
+
 		string name;
 		if (m_Editbox)
 			name = QM_LockerService.CleanName(m_Editbox.GetValue());
@@ -147,6 +153,8 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (controller)
 			controller.QM_RequestCapture(m_Locker, name);
+
+		m_bSent = true;
 
 		super.OnConfirm();
 	}

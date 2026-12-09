@@ -4,6 +4,10 @@ class QM_LockerService
 {
 	//! Longest loadout name a player may give at capture (QM_CaptureDialog)
 	static const int NAME_MAX = 32;
+	//! A second capture by the same player within this time is a repeated request, not a new loadout
+	protected static const float CAPTURE_REPEAT_MS = 2000;
+	//! playerId -> world time (ms) of the player's last capture
+	protected static ref map<int, float> s_mLastCaptureAt;
 
 	//! playerId -> world time (ms) from which the next loadout may be taken. Lives until the server restarts.
 	protected static ref map<int, float> s_mNextAllowedAt;
@@ -535,6 +539,19 @@ class QM_LockerService
 			Notify(playerId, "QM_Capture_NameEmpty");
 			return;
 		}
+
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (!s_mLastCaptureAt)
+			s_mLastCaptureAt = new map<int, float>();
+
+		float last;
+		if (s_mLastCaptureAt.Find(playerId, last) && now - last < CAPTURE_REPEAT_MS)
+		{
+			QM_Log.Info("Capture", "QM_Capture_Repeated", string.Format("player %1: second capture of '%2' within %3 ms ignored", playerId, name, CAPTURE_REPEAT_MS));
+			return;
+		}
+
+		s_mLastCaptureAt.Set(playerId, now);
 
 		// A player with a QM role captures a loadout for that role; without one the loadout stays open to all
 		array<string> roles = {};
