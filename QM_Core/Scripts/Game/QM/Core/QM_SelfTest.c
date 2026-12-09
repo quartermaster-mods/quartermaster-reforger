@@ -8,7 +8,6 @@ class QM_SelfTest
 	protected static const ResourceName MACHINE_GUNNER = "{1623EA3AEFACA0E4}Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_MG.et";
 
 	//! Conflict role prefabs: the grenadier overrides a storage that the light anti-tank soldier does not (failed in the M2 test)
-	protected static const ResourceName US_RIFLEMAN = "{26A9756790131354}Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et";
 	protected static const ResourceName CAMPAIGN_GRENADIER = "{3E18CC9634468249}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_GL.et";
 	protected static const ResourceName CANTEEN = "{630FB4AD4A735264}Prefabs/Items/Equipment/Canteens/Canteen_US_01.et";
 	protected static const ResourceName BANDAGE = "{A81F501D3EF6F38E}Prefabs/Items/Medicine/FieldDressing_01/FieldDressing_US_01.et";
@@ -53,6 +52,7 @@ class QM_SelfTest
 		RunEditableLockerCase();
 		RunSpawnSweepCase();
 		RunBuiltInPartsCase();
+		RunInheritedAllowCase();
 		RunRoleCase();
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
@@ -677,10 +677,10 @@ class QM_SelfTest
 	//! keep them: the spawn sweep selects none of them (seen on the group server on 9 December 2026).
 	protected static void RunBuiltInPartsCase()
 	{
-		IEntity character = Spawn(US_RIFLEMAN, Vector(1190, 2, 3285));
+		IEntity character = Spawn(RIFLEMAN, Vector(1190, 2, 3285));
 		if (!character)
 		{
-			QM_Log.Error("Test", "QM_SelfTest_Failed", "built-in parts case: could not spawn " + US_RIFLEMAN);
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "built-in parts case: could not spawn " + RIFLEMAN);
 			return;
 		}
 
@@ -710,6 +710,45 @@ class QM_SelfTest
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "built-in parts case: " + result);
 
 		SCR_EntityHelper.DeleteEntityAndChildren(character);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "allow" and "deny" match parent prefabs: an allow of the bandage's parent releases the bandage but not the
+	//! tourniquet; a deny of that parent refuses the bandage in a profile that allows medical items
+	protected static void RunInheritedAllowCase()
+	{
+		array<string> lineage = QM_ItemDatabase.Get().LineageOf(BANDAGE);
+		if (lineage.Count() < 2)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", string.Format("inherited allow case: %1 has no parent prefab (%2)", FilePath.StripPath(BANDAGE), lineage.Count()));
+			return;
+		}
+
+		string parent = lineage[1];
+		QM_RuleContext context = new QM_RuleContext();
+		context.m_bUnclassifiedAllow = false;
+
+		QM_RuleProfile allowParent = new QM_RuleProfile();
+		allowParent.m_sId = "selftest_allow_parent";
+		QM_RuleGroup group = new QM_RuleGroup();
+		group.m_sName = "everyone";
+		group.m_Allow.Insert(parent);
+		allowParent.m_aGroups.Insert(group);
+
+		QM_RuleProfile denyParent = ProfileWith(QM_ItemCategory.MEDICAL);
+		denyParent.m_Deny.Insert(parent);
+
+		bool bandageAllowed = Allows(allowParent, context, BANDAGE);
+		bool tourniquetAllowed = Allows(allowParent, context, TOURNIQUET);
+		bool bandageDenied = !Allows(denyParent, context, BANDAGE);
+		bool tourniquetKept = Allows(denyParent, context, TOURNIQUET);
+
+		string result = string.Format("lineage of %1: %2 prefabs; allow of parent %3: bandage %4, tourniquet %5; deny of parent: bandage refused %6, tourniquet allowed %7",
+			FilePath.StripPath(BANDAGE), lineage.Count(), parent, bandageAllowed, tourniquetAllowed, bandageDenied, tourniquetKept);
+		if (bandageAllowed && !tourniquetAllowed && bandageDenied && tourniquetKept)
+			QM_Log.Info("Test", "QM_SelfTest_InheritedAllow", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "inherited allow case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

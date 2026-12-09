@@ -28,6 +28,7 @@ The settings file is `quartermaster.json`, so it is not mistaken for the server'
 - `locker.showLoadouts` (`role` or `all`), `locker.rolelessSeeAll` and `locker.takeAssignsRole` in `quartermaster.json`. With `takeAssignsRole` taking another role's loadout also gives the player that role, with role limits and the role lock as in the deploy menu; `QM_Api.GetOnRoleChanged()` reports it.
 - Taking a locker loadout fills the magazines the player already carries in the right place; before, a half-empty magazine stayed half empty (vanilla keeps items whose prefab already matches).
 - Change or remove locker loadouts in game: after taking a loadout, whoever may capture sees "Overwrite loadout" (the current gear replaces it, name and roles stay) and "Delete loadout".
+- `allow` and `deny` in whitelist.json also cover every prefab that inherits from the named one: one entry for a parent prefab releases all its children, for example the animation items of BON Action Animations (`AnimationPlayerItem_Base.et`), which the inventory guard removed with `unclassified: deny`.
 - Admin guide (`docs/ADMIN.md`) with every 1.9.0 setting, the log checks and known limits, plus example `quartermaster.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
 ### Changed

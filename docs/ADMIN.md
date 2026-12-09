@@ -89,6 +89,14 @@ What each role may take from arsenal crates. Crates hide the rest, the server re
 
 Prefabs are written with their GUID, as the game shows them in the Workbench resource browser: `{E8F00BF730225B00}Prefabs/Weapons/Grenades/Grenade_M67.et`.
 
+An entry in `allow` or `deny` also covers every prefab that inherits from it. Mods that hand the player helper items no arsenal catalog lists need this with `unclassified: deny`: BON Action Animations, for example, plays its animations through items that all inherit from one prefab, so this one line in `everyone` keeps them working for every role:
+
+```json
+"everyone": { "allow": ["{E3F3760211D64DD7}Prefabs/AnimatorItems/AnimationPlayerItem_Base.et"] }
+```
+
+A group with `categories` and `allow` releases only the listed prefabs of its categories; put such a list in a group of its own, as above.
+
 ## loadouts.json and the locker
 
 The **Quartermaster locker** can be placed in two ways: by the Game Master during a session (content browser, search "Quartermaster"), or in the scenario's world in the World Editor (`Prefabs/QM_Locker.et`). It has no faction of its own: it offers the loadouts of the player's faction from loadouts.json, up to `locker.slots`, as "Take loadout: <name>" in the action menu, in file order. Loadouts are best captured on the soldier of the role that takes them: if a loadout does not fit the soldier (another soldier prefab than `characterPrefab`), applying it fails, the player keeps their gear and gets a message.

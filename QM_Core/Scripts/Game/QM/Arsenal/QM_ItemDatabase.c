@@ -94,6 +94,8 @@ class QM_ItemDatabase
 	protected ref map<ResourceName, ref QM_ItemInfo> m_mItems = new map<ResourceName, ref QM_ItemInfo>();
 	//! Prefabs checked for being a medical kit (arsenal.medicalKits), filled on demand
 	protected ref map<ResourceName, bool> m_mMedicalKits = new map<ResourceName, bool>();
+	//! GUIDs of a prefab and the prefabs it inherits from, filled on demand (LineageOf)
+	protected ref map<string, ref array<string>> m_mLineage = new map<string, ref array<string>>();
 
 	//------------------------------------------------------------------------------------------------
 	static QM_ItemDatabase Get()
@@ -105,6 +107,40 @@ class QM_ItemDatabase
 		}
 
 		return s_Instance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The GUID of the prefab, then those of the prefabs it inherits from, nearest first. "allow" and "deny" in
+	//! whitelist.json match any of them, so one entry for a parent prefab covers all its children (for example the
+	//! animation items of BON Action Animations, all children of AnimationPlayerItem_Base.et). The chain is read as
+	//! vanilla does in SCR_PrefabsCacheEditorComponent.IsPrefabInherited (SCR_PrefabsCacheEditorComponent.c:24-31).
+	array<string> LineageOf(ResourceName prefab)
+	{
+		string guid = QM_LoadoutApplier.ToGuid(prefab);
+		array<string> lineage;
+		if (m_mLineage.Find(guid, lineage))
+			return lineage;
+
+		lineage = {guid};
+		Resource resource = Resource.Load(prefab);
+		if (resource && resource.IsValid())
+		{
+			IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
+			if (source)
+				source = source.GetAncestor();
+
+			while (source)
+			{
+				string ancestor = QM_LoadoutApplier.ToGuid(source.GetResourceName());
+				if (!ancestor.IsEmpty() && !lineage.Contains(ancestor))
+					lineage.Insert(ancestor);
+
+				source = source.GetAncestor();
+			}
+		}
+
+		m_mLineage.Set(guid, lineage);
+		return lineage;
 	}
 
 	//------------------------------------------------------------------------------------------------
