@@ -146,8 +146,13 @@ class QM_ExtraItems
 					continue;
 
 				added++;
-				QM_ItemInfo info = database.Find(catalogEntry.GetPrefab());
-				if (info && !info.m_aFactions.Contains(targetKey))
+				// Now in an arsenal catalog, also a prefab no mod catalogs (GRS lists the MPU5 only in pouches)
+				QM_ItemInfo info = database.FindOrClassify(catalogEntry.GetPrefab());
+				if (!info)
+					continue;
+
+				info.m_bCatalogued = true;
+				if (!info.m_aFactions.Contains(targetKey))
 					info.m_aFactions.Insert(targetKey);
 			}
 
