@@ -19,7 +19,7 @@ Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
 - „Ausrüstung aufnehmen“ heißt jetzt „Ausrüstung in QM speichern“, in allen 13 Sprachen.
 - Handfackeln zählen im Arsenalfilter und in der whitelist.json als Ausrüstung (Kategorie `misc`), nicht mehr als Pistolen: Ein Profil, das `pistol` erlaubt, erlaubt keine Handfackeln mehr.
 
-## [1.9.0] - 2026-12-08 (erstes Workshop-Release)
+## [1.9.0] - 2026-12-09 (erstes Workshop-Release)
 
 Das erste öffentliche Release von QM Core. Es enthält alles Folgende, auch die Entwicklungsversionen 0.1.0 bis 0.4.0.
 

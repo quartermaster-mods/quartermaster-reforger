@@ -19,7 +19,7 @@ Work for the release after 1.9.0, on the `m6` branch.
 - "Capture loadout" is now called "Save loadout in QM", in all 13 languages.
 - Hand flares count as equipment (category `misc`) in the arsenal filter and in whitelist.json, no longer as pistols: a profile that allows `pistol` no longer allows hand flares.
 
-## [1.9.0] - 2026-12-08 (first Workshop release)
+## [1.9.0] - 2026-12-09 (first Workshop release)
 
 The first public release of QM Core. It contains everything below, the development versions 0.1.0 to 0.4.0 included.
 
