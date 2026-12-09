@@ -127,7 +127,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		LayoutSlot.SetHorizontalAlign(header, LayoutHorizontalAlign.Stretch);
 		LayoutSlot.SetPadding(header, 0, 0, 0, HEADER_GAP);
 
-		m_Previous = CreatePageButton(header, "MenuTabLeft", "◄"); // "<" would open a rich text tag and vanish; ◄ ► as in SCR_GenerateControlsSchemePlugin.c:56
+		m_Previous = CreatePageButton(header, "MenuTabLeft", ArrowIcon("sortArrowLeft"));
 		Widget nameBox = workspace.CreateWidget(WidgetType.OverlayWidgetTypeID, WidgetFlags.VISIBLE, white, 0, header);
 		LayoutSlot.SetSizeMode(nameBox, LayoutSizeMode.Fill);
 		m_wName = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, nameBox));
@@ -138,7 +138,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			m_wName.SetColor(Color.FromInt(UIColors.CONTRAST_COLOR.PackToInt()));
 		}
 
-		m_Next = CreatePageButton(header, "MenuTabRight", "►");
+		m_Next = CreatePageButton(header, "MenuTabRight", ArrowIcon("sortArrowRight"));
 		bool several = QM_ClientState.GetOfferCount(m_Locker) > 1;
 		if (m_Previous)
 			m_Previous.SetVisible(several, false);
@@ -172,6 +172,14 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 
 	//------------------------------------------------------------------------------------------------
 	//! A small vanilla navigation button (SCR_ConfigurableDialogUi.NAVIGATION_BUTTON_LAYOUT) bound to an input action
+	//! Vanilla arrow icon as an image tag in the rich text label (icons_wrapperUI.imageset:1336/1341, tag format as
+	//! SCR_ServerDetailsDialog.c:400); "<" vanishes as a tag start and the game font has no triangle glyphs
+	protected static string ArrowIcon(string name)
+	{
+		return string.Format("<image set='%1' name='%2' scale='1'/>", UIConstants.ICONS_IMAGE_SET, name);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected SCR_InputButtonComponent CreatePageButton(Widget parent, string action, string label)
 	{
 		Widget widget = GetGame().GetWorkspace().CreateWidgets(NAVIGATION_BUTTON_LAYOUT, parent);
