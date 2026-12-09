@@ -275,12 +275,30 @@ class QM_InventoryGuard
 	//! container together anyway.
 	protected static bool IsBuiltInPart(notnull IEntity item, IEntity character)
 	{
-		IEntity parent = item.GetParent();
+		// The storage's owner, not GetParent(): the parts in a vest's loadout slots (BaseLoadoutClothComponent) sit in
+		// its ClothNodeStorageComponent, but are attached to the character's bones, so GetParent() is the character
+		// (self-test QM_SelfTest_BuiltInParts, Vest_ALICE_rifleman.et)
+		IEntity parent = ContainerOf(item);
 		if (!parent || parent == character)
 			return false;
 
 		QM_ItemInfo info = QM_ItemDatabase.Get().Find(PrefabOf(item));
 		return !info || !info.m_bCatalogued;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The item the given item is stored in (the owner of its parent slot's storage), else its entity parent
+	protected static IEntity ContainerOf(notnull IEntity item)
+	{
+		InventoryItemComponent itemComponent = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
+		if (itemComponent && itemComponent.GetParentSlot())
+		{
+			BaseInventoryStorageComponent storage = itemComponent.GetParentSlot().GetStorage();
+			if (storage)
+				return storage.GetOwner();
+		}
+
+		return item.GetParent();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -294,7 +312,7 @@ class QM_InventoryGuard
 	//! Did the item's parent enter the inventory at the same time (SAME_SPAWN_MS), before or after the item?
 	protected static bool ArrivedWithParent(notnull IEntity item, float itemAddedAt)
 	{
-		IEntity parent = item.GetParent();
+		IEntity parent = ContainerOf(item);
 		float parentAddedAt;
 		return parent && s_mAddedAt && s_mAddedAt.Find(IdOf(parent), parentAddedAt) && Math.AbsFloat(itemAddedAt - parentAddedAt) <= SAME_SPAWN_MS;
 	}

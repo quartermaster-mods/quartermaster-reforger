@@ -8,6 +8,7 @@ class QM_SelfTest
 	protected static const ResourceName MACHINE_GUNNER = "{1623EA3AEFACA0E4}Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_MG.et";
 
 	//! Conflict role prefabs: the grenadier overrides a storage that the light anti-tank soldier does not (failed in the M2 test)
+	protected static const ResourceName US_RIFLEMAN = "{26A9756790131354}Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et";
 	protected static const ResourceName CAMPAIGN_GRENADIER = "{3E18CC9634468249}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_GL.et";
 	protected static const ResourceName CANTEEN = "{630FB4AD4A735264}Prefabs/Items/Equipment/Canteens/Canteen_US_01.et";
 	protected static const ResourceName BANDAGE = "{A81F501D3EF6F38E}Prefabs/Items/Medicine/FieldDressing_01/FieldDressing_US_01.et";
@@ -51,6 +52,7 @@ class QM_SelfTest
 		RunStringTableCase();
 		RunEditableLockerCase();
 		RunSpawnSweepCase();
+		RunBuiltInPartsCase();
 		RunRoleCase();
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
@@ -665,6 +667,47 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_SpawnSweep", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "spawn sweep case: " + result);
+
+		SCR_EntityHelper.DeleteEntityAndChildren(character);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The parts an ALICE vest brings in its loadout slots (magazine pouches, canteen holders, buttpack, first aid
+	//! pouch, bayonet scabbard) are in no arsenal catalog. A player without a profile and "unclassified": "deny" must
+	//! keep them: the spawn sweep selects none of them (seen on the group server on 9 December 2026).
+	protected static void RunBuiltInPartsCase()
+	{
+		IEntity character = Spawn(US_RIFLEMAN, Vector(1190, 2, 3285));
+		if (!character)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "built-in parts case: could not spawn " + US_RIFLEMAN);
+			return;
+		}
+
+		QM_RuleContext context = new QM_RuleContext();
+		context.m_bUnclassifiedAllow = false;
+
+		array<IEntity> selected = {};
+		array<string> reasons = {};
+		array<int> maxima = {};
+		int checkedItems = QM_InventoryGuard.SelectForRemoval(character, null, context, "US", selected, reasons, maxima);
+
+		string names;
+		foreach (int i, IEntity item : selected)
+		{
+			InventoryItemComponent itemComponent = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
+			string storage = "none";
+			if (itemComponent && itemComponent.GetParentSlot() && itemComponent.GetParentSlot().GetStorage())
+				storage = itemComponent.GetParentSlot().GetStorage().ClassName();
+
+			names += string.Format(" %1 (parent is character: %2, storage %3, %4)", FilePath.StripPath(QM_InventoryGuard.PrefabOf(item)), item.GetParent() == character, storage, reasons[i]);
+		}
+
+		string result = string.Format("%1 items checked, %2 selected:%3", checkedItems, selected.Count(), names);
+		if (selected.IsEmpty() && checkedItems > 0)
+			QM_Log.Info("Test", "QM_SelfTest_BuiltInParts", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "built-in parts case: " + result);
 
 		SCR_EntityHelper.DeleteEntityAndChildren(character);
 	}
