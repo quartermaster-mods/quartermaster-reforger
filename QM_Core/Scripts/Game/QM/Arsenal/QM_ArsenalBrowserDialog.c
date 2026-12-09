@@ -56,6 +56,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 	protected TextWidget m_wHeader;
 	protected TextWidget m_wPath;
+	//! What the chosen target does (faction arsenal or one role)
+	protected TextWidget m_wHint;
 	protected Widget m_wPreviewBox;
 	protected ItemPreviewWidget m_wPreview;
 	protected TextWidget m_wPreviewName;
@@ -186,6 +188,14 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		}
 
 		CreateTabButton(header, "MenuTabRight", "sortArrowRight");
+
+		m_wHint = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, page));
+		if (m_wHint)
+		{
+			AlignableSlot.SetHorizontalAlign(m_wHint, LayoutHorizontalAlign.Center);
+			m_wHint.SetOpacity(0.7);
+			LayoutSlot.SetPadding(m_wHint, 0, 0, 0, 8);
+		}
 
 		m_wPath = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, page));
 		if (m_wPath)
@@ -598,6 +608,14 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			}
 
 			m_wHeader.SetText(string.Format("%1  ·  %2", factionName, TargetName(GetTarget())));
+		}
+
+		if (m_wHint)
+		{
+			if (GetTarget() == QM_ArsenalBrowser.EVERYONE)
+				m_wHint.SetText(QM_Text.Get("QM_Browser_EveryoneHint"));
+			else
+				m_wHint.SetText(QM_Text.Get("QM_Browser_ProfileHint", GetTarget()));
 		}
 
 		if (m_wPath)
