@@ -34,7 +34,7 @@ class QM_SelfTest
 	{
 		string value;
 		if (System.GetCLIParam("qmSeedKits", value))
-			GetGame().GetCallqueue().CallLater(SeedKits, 2000, false);
+			GetGame().GetCallqueue().CallLater(SeedKits, 2000, false, value);
 
 		if (!System.GetCLIParam("qmSelfTest", value))
 			return;
@@ -44,22 +44,46 @@ class QM_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Development only (-qmSeedKits): captures the vanilla Conflict roles of the US faction and adds them to
-	//! loadouts.json as open loadouts, so a test server has kits to page through in the locker menu
-	protected static void SeedKits()
+	//! Development only (-qmSeedKits US or -qmSeedKits BWAR): captures the role prefabs of the faction and adds them
+	//! to loadouts.json as open loadouts, so a test server has kits to page through in the locker menu.
+	//! BWAR needs the Bundeswehr mod (59673B087BFF710C).
+	protected static void SeedKits(string faction)
 	{
-		array<string> names = {"Rifleman", "Automatic rifleman", "Machine gunner", "Anti-tank", "Combat medic", "Radio operator", "Sapper", "Sniper", "Sharpshooter (SF)", "Officer"};
-		array<ResourceName> prefabs = {
-			"{C5574DAD3956486C}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Rifleman.et",
-			"{33CDB2B7C3F1EB63}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_AR.et",
-			"{61DA6CADADBEFF80}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_MG.et",
-			CAMPAIGN_ANTI_TANK,
-			"{62A43F371C0CB447}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_CombatMedic.et",
-			"{671B4F83DE9956B0}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_RTO.et",
-			"{0C37DE09F6CA9385}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Sapper.et",
-			"{E27CC9493BFAF668}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Sniper.et",
-			"{6961F08E41E2A94F}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/GreenBerets/Campaign_US_Player_SF_Sharpshooter.et",
-			"{6648BF10EB8790B8}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Officer.et"};
+		array<string> names;
+		array<ResourceName> prefabs;
+		if (faction == "BWAR")
+		{
+			names = {"Rifleman", "Grenadier", "Machine gunner", "Assistant machine gunner", "Anti-tank", "Medic", "Marksman", "Engineer", "Sapper", "Radio operator", "Squad leader", "Rifleman (tropical)"};
+			prefabs = {
+				"{9A5161184FEEEDBF}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Rifleman.et",
+				"{DA758A4FD5998CF3}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Grenadier.et",
+				"{D4A48867674F2C88}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_MG.et",
+				"{55C787F9CF964831}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_AMG.et",
+				"{149BDF6162AB5470}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_AT.et",
+				"{6B2DA1277F16C6B7}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Medic.et",
+				"{30D1786FC6E2F847}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Marksman.et",
+				"{8F41526498108AC4}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Engineer.et",
+				"{9585DBF6F55C2FAF}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Sapper.et",
+				"{03E3BE7DC3BDACB7}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_RTO.et",
+				"{9AF20C687BF04BF5}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_SL.et",
+				"{2B099D45A90FAF36}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/Tropen/BWAR_Character_Rifleman_3FT.et"};
+		}
+		else
+		{
+			faction = "US";
+			names = {"Rifleman", "Automatic rifleman", "Machine gunner", "Anti-tank", "Combat medic", "Radio operator", "Sapper", "Sniper", "Sharpshooter (SF)", "Officer"};
+			prefabs = {
+				"{C5574DAD3956486C}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Rifleman.et",
+				"{33CDB2B7C3F1EB63}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_AR.et",
+				"{61DA6CADADBEFF80}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_MG.et",
+				CAMPAIGN_ANTI_TANK,
+				"{62A43F371C0CB447}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_CombatMedic.et",
+				"{671B4F83DE9956B0}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_RTO.et",
+				"{0C37DE09F6CA9385}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Sapper.et",
+				"{E27CC9493BFAF668}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Sniper.et",
+				"{6961F08E41E2A94F}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/GreenBerets/Campaign_US_Player_SF_Sharpshooter.et",
+				"{6648BF10EB8790B8}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Officer.et"};
+		}
 
 		foreach (int i, ResourceName prefab : prefabs)
 		{
@@ -73,7 +97,7 @@ class QM_SelfTest
 			string data = QM_LoadoutApplier.Capture(character);
 			QM_Loadout added;
 			if (!data.IsEmpty())
-				added = QM_LoadoutStore.Get().Add(names[i], "US", prefab, data, {});
+				added = QM_LoadoutStore.Get().Add(names[i], faction, prefab, data, {});
 
 			if (added)
 				QM_Log.Info("Test", "QM_SeedKits_Added", string.Format("%1 (%2, %3 characters)", names[i], added.m_sId, data.Length()));
