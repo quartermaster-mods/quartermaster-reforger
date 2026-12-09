@@ -74,6 +74,10 @@ class QM_Text
 			case "QM_Capture_Saved": return "Loadout saved: %1";
 			case "QM_Capture_NotAllowed": return "You may not capture loadouts.";
 			case "QM_Capture_Failed": return "Your gear could not be read.";
+			case "QM_Capture_NameEmpty": return "The loadout needs a name.";
+			case "QM_CaptureDialog_Title": return "Name the loadout";
+			case "QM_CaptureDialog_Save": return "Save";
+			case "QM_CaptureDialog_Cancel": return "Cancel";
 			case "QM_Locker_CaptureBaseKitName": return "Save as base kit: %1";
 			case "QM_BaseKit_Saved": return "Base kit saved for role %1.";
 			case "QM_BaseKit_NoRole": return "You have no Quartermaster role. Pick one in the deploy menu.";

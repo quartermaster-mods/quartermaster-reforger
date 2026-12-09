@@ -113,6 +113,45 @@ class QM_SelfTest
 	//------------------------------------------------------------------------------------------------
 	protected static void Run()
 	{
+		// A Game Master scenario starts without a playable faction (22_GM_Arland, the group's PvE scenario): open the
+		// US faction as a Game Master would and run the cases once QM has published its roles
+		if (OpenFactionLikeGameMaster("US"))
+		{
+			GetGame().GetCallqueue().CallLater(RunAfterFactionOpened, 500, false);
+			return;
+		}
+
+		RunAll();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true if the faction was not playable and was opened now
+	protected static bool OpenFactionLikeGameMaster(string factionKey)
+	{
+		SCR_Faction faction = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey(factionKey));
+		if (!faction || faction.IsPlayable())
+			return false;
+
+		QM_Log.Info("Test", "QM_SelfTest_OpenFaction", string.Format("%1 is not playable at start (%2 role factions published): opening it as the Game Master does", factionKey, QM_RoleService.CountPublishedFactions()));
+		faction.SetIsPlayable(true);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void RunAfterFactionOpened()
+	{
+		string result = string.Format("US playable: %1, US roles in the deploy menu: %2", SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey("US")).IsPlayable(), QM_RoleService.IsFactionPublished("US"));
+		if (QM_RoleService.IsFactionPublished("US"))
+			QM_Log.Info("Test", "QM_SelfTest_FactionOpened", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "faction opened case: " + result);
+
+		RunAll();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void RunAll()
+	{
 		RunMedicalCase();
 		RunMaxCase();
 		RunEnemyCase();
@@ -122,6 +161,9 @@ class QM_SelfTest
 		RunStringTableCase();
 		RunEditableLockerCase();
 		RunSpawnSweepCase();
+		RunBuiltInPartsCase();
+		RunInheritedAllowCase();
+		RunCaptureNameCase();
 		RunRoleCase();
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
@@ -821,6 +863,101 @@ class QM_SelfTest
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "spawn sweep case: " + result);
 
 		SCR_EntityHelper.DeleteEntityAndChildren(character);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The parts an ALICE vest brings in its loadout slots (magazine pouches, canteen holders, buttpack, first aid
+	//! pouch, bayonet scabbard) are in no arsenal catalog. A player without a profile and "unclassified": "deny" must
+	//! keep them: the spawn sweep selects none of them (seen on the group server on 9 December 2026).
+	protected static void RunBuiltInPartsCase()
+	{
+		IEntity character = Spawn(RIFLEMAN, Vector(1190, 2, 3285));
+		if (!character)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "built-in parts case: could not spawn " + RIFLEMAN);
+			return;
+		}
+
+		QM_RuleContext context = new QM_RuleContext();
+		context.m_bUnclassifiedAllow = false;
+
+		array<IEntity> selected = {};
+		array<string> reasons = {};
+		array<int> maxima = {};
+		int checkedItems = QM_InventoryGuard.SelectForRemoval(character, null, context, "US", selected, reasons, maxima);
+
+		string names;
+		foreach (int i, IEntity item : selected)
+		{
+			InventoryItemComponent itemComponent = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
+			string storage = "none";
+			if (itemComponent && itemComponent.GetParentSlot() && itemComponent.GetParentSlot().GetStorage())
+				storage = itemComponent.GetParentSlot().GetStorage().ClassName();
+
+			names += string.Format(" %1 (parent is character: %2, storage %3, %4)", FilePath.StripPath(QM_InventoryGuard.PrefabOf(item)), item.GetParent() == character, storage, reasons[i]);
+		}
+
+		string result = string.Format("%1 items checked, %2 selected:%3", checkedItems, selected.Count(), names);
+		if (selected.IsEmpty() && checkedItems > 0)
+			QM_Log.Info("Test", "QM_SelfTest_BuiltInParts", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "built-in parts case: " + result);
+
+		SCR_EntityHelper.DeleteEntityAndChildren(character);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "allow" and "deny" match parent prefabs: an allow of the bandage's parent releases the bandage but not the
+	//! tourniquet; a deny of that parent refuses the bandage in a profile that allows medical items
+	protected static void RunInheritedAllowCase()
+	{
+		array<string> lineage = QM_ItemDatabase.Get().LineageOf(BANDAGE);
+		if (lineage.Count() < 2)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", string.Format("inherited allow case: %1 has no parent prefab (%2)", FilePath.StripPath(BANDAGE), lineage.Count()));
+			return;
+		}
+
+		string parent = lineage[1];
+		QM_RuleContext context = new QM_RuleContext();
+		context.m_bUnclassifiedAllow = false;
+
+		QM_RuleProfile allowParent = new QM_RuleProfile();
+		allowParent.m_sId = "selftest_allow_parent";
+		QM_RuleGroup group = new QM_RuleGroup();
+		group.m_sName = "everyone";
+		group.m_Allow.Insert(parent);
+		allowParent.m_aGroups.Insert(group);
+
+		QM_RuleProfile denyParent = ProfileWith(QM_ItemCategory.MEDICAL);
+		denyParent.m_Deny.Insert(parent);
+
+		bool bandageAllowed = Allows(allowParent, context, BANDAGE);
+		bool tourniquetAllowed = Allows(allowParent, context, TOURNIQUET);
+		bool bandageDenied = !Allows(denyParent, context, BANDAGE);
+		bool tourniquetKept = Allows(denyParent, context, TOURNIQUET);
+
+		string result = string.Format("lineage of %1: %2 prefabs; allow of parent %3: bandage %4, tourniquet %5; deny of parent: bandage refused %6, tourniquet allowed %7",
+			FilePath.StripPath(BANDAGE), lineage.Count(), parent, bandageAllowed, tourniquetAllowed, bandageDenied, tourniquetKept);
+		if (bandageAllowed && !tourniquetAllowed && bandageDenied && tourniquetKept)
+			QM_Log.Info("Test", "QM_SelfTest_InheritedAllow", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "inherited allow case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The server's check of a typed loadout name: trimmed, separators replaced, cut to NAME_MAX, blank refused
+	protected static void RunCaptureNameCase()
+	{
+		bool trimmed = QM_LockerService.CleanName("  Grenadier  ") == "Grenadier";
+		bool separators = QM_LockerService.CleanName("A|B\nC") == "A B C";
+		bool cut = QM_LockerService.CleanName("0123456789012345678901234567890123456789").Length() == QM_LockerService.NAME_MAX;
+		bool blank = QM_LockerService.CleanName(" \t ").IsEmpty();
+		string result = string.Format("trimmed %1, separators replaced %2, cut to %3: %4, blank refused %5", trimmed, separators, QM_LockerService.NAME_MAX, cut, blank);
+		if (trimmed && separators && cut && blank)
+			QM_Log.Info("Test", "QM_SelfTest_CaptureName", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "capture name case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

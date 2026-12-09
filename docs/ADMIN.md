@@ -90,11 +90,19 @@ What each role may take from arsenal crates. Crates hide the rest, the server re
 
 Prefabs are written with their GUID, as the game shows them in the Workbench resource browser: `{E8F00BF730225B00}Prefabs/Weapons/Grenades/Grenade_M67.et`.
 
+An entry in `allow` or `deny` also covers every prefab that inherits from it. Mods that hand the player helper items no arsenal catalog lists need this with `unclassified: deny`: BON Action Animations, for example, plays its animations through items that all inherit from one prefab, so this one line in `everyone` keeps them working for every role:
+
+```json
+"everyone": { "allow": ["{E3F3760211D64DD7}Prefabs/AnimatorItems/AnimationPlayerItem_Base.et"] }
+```
+
+A group with `categories` and `allow` releases only the listed prefabs of its categories; put such a list in a group of its own, as above.
+
 ## loadouts.json and the locker
 
 The **Quartermaster locker** can be placed in two ways: by the Game Master during a session (content browser, search "Quartermaster"), or in the scenario's world in the World Editor (`Prefabs/QM_Locker.et`). It has no faction of its own: it offers the loadouts of the player's faction from loadouts.json, up to `locker.slots`, as "Take loadout: <name>" in the action menu, in file order. Loadouts are best captured on the soldier of the role that takes them: if a loadout does not fit the soldier (another soldier prefab than `characterPrefab`), applying it fails, the player keeps their gear and gets a message.
 
-To add a loadout: dress at the arsenal, go to a locker, choose "Save loadout in QM" (who may: `capture.allowed`). QM writes it to loadouts.json, named after the role you spawned as; change `name` by hand if you like and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is the price in the `fixed` cost mode (0 = free) and is ignored in the other modes.
+To add a loadout: dress at the arsenal, go to a locker, choose "Save loadout in QM" (who may: `capture.allowed`). A dialog asks for the name (up to 32 characters; it suggests your QM role, without one your soldier type), then QM writes the loadout to loadouts.json. You can still change `name` by hand and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is the price in the `fixed` cost mode (0 = free) and is ignored in the other modes.
 
 To change or remove a loadout in game: take it at a locker, then use "Overwrite loadout: <name> (<id>)" (your current gear replaces it; name, roles and cooldown stay, so you can adjust it at the arsenal first) or "Delete loadout: <name> (<id>)". Both act on the loadout you last took or captured and are shown to whoever may capture. Every player's locker updates right away.
 
@@ -155,7 +163,8 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | --- | --- |
 | `QM_Config_Loaded` | quartermaster.json read; the line lists every value in effect |
 | `QM_Config_OldName` | QM read the old name `config.json`: rename it to `quartermaster.json` |
-| `QM_Roles_Loaded`, `QM_Roles_Published` | Roles read, and how many deploy menu slots they use |
+| `QM_Roles_Loaded`, `QM_Roles_Published` | Roles read, and how many deploy menu slots they use. In a Game Master scenario that starts without a playable faction this is 0 at first |
+| `QM_Roles_FactionPlayable` | The Game Master made a faction playable; its roles were added to the deploy menu |
 | `QM_Whitelist_Loaded` | Profiles, faction defaults, and profiles roles.json names but whitelist.json does not define |
 | `QM_Items_Scanned` | Items found in the arsenal catalogs per faction and category |
 | `QM_Whitelist_Created` | First start: whitelist.json was written without rules |

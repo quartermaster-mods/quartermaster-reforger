@@ -11,6 +11,11 @@ class QM_RoleService
 
 	//! Roles a Game Master gave, by LockKey: the player keeps exactly this role until the GM frees them again
 	protected static ref map<string, string> s_mGrantedRoles;
+	//! Factions whose roles are in the deploy menu table, in table order. They keep their place when the table is
+	//! built again, so the slot numbers players already hold never move (see PublishRoles)
+	protected static ref array<string> s_aPublishedFactions = {};
+	protected static bool s_bWatchingFactions;
+	protected static bool s_bRepublishQueued;
 
 	//! PickRoleForLoadout results
 	static const int PICK_KEEP = 0;
@@ -19,7 +24,10 @@ class QM_RoleService
 	static const int PICK_LOCKED = 3;
 
 	//------------------------------------------------------------------------------------------------
-	//! Server, at game start: fills the deploy menu slots from roles.json
+	//! Server, at game start and whenever a faction becomes playable: fills the deploy menu slots from roles.json.
+	//! A Game Master scenario may start with no playable faction and open them later (SCR_Faction.SetIsPlayable,
+	//! SCR_Faction.c:445-459): such a faction's roles are appended then. Factions already in the table stay where they
+	//! are, also when they stop being playable, so a player's slot number keeps naming the same role.
 	static void PublishRoles()
 	{
 		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
@@ -30,8 +38,24 @@ class QM_RoleService
 			return;
 		}
 
+		array<Faction> listed = {};
+		factionManager.GetFactionsList(listed);
+		WatchFactions(listed);
+
+		// Factions already in the table first, in their order, then the ones that are playable now
 		array<Faction> factions = {};
-		factionManager.GetFactionsList(factions);
+		foreach (string key : s_aPublishedFactions)
+		{
+			Faction published = factionManager.GetFactionByKey(key);
+			if (published)
+				factions.Insert(published);
+		}
+
+		foreach (Faction candidate : listed)
+		{
+			if (!factions.Contains(candidate))
+				factions.Insert(candidate);
+		}
 
 		// The catalog comes from the source in charge (sources.roles): roles.json or a registered provider
 		array<ref QM_Role> catalog = {};
@@ -48,7 +72,7 @@ class QM_RoleService
 			string summary;
 			foreach (QM_Role role : catalog)
 			{
-				if (!role.m_bActive || !AppliesTo(role, faction))
+				if (!role.m_bActive || !AppliesTo(role, faction, s_aPublishedFactions.Contains(faction.GetFactionKey())))
 					continue;
 
 				ResourceName prefab = ResolvePrefab(role, faction, loadoutManager);
@@ -75,7 +99,11 @@ class QM_RoleService
 			}
 
 			if (!summary.IsEmpty())
+			{
 				QM_Log.Info("Roles", "QM_Roles_Faction", string.Format("%1:%2", faction.GetFactionKey(), summary));
+				if (!s_aPublishedFactions.Contains(faction.GetFactionKey()))
+					s_aPublishedFactions.Insert(faction.GetFactionKey());
+			}
 		}
 
 		if (dropped > 0)
@@ -104,14 +132,69 @@ class QM_RoleService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A role with faction "*" applies to every playable faction
-	protected static bool AppliesTo(QM_Role role, Faction faction)
+	//! A role with faction "*" applies to every playable faction, and to a faction already in the table
+	protected static bool AppliesTo(QM_Role role, Faction faction, bool published)
 	{
 		if (role.m_sFaction != QM_RoleStore.ANY_FACTION)
 			return role.m_sFaction == faction.GetFactionKey();
 
+		if (published)
+			return true;
+
 		SCR_Faction scrFaction = SCR_Faction.Cast(faction);
 		return scrFaction && scrFaction.IsPlayable();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Once per game: hears when a faction becomes playable (SCR_Faction.GetOnFactionPlayableChanged, SCR_Faction.c:510)
+	protected static void WatchFactions(notnull array<Faction> factions)
+	{
+		if (s_bWatchingFactions)
+			return;
+
+		s_bWatchingFactions = true;
+		foreach (Faction faction : factions)
+		{
+			SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+			if (scrFaction)
+				scrFaction.GetOnFactionPlayableChanged().Insert(OnFactionPlayableChanged);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void OnFactionPlayableChanged(SCR_Faction faction, bool playable)
+	{
+		if (!playable || !faction || !Replication.IsServer() || s_aPublishedFactions.Contains(faction.GetFactionKey()))
+			return;
+
+		QM_Log.Info("Roles", "QM_Roles_FactionPlayable", string.Format("faction %1 became playable, its roles are added to the deploy menu", faction.GetFactionKey()));
+
+		// A Game Master often opens several factions at once: build the table once, a frame later
+		if (s_bRepublishQueued)
+			return;
+
+		s_bRepublishQueued = true;
+		GetGame().GetCallqueue().CallLater(RepublishRoles, 0, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true if the faction's roles are in the deploy menu table
+	static bool IsFactionPublished(string factionKey)
+	{
+		return s_aPublishedFactions.Contains(factionKey);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int CountPublishedFactions()
+	{
+		return s_aPublishedFactions.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void RepublishRoles()
+	{
+		s_bRepublishQueued = false;
+		PublishRoles();
 	}
 
 	//------------------------------------------------------------------------------------------------

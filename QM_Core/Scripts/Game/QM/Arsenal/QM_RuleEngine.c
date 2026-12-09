@@ -43,7 +43,7 @@ class QM_RuleEngine
 			return false;
 
 		QM_RuleProfile profile = ProfileOf(playerId, factionKey);
-		return !profile || !IsInAnyAllow(profile, QM_LoadoutApplier.ToGuid(prefab));
+		return !profile || !IsInAnyAllow(profile, QM_ItemDatabase.Get().LineageOf(prefab));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -116,9 +116,9 @@ class QM_RuleEngine
 		}
 
 		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
-		string guid = QM_LoadoutApplier.ToGuid(prefab);
+		array<string> lineage = QM_ItemDatabase.Get().LineageOf(prefab);
 
-		if (profile && profile.m_Deny.Contains(guid))
+		if (profile && NamesAny(profile.m_Deny, lineage))
 		{
 			reason = string.Format("denied by profile '%1'", profile.m_sId);
 			return false;
@@ -126,7 +126,7 @@ class QM_RuleEngine
 
 		// An "allow" that names the prefab is a deliberate release and wins over the hostile faction block
 		string enemy = EnemyReason(context, info, factionKey);
-		if (!enemy.IsEmpty() && !(profile && IsInAnyAllow(profile, guid)))
+		if (!enemy.IsEmpty() && !(profile && IsInAnyAllow(profile, lineage)))
 		{
 			reason = enemy;
 			return false;
@@ -146,9 +146,9 @@ class QM_RuleEngine
 		if (info)
 			category = info.m_sCategory;
 
-		if (AllowsByGroups(profile, context, category, guid))
+		if (AllowsByGroups(profile, context, category, lineage))
 		{
-			if (catalogued || context.m_bUnclassifiedAllow || IsInAnyAllow(profile, guid))
+			if (catalogued || context.m_bUnclassifiedAllow || IsInAnyAllow(profile, lineage))
 				return true;
 
 			reason = "in no arsenal catalog (unclassified: deny)";
@@ -289,18 +289,19 @@ class QM_RuleEngine
 
 	//------------------------------------------------------------------------------------------------
 	//! \param context null where only weapons are asked (derived ammo): medical_ifak does not matter there
-	protected static bool AllowsByGroups(notnull QM_RuleProfile profile, QM_RuleContext context, string category, string guid)
+	//! \param lineage the item's GUID and those of its parent prefabs (QM_ItemDatabase.LineageOf)
+	protected static bool AllowsByGroups(notnull QM_RuleProfile profile, QM_RuleContext context, string category, notnull array<string> lineage)
 	{
 		// medical_ifak releases the medical items of the IFAK list (whitelist.json "medicalIfak")
-		bool ifakItem = context && category == QM_ItemCategory.MEDICAL && context.m_Ifak.Contains(guid);
+		bool ifakItem = context && category == QM_ItemCategory.MEDICAL && context.m_Ifak.Contains(lineage[0]);
 		foreach (QM_RuleGroup group : profile.m_aGroups)
 		{
 			if (group.m_aCategories.Contains(category) || (ifakItem && group.m_aCategories.Contains(QM_ItemCategory.MEDICAL_IFAK)))
 			{
-				if (group.m_Allow.IsEmpty() || group.m_Allow.Contains(guid))
+				if (group.m_Allow.IsEmpty() || NamesAny(group.m_Allow, lineage))
 					return true;
 			}
-			else if (group.m_aCategories.IsEmpty() && group.m_Allow.Contains(guid))
+			else if (group.m_aCategories.IsEmpty() && NamesAny(group.m_Allow, lineage))
 			{
 				return true;
 			}
@@ -308,15 +309,31 @@ class QM_RuleEngine
 
 		// "allow" in a group with categories lists prefabs of those categories; a prefab of another category
 		// in it is still meant to be allowed
-		return IsInAnyAllow(profile, guid);
+		return IsInAnyAllow(profile, lineage);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool IsInAnyAllow(notnull QM_RuleProfile profile, string guid)
+	protected static bool IsInAnyAllow(notnull QM_RuleProfile profile, notnull array<string> lineage)
 	{
 		foreach (QM_RuleGroup group : profile.m_aGroups)
 		{
-			if (group.m_Allow.Contains(guid))
+			if (NamesAny(group.m_Allow, lineage))
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does the list name the prefab or one of the prefabs it inherits from?
+	protected static bool NamesAny(notnull set<string> list, notnull array<string> lineage)
+	{
+		if (list.IsEmpty())
+			return false;
+
+		foreach (string guid : lineage)
+		{
+			if (list.Contains(guid))
 				return true;
 		}
 
@@ -354,8 +371,8 @@ class QM_RuleEngine
 			if (!QM_ItemDatabase.IsFirearm(item.m_sCategory))
 				continue;
 
-			string guid = QM_LoadoutApplier.ToGuid(item.m_sPrefab);
-			if (profile.m_Deny.Contains(guid) || !AllowsByGroups(profile, null, item.m_sCategory, guid))
+			array<string> lineage = QM_ItemDatabase.Get().LineageOf(item.m_sPrefab);
+			if (NamesAny(profile.m_Deny, lineage) || !AllowsByGroups(profile, null, item.m_sCategory, lineage))
 				continue;
 
 			foreach (string well : item.m_aWells)
