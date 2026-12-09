@@ -115,7 +115,7 @@ class QM_SourceRegistry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Forgets which provider is in charge, so the next query reads sources.* again (self-test)
+	//! Forgets which provider is in charge, so the next query reads sources.* again (self-test, config reload)
 	static void ClearResolved()
 	{
 		s_mResolved = null;

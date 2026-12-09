@@ -14,12 +14,11 @@
 //! manager of the loaded mods (QM_FactionCatalogs). Prefabs that no arsenal catalog lists cannot be added yet.
 class QM_ExtraItems
 {
-	//! One spec line per entry: "targetFaction|entry"
-	protected static string s_sApplied;
+	//! The spec lines already added on this machine, one per entry: "targetFaction|entry"
+	protected static ref set<string> s_Applied;
 
 	//! Entry suffix: add the weapons without their matching ammo
 	static const string NO_AMMO = ":noammo";
-	protected static bool s_bApplied;
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: reads "extraItems" from whitelist.json. \return the spec, empty if there is none
@@ -62,16 +61,44 @@ class QM_ExtraItems
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every machine: adds the items of the spec once. Retries until the faction catalogs are ready.
+	//! Every machine: adds the items of the spec lines not added yet, so a reload of whitelist.json adds new
+	//! entries during the mission. Removed entries stay until the next restart: the catalogs share their entries
+	//! with the source factions and QM does not take them out again. Retries until the faction catalogs are ready.
 	static void Apply(string spec)
 	{
-		if (s_bApplied || spec.IsEmpty())
-		{
-			if (s_bApplied && spec != s_sApplied)
-				QM_Log.Warn("Arsenal", "QM_ExtraItems_Added", "extra items changed during the mission; the change applies after a restart");
+		if (!s_Applied)
+			s_Applied = new set<string>();
 
-			return;
+		array<string> lines = {};
+		spec.Split("\n", lines, true);
+
+		set<string> wanted = new set<string>();
+		foreach (string specLine : lines)
+			wanted.Insert(specLine);
+
+		// Reported once: the line is forgotten, so adding it again later only finds its items already listed
+		array<string> removed = {};
+		foreach (string appliedLine : s_Applied)
+		{
+			if (!wanted.Contains(appliedLine))
+				removed.Insert(appliedLine);
 		}
+
+		foreach (string removedLine : removed)
+		{
+			s_Applied.RemoveItem(removedLine);
+			QM_Log.Warn("Arsenal", "QM_ExtraItems_Added", string.Format("'%1' is no longer in whitelist.json; its items stay until the next restart", removedLine));
+		}
+
+		array<string> pending = {};
+		foreach (string wantedLine : wanted)
+		{
+			if (!s_Applied.Contains(wantedLine))
+				pending.Insert(wantedLine);
+		}
+
+		if (pending.IsEmpty())
+			return;
 
 		if (!AreCatalogsReady())
 		{
@@ -79,8 +106,8 @@ class QM_ExtraItems
 			return;
 		}
 
-		s_bApplied = true;
-		s_sApplied = spec;
+		foreach (string pendingLine : pending)
+			s_Applied.Insert(pendingLine);
 
 		// The database records the original catalogs first, so "faction:category" and the enemy rule see the
 		// factions as configured by their mods
@@ -88,9 +115,7 @@ class QM_ExtraItems
 		FactionManager factionManager = GetGame().GetFactionManager();
 
 		map<string, int> addedPerFaction = new map<string, int>();
-		array<string> lines = {};
-		spec.Split("\n", lines, true);
-		foreach (string line : lines)
+		foreach (string line : pending)
 		{
 			int separator = line.IndexOf("|");
 			if (separator < 1)

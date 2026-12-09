@@ -117,6 +117,20 @@ class QM_RoleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: reads the file again into a new instance (design: Reload the QM files at runtime). The new state
+	//! replaces the old one only if the file loaded; a file that does not parse keeps the old state.
+	//! \return false if the file was refused
+	static bool ReloadFile()
+	{
+		QM_RoleStore loaded = new QM_RoleStore();
+		if (!loaded.Load())
+			return false;
+
+		s_Instance = loaded;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! All roles in file order
 	array<ref QM_Role> GetRoles()
 	{
@@ -142,7 +156,7 @@ class QM_RoleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Load()
+	protected bool Load()
 	{
 		m_aRoles.Clear();
 
@@ -152,28 +166,28 @@ class QM_RoleStore
 			if (Save())
 				QM_Log.Info("Roles", "QM_Roles_Created", string.Format("%1 with %2 default roles", QM_Paths.ROLES, m_aRoles.Count()));
 
-			return;
+			return true;
 		}
 
 		JsonLoadContext context = new JsonLoadContext();
 		if (!context.LoadFromFile(QM_Paths.ROLES))
 		{
 			QM_Log.Error("Roles", "QM_Config_Invalid", "roles.json is not valid JSON, no QM roles are offered");
-			return;
+			return false;
 		}
 
 		int version;
 		if (context.ReadValue("version", version) && version > VERSION)
 		{
 			QM_Log.Error("Roles", "QM_Config_Invalid", string.Format("roles.json version %1 is newer than this QM version (%2), no QM roles are offered", version, VERSION));
-			return;
+			return false;
 		}
 
 		int count;
 		if (!context.StartArray("roles", count))
 		{
 			QM_Log.Warn("Roles", "QM_Config_Invalid", "roles.json has no 'roles' list");
-			return;
+			return false;
 		}
 
 		set<string> ids = new set<string>();
@@ -223,6 +237,7 @@ class QM_RoleStore
 
 		context.EndArray();
 		QM_Log.Info("Roles", "QM_Roles_Loaded", string.Format("%1 roles", m_aRoles.Count()));
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------

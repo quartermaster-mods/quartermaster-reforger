@@ -111,7 +111,21 @@ class QM_Config
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Load()
+	//! Server: reads the file again into a new instance (design: Reload the QM files at runtime). The new state
+	//! replaces the old one only if the file loaded; a file that does not parse keeps the old state.
+	//! \return false if the file was refused
+	static bool ReloadFile()
+	{
+		QM_Config loaded = new QM_Config();
+		if (!loaded.Load())
+			return false;
+
+		s_Instance = loaded;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Load()
 	{
 		string path = QM_Paths.CONFIG;
 		if (!FileIO.FileExists(path))
@@ -121,7 +135,7 @@ class QM_Config
 				if (Save())
 					QM_Log.Info("Config", "QM_Config_Created", QM_Paths.CONFIG);
 
-				return;
+				return true;
 			}
 
 			// A server set up with a test build before 1.9.0 keeps working until the admin renames the file
@@ -136,14 +150,14 @@ class QM_Config
 		if (!context.LoadFromFile(path))
 		{
 			QM_Log.Error("Config", "QM_Config_Invalid", string.Format("%1 is not valid JSON, defaults are used", FilePath.StripPath(path)));
-			return;
+			return false;
 		}
 
 		int version;
 		if (context.ReadValue("version", version) && version > VERSION)
 		{
 			QM_Log.Error("Config", "QM_Config_Invalid", string.Format("%1 version %2 is newer than this QM version (%3), defaults are used", FilePath.StripPath(path), version, VERSION));
-			return;
+			return false;
 		}
 
 		string text;
@@ -338,6 +352,7 @@ class QM_Config
 		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5",
 			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------

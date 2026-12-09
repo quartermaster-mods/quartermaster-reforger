@@ -59,6 +59,20 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: reads the file again into a new instance (design: Reload the QM files at runtime). The new state
+	//! replaces the old one only if the file loaded; a file that does not parse keeps the old state.
+	//! \return false if the file was refused
+	static bool ReloadFile()
+	{
+		QM_LoadoutStore loaded = new QM_LoadoutStore();
+		if (!loaded.Load())
+			return false;
+
+		s_Instance = loaded;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	int Count()
 	{
 		return m_aLoadouts.Count();
@@ -165,7 +179,7 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Load()
+	protected bool Load()
 	{
 		m_aLoadouts.Clear();
 
@@ -174,28 +188,28 @@ class QM_LoadoutStore
 			if (Save())
 				QM_Log.Info("Locker", "QM_Loadouts_Created", QM_Paths.LOADOUTS);
 
-			return;
+			return true;
 		}
 
 		JsonLoadContext context = new JsonLoadContext();
 		if (!context.LoadFromFile(QM_Paths.LOADOUTS))
 		{
 			QM_Log.Error("Locker", "QM_Config_Invalid", "loadouts.json is not valid JSON, no loadouts are offered");
-			return;
+			return false;
 		}
 
 		int version;
 		if (context.ReadValue("version", version) && version > VERSION)
 		{
 			QM_Log.Error("Locker", "QM_Config_Invalid", string.Format("loadouts.json version %1 is newer than this QM version (%2), no loadouts are offered", version, VERSION));
-			return;
+			return false;
 		}
 
 		int count;
 		if (!context.StartArray("loadouts", count))
 		{
 			QM_Log.Warn("Locker", "QM_Config_Invalid", "loadouts.json has no 'loadouts' list");
-			return;
+			return false;
 		}
 
 		set<string> ids = new set<string>();
@@ -235,6 +249,7 @@ class QM_LoadoutStore
 
 		context.EndArray();
 		QM_Log.Info("Locker", "QM_Loadouts_Loaded", string.Format("%1 loadouts", m_aLoadouts.Count()));
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------

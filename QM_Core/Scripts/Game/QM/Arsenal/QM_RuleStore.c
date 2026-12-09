@@ -169,6 +169,20 @@ class QM_RuleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: reads the file again into a new instance (design: Reload the QM files at runtime). The new state
+	//! replaces the old one only if the file loaded; a file that does not parse keeps the old state.
+	//! \return false if the file was refused
+	static bool ReloadFile()
+	{
+		QM_RuleStore loaded = new QM_RuleStore();
+		if (!loaded.Load())
+			return false;
+
+		s_Instance = loaded;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	QM_RuleProfile FindProfile(string id)
 	{
 		if (id.IsEmpty())
@@ -290,12 +304,12 @@ class QM_RuleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Load()
+	protected bool Load()
 	{
 		if (!FileIO.FileExists(QM_Paths.WHITELIST))
 		{
 			QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", "no whitelist.json: every role may take what its faction's arsenal offers");
-			return;
+			return true;
 		}
 
 		// Missing objects: see QM_Config.Load (skipEmptyObjects, LoadContainerContext.c:18-23)
@@ -303,7 +317,7 @@ class QM_RuleStore
 		if (!context.LoadFromFile(QM_Paths.WHITELIST))
 		{
 			QM_Log.Error("Arsenal", "QM_Whitelist_Invalid", "whitelist.json is not valid JSON, no item rules apply");
-			return;
+			return false;
 		}
 
 		string unclassified;
@@ -396,6 +410,7 @@ class QM_RuleStore
 
 		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4; IFAK: %5; everyone: %6; named but not defined (faction default, else the full arsenal applies):%7",
 			m_mProfiles.Count(), summary, defaults, m_sUnclassified, ifakSource, everyoneText, missing));
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -172,6 +172,7 @@ class QM_SelfTest
 		RunLockerSettingsCase();
 		RunGmOnlyRoleCase();
 		RunCostModeCase();
+		RunConfigReloadCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
@@ -1232,6 +1233,40 @@ class QM_SelfTest
 		string report;
 		bool applied = QM_LoadoutApplier.Apply(target, data, report);
 		QM_Log.Info("Test", "QM_SelfTest_Apply", string.Format("cross-prefab apply: %1 (%2); the target/actual check follows", applied, report));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Reload at runtime: a roles.json that does not parse keeps the old roles; after restoring it, every file
+	//! reloads. The file is copied aside first and put back (FileIO.CopyFile, as SCR_FileIOHelper.c:226).
+	protected static void RunConfigReloadCase()
+	{
+		string backup = QM_Paths.ROLES + ".selftest";
+		FileIO.DeleteFile(backup);
+		if (!FileIO.CopyFile(QM_Paths.ROLES, backup))
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "config reload case: could not copy roles.json aside");
+			return;
+		}
+
+		int before = QM_RoleStore.Get().GetRoles().Count();
+		DumpToFile(QM_Paths.ROLES, "{ \"roles\": [ broken");
+		bool brokenLoaded = QM_RoleStore.ReloadFile();
+		int kept = QM_RoleStore.Get().GetRoles().Count();
+
+		// Deleted first: whether CopyFile overwrites is not documented
+		FileIO.DeleteFile(QM_Paths.ROLES);
+		bool restored = FileIO.CopyFile(backup, QM_Paths.ROLES);
+		FileIO.DeleteFile(backup);
+
+		string refused;
+		bool allLoaded = QM_ConfigReload.ReloadAll_S(0, refused);
+		int after = QM_RoleStore.Get().GetRoles().Count();
+
+		string result = string.Format("broken roles.json refused=%1, roles kept %2/%3, restored=%4, reload all=%5 (refused: %6), roles after %7", !brokenLoaded, kept, before, restored, allLoaded, refused, after);
+		if (!brokenLoaded && kept == before && restored && allLoaded && after == before)
+			QM_Log.Info("Test", "QM_SelfTest_ConfigReload", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "config reload case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

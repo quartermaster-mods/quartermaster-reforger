@@ -13,6 +13,19 @@ modded class SCR_BaseGameMode
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: a reloaded whitelist.json brings new extra items to every machine (QM_ExtraItems.Apply adds only
+	//! the lines it has not added yet)
+	void QM_SetExtraItems_S(string spec)
+	{
+		if (spec == m_sQM_ExtraItems)
+			return;
+
+		m_sQM_ExtraItems = spec;
+		QM_ExtraItems.Apply(spec);
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected override void OnGameStart()
 	{
 		super.OnGameStart();
