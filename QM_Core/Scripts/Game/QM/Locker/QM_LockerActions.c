@@ -63,7 +63,7 @@ class QM_LockerSlotAction : ScriptedUserAction
 
 }
 
-//! "Open locker" (locker.menu in config.json): opens the locker menu with an item list preview (QM_LockerDialog).
+//! "Open locker" (locker.menu in quartermaster.json): opens the locker menu with an item list preview (QM_LockerDialog).
 //! Only on the player's own machine; taking from the menu goes to the server as a message.
 class QM_LockerMenuAction : ScriptedUserAction
 {

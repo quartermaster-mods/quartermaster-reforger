@@ -13,7 +13,7 @@ Work for the release after 1.9.0, on the `m6` branch.
 ### Added
 - Text search in arsenal crates: a search field above the item list hides every item whose name does not contain the text, in the game language; it combines with the category filter. The crate rebuilds once you pause typing; Enter applies the search at once and frees the mouse for taking.
 - Category bar in arsenal crates: a column left of the crate, one button per category that has items in the open crates (All, Rifles, Ammunition and so on); a click picks it, Ctrl+F or L3 moves the highlight through the same bar.
-- Locker menu (`locker.menu` in config.json, off by default): one action, "Open locker", opens a menu that shows one loadout at a time with its name, cost, a 3D figure of the soldier wearing it and its items grouped as in the arsenal filter. Q/E, the bumpers or the arrows page through the loadouts, Enter or A takes one. With the menu on, the locker drops its "Take loadout" actions; save, base kit, overwrite and delete stay.
+- Locker menu (`locker.menu` in quartermaster.json, off by default): one action, "Open locker", opens a menu that shows one loadout at a time with its name, cost, a 3D figure of the soldier wearing it and its items grouped as in the arsenal filter. Q/E, the bumpers or the arrows page through the loadouts, Enter or A takes one. With the menu on, the locker drops its "Take loadout" actions; save, base kit, overwrite and delete stay.
 
 ### Changed
 - "Capture loadout" is now called "Save loadout in QM", in all 13 languages.

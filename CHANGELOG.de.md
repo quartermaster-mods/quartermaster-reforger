@@ -13,7 +13,7 @@ Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
 ### Neu
 - Textsuche in Arsenalkisten: Ein Suchfeld über der Itemliste blendet jedes Item aus, dessen Name den Text nicht enthält, in der Sprache des Spiels; sie lässt sich mit dem Kategoriefilter kombinieren. Die Kiste baut sich neu auf, sobald man beim Tippen kurz innehält; Enter übernimmt die Suche sofort und gibt die Maus zum Nehmen frei.
 - Kategorieleiste in Arsenalkisten: Eine Spalte links neben der Kiste mit einem Knopf je Kategorie mit Items in den offenen Kisten („Alle“, „Gewehre“, „Munition“ usw.); ein Klick wählt sie, Strg+F oder L3 verschiebt die Markierung durch dieselbe Leiste.
-- Kisten-Menü (`locker.menu` in der config.json, standardmäßig aus): Eine Aktion, „Kiste öffnen“, öffnet ein Menü, das jeweils eine Ausrüstung zeigt, mit Name, Kosten, einer 3D-Figur des Soldaten in dieser Ausrüstung und den Items, gruppiert wie im Arsenalfilter. Q/E, die Schultertasten oder die Pfeile blättern durch die Ausrüstungen, Enter oder A nimmt eine. Ist das Menü an, fallen die Aktionen „Ausrüstung nehmen“ an der Kiste weg; Speichern, Grundausstattung, Überschreiben und Löschen bleiben.
+- Kisten-Menü (`locker.menu` in der quartermaster.json, standardmäßig aus): Eine Aktion, „Kiste öffnen“, öffnet ein Menü, das jeweils eine Ausrüstung zeigt, mit Name, Kosten, einer 3D-Figur des Soldaten in dieser Ausrüstung und den Items, gruppiert wie im Arsenalfilter. Q/E, die Schultertasten oder die Pfeile blättern durch die Ausrüstungen, Enter oder A nimmt eine. Ist das Menü an, fallen die Aktionen „Ausrüstung nehmen“ an der Kiste weg; Speichern, Grundausstattung, Überschreiben und Löschen bleiben.
 
 ### Geändert
 - „Ausrüstung aufnehmen“ heißt jetzt „Ausrüstung in QM speichern“, in allen 13 Sprachen.

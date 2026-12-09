@@ -24,7 +24,7 @@ class QM_ClientState
 
 	protected static ref map<string, ref QM_ClientOffer> s_mOffers;
 	protected static float s_fCooldownUntil;
-	//! locker.menu from config.json, sent with every offer
+	//! locker.menu from quartermaster.json, sent with every offer
 	protected static bool s_bMenu;
 
 	//------------------------------------------------------------------------------------------------

@@ -112,7 +112,7 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	//! Server: sends the offer (names separated by line breaks) for lockers with the given state key, the remaining
 	//! cooldown, the capture right, the name of the player's QM role (empty: none) and, for admins, the loadout
-	//! overwrite and delete act on; menu: locker.menu from config.json
+	//! overwrite and delete act on; menu: locker.menu from quartermaster.json
 	void QM_SendOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, bool menu)
 	{
 		if (QM_IsLocalOnAuthority())
