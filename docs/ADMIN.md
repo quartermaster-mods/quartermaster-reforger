@@ -205,5 +205,5 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 - **Magazine in the weapon after taking a loadout:** a partly used magazine inside the weapon is filled on the server at once, but the player's ammo display shows the old count until the next shot or reload. Magazines in pouches are replaced and show correctly.
 - **Weapon slots refuse an item while the weapon is busy** (seen: the underbarrel grenade launcher still reloading after a shot): the item goes into the inventory, and QM puts it into the weapon again 2 seconds later (`QM_Locker_RefusedRetry`). If the slot is taken by then, the item stays in the inventory. The server log notes it as `moved:` in `QM_Locker_Applied`.
 - **Shotguns** with a tube magazine are untested (no mod with a shotgun was available).
-- **baseKitItems** are not checked against the whitelist yet: an item the role may not take is still given at spawn (and removed by the arsenal guard if it is on).
+- **baseKitItems** are not checked against the whitelist yet: an item the role may not take is still given at spawn.
 - **Not yet in this version:** predefined groups and QM Muster come in a later release.
