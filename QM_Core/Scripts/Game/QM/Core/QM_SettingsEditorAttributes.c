@@ -36,7 +36,7 @@ class QM_SettingsEditorAttributes
 			return false;
 
 		if (key == "gm.settingsAccess")
-			return GetGame().GetPlayerManager().HasPlayerRole(playerId, EPlayerRole.ADMINISTRATOR);
+			return SCR_Global.IsAdmin(playerId);
 
 		return true;
 	}
