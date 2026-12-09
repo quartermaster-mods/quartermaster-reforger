@@ -12,8 +12,9 @@ class QM_RoleService
 	//! Roles a Game Master gave, by LockKey: the player keeps exactly this role until the GM frees them again
 	protected static ref map<string, string> s_mGrantedRoles;
 	//! Factions whose roles are in the deploy menu table, in table order. They keep their place when the table is
-	//! built again, so the slot numbers players already hold never move (see PublishRoles)
-	protected static ref array<string> s_aPublishedFactions = {};
+	//! built again, so the slot numbers players already hold never move (see PublishRoles). Created on first use
+	//! (no static initializer, CLAUDE.md rule 3).
+	protected static ref array<string> s_aPublishedFactions;
 	protected static bool s_bWatchingFactions;
 	protected static bool s_bRepublishQueued;
 
@@ -41,6 +42,9 @@ class QM_RoleService
 		array<Faction> listed = {};
 		factionManager.GetFactionsList(listed);
 		WatchFactions(listed);
+
+		if (!s_aPublishedFactions)
+			s_aPublishedFactions = {};
 
 		// Factions already in the table first, in their order, then the ones that are playable now
 		array<Faction> factions = {};
@@ -164,7 +168,7 @@ class QM_RoleService
 	//------------------------------------------------------------------------------------------------
 	protected static void OnFactionPlayableChanged(SCR_Faction faction, bool playable)
 	{
-		if (!playable || !faction || !Replication.IsServer() || s_aPublishedFactions.Contains(faction.GetFactionKey()))
+		if (!playable || !faction || !Replication.IsServer() || IsFactionPublished(faction.GetFactionKey()))
 			return;
 
 		QM_Log.Info("Roles", "QM_Roles_FactionPlayable", string.Format("faction %1 became playable, its roles are added to the deploy menu", faction.GetFactionKey()));
@@ -181,12 +185,15 @@ class QM_RoleService
 	//! \return true if the faction's roles are in the deploy menu table
 	static bool IsFactionPublished(string factionKey)
 	{
-		return s_aPublishedFactions.Contains(factionKey);
+		return s_aPublishedFactions && s_aPublishedFactions.Contains(factionKey);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	static int CountPublishedFactions()
 	{
+		if (!s_aPublishedFactions)
+			return 0;
+
 		return s_aPublishedFactions.Count();
 	}
 
