@@ -43,6 +43,13 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! For other QM dialogs (QM_ConfigDialog)
+	static SCR_ConfigurableDialogUiButtonPreset NewButtonPreset(string tag, string action, EConfigurableDialogUiButtonAlign align)
+	{
+		return NewButton(tag, action, align);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! A preset made with new gets no attribute defaults (comment at SCR_ConfigurableDialogUI.c:617): all set here.
 	//! The label is set after creation (FindButton), the preset's label is protected.
 	protected static SCR_ConfigurableDialogUiButtonPreset NewButton(string tag, string action, EConfigurableDialogUiButtonAlign align)

@@ -1,0 +1,243 @@
+//! The Quartermaster button in the Game Master's toolbar (design: Reload the QM files at runtime, how the Game Master
+//! reaches it). It opens a small vanilla configurable dialog with "Reload QM files" and "Save to server"; the setup
+//! assistant follows. The QM settings themselves are on the QM page of the vanilla game settings
+//! (QM_SettingsEditorAttributes). The button is a vanilla toolbar action from QM_ToolbarActions.conf that QM appends
+//! at runtime next to the vanilla game settings button (SCR_GlobalAttributesToolbarAction), no vanilla toolbar
+//! config is overridden.
+class QM_ConfigMenu
+{
+	//! SCR_EditorActionList with QM_QuartermasterToolbarAction
+	static const ResourceName TOOLBAR_CONFIG = "{ADBC7D53F03557E0}Configs/Editor/QM_ToolbarActions.conf";
+
+	static const int ACTION_RELOAD = 1;
+	static const int ACTION_SAVE = 2;
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the toolbar action list, null if the config is missing
+	static SCR_EditorActionList LoadToolbarList()
+	{
+		// As SCR_XPHandlerComponent.c:1039-1040
+		Resource container = BaseContainerTools.LoadContainer(TOOLBAR_CONFIG);
+		if (!container || !container.IsValid())
+		{
+			QM_Log.Warn("Config", "QM_Settings_AttributesMissing", "cannot load " + TOOLBAR_CONFIG);
+			return null;
+		}
+
+		return SCR_EditorActionList.Cast(BaseContainerTools.CreateInstanceFromContainer(container.GetResource().ToBaseContainer()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a Game Master asked for a reload or a save. Only an unlimited editor (the Game Master) with
+	//! gm.rights "settings" may; the player gets a notice with the result.
+	static void HandleAction_S(int playerId, int action)
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (!QM_RuleEngine.IsGameMaster(playerId) || !QM_Config.Get().HasGmRight(QM_Config.GM_SETTINGS))
+		{
+			QM_Log.Warn("Config", "QM_Gm_NotAllowed", string.Format("player %1 asked for QM config action %2 without the Game Master right 'settings'", playerId, action));
+			if (controller)
+				controller.QM_Notify("QM_Gm_NotAllowed");
+
+			return;
+		}
+
+		if (action == ACTION_RELOAD)
+		{
+			string refused;
+			bool loaded = QM_ConfigReload.ReloadAll_S(playerId, refused);
+			if (controller)
+			{
+				if (loaded)
+					controller.QM_Notify("QM_Config_ReloadedNotice");
+				else
+					controller.QM_Notify("QM_Config_ReloadRefusedNotice", refused);
+			}
+
+			return;
+		}
+
+		if (action == ACTION_SAVE)
+		{
+			bool saved = QM_Config.Get().SaveWithBackup();
+			if (saved)
+				QM_Log.Info("Config", "QM_Config_Saved", string.Format("player %1 (%2) saved the QM settings to quartermaster.json (previous file: quartermaster.json.bak)", playerId, GetGame().GetPlayerManager().GetPlayerName(playerId)));
+			else
+				QM_Log.Error("Config", "QM_Config_Saved", string.Format("player %1 could not save quartermaster.json", playerId));
+
+			if (controller)
+			{
+				if (saved)
+					controller.QM_Notify("QM_Config_SavedNotice");
+				else
+					controller.QM_Notify("QM_Config_SaveFailedNotice");
+			}
+		}
+	}
+}
+
+//! Toolbar button "Quartermaster": opens QM_ConfigDialog on the Game Master's machine
+[BaseContainerProps(), SCR_BaseContainerCustomTitleUIInfo("m_Info")]
+class QM_QuartermasterToolbarAction : SCR_EditorToolbarAction
+{
+	//------------------------------------------------------------------------------------------------
+	//! Client only, as SCR_GlobalAttributesToolbarAction.c: the dialog asks the server itself
+	override bool IsServer()
+	{
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBeShown(SCR_EditableEntityComponent hoveredEntity, notnull set<SCR_EditableEntityComponent> selectedEntities, vector cursorWorldPosition, int flags)
+	{
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBePerformed(SCR_EditableEntityComponent hoveredEntity, notnull set<SCR_EditableEntityComponent> selectedEntities, vector cursorWorldPosition, int flags)
+	{
+		return GetGame().GetGameMode() != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void Perform(SCR_EditableEntityComponent hoveredEntity, notnull set<SCR_EditableEntityComponent> selectedEntities, vector cursorWorldPosition, int flags, int param = -1)
+	{
+		// Only while the Game Master is selecting, as SCR_GlobalAttributesToolbarAction.c
+		SCR_StatesEditorComponent statesManager = SCR_StatesEditorComponent.Cast(SCR_StatesEditorComponent.GetInstance(SCR_StatesEditorComponent));
+		if (statesManager && statesManager.GetState() != EEditorState.SELECTING)
+			return;
+
+		QM_ConfigDialog.Open();
+	}
+}
+
+//! The dialog behind the toolbar button: Close (B / Esc), Reload QM files (A / Enter), Save to server (X / DialogConfirm2)
+class QM_ConfigDialog : SCR_ConfigurableDialogUi
+{
+	protected static const ResourceName BASE_LAYOUT = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
+	protected static const string BUTTON_SAVE = "save";
+
+	//------------------------------------------------------------------------------------------------
+	static void Open()
+	{
+		SCR_ConfigurableDialogUiPreset preset = new SCR_ConfigurableDialogUiPreset();
+		preset.m_sLayout = BASE_LAYOUT;
+		preset.m_sTag = "QM_Config";
+		preset.m_sTitle = QM_Text.Get("QM_ConfigDialog_Title");
+		preset.m_sMessage = QM_Text.Get("QM_ConfigDialog_Message");
+		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_SAVE, "DialogConfirm2", EConfigurableDialogUiButtonAlign.RIGHT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
+		CreateByPreset(preset, new QM_ConfigDialog());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnMenuOpen(SCR_ConfigurableDialogUiPreset preset)
+	{
+		SetLabel(BUTTON_CANCEL, "QM_ConfigDialog_Close");
+		SetLabel(BUTTON_SAVE, "QM_ConfigDialog_Save");
+		SetLabel(BUTTON_CONFIRM, "QM_ConfigDialog_Reload");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void SetLabel(string tag, string key)
+	{
+		SCR_InputButtonComponent button = FindButton(tag);
+		if (button)
+			button.SetLabel(QM_Text.Get(key));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnConfirm()
+	{
+		Request(QM_ConfigMenu.ACTION_RELOAD);
+		super.OnConfirm();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnButtonPressed(SCR_InputButtonComponent button)
+	{
+		super.OnButtonPressed(button);
+		if (m_sLastPressedButtonTag != BUTTON_SAVE)
+			return;
+
+		Request(QM_ConfigMenu.ACTION_SAVE);
+		Close();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Request(int action)
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (controller)
+			controller.QM_RequestConfigAction(action);
+	}
+}
+
+//! Appends the Quartermaster button to the toolbar of the edit mode, once per prefab data, on every machine in
+//! the same order (actions are addressed by index, SCR_BaseActionsEditorComponent.c:47-52). The sorted list is
+//! built in the class constructor (SCR_BaseActionsEditorComponent.c:85-140); QM inserts right after the vanilla
+//! game settings button before the toolbar is shown.
+modded class SCR_ToolbarActionsEditorComponentClass
+{
+	protected bool m_bQM_ToolbarChecked;
+
+	//! The appended action lives here; m_ActionsSorted only points to it
+	protected ref SCR_EditorActionList m_QM_ToolbarActions;
+
+	//------------------------------------------------------------------------------------------------
+	void QM_AppendToolbarAction()
+	{
+		if (m_bQM_ToolbarChecked)
+			return;
+
+		m_bQM_ToolbarChecked = true;
+
+		// Only the toolbar with the vanilla game settings button (the edit mode)
+		int after = -1;
+		foreach (int i, SCR_BaseEditorAction action : m_ActionsSorted)
+		{
+			if (SCR_GlobalAttributesToolbarAction.Cast(action))
+				after = i;
+		}
+
+		if (after < 0)
+			return;
+
+		m_QM_ToolbarActions = QM_ConfigMenu.LoadToolbarList();
+		if (!m_QM_ToolbarActions || !m_QM_ToolbarActions.m_Actions)
+			return;
+
+		foreach (SCR_BaseEditorAction qmAction : m_QM_ToolbarActions.m_Actions)
+		{
+			after++;
+			m_ActionsSorted.InsertAt(qmAction, after);
+		}
+	}
+}
+
+modded class SCR_ToolbarActionsEditorComponent
+{
+	//------------------------------------------------------------------------------------------------
+	override void EOnEditorInit()
+	{
+		QM_AppendToolbarAction();
+		super.EOnEditorInit();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void EOnEditorInitServer()
+	{
+		QM_AppendToolbarAction();
+		super.EOnEditorInitServer();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void QM_AppendToolbarAction()
+	{
+		SCR_ToolbarActionsEditorComponentClass data = SCR_ToolbarActionsEditorComponentClass.Cast(GetEditorComponentData());
+		if (data)
+			data.QM_AppendToolbarAction();
+	}
+}

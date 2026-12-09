@@ -132,6 +132,23 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client (Game Master, Quartermaster toolbar button): reload the QM files or save the settings on the server
+	void QM_RequestConfigAction(int action)
+	{
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_ConfigAction(action);
+		else
+			Rpc(QM_RpcAsk_ConfigAction, action);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_ConfigAction(int action)
+	{
+		QM_ConfigMenu.HandleAction_S(GetPlayerId(), action);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server: sends the offer (names separated by line breaks) for lockers with the given state key, the remaining
 	//! cooldown, the capture right, the name of the player's QM role (empty: none) and, for admins, the loadout
 	//! overwrite and delete act on; menu: locker.menu from quartermaster.json
