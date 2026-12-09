@@ -25,6 +25,9 @@ class QM_Config
 	//! Taking a loadout of another role also gives the player that role (limits and role lock apply)
 	bool m_bLockerTakeAssignsRole = false;
 
+	//! Locker menu with an item list preview (M6); off: the take actions in the action menu only
+	bool m_bLockerMenu = false;
+
 	//! Who may capture loadouts: admin, gm, both, or everyone (test servers only)
 	string m_sCaptureAllowed = "both";
 
@@ -176,6 +179,9 @@ class QM_Config
 			if (context.ReadValue("takeAssignsRole", lockerFlag))
 				m_bLockerTakeAssignsRole = lockerFlag;
 
+			if (context.ReadValue("menu", lockerFlag))
+				m_bLockerMenu = lockerFlag;
+
 			context.EndObject();
 		}
 
@@ -319,7 +325,7 @@ class QM_Config
 
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
 		summary += string.Format(", gm.rights=%1, ui.playerListRoles=%2", JoinRights(), m_sUiPlayerListRoles);
-		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole);
+		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3, locker.menu=%4", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole, m_bLockerMenu);
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
 		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5",
 			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing);
@@ -391,6 +397,7 @@ class QM_Config
 		context.WriteValue("showLoadouts", m_sLockerShowLoadouts);
 		context.WriteValue("rolelessSeeAll", m_bLockerRolelessSeeAll);
 		context.WriteValue("takeAssignsRole", m_bLockerTakeAssignsRole);
+		context.WriteValue("menu", m_bLockerMenu);
 		context.EndObject();
 
 		context.StartObject("capture");

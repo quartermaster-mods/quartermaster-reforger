@@ -75,6 +75,8 @@ class QM_SelfTest
 			return;
 		}
 
+		RunLoadoutItemsCase(data);
+
 		QM_Loadout added = QM_LoadoutStore.Get().Add("SelfTest Rifleman", "US", SCR_ResourceNameUtils.GetPrefabName(source), data, {"rifleman"});
 		if (!added)
 		{
@@ -593,6 +595,36 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_Bipod", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "bipod case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Locker menu preview (QM_LoadoutItems): the captured rifleman's item list has his rifle, more than one of some
+	//! item (magazines) and survives encode and decode
+	protected static void RunLoadoutItemsCase(string data)
+	{
+		string encoded = QM_LoadoutItems.Encode(data);
+		array<ResourceName> prefabs = {};
+		array<int> counts = {};
+		QM_LoadoutItems.Decode(encoded, prefabs, counts);
+
+		bool rifle, several;
+		int total;
+		foreach (int i, ResourceName prefab : prefabs)
+		{
+			total += counts[i];
+			if (counts[i] > 1)
+				several = true;
+
+			QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+			if (info && info.m_sCategory == QM_ItemCategory.RIFLE)
+				rifle = true;
+		}
+
+		string result = string.Format("%1 distinct items, %2 in total, %3 characters; rifle: %4, an item more than once: %5", prefabs.Count(), total, encoded.Length(), rifle, several);
+		if (rifle && several && prefabs.Count() > 5)
+			QM_Log.Info("Test", "QM_SelfTest_LoadoutItems", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout items case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------
