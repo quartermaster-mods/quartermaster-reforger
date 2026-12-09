@@ -1489,9 +1489,18 @@ class QM_SelfTest
 		browser.FoldInto(profiles);
 		bool m16Default = !QM_RuleEngine.Evaluate(fresh, context, US_M16, reason, "US");
 
-		string result = string.Format("on for everyone %1, off for the profile %2, profile on over everyone off %3, off without a profile %4, untouched without a profile %5, extra item %6, back to default %7",
-			m16On, m67Off, canteenOwn, salineNoProfile, m16NoProfile, extra, m16Default);
-		if (m16On && m67Off && canteenOwn && salineNoProfile && m16NoProfile && extra && m16Default)
+		// Extra item into the US crate and out again when its line is gone
+		string spec = QM_ExtraItems.LoadSpec();
+		bool before = QM_ArsenalBrowser.IsInCrate(USSR_AK74, "US");
+		QM_ExtraItems.Apply(spec + "US|" + USSR_AK74 + ":noammo\n");
+		bool added = QM_ArsenalBrowser.IsInCrate(USSR_AK74, "US");
+		QM_ExtraItems.Apply(spec);
+		bool taken = !QM_ArsenalBrowser.IsInCrate(USSR_AK74, "US");
+		bool crate = !before && added && taken;
+
+		string result = string.Format("on for everyone %1, off for the profile %2, profile on over everyone off %3, off without a profile %4, untouched without a profile %5, extra item %6, back to default %7, into the crate and out again %8",
+			m16On, m67Off, canteenOwn, salineNoProfile, m16NoProfile, extra, m16Default, crate);
+		if (m16On && m67Off && canteenOwn && salineNoProfile && m16NoProfile && extra && m16Default && crate)
 			QM_Log.Info("Test", "QM_SelfTest_ArsenalBrowser", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "arsenal browser case: " + result);

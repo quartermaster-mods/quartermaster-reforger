@@ -13,8 +13,13 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 	protected static const ResourceName BASE_LAYOUT = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
 	protected static const ResourceName TEXT_LAYOUT = "{3FF33FC224E0C76C}UI/layouts/WidgetLibrary/RichTextWidgets/RichText_BodySmall.layout";
+	//! Vanilla preview layout with an ItemPreviewWidget "Preview", as the locker menu uses it
+	protected static const ResourceName PREVIEW_LAYOUT = "{55E4F7C989878CF8}UI/layouts/Menus/RoleSelection/LoadoutPreview.layout";
+	protected static const ResourceName PREVIEW_MANAGER = "{9F18C476AB860F3B}Prefabs/World/Game/ItemPreviewManager.et";
 
-	protected static const float WIDTH = 900;
+	protected static const float WIDTH = 1200;
+	protected static const float PREVIEW_WIDTH = 380;
+	protected static const float PREVIEW_HEIGHT = 380;
 	protected static const int ROWS = 16;
 
 	protected static const int LEVEL_MODS = 0;
@@ -50,6 +55,10 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 	protected TextWidget m_wHeader;
 	protected TextWidget m_wPath;
+	protected Widget m_wPreviewBox;
+	protected ItemPreviewWidget m_wPreview;
+	protected TextWidget m_wPreviewName;
+	protected ResourceName m_sPreviewed;
 	protected ref array<TextWidget> m_aRowWidgets = {};
 
 	//------------------------------------------------------------------------------------------------
@@ -181,12 +190,83 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		if (m_wPath)
 			LayoutSlot.SetPadding(m_wPath, 0, 0, 0, 6);
 
+		// Body: the list left, the preview of the selected item right
+		Widget body = workspace.CreateWidget(WidgetType.HorizontalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, page);
+		LayoutSlot.SetHorizontalAlign(body, LayoutHorizontalAlign.Stretch);
+		Widget list = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, body);
+		LayoutSlot.SetSizeMode(list, LayoutSizeMode.Fill);
+		LayoutSlot.SetVerticalAlign(list, LayoutVerticalAlign.Top);
 		for (int i = 0; i < ROWS; i++)
 		{
-			TextWidget row = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, page));
+			TextWidget row = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, list));
 			if (row)
 				m_aRowWidgets.Insert(row);
 		}
+
+		m_wPreviewBox = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, body);
+		LayoutSlot.SetPadding(m_wPreviewBox, 24, 0, 0, 0);
+		LayoutSlot.SetVerticalAlign(m_wPreviewBox, LayoutVerticalAlign.Top);
+		SizeLayoutWidget previewSize = SizeLayoutWidget.Cast(workspace.CreateWidget(WidgetType.SizeLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, m_wPreviewBox));
+		previewSize.EnableWidthOverride(true);
+		previewSize.SetWidthOverride(PREVIEW_WIDTH);
+		previewSize.EnableHeightOverride(true);
+		previewSize.SetHeightOverride(PREVIEW_HEIGHT);
+		Widget previewRoot = workspace.CreateWidgets(PREVIEW_LAYOUT, previewSize);
+		if (previewRoot)
+		{
+			AlignableSlot.SetHorizontalAlign(previewRoot, LayoutHorizontalAlign.Stretch);
+			AlignableSlot.SetVerticalAlign(previewRoot, LayoutVerticalAlign.Stretch);
+			m_wPreview = ItemPreviewWidget.Cast(previewRoot.FindAnyWidget("Preview"));
+			// The vanilla layout draws it at 0.393
+			if (m_wPreview)
+				m_wPreview.SetOpacity(1);
+		}
+
+		SizeLayoutWidget nameSize = SizeLayoutWidget.Cast(workspace.CreateWidget(WidgetType.SizeLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, m_wPreviewBox));
+		nameSize.EnableWidthOverride(true);
+		nameSize.SetWidthOverride(PREVIEW_WIDTH);
+		m_wPreviewName = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, nameSize));
+		m_wPreviewBox.SetVisible(false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The selected item in the preview (ItemPreviewManagerEntity.SetPreviewItemFromPrefab,
+	//! generated/InventorySystem/ItemPreviewManagerEntity.c:21, as SCR_LoadoutPreviewComponent.c:179); the manager is
+	//! spawned locally as in the locker menu. Hidden on the mod and category lists.
+	protected void UpdatePreview()
+	{
+		if (!m_wPreviewBox)
+			return;
+
+		ResourceName prefab;
+		if (m_iLevel == LEVEL_ITEMS)
+			prefab = SelectedRow();
+
+		m_wPreviewBox.SetVisible(!prefab.IsEmpty());
+		if (prefab.IsEmpty() || prefab == m_sPreviewed)
+			return;
+
+		m_sPreviewed = prefab;
+		if (m_wPreviewName)
+			m_wPreviewName.SetText(FilePath.StripExtension(FilePath.StripPath(prefab)));
+
+		if (!m_wPreview)
+			return;
+
+		ChimeraWorld world = GetGame().GetWorld();
+		ItemPreviewManagerEntity manager = world.GetItemPreviewManager();
+		if (!manager)
+		{
+			Resource managerResource = Resource.Load(PREVIEW_MANAGER);
+			if (managerResource.IsValid())
+				GetGame().SpawnEntityPrefabLocal(managerResource, world);
+
+			manager = world.GetItemPreviewManager();
+			if (!manager)
+				return;
+		}
+
+		manager.SetPreviewItemFromPrefab(m_wPreview, prefab, null, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -554,6 +634,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 				widget.SetColor(normal);
 			}
 		}
+
+		UpdatePreview();
 
 		// Footer
 		SetLabel(BUTTON_TARGET, "QM_Browser_Target", TargetName(GetTarget()));

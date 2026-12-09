@@ -488,15 +488,34 @@ class QM_ArsenalBrowser
 			else if (state == SET_OFF)
 			{
 				rules.Set(prefab, -1);
-				// Off for everyone takes the browser's own extra item back (the crate keeps it until the restart)
+				// Off for everyone takes the browser's own extra item out of the crate again
 				if (target == EVERYONE)
 					extra.RemoveItem(prefab);
 			}
 			else
 			{
+				// Default: back to the whitelist and the catalogs, the browser's extra item too unless a rule still
+				// switches it on
 				rules.Remove(prefab);
+				if (!HasOnRule(prefab))
+					extra.RemoveItem(prefab);
 			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool HasOnRule(string prefab)
+	{
+		if (m_mEveryone.Get(prefab) > 0)
+			return true;
+
+		foreach (string id, map<string, int> rules : m_mProfiles)
+		{
+			if (rules.Get(prefab) > 0)
+				return true;
+		}
+
+		return false;
 	}
 
 	//================================================================================================

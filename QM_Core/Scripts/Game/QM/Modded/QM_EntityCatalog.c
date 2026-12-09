@@ -19,6 +19,23 @@ modded class SCR_EntityCatalog
 		m_mPrefabIndexes.Insert(prefab, m_aEntityEntryList.Insert(entry));
 		return true;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Takes an entry QM added out again (QM_ExtraItems); the prefab index is rebuilt as InitCatalog builds it
+	//! (SCR_EntityCatalog.c:612-615). \return false if the catalog does not list the prefab
+	bool QM_RemoveSharedEntry(ResourceName prefab)
+	{
+		int index;
+		if (!m_mPrefabIndexes.Find(prefab, index) || !m_aEntityEntryList.IsIndexValid(index))
+			return false;
+
+		m_aEntityEntryList.RemoveOrdered(index);
+		m_mPrefabIndexes.Clear();
+		foreach (int idx, SCR_EntityCatalogEntry entry : m_aEntityEntryList)
+			m_mPrefabIndexes.Insert(entry.GetPrefab(), idx);
+
+		return true;
+	}
 }
 
 //------------------------------------------------------------------------------------------------

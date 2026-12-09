@@ -4,8 +4,8 @@
 //! What follows a reload:
 //! - quartermaster.json: values, spawn rules and provider choice (sources.*) apply at once.
 //! - roles.json: the role slots are published again; factions already in the table keep their place.
-//! - whitelist.json: rules rebuilt and sent to every player; new extra items are added, removed ones stay until
-//!   the next restart (QM_ExtraItems.Apply).
+//! - whitelist.json and arsenal.json: rules rebuilt and sent to every player; new extra items are added, removed
+//!   ones taken out of the crates again (QM_ExtraItems.Apply).
 //! - loadouts.json: offers pushed to every player, as after a capture.
 class QM_ConfigReload
 {
