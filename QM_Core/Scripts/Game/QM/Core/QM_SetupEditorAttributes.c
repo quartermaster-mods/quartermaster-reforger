@@ -455,9 +455,10 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 
 			case QM_SetupEditorAttributes.KEY_CAMO:
 			{
-				// Only factions with more than one set have a choice
+				// Shown once the faction is playable (SCR_Faction.c:342): the server reads the attributes each time
+				// the page opens, so a faction a Game Master makes playable gets its row then
 				SCR_Faction faction = QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction);
-				if (!faction || values.Count() < 3)
+				if (!faction || !faction.IsPlayable() || values.Count() < 3)
 					return null;
 
 				string folder;
