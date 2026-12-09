@@ -166,6 +166,7 @@ class QM_SelfTest
 		RunCaptureNameCase();
 		RunRoleCase();
 		RunBaseKitCase();
+		RunBaseKitItemsCase();
 		RunCapturedBaseKitCase();
 		RunLockerRoleFilterCase();
 		RunOfferOrderCase();
@@ -1103,6 +1104,75 @@ class QM_SelfTest
 		}
 
 		QM_Log.Info("Test", "QM_SelfTest_BaseKit", string.Format("%1: applied=%2, %3 -> %4 items (%5); left:%6; labels:%7", FilePath.StripPath(prefab), applied, before, items.Count(), report, names, labelNames));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! baseKitItems: two US bandages for the medic and one canteen for USSR only; a fresh US medic must carry two more
+	//! bandages after the base kit and no extra canteen. The role's list is restored afterwards.
+	protected static void RunBaseKitItemsCase()
+	{
+		QM_Role medic = QM_RoleStore.Get().Find("medic");
+		Faction us = GetGame().GetFactionManager().GetFactionByKey("US");
+		if (!medic || !us)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit items case: no medic role or no US faction");
+			return;
+		}
+
+		array<ref QM_BaseKitItem> saved = medic.m_aBaseKitItems;
+		medic.m_aBaseKitItems = {};
+		QM_BaseKitItem bandages = new QM_BaseKitItem();
+		bandages.m_sFaction = "US";
+		bandages.m_sPrefab = BANDAGE;
+		bandages.m_iCount = 2;
+		medic.m_aBaseKitItems.Insert(bandages);
+		QM_BaseKitItem canteen = new QM_BaseKitItem();
+		canteen.m_sFaction = "USSR";
+		canteen.m_sPrefab = CANTEEN;
+		medic.m_aBaseKitItems.Insert(canteen);
+
+		ResourceName prefab = QM_RoleService.ResolvePrefab(medic, us, GetGame().GetLoadoutManager());
+		IEntity character = Spawn(prefab, Vector(1175, 2, 3290));
+		string report;
+		bool applied;
+		if (character)
+			applied = QM_BaseKit.Apply(character, medic, 0, report);
+
+		medic.m_aBaseKitItems = saved;
+		if (!character)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit items case: could not spawn " + prefab);
+			return;
+		}
+
+		int bandageCount = CountPrefab(character, BANDAGE);
+		int canteenCount = CountPrefab(character, CANTEEN);
+		bool listed = report.Contains("FieldDressing_US_01 2/2") && !report.Contains("Canteen_US_01");
+		string result = string.Format("applied=%1, bandages %2, canteens %3, report: %4", applied, bandageCount, canteenCount, report);
+		if (applied && bandageCount >= 2 && listed)
+			QM_Log.Info("Test", "QM_SelfTest_BaseKitItems", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit items case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int CountPrefab(notnull IEntity character, ResourceName prefab)
+	{
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+			return 0;
+
+		array<IEntity> listed = {};
+		manager.GetItems(listed);
+		set<IEntity> items = new set<IEntity>();
+		int count;
+		foreach (IEntity item : listed)
+		{
+			if (item && items.Insert(item) && SCR_ResourceNameUtils.GetPrefabName(item) == prefab)
+				count++;
+		}
+
+		return count;
 	}
 
 	//------------------------------------------------------------------------------------------------

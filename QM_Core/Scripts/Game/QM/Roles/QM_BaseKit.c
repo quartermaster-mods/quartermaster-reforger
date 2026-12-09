@@ -9,6 +9,49 @@ class QM_BaseKit
 	//! \param[out] report short description of the result for the log
 	static bool Apply(notnull IEntity character, QM_Role role, int playerId, out string report)
 	{
+		bool applied = ApplyKit(character, role, playerId, report);
+		report += AddItems(character, role);
+		return applied;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! baseKitItems from roles.json (QM_RoleStore.GetBaseKitItems), spawned into the storage the inventory picks
+	//! (TrySpawnPrefabToStorage, as AddGadget). \return the part of the log report, empty without items
+	protected static string AddItems(notnull IEntity character, QM_Role role)
+	{
+		array<ref QM_BaseKitItem> items = {};
+		QM_RoleStore.Get().GetBaseKitItems(role, QM_LockerService.GetFactionKey(character), items);
+		if (items.IsEmpty())
+			return string.Empty;
+
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+			return "; base kit items: no inventory";
+
+		string result;
+		foreach (QM_BaseKitItem item : items)
+		{
+			int added;
+			for (int i = 0; i < item.m_iCount; i++)
+			{
+				if (manager.TrySpawnPrefabToStorage(item.m_sPrefab))
+					added++;
+			}
+
+			result += string.Format(" %1 %2/%3", FilePath.StripExtension(FilePath.StripPath(item.m_sPrefab)), added, item.m_iCount);
+			if (added < item.m_iCount)
+			{
+				result += "(no room)";
+				QM_Log.Warn("Roles", "QM_BaseKit_NoRoom", string.Format("%1: %2 of %3 found no room", FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(character)), item.m_iCount - added, item.m_sPrefab));
+			}
+		}
+
+		return "; base kit items:" + result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool ApplyKit(notnull IEntity character, QM_Role role, int playerId, out string report)
+	{
 		// The base kit is exempt from the inventory guard (the character may already be controlled at this point)
 		QM_InventoryGuard.Suspend(playerId);
 

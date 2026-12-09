@@ -37,6 +37,7 @@ Every server setting. The values below are the defaults; [examples/quartermaster
 | `spawn.radioBackpack` | `group` | Radio backpack spawns: `off`, `group` (own group only) or `faction` |
 | `radio.retuneAfterLoadout` | `true` | After a base kit, a locker loadout or a group change, the radio is tuned to the group frequencies again |
 | `ui.playerListRoles` | `faction` | Role icons in the player list: `faction` (as vanilla shows loadout icons: players of the own faction, the Game Master sees all), `all` (every player's role, for coop and PvE) or `off` (the vanilla icon of the soldier) |
+| `deploy.roleOnMap` | `false` | `true`: players pick their role once, on the map next to the spawn point. Joining a faction preselects its first free role, so the first menu shows no role list. If no role is free, the list shows as before |
 | `arsenal.guard` | `remove` | `remove`: crates hide what the role may not take, the server refuses it and removes it from the inventory. `log`: only log what would be refused or removed (to try rules on a live server). `off` |
 | `arsenal.guardPickups` | `false` | Also check items picked up from the ground, the dead and vehicles. Off: only items that newly appear (arsenal, loadout editor mods) are checked |
 | `arsenal.medicalKits` | `true` | `false`: nobody but the Game Master may take the medic bag, whatever the profiles say |
@@ -67,6 +68,7 @@ The roles players choose in the vanilla deploy menu. The default catalog has ten
 | `characterPrefab` | Spawn soldier; empty: the faction's vanilla soldier for this role |
 | `factionPrefabs` | For a role with faction `*`: the spawn soldier per faction, `[{"faction": "BWAR", "characterPrefab": "…"}]`; wins over `characterPrefab` for that faction. The setup page writes it. |
 | `baseKits` | The gear a player spawns with, per faction (`*` for all). Written by the locker action "Save as base kit"; empty: the automatic base kit |
+| `baseKitItems` | Items added after the base kit, `[{"prefab": "…", "count": 2, "faction": "BWAR"}]` (`count` 1 to 50, default 1; `faction` default `*`). The same list at the top level of roles.json (next to `roles`) applies to every role. An item that finds no room is logged as `QM_BaseKit_NoRoom` |
 
 **Base kit:** without a saved kit, a player spawns with uniform, trousers, boots, dog tags, radio, map and compass, and takes everything else from the arsenal. To save a kit: dress at the arsenal as the role, go to a locker, choose "Save as base kit: <role>". It is stored for your faction.
 
