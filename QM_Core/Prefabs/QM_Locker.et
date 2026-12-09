@@ -153,6 +153,11 @@ GenericEntity : "{42894F191BC9EDE1}Prefabs/Props/Core/AmmoBox_Base.et" {
       "default"
      }
     }
+    QM_LockerMenuAction "{6B1206CFF320987B}" {
+     ParentContextList {
+      "default"
+     }
+    }
    }
   }
  }
