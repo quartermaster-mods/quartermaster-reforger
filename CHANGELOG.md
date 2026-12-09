@@ -36,6 +36,9 @@ The settings file is `quartermaster.json`, so it is not mistaken for the server'
 ### Changed
 - During the cooldown the take actions stay active and count the seconds down in their name ("Take loadout: Grenadier (12 s)"); an early press gets "Please wait … seconds." Before, the greyed-out key could stay crossed out after the cooldown until the player looked away.
 
+### Removed
+- The development scenario "QM test (Arland)" is no longer part of the mod, so it does not show in the scenario lists of servers and players. QM runs in any scenario; for a quick try use a vanilla Game Master scenario.
+
 ### Fixed
 - The first start now also creates `whitelist.json`, without rules: help lines explain `profiles`, `factionDefaults` and `extraItems`, so admins no longer have to copy the example to find the file. Nothing is restricted until profiles are added (`QM_Whitelist_Created`).
 - Right after a spawn the locker could show no loadouts for up to 30 seconds, even the ones of the player's own role: the server built the offer before the new character counted as the player's. It now sends the offer half a second later and logs it (`QM_Locker_OfferSent`).
