@@ -186,3 +186,4 @@ QM_Browser_Switch,On / off,Activer / désactiver,Attiva / disattiva,An / aus,Act
 QM_Browser_All,All on / off,Tout activer / désactiver,Tutti attivi / disattivi,Alle an / aus,Todo activado / desactivado,Vše zap. / vyp.,Wszystko wł. / wył.,Всё вкл. / выкл.,すべてオン / オフ,모두 켜기 / 끄기,Tudo ligado / desligado,全部开 / 关,Усе увімк. / вимк.
 QM_Browser_Default,Default,Par défaut,Predefinito,Standard,Predeterminado,Výchozí,Domyślne,По умолчанию,既定,기본값,Padrão,默认,За замовчуванням
 QM_Browser_Back,Back,Retour,Indietro,Zurück,Atrás,Zpět,Wstecz,Назад,戻る,뒤로,Voltar,返回,Назад
+QM_Browser_Blocked,(blocked by another rule),(bloqué par une autre règle),(bloccato da un'altra regola),(durch andere Regel gesperrt),(bloqueado por otra regla),(blokováno jiným pravidlem),(zablokowane przez inną regułę),(заблокировано другим правилом),(別のルールでブロック),(다른 규칙으로 차단됨),(bloqueado por outra regra),(被其他规则阻止),(заблоковано іншим правилом)

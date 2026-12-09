@@ -1476,18 +1476,25 @@ class QM_SelfTest
 		browser.FoldInto(profiles);
 
 		string reason;
-		bool m16On = QM_RuleEngine.Evaluate(profile, context, US_M16, reason, "US");
+		// On for everyone fills the crate only: the grenade profile still refuses the rifle
+		bool m16On = !QM_RuleEngine.Evaluate(profile, context, US_M16, reason, "US");
 		bool m67Off = !QM_RuleEngine.Evaluate(profile, context, US_M67, reason, "US");
 		bool canteenOwn = QM_RuleEngine.Evaluate(profile, context, CANTEEN, reason, "US");
 		bool salineNoProfile = !QM_RuleEngine.Evaluate(null, context, SALINE, reason, "US");
 		bool m16NoProfile = QM_RuleEngine.Evaluate(null, context, US_M16, reason, "US");
 		bool extra = browser.GetExtraSpec().Contains("US|" + USSR_AK74) && !browser.GetExtraSpec().Contains(US_M16);
 
-		browser.SetRules(m16, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_DEFAULT);
+		// On for the profile overrides its categories; default hands it back to them
+		browser.SetRules(m16, "US", id, QM_ArsenalBrowser.SET_ON);
+		QM_RuleProfile own = NewGrenadeProfile(id);
+		profiles.Set(id, own);
+		browser.FoldInto(profiles);
+		bool m16Own = QM_RuleEngine.Evaluate(own, context, US_M16, reason, "US");
+		browser.SetRules(m16, "US", id, QM_ArsenalBrowser.SET_DEFAULT);
 		QM_RuleProfile fresh = NewGrenadeProfile(id);
 		profiles.Set(id, fresh);
 		browser.FoldInto(profiles);
-		bool m16Default = !QM_RuleEngine.Evaluate(fresh, context, US_M16, reason, "US");
+		bool m16Default = m16Own && !QM_RuleEngine.Evaluate(fresh, context, US_M16, reason, "US");
 
 		// Extra item into the US crate and out again when its line is gone
 		string spec = QM_ExtraItems.LoadSpec();
@@ -1498,7 +1505,7 @@ class QM_SelfTest
 		bool taken = !QM_ArsenalBrowser.IsInCrate(USSR_AK74, "US");
 		bool crate = !before && added && taken;
 
-		string result = string.Format("on for everyone %1, off for the profile %2, profile on over everyone off %3, off without a profile %4, untouched without a profile %5, extra item %6, back to default %7, into the crate and out again %8",
+		string result = string.Format("on for everyone keeps the role limit %1, off for the profile %2, profile on over everyone off %3, off without a profile %4, untouched without a profile %5, extra item %6, profile on and back to default %7, into the crate and out again %8",
 			m16On, m67Off, canteenOwn, salineNoProfile, m16NoProfile, extra, m16Default, crate);
 		if (m16On && m67Off && canteenOwn && salineNoProfile && m16NoProfile && extra && m16Default && crate)
 			QM_Log.Info("Test", "QM_SelfTest_ArsenalBrowser", result);

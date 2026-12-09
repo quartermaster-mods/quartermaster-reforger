@@ -41,6 +41,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected ref array<string> m_aMods = {};
 	protected ref map<string, int> m_mModOn = new map<string, int>();
 	protected ref map<string, int> m_mModTotal = new map<string, int>();
+	protected ref map<string, int> m_mModSwitchedOn = new map<string, int>();
 	//! GUID -> state character of the open mod (QM_ArsenalBrowser.STATE_*)
 	protected ref map<string, string> m_mStates = new map<string, string>();
 	protected string m_sStatesMod;
@@ -359,6 +360,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 				m_aMods.Clear();
 				m_mModOn.Clear();
 				m_mModTotal.Clear();
+				m_mModSwitchedOn.Clear();
 				array<string> lines = {};
 				payload.Split("\n", lines, true);
 				foreach (string line : lines)
@@ -371,6 +373,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 					m_aMods.Insert(parts[0]);
 					m_mModOn.Set(parts[0], parts[1].ToInt());
 					m_mModTotal.Set(parts[0], parts[2].ToInt());
+					if (parts.Count() > 3)
+						m_mModSwitchedOn.Set(parts[0], parts[3].ToInt());
 				}
 
 				m_bWaiting = m_iLevel > LEVEL_MODS && m_sStatesMod != m_sMod;
@@ -459,10 +463,11 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void CountOn(notnull array<ResourceName> prefabs, out int on, out int known)
+	protected void CountOn(notnull array<ResourceName> prefabs, out int on, out int known, out int switchedOn)
 	{
 		on = 0;
 		known = 0;
+		switchedOn = 0;
 		foreach (ResourceName prefab : prefabs)
 		{
 			string state = StateOf(prefab);
@@ -472,6 +477,9 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			known++;
 			if (IsOn(state))
 				on++;
+
+			if (state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_BLOCKED)
+				switchedOn++;
 		}
 	}
 
@@ -534,8 +542,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		{
 			array<ResourceName> prefabs = {};
 			ItemsOf(m_sMod, row, prefabs);
-			int on, known;
-			CountOn(prefabs, on, known);
+			int on, known, switched;
+			CountOn(prefabs, on, known, switched);
 			if (known < prefabs.Count())
 				return string.Format("…  %1   %2", QM_Text.Get("QM_Filter_" + row), prefabs.Count());
 
@@ -553,12 +561,16 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			box = "[  ]";
 			if (IsOn(state))
 				box = "[x]";
+			else if (state == QM_ArsenalBrowser.STATE_BLOCKED)
+				box = "[!]";
 		}
 
-		// A rule of the browser (not the whitelist's default) is marked
+		// A rule of the browser (not the whitelist's default) is marked; blocked: on, but a stronger rule wins
 		string mark;
 		if (state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_OFF)
 			mark = "  *";
+		else if (state == QM_ArsenalBrowser.STATE_BLOCKED)
+			mark = "  * " + QM_Text.Get("QM_Browser_Blocked");
 
 		return string.Format("%1  %2%3", box, name, mark);
 	}
@@ -779,7 +791,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			return;
 
 		string wanted = QM_ArsenalBrowser.SET_ON;
-		if (IsOn(state))
+		if (IsOn(state) || state == QM_ArsenalBrowser.STATE_BLOCKED)
 			wanted = QM_ArsenalBrowser.SET_OFF;
 
 		array<ResourceName> single = {};
@@ -858,22 +870,24 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			return;
 		}
 
-		// All on, unless all are on already
+		// All on, unless all are on already or all carry an on rule (some of them may be blocked by a stronger rule)
 		int on;
+		int switchedOn;
 		int total = prefabs.Count();
 		if (m_iLevel == LEVEL_MODS)
 		{
 			on = m_mModOn.Get(mod);
 			total = m_mModTotal.Get(mod);
+			switchedOn = m_mModSwitchedOn.Get(mod);
 		}
 		else
 		{
 			int known;
-			CountOn(prefabs, on, known);
+			CountOn(prefabs, on, known, switchedOn);
 		}
 
 		string wanted = QM_ArsenalBrowser.SET_ON;
-		if (on >= total)
+		if (on >= total || switchedOn >= total)
 			wanted = QM_ArsenalBrowser.SET_OFF;
 
 		SendSet(wanted, prefabs, mod);

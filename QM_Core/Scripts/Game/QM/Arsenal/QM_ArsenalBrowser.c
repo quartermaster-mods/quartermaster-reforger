@@ -2,8 +2,9 @@
 //! off per faction and target ("everyone" or one whitelist profile), sorted by mod and crate category. The browser
 //! writes its own file, arsenal.json, and never rewrites the hand-written whitelist.json; QM lays it over the
 //! whitelist when the rules load (QM_RuleStore.Load -> FoldInto):
-//! - on for everyone: the prefab joins an allow list of every profile; on for a profile: of that profile. An explicit
-//!   on also takes the prefab out of the profile's deny.
+//! - on for everyone: the item goes into the crate (below); the profiles still decide by their categories, so a role
+//!   limit wins (Ben, 10 December 2026). On for a profile: the prefab joins an allow list of that profile and leaves
+//!   its deny, so it overrides the profile's categories.
 //! - off for everyone: deny in every profile, and for players without a profile (QM_RuleContext.m_NoProfileDeny);
 //!   off for a profile: deny in that profile. A profile's own on wins over off for everyone.
 //! - on in the view of faction F for an item F's catalog does not list: the prefab goes into F's extra items
@@ -35,6 +36,9 @@ class QM_ArsenalBrowser
 	static const string STATE_ON_DEFAULT = "d";
 	static const string STATE_OFF = "x";
 	static const string STATE_OFF_DEFAULT = "o";
+	//! Switched on by the browser, but still off: a stronger rule wins (deny of a parent prefab in whitelist.json,
+	//! arsenal.medicalKits false) or the crate does not list it yet
+	static const string STATE_BLOCKED = "b";
 
 	protected static ref QM_ArsenalBrowser s_Instance;
 	//! prefab -> mod ID, on every machine
@@ -345,9 +349,10 @@ class QM_ArsenalBrowser
 			QM_RuleGroup group = new QM_RuleGroup();
 			group.m_sName = "arsenalBrowser";
 
+			// Everyone: only off reaches the profiles (on only fills the crate)
 			foreach (string prefab, int state : m_mEveryone)
 			{
-				if (own && own.Contains(prefab))
+				if (state > 0 || (own && own.Contains(prefab)))
 					continue;
 
 				Fold(profile, group, prefab, state);
@@ -432,7 +437,7 @@ class QM_ArsenalBrowser
 		bool on;
 		if (target == EVERYONE)
 		{
-			on = rule > 0 || (inCrate && rule == 0);
+			on = inCrate && rule >= 0;
 		}
 		else
 		{
@@ -448,6 +453,9 @@ class QM_ArsenalBrowser
 
 			return STATE_ON_DEFAULT;
 		}
+
+		if (rule > 0)
+			return STATE_BLOCKED;
 
 		if (rule != 0)
 			return STATE_OFF;
@@ -626,12 +634,13 @@ class QM_ArsenalBrowser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "mod|on|total" per mod, one line each
+	//! "mod|on|total|switched on" per mod, one line each; switched on counts the browser's on rules, blocked ones too
 	protected string Summary(string factionKey, string target)
 	{
 		array<ResourceName> prefabs = {};
 		GetItems(prefabs);
 		map<string, int> on = new map<string, int>();
+		map<string, int> switchedOn = new map<string, int>();
 		map<string, int> total = new map<string, int>();
 		array<string> order = {};
 		foreach (ResourceName prefab : prefabs)
@@ -644,11 +653,14 @@ class QM_ArsenalBrowser
 			string state = StateOf(prefab, factionKey, target);
 			if (state == STATE_ON || state == STATE_ON_DEFAULT)
 				on.Set(mod, on.Get(mod) + 1);
+
+			if (state == STATE_ON || state == STATE_BLOCKED)
+				switchedOn.Set(mod, switchedOn.Get(mod) + 1);
 		}
 
 		string text;
 		foreach (string modId : order)
-			text += string.Format("%1|%2|%3\n", modId, on.Get(modId), total.Get(modId));
+			text += string.Format("%1|%2|%3|%4\n", modId, on.Get(modId), total.Get(modId), switchedOn.Get(modId));
 
 		return text;
 	}
