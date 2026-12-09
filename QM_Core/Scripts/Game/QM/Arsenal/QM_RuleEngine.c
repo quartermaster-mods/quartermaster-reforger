@@ -261,6 +261,15 @@ class QM_RuleEngine
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A server admin for QM: the vanilla role ADMINISTRATOR, given by #login, the admins list of the server config and
+	//! tools such as Server Admin Tools (its admins get ADMINISTRATOR and SESSION_ADMINISTRATOR). Admins elected by a vote
+	//! only get SESSION_ADMINISTRATOR (SCR_VotingAdmin.c:16) and do not count: QM settings are saved to the server's files.
+	static bool IsServerAdmin(int playerId)
+	{
+		return GetGame().GetPlayerManager().HasPlayerRole(playerId, EPlayerRole.ADMINISTRATOR);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static bool IsGameMaster(int playerId)
 	{
 		SCR_EditorManagerCore core = SCR_EditorManagerCore.Cast(SCR_EditorManagerCore.GetInstance(SCR_EditorManagerCore));

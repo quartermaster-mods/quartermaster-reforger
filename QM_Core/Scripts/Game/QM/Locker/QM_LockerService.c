@@ -139,7 +139,7 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! capture.allowed from quartermaster.json: admin (vanilla admin roles, SCR_Global.IsAdmin), gm (players with an unlimited editor, the
+	//! capture.allowed from quartermaster.json: admin (server admins, QM_RuleEngine.IsServerAdmin), gm (players with an unlimited editor, the
 	//! same check as the arsenal exemption), both, or everyone
 	static bool CanCapture(int playerId)
 	{
@@ -147,7 +147,7 @@ class QM_LockerService
 		if (allowed == "everyone")
 			return true;
 
-		bool admin = SCR_Global.IsAdmin(playerId);
+		bool admin = QM_RuleEngine.IsServerAdmin(playerId);
 		if (allowed == "admin")
 			return admin;
 

@@ -36,7 +36,7 @@ class QM_SettingsEditorAttributes
 			return false;
 
 		if (key == "gm.settingsAccess")
-			return SCR_Global.IsAdmin(playerId);
+			return QM_RuleEngine.IsServerAdmin(playerId);
 
 		return true;
 	}

@@ -481,8 +481,7 @@ class QM_Config
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: may this player see and change the QM settings in the editor (gm.settingsAccess)?
-	//! Admin: the vanilla admin roles, ADMINISTRATOR (#login, server admins list) or SESSION_ADMINISTRATOR (voted),
-	//! SCR_Global.IsAdmin (Functions.c:1918). Game Master: an unlimited editor, which vanilla marks with the role
+	//! Admin: QM_RuleEngine.IsServerAdmin (voted admins do not count). Game Master: an unlimited editor, which vanilla marks with the role
 	//! GAME_MASTER (SCR_EditorManagerEntity.c:593-600); tools that grant Game Master without admin (Server Admin
 	//! Manager and role mods) end up here as well. Game Masters also need gm.rights "settings".
 	bool MayUseSettings(int playerId)
@@ -490,7 +489,7 @@ class QM_Config
 		if (m_sGmSettingsAccess == SETTINGS_NONE)
 			return false;
 
-		if (SCR_Global.IsAdmin(playerId))
+		if (QM_RuleEngine.IsServerAdmin(playerId))
 			return true;
 
 		return m_sGmSettingsAccess == SETTINGS_BOTH && QM_RuleEngine.IsGameMaster(playerId) && HasGmRight(GM_SETTINGS);
