@@ -43,6 +43,7 @@ Die Einstellungsdatei heißt `quartermaster.json`, damit sie nicht mit der `conf
 - Kisten-Loadouts im Spiel ändern oder entfernen: Nach dem Nehmen eines Loadouts sieht, wer aufnehmen darf, „Ausrüstung überschreiben“ (die aktuelle Ausrüstung ersetzt es, Name und Rollen bleiben) und „Ausrüstung löschen“.
 - `allow` und `deny` in der whitelist.json gelten auch für jedes Prefab, das vom genannten erbt: ein Eintrag für ein Eltern-Prefab gibt alle Kinder frei, zum Beispiel die Animations-Items von BON Action Animations (`AnimationPlayerItem_Base.et`), die der Inventarwächter mit `unclassified: deny` entfernte.
 - „Ausrüstung aufnehmen“ fragt den Namen der Ausrüstung in einem Textfeld ab (höchstens 32 Zeichen). Vorgeschlagen wird die QM-Rolle, ohne Rolle der Soldatentyp; bisher bekam eine Aufnahme ohne Rolle einen Vanilla-Platzhaltertext als Namen. Auf der Konsole öffnet das Feld die Bildschirmtastatur.
+- Die Kiste listet die Ausrüstungen der eigenen Rolle zuerst, danach die übrigen in Dateireihenfolge; mit `locker.showLoadouts: all` drängen die Kits anderer Rollen die eigenen nicht mehr aus den 12 Plätzen. Eine gespeicherte Ausrüstung, die nicht in die Plätze passt, bringt jetzt eine Meldung an den Spieler und `QM_Capture_NotOffered` im Log, statt stillschweigend in der Kiste zu fehlen.
 - Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `quartermaster.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
 
 ### Geändert
