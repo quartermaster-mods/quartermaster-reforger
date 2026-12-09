@@ -33,6 +33,127 @@ class QM_LoadoutItems
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! What the locker menu's figure wears and holds (QM_LockerFigure), as lines:
+	//! "P\t<character>", "C\t<slot>\t<prefab>" for the clothing slots of the character's loadout storage,
+	//! "W\t<slot>\t<prefab>" for the weapon slots, "A\t<weapon slot>\t<slot>\t<prefab>" for weapon attachments.
+	//! Storages are told apart by the class name in their "id" (as written by the vanilla arsenal save):
+	//! SCR_CharacterInventoryStorageComponent is an EquipedLoadoutStorageComponent (API: CharacterInventoryStorageComponent).
+	static string EncodeAppearance(string loadoutData)
+	{
+		JsonLoadContext context = new JsonLoadContext(false);
+		if (!context.LoadFromString(loadoutData) || !context.StartObject(SCR_PlayerArsenalLoadout.ARSENALLOADOUT_KEY))
+			return string.Empty;
+
+		// Read takes the key from the variable name (as SCR_PlayerArsenalLoadout.c:594 reads "prefab")
+		ResourceName prefab;
+		if (!context.Read(prefab) || prefab.IsEmpty())
+			return string.Empty;
+
+		string encoded = string.Format("P\t%1\n", prefab);
+		int storageCount;
+		context.StartArray("storages", storageCount);
+		if (storageCount == 0)
+			return encoded;
+
+		for (int nStorage = 0; nStorage < storageCount; ++nStorage)
+		{
+			if (!context.StartObject())
+				break;
+
+			string id;
+			context.Read(id);
+			string kind = StorageClass(id);
+			bool clothing = kind == "SCR_CharacterInventoryStorageComponent";
+			bool weapons = kind == "EquipedWeaponStorageComponent";
+
+			int slotCount;
+			context.StartMap("slots", slotCount);
+			for (int i = 0; i < slotCount; ++i)
+			{
+				string slotKey;
+				if (!context.ReadMapKey(i, slotKey))
+					break;
+
+				context.StartObject(slotKey);
+				prefab = string.Empty;
+				context.Read(prefab);
+				if (clothing && !prefab.IsEmpty())
+					encoded += string.Format("C\t%1\t%2\n", slotKey, prefab);
+
+				if (weapons && !prefab.IsEmpty())
+				{
+					encoded += string.Format("W\t%1\t%2\n", slotKey, prefab);
+					encoded += ReadAttachments(context, slotKey);
+				}
+
+				context.EndObject();
+			}
+
+			context.EndMap();
+			context.EndObject();
+		}
+
+		context.EndArray();
+		return encoded;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "EquipedWeaponStorageComponent:520EA1D2DB118C70" -> "EquipedWeaponStorageComponent"
+	protected static string StorageClass(string id)
+	{
+		int colon = id.IndexOf(":");
+		if (colon < 0)
+			return id;
+
+		return id.Substring(0, colon);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The attachment lines of the weapon whose object the context is in
+	protected static string ReadAttachments(notnull LoadContext context, string weaponSlot)
+	{
+		string encoded;
+		int storageCount;
+		context.StartArray("storages", storageCount);
+		// No "storages" (a pistol without attachments): no array was opened, so none must be closed
+		if (storageCount == 0)
+			return encoded;
+
+		for (int nStorage = 0; nStorage < storageCount; ++nStorage)
+		{
+			if (!context.StartObject())
+				break;
+
+			string id;
+			context.Read(id);
+			bool attachments = StorageClass(id) == "SCR_WeaponAttachmentsStorageComponent";
+
+			int slotCount;
+			context.StartMap("slots", slotCount);
+			for (int i = 0; i < slotCount; ++i)
+			{
+				string slotKey;
+				if (!context.ReadMapKey(i, slotKey))
+					break;
+
+				context.StartObject(slotKey);
+				ResourceName prefab;
+				context.Read(prefab);
+				if (attachments && !prefab.IsEmpty())
+					encoded += string.Format("A\t%1\t%2\t%3\n", weaponSlot, slotKey, prefab);
+
+				context.EndObject();
+			}
+
+			context.EndMap();
+			context.EndObject();
+		}
+
+		context.EndArray();
+		return encoded;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Client side: the lines back into prefabs and counts
 	static void Decode(string encoded, notnull array<ResourceName> outPrefabs, notnull array<int> outCounts)
 	{

@@ -242,7 +242,7 @@ class QM_LockerService
 		GetOffer(user, offer, locker);
 		if (slot < 0 || slot >= offer.Count())
 		{
-			controller.QM_SendPreview(slot, string.Empty, -1, string.Empty);
+			controller.QM_SendPreview(slot, string.Empty, -1, string.Empty, string.Empty);
 			return;
 		}
 
@@ -258,7 +258,7 @@ class QM_LockerService
 			cost = QM_CostService.GetCost(loadout, faction);
 		}
 
-		controller.QM_SendPreview(slot, loadout.m_sName, cost, QM_LoadoutItems.Encode(loadout.m_sData));
+		controller.QM_SendPreview(slot, loadout.m_sName, cost, QM_LoadoutItems.Encode(loadout.m_sData), QM_LoadoutItems.EncodeAppearance(loadout.m_sData));
 	}
 
 	//------------------------------------------------------------------------------------------------

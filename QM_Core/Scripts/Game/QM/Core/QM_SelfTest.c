@@ -625,6 +625,35 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_LoadoutItems", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout items case: " + result);
+
+		// Hand flares are equipment, not pistols (FlareStarParachute_M195_green.et is a Handgun to the engine)
+		QM_ItemInfo flare = QM_ItemDatabase.Get().FindOrClassify("{51D9E3AEC8476BA4}Prefabs/Weapons/Flares/FlareStarParachute_M195_green.et");
+		if (!flare || flare.m_sCategory != QM_ItemCategory.MISC)
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "hand flare is not equipment");
+
+		// Appearance for the menu's figure: the character, clothing slots and the rifle
+		string appearance = QM_LoadoutItems.EncodeAppearance(data);
+		array<string> lines = {};
+		appearance.Split("\n", lines, true);
+		int characters, clothes, weapons, attachments;
+		foreach (string line : lines)
+		{
+			string kind = line.Substring(0, 1);
+			if (kind == "P")
+				characters++;
+			else if (kind == "C")
+				clothes++;
+			else if (kind == "W")
+				weapons++;
+			else if (kind == "A")
+				attachments++;
+		}
+
+		string look = string.Format("character %1, clothing %2, weapons %3, attachments %4, %5 characters", characters, clothes, weapons, attachments, appearance.Length());
+		if (characters == 1 && clothes >= 4 && weapons >= 1)
+			QM_Log.Info("Test", "QM_SelfTest_LoadoutAppearance", look);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout appearance case: " + look);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -292,6 +292,14 @@ class QM_ItemDatabase
 			return category;
 		}
 
+		// Hand flares are handguns to the engine; to players they are equipment
+		if (category == QM_ItemCategory.PISTOL)
+		{
+			IEntitySource flareSource = SCR_BaseContainerTools.FindEntitySource(resource);
+			if (flareSource && IsFlareSource(flareSource))
+				return QM_ItemCategory.MISC;
+		}
+
 		// Weapons keep the catalog type but need their magazine wells; attachments and equipment have no finer
 		// arsenal type, so their components decide
 		if (category.IsEmpty() || IsFirearm(category))
@@ -306,6 +314,24 @@ class QM_ItemDatabase
 		}
 
 		return category;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Hand flares (M127A1, M195 ...): weapons of type Handgun whose item attributes say CommonItemType "FLARE"
+	//! (FlareStarParachute_base.et, attributes of SCR_WeaponAttachmentsStorageComponent)
+	protected static bool IsFlareSource(notnull IEntitySource source)
+	{
+		IEntityComponentSource item = SCR_ComponentHelper.GetInventoryItemComponentSource(source);
+		if (!item)
+			return false;
+
+		BaseContainer attributes = item.GetObject("Attributes");
+		if (!attributes)
+			return false;
+
+		string type;
+		attributes.Get("CommonItemType", type);
+		return type == "FLARE";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -329,7 +355,13 @@ class QM_ItemDatabase
 				case EWeaponType.WT_RIFLE: return QM_ItemCategory.RIFLE;
 				case EWeaponType.WT_MACHINEGUN: return QM_ItemCategory.MG;
 				case EWeaponType.WT_SNIPERRIFLE: return QM_ItemCategory.SNIPER;
-				case EWeaponType.WT_HANDGUN: return QM_ItemCategory.PISTOL;
+				case EWeaponType.WT_HANDGUN:
+				{
+					if (IsFlareSource(source))
+						return QM_ItemCategory.MISC;
+
+					return QM_ItemCategory.PISTOL;
+				}
 				case EWeaponType.WT_ROCKETLAUNCHER: return QM_ItemCategory.LAUNCHER;
 				case EWeaponType.WT_GRENADELAUNCHER: return QM_ItemCategory.LAUNCHER;
 				case EWeaponType.WT_FRAGGRENADE: return QM_ItemCategory.GRENADE;

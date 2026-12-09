@@ -151,20 +151,20 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: the item list (QM_LoadoutItems) of one slot; cost -1: loadouts are free here
-	void QM_SendPreview(int slot, string name, int cost, string items)
+	//! Server: the item list and the appearance (QM_LoadoutItems) of one slot; cost -1: loadouts are free here
+	void QM_SendPreview(int slot, string name, int cost, string items, string appearance)
 	{
 		if (QM_IsLocalOnAuthority())
-			QM_RpcDo_Preview(slot, name, cost, items);
+			QM_RpcDo_Preview(slot, name, cost, items, appearance);
 		else
-			Rpc(QM_RpcDo_Preview, slot, name, cost, items);
+			Rpc(QM_RpcDo_Preview, slot, name, cost, items, appearance);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_Preview(int slot, string name, int cost, string items)
+	protected void QM_RpcDo_Preview(int slot, string name, int cost, string items, string appearance)
 	{
-		QM_LockerDialog.OnPreview(slot, name, cost, items);
+		QM_LockerDialog.OnPreview(slot, name, cost, items, appearance);
 	}
 
 	//------------------------------------------------------------------------------------------------

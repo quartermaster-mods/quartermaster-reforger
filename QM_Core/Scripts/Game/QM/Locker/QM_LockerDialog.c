@@ -1,9 +1,9 @@
-//! Locker menu (M6, design: Loadout locker, optional menu; config locker.menu). Left the loadouts the server offers
-//! the player at this locker, right the item list of the selected one, grouped like the arsenal category filter,
-//! with its cost. Built on the vanilla configurable dialog (SCR_ConfigurableDialogUI.c): its base layout
-//! ConfigurableDialog.layout, opened through the vanilla ConfigurableDialog menu, so QM needs no menu config and no
-//! layout of its own. The preset is made in script; CreateByPreset (:148) adds this object as the dialog handler.
-//! Controller: up and down select (the preview follows the focus), A takes, B closes. Mouse: click selects.
+//! Locker menu (M6, design: Loadout locker, optional menu; config locker.menu). One loadout at a time, paged with
+//! Q/E or the shoulder buttons: its name in the header, a 3D figure wearing it, its item list grouped like the arsenal
+//! category filter, and its cost. Built on the vanilla configurable dialog (SCR_ConfigurableDialogUI.c): its base
+//! layout ConfigurableDialog.layout, opened through the vanilla ConfigurableDialog menu, so QM needs no menu config
+//! and no layout of its own. The preset is made in script; CreateByPreset (:148) adds this object as the handler.
+//! Controller: LB/RB page, A takes, B closes. Keyboard and mouse: Q/E or the arrows, Enter, Esc.
 class QM_LockerDialog : SCR_ConfigurableDialogUi
 {
 	//! The server refuses a take from further away (QM_LockerService.TakeFromMenu); the menu closes there as well
@@ -11,15 +11,19 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 
 	protected static const ResourceName BASE_LAYOUT = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
 	protected static const ResourceName TEXT_LAYOUT = "{3FF33FC224E0C76C}UI/layouts/WidgetLibrary/RichTextWidgets/RichText_BodySmall.layout";
+	//! Vanilla loadout preview of the role selection: an ItemPreviewWidget named "Preview"
+	protected static const ResourceName FIGURE_LAYOUT = "{55E4F7C989878CF8}UI/layouts/Menus/RoleSelection/LoadoutPreview.layout";
+	//! As SCR_LoadoutPreviewComponent.m_sPreviewManager
+	protected static const ResourceName PREVIEW_MANAGER = "{9F18C476AB860F3B}Prefabs/World/Game/ItemPreviewManager.et";
 
-	protected static const float WIDTH = 960;
-	protected static const float LIST_WIDTH = 340;
-	protected static const float HEIGHT = 520;
+	protected static const float WIDTH = 1100;
+	protected static const float HEIGHT = 540;
+	protected static const float FIGURE_WIDTH = 340;
 	protected static const float COLUMN_GAP = 24;
-	protected static const float BUTTON_HEIGHT = 36;
-	protected static const float BUTTON_PADDING = 2;
-	protected static const float TEXT_PADDING = 10;
+	protected static const float HEADER_GAP = 12;
 	protected static const float GROUP_GAP = 10;
+	//! More lines than this go into two columns
+	protected static const int COLUMN_LINES = 21;
 	//! Prefix of a group name in the lines of ShowLines
 	protected static const string HEADING = "#QM#";
 
@@ -28,10 +32,14 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	protected IEntity m_Locker;
 	protected int m_iSelected = -1;
 	protected int m_iShownCooldown = -1;
-	protected ref array<Widget> m_aButtons = {};
 	//! slot -> answer of the server, kept while the menu is open
 	protected ref map<int, ref QM_LockerPreview> m_mPreviews = new map<int, ref QM_LockerPreview>();
-	protected Widget m_wItems;
+	protected TextWidget m_wName;
+	protected Widget m_wColumn1;
+	protected Widget m_wColumn2;
+	protected ItemPreviewWidget m_wFigure;
+	protected SCR_InputButtonComponent m_Previous;
+	protected SCR_InputButtonComponent m_Next;
 
 	//------------------------------------------------------------------------------------------------
 	//! Opens the menu for this locker (client, from QM_LockerMenuAction)
@@ -72,10 +80,10 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 
 	//------------------------------------------------------------------------------------------------
 	//! Answer to QM_RequestPreview (QM_PlayerController)
-	static void OnPreview(int slot, string name, int cost, string items)
+	static void OnPreview(int slot, string name, int cost, string items, string appearance)
 	{
 		if (s_Current)
-			s_Current.ReceivePreview(slot, name, cost, items);
+			s_Current.ReceivePreview(slot, name, cost, items, appearance);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -97,10 +105,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			cancel.SetLabel(QM_Text.Get("QM_LockerMenu_Close"));
 
 		BuildContent(root.FindAnyWidget("ContentLayoutContainer"));
-		UpdateTakeButton();
-
-		// Focus the first loadout once the layout exists; the preview follows the focus
-		GetGame().GetCallqueue().CallLater(FocusFirst, 0, false);
+		Select(0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -112,106 +117,137 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
 		Color white = Color.FromInt(Color.WHITE);
 
-		Widget row = workspace.CreateWidget(WidgetType.HorizontalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, container);
-		AlignableSlot.SetHorizontalAlign(row, LayoutHorizontalAlign.Stretch);
-		AlignableSlot.SetVerticalAlign(row, LayoutVerticalAlign.Stretch);
+		Widget page = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, container);
+		AlignableSlot.SetHorizontalAlign(page, LayoutHorizontalAlign.Stretch);
+		AlignableSlot.SetVerticalAlign(page, LayoutVerticalAlign.Stretch);
 
-		// Left: one button per offered loadout (at most 12, locker.slots)
-		SizeLayoutWidget listSize = SizeLayoutWidget.Cast(workspace.CreateWidget(WidgetType.SizeLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, row));
-		listSize.EnableWidthOverride(true);
-		listSize.SetWidthOverride(LIST_WIDTH);
-		listSize.EnableHeightOverride(true);
-		listSize.SetHeightOverride(HEIGHT);
-		Widget list = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, listSize);
+		// Header over the full width: previous, the name in the middle, next. The vanilla input buttons show the key of
+		// the device in use and fire on MenuTabLeft/MenuTabRight (Q/E, LB/RB; chimeraInputCommon.conf:1770, :1829).
+		Widget header = workspace.CreateWidget(WidgetType.HorizontalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, page);
+		LayoutSlot.SetHorizontalAlign(header, LayoutHorizontalAlign.Stretch);
+		LayoutSlot.SetPadding(header, 0, 0, 0, HEADER_GAP);
 
-		int count = QM_ClientState.GetOfferCount(m_Locker);
-		for (int slot = 0; slot < count; slot++)
+		m_Previous = CreatePageButton(header, "MenuTabLeft", "<");
+		Widget nameBox = workspace.CreateWidget(WidgetType.OverlayWidgetTypeID, WidgetFlags.VISIBLE, white, 0, header);
+		LayoutSlot.SetSizeMode(nameBox, LayoutSizeMode.Fill);
+		m_wName = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, nameBox));
+		if (m_wName)
 		{
-			Widget button = workspace.CreateWidgets(QM_ArsenalSearchBar.BUTTON_LAYOUT, list);
-			if (!button)
-				continue;
-
-			LayoutSlot.SetPadding(button, BUTTON_PADDING, BUTTON_PADDING, BUTTON_PADDING, BUTTON_PADDING);
-			LayoutSlot.SetHorizontalAlign(button, LayoutHorizontalAlign.Stretch);
-			m_aButtons.Insert(button);
-
-			SCR_ButtonTextComponent comp = SCR_ButtonTextComponent.Cast(button.FindHandler(SCR_ButtonTextComponent));
-			if (!comp)
-				continue;
-
-			comp.SetText(QM_ClientState.GetOfferName(m_Locker, slot));
-			comp.SetToggleable(true);
-			comp.SetToggled(false, false, false, true);
-			comp.m_OnClicked.Insert(OnLoadoutClicked);
-			comp.m_OnFocus.Insert(OnLoadoutFocused);
-
-			Widget text = button.FindAnyWidget("Text");
-			if (text)
-				AlignableSlot.SetPadding(text, TEXT_PADDING, 0, TEXT_PADDING, 0);
-
-			SizeLayoutWidget buttonSize = SizeLayoutWidget.Cast(button.GetChildren());
-			if (buttonSize)
-			{
-				buttonSize.EnableHeightOverride(true);
-				buttonSize.SetHeightOverride(BUTTON_HEIGHT);
-			}
+			AlignableSlot.SetHorizontalAlign(m_wName, LayoutHorizontalAlign.Center);
+			AlignableSlot.SetVerticalAlign(m_wName, LayoutVerticalAlign.Center);
+			m_wName.SetColor(Color.FromInt(UIColors.CONTRAST_COLOR.PackToInt()));
 		}
 
-		// Right: the item list, scrollable for big loadouts
-		SizeLayoutWidget itemsSize = SizeLayoutWidget.Cast(workspace.CreateWidget(WidgetType.SizeLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, row));
-		LayoutSlot.SetPadding(itemsSize, COLUMN_GAP, 0, 0, 0);
-		LayoutSlot.SetSizeMode(itemsSize, LayoutSizeMode.Fill);
-		itemsSize.EnableHeightOverride(true);
-		itemsSize.SetHeightOverride(HEIGHT);
-		Widget scroll = workspace.CreateWidget(WidgetType.ScrollLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, itemsSize);
-		AlignableSlot.SetHorizontalAlign(scroll, LayoutHorizontalAlign.Stretch);
-		AlignableSlot.SetVerticalAlign(scroll, LayoutVerticalAlign.Stretch);
-		m_wItems = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, scroll);
-		AlignableSlot.SetHorizontalAlign(m_wItems, LayoutHorizontalAlign.Stretch);
+		m_Next = CreatePageButton(header, "MenuTabRight", ">");
+		bool several = QM_ClientState.GetOfferCount(m_Locker) > 1;
+		if (m_Previous)
+			m_Previous.SetVisible(several, false);
+
+		if (m_Next)
+			m_Next.SetVisible(several, false);
+
+		// Body: the figure left, the item list right in one or two columns
+		Widget body = workspace.CreateWidget(WidgetType.HorizontalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, page);
+		LayoutSlot.SetHorizontalAlign(body, LayoutHorizontalAlign.Stretch);
+
+		SizeLayoutWidget figureSize = SizeLayoutWidget.Cast(workspace.CreateWidget(WidgetType.SizeLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, body));
+		figureSize.EnableWidthOverride(true);
+		figureSize.SetWidthOverride(FIGURE_WIDTH);
+		figureSize.EnableHeightOverride(true);
+		figureSize.SetHeightOverride(HEIGHT);
+		Widget figureRoot = workspace.CreateWidgets(FIGURE_LAYOUT, figureSize);
+		if (figureRoot)
+		{
+			AlignableSlot.SetHorizontalAlign(figureRoot, LayoutHorizontalAlign.Stretch);
+			AlignableSlot.SetVerticalAlign(figureRoot, LayoutVerticalAlign.Stretch);
+			m_wFigure = ItemPreviewWidget.Cast(figureRoot.FindAnyWidget("Preview"));
+			// The vanilla layout draws it at 0.393
+			if (m_wFigure)
+				m_wFigure.SetOpacity(1);
+		}
+
+		m_wColumn1 = CreateColumn(body);
+		m_wColumn2 = CreateColumn(body);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void FocusFirst()
+	//! A small vanilla navigation button (SCR_ConfigurableDialogUi.NAVIGATION_BUTTON_LAYOUT) bound to an input action
+	protected SCR_InputButtonComponent CreatePageButton(Widget parent, string action, string label)
 	{
-		if (m_aButtons.IsEmpty())
+		Widget widget = GetGame().GetWorkspace().CreateWidgets(NAVIGATION_BUTTON_LAYOUT, parent);
+		if (!widget)
+			return null;
+
+		LayoutSlot.SetVerticalAlign(widget, LayoutVerticalAlign.Center);
+		SCR_InputButtonComponent button = SCR_InputButtonComponent.Cast(widget.FindHandler(SCR_InputButtonComponent));
+		if (!button)
+			return null;
+
+		button.SetLabel(label);
+		button.SetAction(action);
+		if (action == "MenuTabLeft")
+			button.m_OnActivated.Insert(OnPrevious);
+		else
+			button.m_OnActivated.Insert(OnNext);
+
+		return button;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected Widget CreateColumn(Widget body)
+	{
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		Widget column = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, body);
+		LayoutSlot.SetSizeMode(column, LayoutSizeMode.Fill);
+		LayoutSlot.SetPadding(column, COLUMN_GAP, 0, 0, 0);
+		LayoutSlot.SetVerticalAlign(column, LayoutVerticalAlign.Top);
+		return column;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnPrevious()
+	{
+		Page(-1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnNext()
+	{
+		Page(1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One loadout back or forward, round the end
+	protected void Page(int step)
+	{
+		int count = QM_ClientState.GetOfferCount(m_Locker);
+		if (count < 2)
 			return;
 
-		GetGame().GetWorkspace().SetFocusedWidget(m_aButtons[0]);
-		// Mouse players get no focus event: select directly
-		Select(0);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void OnLoadoutFocused(Widget button)
-	{
-		Select(m_aButtons.Find(button));
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void OnLoadoutClicked(SCR_ButtonBaseComponent comp)
-	{
-		// The click toggles the button by itself; Select sets every button again
-		Select(m_aButtons.Find(comp.GetRootWidget()));
+		Select((m_iSelected + step + count) % count);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Select(int slot)
 	{
-		if (slot < 0 || slot >= m_aButtons.Count())
-			return;
-
-		foreach (int i, Widget button : m_aButtons)
-		{
-			SCR_ButtonTextComponent comp = SCR_ButtonTextComponent.Cast(button.FindHandler(SCR_ButtonTextComponent));
-			if (comp)
-				comp.SetToggled(i == slot, true, false);
-		}
-
-		if (slot == m_iSelected)
+		int count = QM_ClientState.GetOfferCount(m_Locker);
+		if (slot < 0 || slot >= count || slot == m_iSelected)
 			return;
 
 		m_iSelected = slot;
 		UpdateTakeButton();
+
+		if (m_wName)
+		{
+			string name = QM_ClientState.GetOfferName(m_Locker, slot);
+			if (name.StartsWith("#"))
+				name = WidgetManager.Translate(name);
+
+			if (count > 1)
+				name += string.Format("  (%1/%2)", slot + 1, count);
+
+			m_wName.SetText(name);
+		}
 
 		QM_LockerPreview preview = m_mPreviews.Get(slot);
 		if (preview)
@@ -227,11 +263,12 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void ReceivePreview(int slot, string name, int cost, string items)
+	protected void ReceivePreview(int slot, string name, int cost, string items, string appearance)
 	{
 		QM_LockerPreview preview = new QM_LockerPreview();
 		preview.m_iCost = cost;
 		preview.m_sItems = items;
+		preview.m_sAppearance = appearance;
 		preview.m_bFound = !name.IsEmpty();
 		m_mPreviews.Set(slot, preview);
 
@@ -243,6 +280,8 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	//! Cost first, then the items group by group in the order of the arsenal filter: "2× M16A2 magazine"
 	protected void ShowPreview(notnull QM_LockerPreview preview)
 	{
+		ShowFigure(preview.m_sAppearance);
+
 		array<string> lines = {};
 		if (!preview.m_bFound)
 		{
@@ -284,7 +323,6 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 
 				if (first)
 				{
-					// HEADING marks a group name (ShowLines)
 					lines.Insert(HEADING + QM_Text.Get("QM_Filter_" + group));
 					first = false;
 				}
@@ -297,20 +335,39 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Up to COLUMN_LINES lines in the first column; longer lists continue in the second at a group heading
 	protected void ShowLines(notnull array<string> lines)
 	{
-		if (!m_wItems)
+		if (!m_wColumn1 || !m_wColumn2)
 			return;
 
-		while (m_wItems.GetChildren())
+		Clear(m_wColumn1);
+		Clear(m_wColumn2);
+
+		int split = lines.Count();
+		if (split > COLUMN_LINES)
 		{
-			m_wItems.GetChildren().RemoveFromHierarchy();
+			for (int i = lines.Count() / 2; i < lines.Count(); i++)
+			{
+				if (lines[i].StartsWith(HEADING))
+				{
+					split = i;
+					break;
+				}
+			}
 		}
 
-		WorkspaceWidget workspace = GetGame().GetWorkspace();
 		foreach (int i, string line : lines)
 		{
-			TextWidget text = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, m_wItems));
+			Widget column = m_wColumn1;
+			bool firstInColumn = i == 0;
+			if (i >= split)
+			{
+				column = m_wColumn2;
+				firstInColumn = i == split;
+			}
+
+			TextWidget text = TextWidget.Cast(GetGame().GetWorkspace().CreateWidgets(TEXT_LAYOUT, column));
 			if (!text)
 				continue;
 
@@ -323,9 +380,167 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			// Group names in the vanilla accent colour (UIColors.CONTRAST_COLOR, as SCR_ConfigurableDialogUi.SetStyle)
 			text.SetText(line.Substring(HEADING.Length(), line.Length() - HEADING.Length()));
 			text.SetColor(Color.FromInt(UIColors.CONTRAST_COLOR.PackToInt()));
-			if (i > 0)
+			if (!firstInColumn)
 				LayoutSlot.SetPadding(text, 0, GROUP_GAP, 0, 0);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Clear(notnull Widget column)
+	{
+		while (column.GetChildren())
+		{
+			column.GetChildren().RemoveFromHierarchy();
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Dresses the preview character the way SCR_LoadoutPreviewComponent.SetPreviewedLoadout dresses an arsenal
+	//! loadout (SCR_LoadoutPreviewComponent.c: preview manager 44-58, default gear removed 68, clothing 70-91, weapons
+	//! and attachments 93-147, active weapon 149-162, SetPreviewItem 164), from the appearance lines of
+	//! QM_LoadoutItems.EncodeAppearance. Local entities in the preview world only.
+	protected void ShowFigure(string appearance)
+	{
+		if (!m_wFigure || appearance.IsEmpty())
+			return;
+
+		ChimeraWorld world = GetGame().GetWorld();
+		ItemPreviewManagerEntity manager = world.GetItemPreviewManager();
+		if (!manager)
+		{
+			Resource managerResource = Resource.Load(PREVIEW_MANAGER);
+			if (managerResource.IsValid())
+				GetGame().SpawnEntityPrefabLocal(managerResource, world);
+
+			manager = world.GetItemPreviewManager();
+			if (!manager)
+				return;
+		}
+
+		array<string> lines = {};
+		appearance.Split("\n", lines, true);
+		if (lines.IsEmpty() || !lines[0].StartsWith("P\t"))
+			return;
+
+		IEntity character = manager.ResolvePreviewEntityForPrefab(Braced(lines[0].Substring(2, lines[0].Length() - 2)));
+		if (!character)
+			return;
+
+		RemoveGear(character, false);
+
+		EquipedLoadoutStorageComponent clothing = EquipedLoadoutStorageComponent.Cast(character.FindComponent(EquipedLoadoutStorageComponent));
+		EquipedWeaponStorageComponent weapons = EquipedWeaponStorageComponent.Cast(character.FindComponent(EquipedWeaponStorageComponent));
+		map<string, IEntity> weaponBySlot = new map<string, IEntity>();
+		IEntity firstWeapon;
+
+		foreach (string line : lines)
+		{
+			array<string> parts = {};
+			line.Split("\t", parts, false);
+			string kind = parts[0];
+			if (kind == "C" && parts.Count() == 3 && clothing)
+			{
+				AttachTo(clothing.GetSlot(parts[1].ToInt()), parts[2], character.GetWorld());
+			}
+			else if (kind == "W" && parts.Count() == 3 && weapons)
+			{
+				IEntity weapon = AttachTo(weapons.GetSlot(parts[1].ToInt()), parts[2], character.GetWorld());
+				if (weapon)
+				{
+					weaponBySlot.Set(parts[1], weapon);
+					if (!firstWeapon)
+						firstWeapon = weapon;
+				}
+			}
+			else if (kind == "A" && parts.Count() == 4)
+			{
+				IEntity owner = weaponBySlot.Get(parts[1]);
+				if (!owner)
+					continue;
+
+				WeaponAttachmentsStorageComponent attachments = WeaponAttachmentsStorageComponent.Cast(owner.FindComponent(WeaponAttachmentsStorageComponent));
+				if (!attachments)
+					continue;
+
+				InventoryStorageSlot slot = attachments.GetSlot(parts[2].ToInt());
+				if (!slot)
+					continue;
+
+				IEntity current = slot.GetAttachedEntity();
+				if (current)
+				{
+					if (SCR_ResourceNameUtils.GetPrefabName(current) == Braced(parts[3]))
+						continue;
+
+					delete current;
+				}
+
+				AttachTo(slot, parts[3], character.GetWorld());
+			}
+		}
+
+		BaseWeaponManagerComponent weaponManager = BaseWeaponManagerComponent.Cast(character.FindComponent(BaseWeaponManagerComponent));
+		if (weaponManager && firstWeapon)
+		{
+			array<WeaponSlotComponent> weaponSlots = {};
+			weaponManager.GetWeaponsSlots(weaponSlots);
+			foreach (WeaponSlotComponent weaponSlot : weaponSlots)
+			{
+				if (weaponSlot.GetWeaponEntity() == firstWeapon)
+				{
+					weaponManager.SelectWeapon(weaponSlot);
+					break;
+				}
+			}
+		}
+
+		manager.SetPreviewItem(m_wFigure, character, null, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected IEntity AttachTo(InventoryStorageSlot slot, string prefab, BaseWorld world)
+	{
+		if (!slot)
+			return null;
+
+		Resource resource = Resource.Load(Braced(prefab));
+		if (!resource || !resource.IsValid())
+			return null;
+
+		IEntity entity = GetGame().SpawnEntityPrefabLocal(resource, world);
+		if (entity)
+			slot.AttachEntity(entity);
+
+		return entity;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The arsenal save writes bare GUIDs ("3E18CC9634468249"); resources want "{3E18CC9634468249}"
+	protected static ResourceName Braced(string prefab)
+	{
+		if (prefab.IsEmpty() || prefab.StartsWith("{"))
+			return prefab;
+
+		return "{" + prefab + "}";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! SCR_LoadoutPreviewComponent.DeleteChildrens: removes the inventory items below the character
+	protected void RemoveGear(IEntity entity, bool deleteRoot)
+	{
+		if (!entity || !entity.FindComponent(InventoryItemComponent))
+			return;
+
+		IEntity child = entity.GetChildren();
+		while (child)
+		{
+			IEntity sibling = child.GetSibling();
+			RemoveGear(child, true);
+			child = sibling;
+		}
+
+		if (!entity.IsDeleted() && deleteRoot)
+			delete entity;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -379,7 +594,6 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	override void OnMenuClose()
 	{
 		super.OnMenuClose();
-		GetGame().GetCallqueue().Remove(FocusFirst);
 		if (s_Current == this)
 			s_Current = null;
 	}
@@ -390,5 +604,6 @@ class QM_LockerPreview
 {
 	int m_iCost = -1;
 	string m_sItems;
+	string m_sAppearance;
 	bool m_bFound;
 }
