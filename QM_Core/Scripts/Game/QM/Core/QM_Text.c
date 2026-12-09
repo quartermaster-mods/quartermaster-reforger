@@ -75,6 +75,7 @@ class QM_Text
 			case "QM_Capture_NotAllowed": return "You may not capture loadouts.";
 			case "QM_Capture_Failed": return "Your gear could not be read.";
 			case "QM_Capture_NameEmpty": return "The loadout needs a name.";
+			case "QM_Capture_NotOffered": return "Saved, but this locker shows only %1 loadouts and this one is not among them. Ask your admin to sort out older loadouts.";
 			case "QM_CaptureDialog_Title": return "Name the loadout";
 			case "QM_CaptureDialog_Save": return "Save";
 			case "QM_CaptureDialog_Cancel": return "Cancel";

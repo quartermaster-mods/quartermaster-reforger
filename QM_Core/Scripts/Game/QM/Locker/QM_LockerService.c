@@ -35,9 +35,11 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The loadouts a player is offered, in file order, at most locker.slots: own faction only, then the locker's
-	//! settings (QM_LockerComponent), then the role filter (IsOffered). Display and take both use this list, so a
-	//! hidden loadout cannot be taken either.
+	//! The loadouts a player is offered, at most locker.slots: own faction only, then the locker's settings
+	//! (QM_LockerComponent), then the role filter (IsOffered). The loadouts of the player's own role come first, the
+	//! rest follows in file order: a player most often takes the kit of their role again, and with
+	//! locker.showLoadouts "all" the other roles' kits would otherwise fill the slots. Display and take both use this
+	//! list, so a hidden loadout cannot be taken either.
 	//! \param locker the locker entity; null or a locker without QM_LockerComponent: unrestricted
 	static int GetOffer(IEntity user, notnull array<QM_Loadout> outLoadouts, IEntity locker = null)
 	{
@@ -52,17 +54,27 @@ class QM_LockerService
 
 		array<QM_Loadout> faction = {};
 		QM_LoadoutStore.Get().GetForFaction(factionKey, int.MAX, faction);
+		string roleId = QM_RoleService.GetRoleId(playerId);
+		array<QM_Loadout> others = {};
 		foreach (QM_Loadout loadout : faction)
 		{
-			if (outLoadouts.Count() >= maxCount)
-				break;
-
 			if (settings && !settings.OffersLoadout(loadout))
 				continue;
 
-			if (IsOffered(playerId, factionKey, loadout))
+			if (!IsOffered(playerId, factionKey, loadout))
+				continue;
+
+			if (!roleId.IsEmpty() && !loadout.IsOpen() && loadout.IsForRole(roleId))
 				outLoadouts.Insert(loadout);
+			else
+				others.Insert(loadout);
 		}
+
+		foreach (QM_Loadout other : others)
+			outLoadouts.Insert(other);
+
+		while (outLoadouts.Count() > maxCount)
+			outLoadouts.Remove(outLoadouts.Count() - 1);
 
 		return outLoadouts.Count();
 	}
@@ -507,6 +519,16 @@ class QM_LockerService
 		QM_QuickSlots.Request(playerId, "loadout:" + loadout.m_sId);
 		RememberLoadout(playerId, loadout.m_sId);
 		Notify(playerId, "QM_Capture_Saved", loadout.m_sName);
+
+		// Saved, but the locker's slots are full: say so, so the admin can sort loadouts.json
+		array<QM_Loadout> offer = {};
+		GetOffer(user, offer, locker);
+		if (!offer.Contains(loadout))
+		{
+			int maxCount = QM_Config.Get().m_iLockerSlots;
+			QM_Log.Warn("Capture", "QM_Capture_NotOffered", string.Format("player %1: '%2' (%3) is saved but not offered at this locker: it shows %4 loadouts (locker.slots), remove older ones from loadouts.json or set locker.showLoadouts to role", playerId, loadout.m_sName, loadout.m_sId, maxCount));
+			Notify(playerId, "QM_Capture_NotOffered", maxCount.ToString());
+		}
 		PushOffers();
 	}
 

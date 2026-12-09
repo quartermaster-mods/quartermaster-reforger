@@ -30,6 +30,7 @@ The settings file is `quartermaster.json`, so it is not mistaken for the server'
 - Change or remove locker loadouts in game: after taking a loadout, whoever may capture sees "Overwrite loadout" (the current gear replaces it, name and roles stay) and "Delete loadout".
 - `allow` and `deny` in whitelist.json also cover every prefab that inherits from the named one: one entry for a parent prefab releases all its children, for example the animation items of BON Action Animations (`AnimationPlayerItem_Base.et`), which the inventory guard removed with `unclassified: deny`.
 - "Capture loadout" asks for the loadout's name in a text field (up to 32 characters). It suggests the QM role, without a role the soldier type; before, a capture without a role was named after a vanilla placeholder text. On a console the field opens the on-screen keyboard.
+- The locker lists the loadouts of the player's own role first, then the others in file order; with `locker.showLoadouts: all` the other roles' kits no longer push a player's own kits out of the 12 slots. A loadout that is saved but does not fit into the slots now gets a message to the player and `QM_Capture_NotOffered` in the log, instead of silently missing from the locker.
 - Admin guide (`docs/ADMIN.md`) with every 1.9.0 setting, the log checks and known limits, plus example `quartermaster.json`, `roles.json` and `whitelist.json` in `docs/examples/`.
 
 ### Changed
