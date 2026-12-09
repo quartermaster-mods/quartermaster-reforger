@@ -151,7 +151,8 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | --- | --- |
 | `QM_Config_Loaded` | quartermaster.json read; the line lists every value in effect |
 | `QM_Config_OldName` | QM read the old name `config.json`: rename it to `quartermaster.json` |
-| `QM_Roles_Loaded`, `QM_Roles_Published` | Roles read, and how many deploy menu slots they use |
+| `QM_Roles_Loaded`, `QM_Roles_Published` | Roles read, and how many deploy menu slots they use. In a Game Master scenario that starts without a playable faction this is 0 at first |
+| `QM_Roles_FactionPlayable` | The Game Master made a faction playable; its roles were added to the deploy menu |
 | `QM_Whitelist_Loaded` | Profiles, faction defaults, and profiles roles.json names but whitelist.json does not define |
 | `QM_Items_Scanned` | Items found in the arsenal catalogs per faction and category |
 | `QM_Whitelist_Created` | First start: whitelist.json was written without rules |

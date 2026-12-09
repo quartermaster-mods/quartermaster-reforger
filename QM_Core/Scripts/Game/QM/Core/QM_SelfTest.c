@@ -43,6 +43,45 @@ class QM_SelfTest
 	//------------------------------------------------------------------------------------------------
 	protected static void Run()
 	{
+		// A Game Master scenario starts without a playable faction (22_GM_Arland, the group's PvE scenario): open the
+		// US faction as a Game Master would and run the cases once QM has published its roles
+		if (OpenFactionLikeGameMaster("US"))
+		{
+			GetGame().GetCallqueue().CallLater(RunAfterFactionOpened, 500, false);
+			return;
+		}
+
+		RunAll();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true if the faction was not playable and was opened now
+	protected static bool OpenFactionLikeGameMaster(string factionKey)
+	{
+		SCR_Faction faction = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey(factionKey));
+		if (!faction || faction.IsPlayable())
+			return false;
+
+		QM_Log.Info("Test", "QM_SelfTest_OpenFaction", string.Format("%1 is not playable at start (%2 role factions published): opening it as the Game Master does", factionKey, QM_RoleService.CountPublishedFactions()));
+		faction.SetIsPlayable(true);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void RunAfterFactionOpened()
+	{
+		string result = string.Format("US playable: %1, US roles in the deploy menu: %2", SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey("US")).IsPlayable(), QM_RoleService.IsFactionPublished("US"));
+		if (QM_RoleService.IsFactionPublished("US"))
+			QM_Log.Info("Test", "QM_SelfTest_FactionOpened", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "faction opened case: " + result);
+
+		RunAll();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void RunAll()
+	{
 		RunMedicalCase();
 		RunMaxCase();
 		RunEnemyCase();
