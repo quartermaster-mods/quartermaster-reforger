@@ -83,6 +83,10 @@ class QM_Config
 	//! everyone but the Game Master, whatever the role profiles say
 	bool m_bArsenalMedicalKits = true;
 
+	//! deploy.roleOnMap (design: Role on the map): the role is picked on the map only; joining a faction gives the
+	//! player its first free role so the first menu can continue
+	bool m_bDeployRoleOnMap;
+
 	//! arsenal.sidearmForAll (Ben, 9 December 2026): every whitelist profile may take pistols, as if each listed
 	//! secondary: pistol (QM_RuleStore.Load adds the group)
 	bool m_bArsenalSidearmForAll;
@@ -357,6 +361,15 @@ class QM_Config
 			context.EndObject();
 		}
 
+		if (context.DoesObjectExist("deploy") && context.StartObject("deploy"))
+		{
+			bool roleOnMap;
+			if (context.ReadValue("roleOnMap", roleOnMap))
+				m_bDeployRoleOnMap = roleOnMap;
+
+			context.EndObject();
+		}
+
 		if (context.DoesObjectExist("ui") && context.StartObject("ui"))
 		{
 			if (context.ReadValue("playerListRoles", text))
@@ -444,6 +457,7 @@ class QM_Config
 			case "arsenal.guardPickups": return m_bArsenalGuardPickups;
 			case "arsenal.medicalKits": return m_bArsenalMedicalKits;
 			case "arsenal.sidearmForAll": return m_bArsenalSidearmForAll;
+			case "deploy.roleOnMap": return m_bDeployRoleOnMap;
 			case "radio.retuneAfterLoadout": return m_bRadioRetuneAfterLoadout;
 		}
 
@@ -463,6 +477,7 @@ class QM_Config
 			case "arsenal.guardPickups": m_bArsenalGuardPickups = value; return true;
 			case "arsenal.medicalKits": m_bArsenalMedicalKits = value; return true;
 			case "arsenal.sidearmForAll": m_bArsenalSidearmForAll = value; return true;
+			case "deploy.roleOnMap": m_bDeployRoleOnMap = value; return true;
 			case "radio.retuneAfterLoadout": m_bRadioRetuneAfterLoadout = value; return true;
 		}
 
@@ -609,6 +624,10 @@ class QM_Config
 
 		context.StartObject("ui");
 		context.WriteValue("playerListRoles", m_sUiPlayerListRoles);
+		context.EndObject();
+
+		context.StartObject("deploy");
+		context.WriteValue("roleOnMap", m_bDeployRoleOnMap);
 		context.EndObject();
 
 		context.StartObject("arsenal");

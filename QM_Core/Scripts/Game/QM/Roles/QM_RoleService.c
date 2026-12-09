@@ -16,6 +16,7 @@ class QM_RoleService
 	//! (no static initializer, CLAUDE.md rule 3).
 	protected static ref array<string> s_aPublishedFactions;
 	protected static bool s_bWatchingFactions;
+	protected static bool s_bWatchingPlayerFactions;
 	protected static bool s_bRepublishQueued;
 
 	//! PickRoleForLoadout results
@@ -42,6 +43,13 @@ class QM_RoleService
 		array<Faction> listed = {};
 		factionManager.GetFactionsList(listed);
 		WatchFactions(listed);
+
+		SCR_FactionManager scrFactionManager = SCR_FactionManager.Cast(factionManager);
+		if (scrFactionManager && !s_bWatchingPlayerFactions)
+		{
+			s_bWatchingPlayerFactions = true;
+			scrFactionManager.GetOnPlayerFactionChanged_S().Insert(OnPlayerFactionChanged_S);
+		}
 
 		if (!s_aPublishedFactions)
 			s_aPublishedFactions = {};
@@ -128,7 +136,7 @@ class QM_RoleService
 		else if (config.m_sUiPlayerListRoles == QM_Config.PLAYER_LIST_ALL)
 			playerList = SCR_LoadoutManager.QM_PLAYER_LIST_ALL;
 
-		loadoutManager.QM_SetRoleRules_S(scope, config.m_bRoleLockAfterFirstChoice, playerList);
+		loadoutManager.QM_SetRoleRules_S(scope, config.m_bRoleLockAfterFirstChoice, playerList, config.m_bDeployRoleOnMap);
 		QM_Log.Info("Roles", "QM_Roles_Published", string.Format("%1 role slots in the deploy menu, limits per %2, role lock %3", used, config.m_sRoleLimitScope, config.m_bRoleLockAfterFirstChoice));
 
 		// The roles of the locker loadouts can only be checked once the role catalog is known
@@ -147,6 +155,45 @@ class QM_RoleService
 
 		SCR_Faction scrFaction = SCR_Faction.Cast(faction);
 		return scrFaction && scrFaction.IsPlayable();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! deploy.roleOnMap: a player who joins a faction gets its first free role right away, so the first deploy menu
+	//! can continue without a role list (its Continue needs a loadout, SCR_RoleSelectionMenu.c:308). The real choice
+	//! is made on the map, where vanilla lists the roles next to the spawn points. No role lock: that follows the
+	//! first spawn. Hears SCR_FactionManager.GetOnPlayerFactionChanged_S (SCR_FactionManager.c:66, invoked :166).
+	protected static void OnPlayerFactionChanged_S(int playerId, SCR_PlayerFactionAffiliationComponent component, Faction faction)
+	{
+		if (!faction || !QM_Config.Get().m_bDeployRoleOnMap)
+			return;
+
+		// Next frame: the faction is set everywhere first (as SCR_GroupsManagerComponent.c:1134)
+		GetGame().GetCallqueue().CallLater(GiveFirstFreeRole_S, 0, false, playerId, faction.GetFactionKey());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void GiveFirstFreeRole_S(int playerId, string factionKey)
+	{
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		PlayerController controller = GetGame().GetPlayerManager().GetPlayerController(playerId);
+		if (!loadoutManager || !controller)
+			return;
+
+		// A role of this faction is enough, the player changes it on the map
+		QM_RoleSlotLoadout current = QM_RoleSlotLoadout.Cast(loadoutManager.GetPlayerLoadout(playerId));
+		if (current && current.GetFactionKey() == factionKey)
+			return;
+
+		QM_RoleSlotLoadout slot = loadoutManager.QM_FindFirstFreeSlot(factionKey, playerId);
+		SCR_PlayerLoadoutComponent loadoutComponent = SCR_PlayerLoadoutComponent.Cast(controller.FindComponent(SCR_PlayerLoadoutComponent));
+		if (!slot || !loadoutComponent)
+		{
+			QM_Log.Info("Roles", "QM_Role_OnMapNone", string.Format("player %1 joined %2: no free QM role to preselect, the first menu shows the roles", playerId, factionKey));
+			return;
+		}
+
+		if (loadoutComponent.QM_AssignLoadout_S(loadoutManager.GetLoadoutIndex(slot)))
+			QM_Log.Info("Roles", "QM_Role_OnMapPreselected", string.Format("player %1 joined %2: role %3 preselected, the role is picked on the map", playerId, factionKey, slot.QM_GetRoleId()));
 	}
 
 	//------------------------------------------------------------------------------------------------

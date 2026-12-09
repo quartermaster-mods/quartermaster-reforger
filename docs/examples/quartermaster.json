@@ -39,6 +39,9 @@
   "ui": {
     "playerListRoles": "faction"
   },
+  "deploy": {
+    "roleOnMap": false
+  },
   "arsenal": {
     "guard": "remove",
     "guardPickups": false,
