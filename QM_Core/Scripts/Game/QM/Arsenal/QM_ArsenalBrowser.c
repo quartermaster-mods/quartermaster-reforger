@@ -1,0 +1,652 @@
+//! Arsenal browser in the Game Master (design: Arsenal browser, 1.9.1). The admin switches items of the modset on or
+//! off per faction and target ("everyone" or one whitelist profile), sorted by mod and crate category. The browser
+//! writes its own file, arsenal.json, and never rewrites the hand-written whitelist.json; QM lays it over the
+//! whitelist when the rules load (QM_RuleStore.Load -> FoldInto):
+//! - on for everyone: the prefab joins an allow list of every profile; on for a profile: of that profile. An explicit
+//!   on also takes the prefab out of the profile's deny.
+//! - off for everyone: deny in every profile, and for players without a profile (QM_RuleContext.m_NoProfileDeny);
+//!   off for a profile: deny in that profile. A profile's own on wins over off for everyone.
+//! - on in the view of faction F for an item F's catalog does not list: the prefab goes into F's extra items
+//!   (QM_ExtraItems, with its matching ammo), so F's crates show it.
+//!
+//!   { "everyone": { "allow": [prefab], "deny": [prefab] },
+//!     "profiles": [ { "id": "rifleman", "allow": [prefab], "deny": [prefab] } ],
+//!     "extraItems": [ { "faction": "BWAR", "items": [prefab] } ] }
+//!
+//! The item list comes from the arsenal catalogs (QM_ItemDatabase, catalogued items); the mod of an item from the
+//! prefab itself (BaseContainer.GetSourceAddons through SCR_AddonTool.GetResourceLastAddon, SCR_AddonTools.c:25-71).
+//! Server and client build the same list, the server sends states keyed by prefab GUID.
+class QM_ArsenalBrowser
+{
+	static const string EVERYONE = "*";
+
+	static const int ACTION_TARGETS = 0;
+	static const int ACTION_SUMMARY = 1;
+	static const int ACTION_STATES = 2;
+	static const int ACTION_SET = 3;
+
+	//! Requested states (ACTION_SET)
+	static const string SET_ON = "1";
+	static const string SET_OFF = "0";
+	static const string SET_DEFAULT = "-";
+
+	//! Item states in the answer: on or off, by a browser rule (explicit) or by the whitelist and catalogs
+	static const string STATE_ON = "e";
+	static const string STATE_ON_DEFAULT = "d";
+	static const string STATE_OFF = "x";
+	static const string STATE_OFF_DEFAULT = "o";
+
+	protected static ref QM_ArsenalBrowser s_Instance;
+	//! prefab -> mod ID, on every machine
+	protected static ref map<ResourceName, string> s_mMods;
+	//! GUID -> prefab of the catalogued items (server)
+	protected static ref map<string, ResourceName> s_mByGuid;
+
+	//! prefab -> 1 on, -1 off
+	protected ref map<string, int> m_mEveryone = new map<string, int>();
+	//! profile ID -> (prefab -> 1 on, -1 off)
+	protected ref map<string, ref map<string, int>> m_mProfiles = new map<string, ref map<string, int>>();
+	//! faction key -> prefabs added to its crates
+	protected ref map<string, ref set<string>> m_mExtra = new map<string, ref set<string>>();
+	protected bool m_bBackupWritten;
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: loads arsenal.json on first use
+	static QM_ArsenalBrowser Get()
+	{
+		if (!s_Instance)
+		{
+			s_Instance = new QM_ArsenalBrowser();
+			s_Instance.Load();
+		}
+
+		return s_Instance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: reads the file again (QM_ConfigReload)
+	static void ReloadFile()
+	{
+		s_Instance = null;
+		Get();
+	}
+
+	//================================================================================================
+	// Item list, the same on server and client
+	//================================================================================================
+
+	//------------------------------------------------------------------------------------------------
+	//! The mod an item comes from (the last addon that has or changes the prefab); empty if the engine cannot say
+	static string ModOf(ResourceName prefab)
+	{
+		if (!s_mMods)
+			s_mMods = new map<ResourceName, string>();
+
+		string mod;
+		if (s_mMods.Find(prefab, mod))
+			return mod;
+
+		mod = SCR_AddonTool.GetResourceLastAddon(prefab);
+		s_mMods.Set(prefab, mod);
+		return mod;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The title of a loaded mod by its ID (GameProject.GetAddonTitle), else the ID
+	static string ModTitle(string modId)
+	{
+		if (modId.IsEmpty())
+			return QM_Text.Get("QM_Browser_OtherMods");
+
+		array<string> guids = {};
+		GameProject.GetLoadedAddons(guids);
+		foreach (string guid : guids)
+		{
+			if (GameProject.GetAddonID(guid) != modId)
+				continue;
+
+			string title = GameProject.GetAddonTitle(guid);
+			if (!title.IsEmpty())
+				return title;
+		}
+
+		return modId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every catalogued item, sorted by mod, crate group and prefab path
+	static void GetItems(notnull array<ResourceName> outPrefabs)
+	{
+		outPrefabs.Clear();
+		array<QM_ItemInfo> items = {};
+		QM_ItemDatabase.Get().GetItems(items);
+		array<string> keys = {};
+		map<string, ResourceName> byKey = new map<string, ResourceName>();
+		foreach (QM_ItemInfo info : items)
+		{
+			if (!info.m_bCatalogued)
+				continue;
+
+			string key = string.Format("%1|%2|%3", ModOf(info.m_sPrefab), QM_ArsenalFilter.GroupOf(info.m_sPrefab), info.m_sPrefab);
+			keys.Insert(key);
+			byKey.Set(key, info.m_sPrefab);
+		}
+
+		keys.Sort();
+		foreach (string key : keys)
+			outPrefabs.Insert(byKey.Get(key));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does faction F's crate list the item (its catalog, extra items included, or a general catalog)?
+	static bool IsInCrate(ResourceName prefab, string factionKey)
+	{
+		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+		if (!info || !info.m_bCatalogued)
+			return false;
+
+		return info.m_aFactions.IsEmpty() || info.m_aFactions.Contains(factionKey);
+	}
+
+	//================================================================================================
+	// File
+	//================================================================================================
+
+	//------------------------------------------------------------------------------------------------
+	protected void Load()
+	{
+		if (!FileIO.FileExists(QM_Paths.ARSENAL))
+			return;
+
+		JsonLoadContext context = new JsonLoadContext();
+		if (!context.LoadFromFile(QM_Paths.ARSENAL))
+		{
+			QM_Log.Error("Arsenal", "QM_Config_Invalid", "arsenal.json is not valid JSON, the arsenal browser rules do not apply");
+			return;
+		}
+
+		if (context.DoesObjectExist("everyone") && context.StartObject("everyone"))
+		{
+			ReadRules(context, m_mEveryone);
+			context.EndObject();
+		}
+
+		int count;
+		if (context.StartArray("profiles", count))
+		{
+			for (int i = 0; i < count; i++)
+			{
+				if (!context.StartObject())
+					break;
+
+				string id;
+				context.ReadValue("id", id);
+				map<string, int> rules = new map<string, int>();
+				ReadRules(context, rules);
+				context.EndObject();
+				if (!id.IsEmpty())
+					m_mProfiles.Set(id, rules);
+			}
+
+			context.EndArray();
+		}
+
+		if (context.StartArray("extraItems", count))
+		{
+			for (int i = 0; i < count; i++)
+			{
+				if (!context.StartObject())
+					break;
+
+				string faction;
+				array<string> prefabs = {};
+				context.ReadValue("faction", faction);
+				context.ReadValue("items", prefabs);
+				context.EndObject();
+				if (faction.IsEmpty())
+					continue;
+
+				set<string> extra = new set<string>();
+				foreach (string prefab : prefabs)
+				{
+					if (!prefab.IsEmpty())
+						extra.Insert(prefab);
+				}
+
+				m_mExtra.Set(faction, extra);
+			}
+
+			context.EndArray();
+		}
+
+		QM_Log.Info("Arsenal", "QM_Browser_Loaded", string.Format("arsenal.json: %1 rules for everyone, %2 profiles, extra items for %3 factions", m_mEveryone.Count(), m_mProfiles.Count(), m_mExtra.Count()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ReadRules(notnull JsonLoadContext context, notnull map<string, int> outRules)
+	{
+		array<string> prefabs = {};
+		context.ReadValue("allow", prefabs);
+		foreach (string prefab : prefabs)
+		{
+			if (!prefab.IsEmpty())
+				outRules.Set(prefab, 1);
+		}
+
+		prefabs.Clear();
+		context.ReadValue("deny", prefabs);
+		foreach (string prefab : prefabs)
+		{
+			if (!prefab.IsEmpty())
+				outRules.Set(prefab, -1);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Writes arsenal.json; the first save of a mission keeps the previous file as arsenal.json.bak
+	protected bool Save()
+	{
+		if (!QM_Paths.EnsureDirectory())
+			return false;
+
+		if (!m_bBackupWritten && FileIO.FileExists(QM_Paths.ARSENAL))
+		{
+			string backup = QM_Paths.ARSENAL + ".bak";
+			FileIO.DeleteFile(backup);
+			FileIO.CopyFile(QM_Paths.ARSENAL, backup);
+			m_bBackupWritten = true;
+		}
+
+		PrettyJsonSaveContext context = new PrettyJsonSaveContext();
+		context.StartObject("everyone");
+		WriteRules(context, m_mEveryone);
+		context.EndObject();
+
+		array<string> ids = {};
+		foreach (string id, map<string, int> rules : m_mProfiles)
+		{
+			if (!rules.IsEmpty())
+				ids.Insert(id);
+		}
+
+		ids.Sort();
+		int count = ids.Count();
+		context.StartArray("profiles", count);
+		foreach (string profileId : ids)
+		{
+			context.StartObject();
+			context.WriteValue("id", profileId);
+			WriteRules(context, m_mProfiles.Get(profileId));
+			context.EndObject();
+		}
+
+		context.EndArray();
+
+		array<string> factions = {};
+		foreach (string factionKey, set<string> extra : m_mExtra)
+		{
+			if (!extra.IsEmpty())
+				factions.Insert(factionKey);
+		}
+
+		factions.Sort();
+		count = factions.Count();
+		context.StartArray("extraItems", count);
+		foreach (string key : factions)
+		{
+			context.StartObject();
+			context.WriteValue("faction", key);
+			array<string> items = {};
+			foreach (string prefab : m_mExtra.Get(key))
+				items.Insert(prefab);
+
+			items.Sort();
+			context.WriteValue("items", items);
+			context.EndObject();
+		}
+
+		context.EndArray();
+		return context.SaveToFile(QM_Paths.ARSENAL);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WriteRules(notnull PrettyJsonSaveContext context, notnull map<string, int> rules)
+	{
+		array<string> allow = {};
+		array<string> deny = {};
+		foreach (string prefab, int state : rules)
+		{
+			if (state > 0)
+				allow.Insert(prefab);
+			else
+				deny.Insert(prefab);
+		}
+
+		allow.Sort();
+		deny.Sort();
+		context.WriteValue("allow", allow);
+		context.WriteValue("deny", deny);
+	}
+
+	//================================================================================================
+	// Rules
+	//================================================================================================
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: lays the browser rules over the profiles of whitelist.json (QM_RuleStore.Load)
+	void FoldInto(notnull map<string, ref QM_RuleProfile> profiles)
+	{
+		if (m_mEveryone.IsEmpty() && m_mProfiles.IsEmpty())
+			return;
+
+		foreach (string id, QM_RuleProfile profile : profiles)
+		{
+			map<string, int> own = m_mProfiles.Get(id);
+			QM_RuleGroup group = new QM_RuleGroup();
+			group.m_sName = "arsenalBrowser";
+
+			foreach (string prefab, int state : m_mEveryone)
+			{
+				if (own && own.Contains(prefab))
+					continue;
+
+				Fold(profile, group, prefab, state);
+			}
+
+			if (own)
+			{
+				foreach (string ownPrefab, int ownState : own)
+					Fold(profile, group, ownPrefab, ownState);
+			}
+
+			if (!group.m_Allow.IsEmpty())
+				profile.m_aGroups.Insert(group);
+		}
+
+		foreach (string unknown, map<string, int> rules : m_mProfiles)
+		{
+			if (!profiles.Contains(unknown) && !rules.IsEmpty())
+				QM_Log.Warn("Arsenal", "QM_Browser_Loaded", string.Format("arsenal.json names profile '%1', whitelist.json does not define it; its rules do not apply", unknown));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void Fold(notnull QM_RuleProfile profile, notnull QM_RuleGroup group, string prefab, int state)
+	{
+		string guid = QM_LoadoutApplier.ToGuid(prefab);
+		if (state > 0)
+		{
+			group.m_Allow.Insert(guid);
+			profile.m_Deny.RemoveItem(guid);
+		}
+		else
+		{
+			profile.m_Deny.Insert(guid);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: GUIDs switched off for everyone, for players without a profile (QM_RuleStore.GetContext)
+	void GetEveryoneDeny(notnull set<string> outGuids)
+	{
+		foreach (string prefab, int state : m_mEveryone)
+		{
+			if (state < 0)
+				outGuids.Insert(QM_LoadoutApplier.ToGuid(prefab));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the extra item spec lines of the browser, "faction|prefab" (QM_ExtraItems.LoadSpec)
+	string GetExtraSpec()
+	{
+		string spec;
+		foreach (string factionKey, set<string> extra : m_mExtra)
+		{
+			foreach (string prefab : extra)
+				spec += factionKey + "|" + prefab + "\n";
+		}
+
+		return spec;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int RuleOf(string target, string prefab)
+	{
+		map<string, int> rules = m_mEveryone;
+		if (target != EVERYONE)
+			rules = m_mProfiles.Get(target);
+
+		if (!rules)
+			return 0;
+
+		return rules.Get(prefab);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the state the browser shows for one item (STATE_*)
+	string StateOf(ResourceName prefab, string factionKey, string target)
+	{
+		int rule = RuleOf(target, prefab);
+		bool inCrate = IsInCrate(prefab, factionKey);
+		bool on;
+		if (target == EVERYONE)
+		{
+			on = rule > 0 || (inCrate && rule == 0);
+		}
+		else
+		{
+			string reason;
+			QM_RuleProfile profile = QM_RuleStore.Get().FindProfile(target);
+			on = inCrate && QM_RuleEngine.Evaluate(profile, QM_RuleStore.Get().GetContext(), prefab, reason, factionKey);
+		}
+
+		if (on)
+		{
+			if (rule != 0)
+				return STATE_ON;
+
+			return STATE_ON_DEFAULT;
+		}
+
+		if (rule != 0)
+			return STATE_OFF;
+
+		return STATE_OFF_DEFAULT;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: sets the rule of the prefabs for the target and keeps faction F's extra items in step (no save)
+	void SetRules(notnull array<ResourceName> prefabs, string factionKey, string target, string state)
+	{
+		map<string, int> rules = m_mEveryone;
+		if (target != EVERYONE)
+		{
+			rules = m_mProfiles.Get(target);
+			if (!rules)
+			{
+				rules = new map<string, int>();
+				m_mProfiles.Set(target, rules);
+			}
+		}
+
+		set<string> extra = m_mExtra.Get(factionKey);
+		if (!extra)
+		{
+			extra = new set<string>();
+			m_mExtra.Set(factionKey, extra);
+		}
+
+		foreach (ResourceName prefab : prefabs)
+		{
+			if (state == SET_ON)
+			{
+				rules.Set(prefab, 1);
+				if (!IsInCrate(prefab, factionKey))
+					extra.Insert(prefab);
+			}
+			else if (state == SET_OFF)
+			{
+				rules.Set(prefab, -1);
+				// Off for everyone takes the browser's own extra item back (the crate keeps it until the restart)
+				if (target == EVERYONE)
+					extra.RemoveItem(prefab);
+			}
+			else
+			{
+				rules.Remove(prefab);
+			}
+		}
+	}
+
+	//================================================================================================
+	// Requests of the Game Master (QM_PlayerController.QM_RequestArsenal)
+	//================================================================================================
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: one request of the browser dialog. gm.settingsAccess decides who may (QM_Config.MayUseSettings).
+	//! \param arg ACTION_STATES: the mod ID; ACTION_SET: "mod\nstate\nGUID,GUID,..."
+	static void Handle_S(int playerId, int action, string factionKey, string target, string arg)
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (!controller)
+			return;
+
+		if (!QM_Config.Get().MayUseSettings(playerId))
+		{
+			QM_Log.Warn("Arsenal", "QM_Gm_NotAllowed", string.Format("player %1 used the arsenal browser, gm.settingsAccess '%2' does not allow it", playerId, QM_Config.Get().m_sGmSettingsAccess));
+			controller.QM_Notify("QM_Gm_NotAllowed");
+			return;
+		}
+
+		if (target.IsEmpty())
+			target = EVERYONE;
+
+		switch (action)
+		{
+			case ACTION_TARGETS:
+			{
+				controller.QM_SendArsenal(ACTION_TARGETS, QM_RuleStore.Get().GetProfileIdList());
+				return;
+			}
+
+			case ACTION_SUMMARY:
+			{
+				controller.QM_SendArsenal(ACTION_SUMMARY, Get().Summary(factionKey, target));
+				return;
+			}
+
+			case ACTION_STATES:
+			{
+				controller.QM_SendArsenal(ACTION_STATES, Get().States(factionKey, target, arg));
+				return;
+			}
+
+			case ACTION_SET:
+			{
+				array<string> parts = {};
+				arg.Split("\n", parts, false);
+				if (parts.Count() < 3)
+					return;
+
+				Get().Set_S(playerId, factionKey, target, parts[1], parts[2]);
+				controller.QM_SendArsenal(ACTION_SUMMARY, Get().Summary(factionKey, target));
+				controller.QM_SendArsenal(ACTION_STATES, Get().States(factionKey, target, parts[0]));
+				return;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Set_S(int playerId, string factionKey, string target, string state, string guidList)
+	{
+		if (state != SET_ON && state != SET_OFF && state != SET_DEFAULT)
+			return;
+
+		BuildGuidMap();
+		array<string> guids = {};
+		guidList.Split(",", guids, true);
+		array<ResourceName> prefabs = {};
+		foreach (string guid : guids)
+		{
+			ResourceName prefab = s_mByGuid.Get(guid);
+			if (!prefab.IsEmpty())
+				prefabs.Insert(prefab);
+		}
+
+		if (prefabs.IsEmpty())
+			return;
+
+		SetRules(prefabs, factionKey, target, state);
+		bool saved = Save();
+
+		// Rules again with the browser layer, new extra items to every machine, then every player's rules
+		QM_RuleStore.ReloadFile();
+		SCR_BaseGameMode gameMode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
+		if (gameMode)
+			gameMode.QM_SetExtraItems_S(QM_ExtraItems.LoadSpec());
+
+		QM_ConfigReload.ScheduleApply_S();
+
+		string first = FilePath.StripPath(prefabs[0]);
+		QM_Log.Info("Arsenal", "QM_Browser_Changed", string.Format("player %1 (%2) set %3 items (%4 ...) to '%5' for %6 in faction %7; arsenal.json saved: %8",
+			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), prefabs.Count(), first, state, target, factionKey, saved));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void BuildGuidMap()
+	{
+		array<QM_ItemInfo> items = {};
+		int count = QM_ItemDatabase.Get().GetItems(items);
+		if (s_mByGuid && s_mByGuid.Count() == count)
+			return;
+
+		s_mByGuid = new map<string, ResourceName>();
+		foreach (QM_ItemInfo info : items)
+			s_mByGuid.Set(QM_LoadoutApplier.ToGuid(info.m_sPrefab), info.m_sPrefab);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "mod|on|total" per mod, one line each
+	protected string Summary(string factionKey, string target)
+	{
+		array<ResourceName> prefabs = {};
+		GetItems(prefabs);
+		map<string, int> on = new map<string, int>();
+		map<string, int> total = new map<string, int>();
+		array<string> order = {};
+		foreach (ResourceName prefab : prefabs)
+		{
+			string mod = ModOf(prefab);
+			if (!total.Contains(mod))
+				order.Insert(mod);
+
+			total.Set(mod, total.Get(mod) + 1);
+			string state = StateOf(prefab, factionKey, target);
+			if (state == STATE_ON || state == STATE_ON_DEFAULT)
+				on.Set(mod, on.Get(mod) + 1);
+		}
+
+		string text;
+		foreach (string modId : order)
+			text += string.Format("%1|%2|%3\n", modId, on.Get(modId), total.Get(modId));
+
+		return text;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "GUID" + state character per item of the mod, without separators (16 + 1 characters each)
+	protected string States(string factionKey, string target, string modId)
+	{
+		array<ResourceName> prefabs = {};
+		GetItems(prefabs);
+		string text;
+		foreach (ResourceName prefab : prefabs)
+		{
+			if (ModOf(prefab) == modId)
+				text += QM_LoadoutApplier.ToGuid(prefab) + StateOf(prefab, factionKey, target);
+		}
+
+		return modId + "\n" + text;
+	}
+}

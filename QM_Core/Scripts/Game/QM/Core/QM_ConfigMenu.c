@@ -111,11 +111,13 @@ class QM_QuartermasterToolbarAction : SCR_EditorToolbarAction
 	}
 }
 
-//! The dialog behind the toolbar button: Close (B / Esc), Reload QM files (A / Enter), Save to server (X / DialogConfirm2)
+//! The dialog behind the toolbar button: Close (B / Esc), Reload QM files (A / Enter), Save to server (X / DialogConfirm2),
+//! Arsenal (Y / F, MenuFavourite): the arsenal browser (QM_ArsenalBrowserDialog)
 class QM_ConfigDialog : SCR_ConfigurableDialogUi
 {
 	protected static const ResourceName BASE_LAYOUT = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
 	protected static const string BUTTON_SAVE = "save";
+	protected static const string BUTTON_ARSENAL = "arsenal";
 
 	//------------------------------------------------------------------------------------------------
 	static void Open()
@@ -127,6 +129,7 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 		preset.m_sMessage = QM_Text.Get("QM_ConfigDialog_Message");
 		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_ARSENAL, "MenuFavourite", EConfigurableDialogUiButtonAlign.RIGHT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_SAVE, "DialogConfirm2", EConfigurableDialogUiButtonAlign.RIGHT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
 		CreateByPreset(preset, new QM_ConfigDialog());
@@ -137,6 +140,7 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 	{
 		SetLabel(BUTTON_CANCEL, "QM_ConfigDialog_Close");
 		SetLabel(BUTTON_SAVE, "QM_ConfigDialog_Save");
+		SetLabel(BUTTON_ARSENAL, "QM_ConfigDialog_Arsenal");
 		SetLabel(BUTTON_CONFIRM, "QM_ConfigDialog_Reload");
 	}
 
@@ -159,6 +163,14 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 	override protected void OnButtonPressed(SCR_InputButtonComponent button)
 	{
 		super.OnButtonPressed(button);
+		if (m_sLastPressedButtonTag == BUTTON_ARSENAL)
+		{
+			// The browser opens after this dialog is gone, one vanilla dialog at a time
+			Close();
+			GetGame().GetCallqueue().CallLater(QM_ArsenalBrowserDialog.Open, 300);
+			return;
+		}
+
 		if (m_sLastPressedButtonTag != BUTTON_SAVE)
 			return;
 

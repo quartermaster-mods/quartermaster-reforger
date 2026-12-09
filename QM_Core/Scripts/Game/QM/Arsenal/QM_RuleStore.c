@@ -192,6 +192,22 @@ class QM_RuleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The IDs of the loaded profiles, sorted, one per line (arsenal browser targets)
+	string GetProfileIdList()
+	{
+		array<string> ids = {};
+		foreach (string id, QM_RuleProfile profile : m_mProfiles)
+			ids.Insert(id);
+
+		ids.Sort();
+		string list;
+		foreach (string profileId : ids)
+			list += profileId + "\n";
+
+		return list;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return the profile ID of the faction's default, else of "*", else empty
 	string GetFactionDefault(string factionKey)
 	{
@@ -229,6 +245,7 @@ class QM_RuleStore
 		m_Context.m_bMedicalKitsAllow = config.m_bArsenalMedicalKits;
 		m_Context.m_bBlockEnemyWeapons = config.m_sArsenalEnemyWeapons == QM_Config.ENEMY_BLOCK;
 		m_Context.m_bBlockEnemyClothing = config.m_sArsenalEnemyClothing == QM_Config.ENEMY_BLOCK;
+		QM_ArsenalBrowser.Get().GetEveryoneDeny(m_Context.m_NoProfileDeny);
 		if (m_IfakFromFile)
 		{
 			foreach (string guid : m_IfakFromFile)
@@ -410,6 +427,9 @@ class QM_RuleStore
 
 		if (hasProfiles)
 			context.EndObject();
+
+		// The arsenal browser's rules (arsenal.json) on top of the file's
+		QM_ArsenalBrowser.Get().FoldInto(m_mProfiles);
 
 		string summary;
 		foreach (string id, QM_RuleProfile profile : m_mProfiles)

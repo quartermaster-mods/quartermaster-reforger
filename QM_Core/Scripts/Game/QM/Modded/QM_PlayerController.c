@@ -269,6 +269,40 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Owner: a request of the arsenal browser (QM_ArsenalBrowser.Handle_S)
+	void QM_RequestArsenal(int action, string factionKey, string target, string arg)
+	{
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_Arsenal(action, factionKey, target, arg);
+		else
+			Rpc(QM_RpcAsk_Arsenal, action, factionKey, target, arg);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Arsenal(int action, string factionKey, string target, string arg)
+	{
+		QM_ArsenalBrowser.Handle_S(GetPlayerId(), action, factionKey, target, arg);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: an answer for the arsenal browser dialog
+	void QM_SendArsenal(int action, string payload)
+	{
+		if (QM_IsLocalOnAuthority())
+			QM_RpcDo_Arsenal(action, payload);
+		else
+			Rpc(QM_RpcDo_Arsenal, action, payload);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void QM_RpcDo_Arsenal(int action, string payload)
+	{
+		QM_ArsenalBrowserDialog.OnAnswer(action, payload);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server: asks the owner for its quick bar after a capture (QM_QuickSlots)
 	void QM_AskQuickSlots()
 	{

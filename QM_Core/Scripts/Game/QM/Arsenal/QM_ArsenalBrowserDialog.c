@@ -1,0 +1,799 @@
+//! The arsenal browser on the Game Master's machine (design: Arsenal browser). A vanilla configurable dialog built in
+//! script like the locker menu, no own layout. Three levels: mods, the crate categories of a mod, the items of a
+//! category. The client builds the list from its own item database (QM_ArsenalBrowser.GetItems, the same on the
+//! server); the server answers with the counts per mod and the item states of the open mod.
+//!
+//! Controls (vanilla menu actions, chimeraInputCommon.conf: MenuUp :1446, MenuDown :1472, MenuLeft :1356,
+//! MenuRight :1393, all with repeat): up/down select, left/right a page, A (DialogConfirm) opens a level or switches
+//! the item, X (MenuRefresh) switches the whole mod or category, Y (MenuFavourite) the target, R3/V (MenuDelete)
+//! back to the whitelist's default, LB/RB (MenuTabLeft/Right) the faction, B (MenuBack) one level back or close.
+class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
+{
+	protected static QM_ArsenalBrowserDialog s_Current;
+
+	protected static const ResourceName BASE_LAYOUT = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
+	protected static const ResourceName TEXT_LAYOUT = "{3FF33FC224E0C76C}UI/layouts/WidgetLibrary/RichTextWidgets/RichText_BodySmall.layout";
+
+	protected static const float WIDTH = 900;
+	protected static const int ROWS = 16;
+
+	protected static const int LEVEL_MODS = 0;
+	protected static const int LEVEL_GROUPS = 1;
+	protected static const int LEVEL_ITEMS = 2;
+
+	protected static const string BUTTON_ALL = "qm_all";
+	protected static const string BUTTON_TARGET = "qm_target";
+	protected static const string BUTTON_DEFAULT = "qm_default";
+
+	protected ref array<string> m_aFactions = {};
+	protected int m_iFaction;
+	protected ref array<string> m_aTargets = {QM_ArsenalBrowser.EVERYONE};
+	protected int m_iTarget;
+
+	//! Every catalogued item, sorted by mod, group and path
+	protected ref array<ResourceName> m_aItems = {};
+	//! Mods in list order, from the server's summary
+	protected ref array<string> m_aMods = {};
+	protected ref map<string, int> m_mModOn = new map<string, int>();
+	protected ref map<string, int> m_mModTotal = new map<string, int>();
+	//! GUID -> state character of the open mod (QM_ArsenalBrowser.STATE_*)
+	protected ref map<string, string> m_mStates = new map<string, string>();
+	protected string m_sStatesMod;
+
+	protected int m_iLevel;
+	protected string m_sMod;
+	protected string m_sGroup;
+	//! The rows of the current level: mod IDs, group keys or prefabs
+	protected ref array<string> m_aRows = {};
+	protected ref array<int> m_aSelected = {0, 0, 0};
+	protected bool m_bWaiting;
+
+	protected TextWidget m_wHeader;
+	protected TextWidget m_wPath;
+	protected ref array<TextWidget> m_aRowWidgets = {};
+
+	//------------------------------------------------------------------------------------------------
+	//! Opens the browser (client, from QM_ConfigDialog)
+	static void Open()
+	{
+		if (s_Current)
+			return;
+
+		SCR_ConfigurableDialogUiPreset preset = new SCR_ConfigurableDialogUiPreset();
+		preset.m_sLayout = BASE_LAYOUT;
+		preset.m_sTag = "QM_ArsenalBrowser";
+		preset.m_sTitle = QM_Text.Get("QM_Browser_Title");
+		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_TARGET, "MenuFavourite", EConfigurableDialogUiButtonAlign.LEFT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_DEFAULT, "MenuDelete", EConfigurableDialogUiButtonAlign.LEFT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_ALL, "MenuRefresh", EConfigurableDialogUiButtonAlign.RIGHT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
+
+		QM_ArsenalBrowserDialog dialog = new QM_ArsenalBrowserDialog();
+		s_Current = dialog;
+		if (!CreateByPreset(preset, dialog))
+			s_Current = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Answer of the server (QM_PlayerController.QM_RpcDo_Arsenal)
+	static void OnAnswer(int action, string payload)
+	{
+		if (s_Current)
+			s_Current.Receive(action, payload);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnMenuOpen(SCR_ConfigurableDialogUiPreset preset)
+	{
+		Widget root = GetRootWidget();
+		SizeLayoutWidget sizeBase = SizeLayoutWidget.Cast(root.FindAnyWidget("SizeBase"));
+		if (sizeBase)
+			sizeBase.SetWidthOverride(WIDTH);
+
+		SizeLayoutWidget titleSize = SizeLayoutWidget.Cast(root.FindAnyWidget("TitleSize"));
+		if (titleSize)
+			titleSize.SetWidthOverride(WIDTH - 100);
+
+		SetLabel(BUTTON_DEFAULT, "QM_Browser_Default");
+		SetLabel(BUTTON_ALL, "QM_Browser_All");
+
+		ReadFactions();
+		QM_ArsenalBrowser.GetItems(m_aItems);
+		BuildContent(root.FindAnyWidget("ContentLayoutContainer"));
+
+		InputManager input = GetGame().GetInputManager();
+		input.AddActionListener("MenuUp", EActionTrigger.DOWN, OnUp);
+		input.AddActionListener("MenuDown", EActionTrigger.DOWN, OnDown);
+		input.AddActionListener("MenuLeft", EActionTrigger.DOWN, OnPageUp);
+		input.AddActionListener("MenuRight", EActionTrigger.DOWN, OnPageDown);
+
+		Request(QM_ArsenalBrowser.ACTION_TARGETS, string.Empty);
+		RequestSummary();
+		Refresh();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnMenuClose()
+	{
+		InputManager input = GetGame().GetInputManager();
+		input.RemoveActionListener("MenuUp", EActionTrigger.DOWN, OnUp);
+		input.RemoveActionListener("MenuDown", EActionTrigger.DOWN, OnDown);
+		input.RemoveActionListener("MenuLeft", EActionTrigger.DOWN, OnPageUp);
+		input.RemoveActionListener("MenuRight", EActionTrigger.DOWN, OnPageDown);
+
+		super.OnMenuClose();
+		if (s_Current == this)
+			s_Current = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Playable factions (SCR_Faction.IsPlayable, SCR_Faction.c:342); the local player's first
+	protected void ReadFactions()
+	{
+		FactionManager factionManager = GetGame().GetFactionManager();
+		if (!factionManager)
+			return;
+
+		array<Faction> factions = {};
+		factionManager.GetFactionsList(factions);
+		foreach (Faction faction : factions)
+		{
+			SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+			if (scrFaction && scrFaction.IsPlayable())
+				m_aFactions.Insert(faction.GetFactionKey());
+		}
+
+		SCR_Faction own = QM_RuleEngine.FactionOf(SCR_PlayerController.GetLocalControlledEntity());
+		if (own)
+			m_iFaction = Math.Max(m_aFactions.Find(own.GetFactionKey()), 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void BuildContent(Widget container)
+	{
+		if (!container)
+			return;
+
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		Color white = Color.FromInt(Color.WHITE);
+		Widget page = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, container);
+		AlignableSlot.SetHorizontalAlign(page, LayoutHorizontalAlign.Stretch);
+
+		// Header: previous faction, "faction · target", next faction (MenuTabLeft/Right, as the locker menu)
+		Widget header = workspace.CreateWidget(WidgetType.HorizontalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, page);
+		LayoutSlot.SetHorizontalAlign(header, LayoutHorizontalAlign.Stretch);
+		LayoutSlot.SetPadding(header, 0, 0, 0, 8);
+		CreateTabButton(header, "MenuTabLeft", "sortArrowLeft");
+		Widget nameBox = workspace.CreateWidget(WidgetType.OverlayWidgetTypeID, WidgetFlags.VISIBLE, white, 0, header);
+		LayoutSlot.SetSizeMode(nameBox, LayoutSizeMode.Fill);
+		m_wHeader = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, nameBox));
+		if (m_wHeader)
+		{
+			AlignableSlot.SetHorizontalAlign(m_wHeader, LayoutHorizontalAlign.Center);
+			m_wHeader.SetColor(Color.FromInt(UIColors.CONTRAST_COLOR.PackToInt()));
+		}
+
+		CreateTabButton(header, "MenuTabRight", "sortArrowRight");
+
+		m_wPath = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, page));
+		if (m_wPath)
+			LayoutSlot.SetPadding(m_wPath, 0, 0, 0, 6);
+
+		for (int i = 0; i < ROWS; i++)
+		{
+			TextWidget row = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, page));
+			if (row)
+				m_aRowWidgets.Insert(row);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CreateTabButton(Widget parent, string action, string icon)
+	{
+		Widget widget = GetGame().GetWorkspace().CreateWidgets(NAVIGATION_BUTTON_LAYOUT, parent);
+		if (!widget)
+			return;
+
+		LayoutSlot.SetVerticalAlign(widget, LayoutVerticalAlign.Center);
+		SCR_InputButtonComponent button = SCR_InputButtonComponent.Cast(widget.FindHandler(SCR_InputButtonComponent));
+		if (!button)
+			return;
+
+		// Vanilla arrow icon as in the locker menu (icons_wrapperUI.imageset)
+		button.SetLabel(string.Format("<image set='%1' name='%2' scale='1'/>", UIConstants.ICONS_IMAGE_SET, icon));
+		button.SetAction(action);
+		if (action == "MenuTabLeft")
+			button.m_OnActivated.Insert(OnFactionPrevious);
+		else
+			button.m_OnActivated.Insert(OnFactionNext);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void SetLabel(string tag, string key, string param = string.Empty)
+	{
+		SCR_InputButtonComponent button = FindButton(tag);
+		if (button)
+			button.SetLabel(QM_Text.Get(key, param));
+	}
+
+	//================================================================================================
+	// Server
+	//================================================================================================
+
+	//------------------------------------------------------------------------------------------------
+	protected string GetFaction()
+	{
+		if (!m_aFactions.IsIndexValid(m_iFaction))
+			return string.Empty;
+
+		return m_aFactions[m_iFaction];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string GetTarget()
+	{
+		if (!m_aTargets.IsIndexValid(m_iTarget))
+			return QM_ArsenalBrowser.EVERYONE;
+
+		return m_aTargets[m_iTarget];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Request(int action, string arg)
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (controller)
+			controller.QM_RequestArsenal(action, GetFaction(), GetTarget(), arg);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RequestSummary()
+	{
+		m_bWaiting = true;
+		Request(QM_ArsenalBrowser.ACTION_SUMMARY, string.Empty);
+		if (m_iLevel > LEVEL_MODS)
+			Request(QM_ArsenalBrowser.ACTION_STATES, m_sMod);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Receive(int action, string payload)
+	{
+		switch (action)
+		{
+			case QM_ArsenalBrowser.ACTION_TARGETS:
+			{
+				m_aTargets.Clear();
+				m_aTargets.Insert(QM_ArsenalBrowser.EVERYONE);
+				array<string> ids = {};
+				payload.Split("\n", ids, true);
+				foreach (string id : ids)
+					m_aTargets.Insert(id);
+
+				break;
+			}
+
+			case QM_ArsenalBrowser.ACTION_SUMMARY:
+			{
+				m_aMods.Clear();
+				m_mModOn.Clear();
+				m_mModTotal.Clear();
+				array<string> lines = {};
+				payload.Split("\n", lines, true);
+				foreach (string line : lines)
+				{
+					array<string> parts = {};
+					line.Split("|", parts, false);
+					if (parts.Count() < 3)
+						continue;
+
+					m_aMods.Insert(parts[0]);
+					m_mModOn.Set(parts[0], parts[1].ToInt());
+					m_mModTotal.Set(parts[0], parts[2].ToInt());
+				}
+
+				m_bWaiting = m_iLevel > LEVEL_MODS && m_sStatesMod != m_sMod;
+				break;
+			}
+
+			case QM_ArsenalBrowser.ACTION_STATES:
+			{
+				int split = payload.IndexOf("\n");
+				if (split < 0)
+					return;
+
+				m_sStatesMod = payload.Substring(0, split);
+				m_mStates.Clear();
+				for (int i = split + 1; i + 17 <= payload.Length(); i += 17)
+					m_mStates.Set(payload.Substring(i, 16), payload.Substring(i + 16, 1));
+
+				m_bWaiting = false;
+				break;
+			}
+		}
+
+		Refresh();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Sends a new state for the prefabs; the server answers with the summary and the open mod's states
+	protected void SendSet(string state, notnull array<ResourceName> prefabs, string mod)
+	{
+		if (prefabs.IsEmpty())
+			return;
+
+		string guids;
+		foreach (int i, ResourceName prefab : prefabs)
+		{
+			if (i > 0)
+				guids += ",";
+
+			guids += QM_LoadoutApplier.ToGuid(prefab);
+		}
+
+		// The states of the mod the dialog shows next: the open one, else the switched one
+		string statesMod = m_sMod;
+		if (m_iLevel == LEVEL_MODS)
+			statesMod = mod;
+
+		m_bWaiting = true;
+		Request(QM_ArsenalBrowser.ACTION_SET, string.Format("%1\n%2\n%3", statesMod, state, guids));
+		Refresh();
+	}
+
+	//================================================================================================
+	// List
+	//================================================================================================
+
+	//------------------------------------------------------------------------------------------------
+	//! Items of a mod, of a group if one is given
+	protected void ItemsOf(string mod, string group, notnull array<ResourceName> outPrefabs)
+	{
+		outPrefabs.Clear();
+		foreach (ResourceName prefab : m_aItems)
+		{
+			if (QM_ArsenalBrowser.ModOf(prefab) != mod)
+				continue;
+
+			if (!group.IsEmpty() && QM_ArsenalFilter.GroupOf(prefab) != group)
+				continue;
+
+			outPrefabs.Insert(prefab);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string StateOf(ResourceName prefab)
+	{
+		if (m_sStatesMod != QM_ArsenalBrowser.ModOf(prefab))
+			return string.Empty;
+
+		return m_mStates.Get(QM_LoadoutApplier.ToGuid(prefab));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsOn(string state)
+	{
+		return state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_ON_DEFAULT;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CountOn(notnull array<ResourceName> prefabs, out int on, out int known)
+	{
+		on = 0;
+		known = 0;
+		foreach (ResourceName prefab : prefabs)
+		{
+			string state = StateOf(prefab);
+			if (state.IsEmpty())
+				continue;
+
+			known++;
+			if (IsOn(state))
+				on++;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string Box(int on, int total)
+	{
+		if (total > 0 && on == total)
+			return "[x]";
+
+		if (on > 0)
+			return "[-]";
+
+		return "[  ]";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void BuildRows()
+	{
+		m_aRows.Clear();
+		if (m_iLevel == LEVEL_MODS)
+		{
+			foreach (string mod : m_aMods)
+				m_aRows.Insert(mod);
+
+			return;
+		}
+
+		array<ResourceName> prefabs = {};
+		ItemsOf(m_sMod, string.Empty, prefabs);
+		if (m_iLevel == LEVEL_GROUPS)
+		{
+			foreach (ResourceName prefab : prefabs)
+			{
+				string group = QM_ArsenalFilter.GroupOf(prefab);
+				if (!m_aRows.Contains(group))
+					m_aRows.Insert(group);
+			}
+
+			return;
+		}
+
+		foreach (ResourceName item : prefabs)
+		{
+			if (QM_ArsenalFilter.GroupOf(item) == m_sGroup)
+				m_aRows.Insert(item);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string RowText(string row)
+	{
+		if (m_iLevel == LEVEL_MODS)
+		{
+			int modOn = m_mModOn.Get(row);
+			int modTotal = m_mModTotal.Get(row);
+			return string.Format("%1  %2   %3/%4", Box(modOn, modTotal), QM_ArsenalBrowser.ModTitle(row), modOn, modTotal);
+		}
+
+		if (m_iLevel == LEVEL_GROUPS)
+		{
+			array<ResourceName> prefabs = {};
+			ItemsOf(m_sMod, row, prefabs);
+			int on, known;
+			CountOn(prefabs, on, known);
+			if (known < prefabs.Count())
+				return string.Format("…  %1   %2", QM_Text.Get("QM_Filter_" + row), prefabs.Count());
+
+			return string.Format("%1  %2   %3/%4", Box(on, prefabs.Count()), QM_Text.Get("QM_Filter_" + row), on, prefabs.Count());
+		}
+
+		string state = StateOf(row);
+		string name = QM_ArsenalFilter.DisplayNameOf(row);
+		if (name.StartsWith("#"))
+			name = WidgetManager.Translate(name);
+
+		string box = "…";
+		if (!state.IsEmpty())
+		{
+			box = "[  ]";
+			if (IsOn(state))
+				box = "[x]";
+		}
+
+		// A rule of the browser (not the whitelist's default) is marked
+		string mark;
+		if (state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_OFF)
+			mark = "  *";
+
+		return string.Format("%1  %2%3", box, name, mark);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Refresh()
+	{
+		BuildRows();
+		int selected = m_aSelected[m_iLevel];
+		if (selected >= m_aRows.Count())
+			selected = Math.Max(m_aRows.Count() - 1, 0);
+
+		m_aSelected[m_iLevel] = selected;
+
+		// Header: faction and target
+		if (m_wHeader)
+		{
+			string factionName = GetFaction();
+			FactionManager factionManager = GetGame().GetFactionManager();
+			if (factionManager)
+			{
+				Faction faction = factionManager.GetFactionByKey(GetFaction());
+				if (faction)
+					factionName = faction.GetFactionName();
+			}
+
+			m_wHeader.SetText(string.Format("%1  ·  %2", factionName, TargetName(GetTarget())));
+		}
+
+		if (m_wPath)
+		{
+			string path = QM_Text.Get("QM_Browser_Mods");
+			if (m_iLevel >= LEVEL_GROUPS)
+				path += "  >  " + QM_ArsenalBrowser.ModTitle(m_sMod);
+
+			if (m_iLevel == LEVEL_ITEMS)
+				path += "  >  " + QM_Text.Get("QM_Filter_" + m_sGroup);
+
+			if (!m_aRows.IsEmpty())
+				path += string.Format("   (%1/%2)", selected + 1, m_aRows.Count());
+
+			if (m_bWaiting)
+				path += "   …";
+
+			m_wPath.SetText(path);
+		}
+
+		// The visible window keeps the selection in the middle where it can
+		int top = Math.Max(0, Math.Min(selected - ROWS / 2, m_aRows.Count() - ROWS));
+		Color normal = Color.FromInt(Color.WHITE);
+		Color highlight = Color.FromInt(UIColors.CONTRAST_COLOR.PackToInt());
+		foreach (int i, TextWidget widget : m_aRowWidgets)
+		{
+			int index = top + i;
+			if (index >= m_aRows.Count())
+			{
+				widget.SetText(string.Empty);
+				if (i == 0 && m_aRows.IsEmpty())
+					widget.SetText(QM_Text.Get("QM_LockerMenu_Loading"));
+
+				continue;
+			}
+
+			string text = RowText(m_aRows[index]);
+			if (index == selected)
+			{
+				widget.SetText("> " + text);
+				widget.SetColor(highlight);
+			}
+			else
+			{
+				widget.SetText("   " + text);
+				widget.SetColor(normal);
+			}
+		}
+
+		// Footer
+		SetLabel(BUTTON_TARGET, "QM_Browser_Target", TargetName(GetTarget()));
+		if (m_iLevel == LEVEL_ITEMS)
+			SetLabel(BUTTON_CONFIRM, "QM_Browser_Switch");
+		else
+			SetLabel(BUTTON_CONFIRM, "QM_Browser_Open");
+
+		if (m_iLevel == LEVEL_MODS)
+			SetLabel(BUTTON_CANCEL, "QM_LockerMenu_Close");
+		else
+			SetLabel(BUTTON_CANCEL, "QM_Browser_Back");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string TargetName(string target)
+	{
+		if (target == QM_ArsenalBrowser.EVERYONE)
+			return QM_Text.Get("QM_Browser_Everyone");
+
+		return target;
+	}
+
+	//================================================================================================
+	// Input
+	//================================================================================================
+
+	//------------------------------------------------------------------------------------------------
+	protected void Move(int step)
+	{
+		if (m_aRows.IsEmpty())
+			return;
+
+		int selected = m_aSelected[m_iLevel] + step;
+		if (Math.AbsInt(step) == 1)
+			selected = (selected + m_aRows.Count()) % m_aRows.Count();
+		else
+			selected = Math.ClampInt(selected, 0, m_aRows.Count() - 1);
+
+		m_aSelected[m_iLevel] = selected;
+		Refresh();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnUp()
+	{
+		Move(-1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnDown()
+	{
+		Move(1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnPageUp()
+	{
+		Move(-ROWS);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnPageDown()
+	{
+		Move(ROWS);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnFactionPrevious()
+	{
+		ChangeFaction(-1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnFactionNext()
+	{
+		ChangeFaction(1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ChangeFaction(int step)
+	{
+		int count = m_aFactions.Count();
+		if (count < 2)
+			return;
+
+		m_iFaction = (m_iFaction + step + count) % count;
+		RequestSummary();
+		Refresh();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string SelectedRow()
+	{
+		int selected = m_aSelected[m_iLevel];
+		if (!m_aRows.IsIndexValid(selected))
+			return string.Empty;
+
+		return m_aRows[selected];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A (DialogConfirm): open the mod or category, switch the item. The dialog stays open.
+	override protected void OnConfirm()
+	{
+		string row = SelectedRow();
+		if (row.IsEmpty() && m_iLevel != LEVEL_MODS)
+			return;
+
+		if (m_iLevel == LEVEL_MODS)
+		{
+			if (!m_aRows.IsIndexValid(m_aSelected[m_iLevel]))
+				return;
+
+			m_sMod = row;
+			m_iLevel = LEVEL_GROUPS;
+			m_aSelected[LEVEL_GROUPS] = 0;
+			if (m_sStatesMod != m_sMod)
+			{
+				m_mStates.Clear();
+				m_sStatesMod = string.Empty;
+				m_bWaiting = true;
+				Request(QM_ArsenalBrowser.ACTION_STATES, m_sMod);
+			}
+
+			Refresh();
+			return;
+		}
+
+		if (m_iLevel == LEVEL_GROUPS)
+		{
+			m_sGroup = row;
+			m_iLevel = LEVEL_ITEMS;
+			m_aSelected[LEVEL_ITEMS] = 0;
+			Refresh();
+			return;
+		}
+
+		string state = StateOf(row);
+		if (state.IsEmpty() || m_bWaiting)
+			return;
+
+		string wanted = QM_ArsenalBrowser.SET_ON;
+		if (IsOn(state))
+			wanted = QM_ArsenalBrowser.SET_OFF;
+
+		array<ResourceName> single = {};
+		single.Insert(row);
+		SendSet(wanted, single, m_sMod);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! B (MenuBack): one level back, closes on the mod list
+	override protected void OnCancel()
+	{
+		if (m_iLevel == LEVEL_MODS)
+		{
+			super.OnCancel();
+			return;
+		}
+
+		m_iLevel--;
+		Refresh();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnButtonPressed(SCR_InputButtonComponent button)
+	{
+		super.OnButtonPressed(button);
+		string tag = GetButtonTag(button);
+		if (tag == BUTTON_TARGET)
+		{
+			if (m_aTargets.Count() < 2)
+				return;
+
+			m_iTarget = (m_iTarget + 1) % m_aTargets.Count();
+			RequestSummary();
+			Refresh();
+			return;
+		}
+
+		if (tag != BUTTON_ALL && tag != BUTTON_DEFAULT)
+			return;
+
+		if (m_bWaiting)
+			return;
+
+		// Scope: the selected mod, the selected category, or on the item list the item (default) or the category (all)
+		array<ResourceName> prefabs = {};
+		string mod = m_sMod;
+		if (m_iLevel == LEVEL_MODS)
+		{
+			mod = SelectedRow();
+			if (mod.IsEmpty() && !m_aRows.IsIndexValid(m_aSelected[LEVEL_MODS]))
+				return;
+
+			ItemsOf(mod, string.Empty, prefabs);
+		}
+		else if (m_iLevel == LEVEL_GROUPS)
+		{
+			ItemsOf(m_sMod, SelectedRow(), prefabs);
+		}
+		else if (tag == BUTTON_DEFAULT)
+		{
+			string item = SelectedRow();
+			if (!item.IsEmpty())
+				prefabs.Insert(item);
+		}
+		else
+		{
+			ItemsOf(m_sMod, m_sGroup, prefabs);
+		}
+
+		if (prefabs.IsEmpty())
+			return;
+
+		if (tag == BUTTON_DEFAULT)
+		{
+			SendSet(QM_ArsenalBrowser.SET_DEFAULT, prefabs, mod);
+			return;
+		}
+
+		// All on, unless all are on already
+		int on;
+		int total = prefabs.Count();
+		if (m_iLevel == LEVEL_MODS)
+		{
+			on = m_mModOn.Get(mod);
+			total = m_mModTotal.Get(mod);
+		}
+		else
+		{
+			int known;
+			CountOn(prefabs, on, known);
+		}
+
+		string wanted = QM_ArsenalBrowser.SET_ON;
+		if (on >= total)
+			wanted = QM_ArsenalBrowser.SET_OFF;
+
+		SendSet(wanted, prefabs, mod);
+	}
+}

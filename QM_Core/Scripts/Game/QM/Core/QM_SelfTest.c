@@ -176,6 +176,7 @@ class QM_SelfTest
 		RunCostModeCase();
 		RunConfigReloadCase();
 		RunLoadoutManageCase();
+		RunArsenalBrowserCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
@@ -1445,6 +1446,67 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_LoadoutManage", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout management case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Arsenal browser rules over a profile that allows grenades: on for everyone, off for the profile, the profile's
+	//! own on over off for everyone, off for everyone without a profile, extra items for an item of another faction,
+	//! back to default (design: Arsenal browser)
+	protected static void RunArsenalBrowserCase()
+	{
+		QM_ArsenalBrowser browser = new QM_ArsenalBrowser();
+		array<ResourceName> m16 = {US_M16};
+		array<ResourceName> m67 = {US_M67};
+		array<ResourceName> canteen = {CANTEEN};
+		array<ResourceName> saline = {SALINE};
+		array<ResourceName> ak74 = {USSR_AK74};
+		string id = "selftest_browser";
+		browser.SetRules(m16, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_ON);
+		browser.SetRules(m67, "US", id, QM_ArsenalBrowser.SET_OFF);
+		browser.SetRules(canteen, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_OFF);
+		browser.SetRules(canteen, "US", id, QM_ArsenalBrowser.SET_ON);
+		browser.SetRules(saline, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_OFF);
+		browser.SetRules(ak74, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_ON);
+
+		QM_RuleContext context = new QM_RuleContext();
+		browser.GetEveryoneDeny(context.m_NoProfileDeny);
+		QM_RuleProfile profile = NewGrenadeProfile(id);
+		map<string, ref QM_RuleProfile> profiles = new map<string, ref QM_RuleProfile>();
+		profiles.Set(id, profile);
+		browser.FoldInto(profiles);
+
+		string reason;
+		bool m16On = QM_RuleEngine.Evaluate(profile, context, US_M16, reason, "US");
+		bool m67Off = !QM_RuleEngine.Evaluate(profile, context, US_M67, reason, "US");
+		bool canteenOwn = QM_RuleEngine.Evaluate(profile, context, CANTEEN, reason, "US");
+		bool salineNoProfile = !QM_RuleEngine.Evaluate(null, context, SALINE, reason, "US");
+		bool m16NoProfile = QM_RuleEngine.Evaluate(null, context, US_M16, reason, "US");
+		bool extra = browser.GetExtraSpec().Contains("US|" + USSR_AK74) && !browser.GetExtraSpec().Contains(US_M16);
+
+		browser.SetRules(m16, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_DEFAULT);
+		QM_RuleProfile fresh = NewGrenadeProfile(id);
+		profiles.Set(id, fresh);
+		browser.FoldInto(profiles);
+		bool m16Default = !QM_RuleEngine.Evaluate(fresh, context, US_M16, reason, "US");
+
+		string result = string.Format("on for everyone %1, off for the profile %2, profile on over everyone off %3, off without a profile %4, untouched without a profile %5, extra item %6, back to default %7",
+			m16On, m67Off, canteenOwn, salineNoProfile, m16NoProfile, extra, m16Default);
+		if (m16On && m67Off && canteenOwn && salineNoProfile && m16NoProfile && extra && m16Default)
+			QM_Log.Info("Test", "QM_SelfTest_ArsenalBrowser", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "arsenal browser case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static QM_RuleProfile NewGrenadeProfile(string id)
+	{
+		QM_RuleProfile profile = new QM_RuleProfile();
+		profile.m_sId = id;
+		QM_RuleGroup group = new QM_RuleGroup();
+		group.m_sName = "equipment";
+		group.m_aCategories.Insert(QM_ItemCategory.GRENADE);
+		profile.m_aGroups.Insert(group);
+		return profile;
 	}
 
 	//------------------------------------------------------------------------------------------------

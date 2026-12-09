@@ -20,6 +20,7 @@ Work for the release after 1.9.0, on the `m6` branch.
 - `deploy.roleOnMap`: players pick their role once, on the map next to the spawn point. Joining a faction preselects its first free role, so the first deploy menu no longer asks for the role. If no role is free, the list shows as before.
 - `baseKitItems` in roles.json: items every player of a role (or of every role, at the top level) gets on top of the base kit, with count and faction, for example map, compass and the unit's radio. An item without room is logged as `QM_BaseKit_NoRoom`.
 - Loadout management in the locker menu for whoever may save loadouts: "Manage" (View, Tab) shows every loadout of the faction, switched-off ones included; move it up or down in the offer order, switch it off or on, rename it or delete it (press twice). loadouts.json gets the field `active`; every player's locker updates right away.
+- Arsenal browser in the Game Master ("Arsenal" in the Quartermaster toolbar dialog): every item in the arsenal catalogs of the loaded mods, sorted by mod, then category, then item. Switch an item, a category or a whole mod on or off per faction (LB/RB) and for everyone or one whitelist profile (Y). An item the faction's crate does not have yet is added to it, with matching ammo. Each switch applies at once and is saved in a new file, `arsenal.json`, that QM lays over whitelist.json (which it never rewrites). "Default" (R3, V) hands the item back to whitelist.json. Works with a controller.
 
 ### Changed
 - "Capture loadout" is now called "Save loadout in QM", in all 13 languages.

@@ -43,7 +43,9 @@ class QM_ConfigReload
 			outRefused = Add(outRefused, FILE_ROLES);
 		}
 
-		// The rule context reads quartermaster.json too, so the whitelist is rebuilt even if only that file changed
+		// The rule context reads quartermaster.json too, so the whitelist is rebuilt even if only that file changed;
+		// arsenal.json first, the whitelist lays it over its profiles
+		QM_ArsenalBrowser.ReloadFile();
 		if (QM_RuleStore.ReloadFile())
 		{
 			SCR_BaseGameMode gameMode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());

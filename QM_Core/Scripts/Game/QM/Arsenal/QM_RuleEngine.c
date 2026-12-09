@@ -118,6 +118,12 @@ class QM_RuleEngine
 		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
 		array<string> lineage = QM_ItemDatabase.Get().LineageOf(prefab);
 
+		if (!profile && NamesAny(context.m_NoProfileDeny, lineage))
+		{
+			reason = "switched off for everyone in the arsenal browser";
+			return false;
+		}
+
 		if (profile && NamesAny(profile.m_Deny, lineage))
 		{
 			reason = string.Format("denied by profile '%1'", profile.m_sId);
@@ -407,4 +413,7 @@ class QM_RuleContext
 	//! arsenal.enemyWeapons / arsenal.enemyClothing "block" in quartermaster.json
 	bool m_bBlockEnemyWeapons;
 	bool m_bBlockEnemyClothing;
+	//! GUIDs the arsenal browser switched off for everyone; for players without a profile (with a profile they are
+	//! in its deny, QM_ArsenalBrowser.FoldInto)
+	ref set<string> m_NoProfileDeny = new set<string>();
 }

@@ -21,8 +21,15 @@ class QM_ExtraItems
 	static const string NO_AMMO = ":noammo";
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: reads "extraItems" from whitelist.json. \return the spec, empty if there is none
+	//! Server: "extraItems" of whitelist.json and of the arsenal browser (arsenal.json). \return the spec, empty if
+	//! there is none
 	static string LoadSpec()
+	{
+		return LoadWhitelistSpec() + QM_ArsenalBrowser.Get().GetExtraSpec();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string LoadWhitelistSpec()
 	{
 		if (!FileIO.FileExists(QM_Paths.WHITELIST))
 			return string.Empty;

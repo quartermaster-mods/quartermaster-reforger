@@ -15,7 +15,8 @@ class QM_ClientRules
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: "guard;unclassifiedAllow;medicalKitsAllow;ifak GUIDs (comma-separated);blockEnemyWeapons;
-	//! blockEnemyClothing;faction~profile" (profile text of QM_RuleProfile.Encode, empty without a profile)
+	//! blockEnemyClothing;faction;GUIDs off for everyone (comma-separated, only without a profile)~profile" (profile
+	//! text of QM_RuleProfile.Encode, empty without a profile)
 	static string EncodeFor(int playerId)
 	{
 		string factionKey;
@@ -50,11 +51,24 @@ class QM_ClientRules
 			enemyClothing = 1;
 
 		string profileText;
+		string noProfileDeny;
 		QM_RuleProfile profile = QM_RuleEngine.ProfileOf(playerId, factionKey);
 		if (profile)
+		{
 			profileText = profile.Encode();
+		}
+		else
+		{
+			foreach (int n, string deniedGuid : context.m_NoProfileDeny)
+			{
+				if (n > 0)
+					noProfileDeny += ",";
 
-		return string.Format("%1;%2;%3;%4;%5;%6;%7~%8", QM_Config.Get().m_sArsenalGuard, unclassifiedAllow, medicalKitsAllow, ifak, enemyWeapons, enemyClothing, factionKey, profileText);
+				noProfileDeny += deniedGuid;
+			}
+		}
+
+		return string.Format("%1;%2;%3;%4;%5;%6;%7;%9~%8", QM_Config.Get().m_sArsenalGuard, unclassifiedAllow, medicalKitsAllow, ifak, enemyWeapons, enemyClothing, factionKey, profileText, noProfileDeny);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -88,6 +102,13 @@ class QM_ClientRules
 		rules.m_Context.m_bBlockEnemyWeapons = header[4].ToInt() == 1;
 		rules.m_Context.m_bBlockEnemyClothing = header[5].ToInt() == 1;
 		rules.m_sFactionKey = header[6];
+		if (header.Count() > 7)
+		{
+			array<string> denied = {};
+			header[7].Split(",", denied, true);
+			foreach (string offGuid : denied)
+				rules.m_Context.m_NoProfileDeny.Insert(offGuid);
+		}
 		rules.m_Profile = QM_RuleProfile.Decode(encoded.Substring(split + 1, encoded.Length() - split - 1));
 		rules.Build();
 		s_Local = rules;
