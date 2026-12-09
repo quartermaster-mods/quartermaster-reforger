@@ -97,6 +97,7 @@ class QM_SelfTest
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
 		RunLockerRoleFilterCase();
+		RunOfferOrderCase();
 		RunLockerSettingsCase();
 		RunGmOnlyRoleCase();
 		RunCostModeCase();
@@ -458,6 +459,53 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_LockerRoles", "role filter: 5 of 5 combinations as expected");
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "locker role filter:" + failures);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Offer order: the role's loadouts first, the rest in file order, cut to the slot count
+	protected static void RunOfferOrderCase()
+	{
+		// The arrays of OrderOffer hold weak references; this one keeps the test loadouts alive
+		array<ref QM_Loadout> keep = {};
+		array<QM_Loadout> offered = {};
+		array<string> roles = {"rifleman", "", "gl", "mg", "gl"};
+		foreach (int i, string role : roles)
+		{
+			QM_Loadout loadout = new QM_Loadout();
+			loadout.m_sId = "order_" + i;
+			if (!role.IsEmpty())
+				loadout.m_aRoles.Insert(role);
+
+			keep.Insert(loadout);
+			offered.Insert(loadout);
+		}
+
+		array<QM_Loadout> result = {};
+		QM_LockerService.OrderOffer(offered, "gl", 3, result);
+		string gl = JoinIds(result);
+		QM_LockerService.OrderOffer(offered, "", 12, result);
+		string roleless = JoinIds(result);
+
+		string text = string.Format("gl with 3 slots: %1 (expected order_2 order_4 order_0); no role: %2 (file order)", gl, roleless);
+		if (gl == "order_2 order_4 order_0" && roleless == "order_0 order_1 order_2 order_3 order_4")
+			QM_Log.Info("Test", "QM_SelfTest_OfferOrder", text);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "offer order: " + text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string JoinIds(notnull array<QM_Loadout> loadouts)
+	{
+		string text;
+		foreach (QM_Loadout loadout : loadouts)
+		{
+			if (!text.IsEmpty())
+				text += " ";
+
+			text += loadout.m_sId;
+		}
+
+		return text;
 	}
 
 	//------------------------------------------------------------------------------------------------
