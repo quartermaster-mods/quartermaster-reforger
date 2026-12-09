@@ -34,6 +34,13 @@ class QM_Config
 	//! gm.rights: "all", "none", or the functions a Game Master may use (GM_EDIT_LOCKER, ...)
 	ref array<string> m_aGmRights = {GM_ALL};
 
+	//! gm.settingsAccess (Ben, 9 December 2026): who sees the QM pages and the Quartermaster toolbar dialog in the
+	//! editor: admin (logged-in server admins), both (admins and Game Masters with gm.rights "settings"), none (file only)
+	string m_sGmSettingsAccess = SETTINGS_ADMIN;
+	static const string SETTINGS_ADMIN = "admin";
+	static const string SETTINGS_BOTH = "both";
+	static const string SETTINGS_NONE = "none";
+
 	static const string GM_ALL = "all";
 	static const string GM_NONE = "none";
 	static const string GM_EDIT_LOCKER = "editLocker";
@@ -235,6 +242,15 @@ class QM_Config
 			if (!rights.IsEmpty())
 				m_aGmRights = rights;
 
+			if (context.ReadValue("settingsAccess", text))
+			{
+				text.ToLower();
+				if (text == SETTINGS_ADMIN || text == SETTINGS_BOTH || text == SETTINGS_NONE)
+					m_sGmSettingsAccess = text;
+				else
+					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("gm.settingsAccess '%1' is unknown, using '%2'", text, m_sGmSettingsAccess));
+			}
+
 			context.EndObject();
 		}
 
@@ -381,6 +397,7 @@ class QM_Config
 			case "cost.mode": return m_sCostMode;
 			case "locker.showLoadouts": return m_sLockerShowLoadouts;
 			case "capture.allowed": return m_sCaptureAllowed;
+			case "gm.settingsAccess": return m_sGmSettingsAccess;
 			case "roles.limitScope": return m_sRoleLimitScope;
 			case "arsenal.guard": return m_sArsenalGuard;
 			case "ui.playerListRoles": return m_sUiPlayerListRoles;
@@ -398,6 +415,7 @@ class QM_Config
 			case "cost.mode": m_sCostMode = value; return true;
 			case "locker.showLoadouts": m_sLockerShowLoadouts = value; return true;
 			case "capture.allowed": m_sCaptureAllowed = value; return true;
+			case "gm.settingsAccess": m_sGmSettingsAccess = value; return true;
 			case "roles.limitScope": m_sRoleLimitScope = value; return true;
 			case "arsenal.guard": m_sArsenalGuard = value; return true;
 			case "ui.playerListRoles": m_sUiPlayerListRoles = value; return true;
@@ -459,6 +477,20 @@ class QM_Config
 
 		m_iLockerCooldownSec = Math.Max(0, value);
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: may this player see and change the QM settings in the editor (gm.settingsAccess)? Admins are logged-in
+	//! server admins (EPlayerRole.ADMINISTRATOR, as capture.allowed); Game Masters also need gm.rights "settings".
+	bool MayUseSettings(int playerId)
+	{
+		if (m_sGmSettingsAccess == SETTINGS_NONE)
+			return false;
+
+		if (GetGame().GetPlayerManager().HasPlayerRole(playerId, EPlayerRole.ADMINISTRATOR))
+			return true;
+
+		return m_sGmSettingsAccess == SETTINGS_BOTH && QM_RuleEngine.IsGameMaster(playerId) && HasGmRight(GM_SETTINGS);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -538,6 +570,7 @@ class QM_Config
 			context.WriteValue("rights", m_aGmRights[0]);
 		else
 			context.WriteValue("rights", m_aGmRights);
+		context.WriteValue("settingsAccess", m_sGmSettingsAccess);
 		context.EndObject();
 
 		context.StartObject("roles");

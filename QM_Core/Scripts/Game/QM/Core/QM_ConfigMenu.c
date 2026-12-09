@@ -28,14 +28,14 @@ class QM_ConfigMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: a Game Master asked for a reload or a save. Only an unlimited editor (the Game Master) with
-	//! gm.rights "settings" may; the player gets a notice with the result.
+	//! Server: a Game Master asked for a reload or a save. gm.settingsAccess decides who may
+	//! (QM_Config.MayUseSettings); the player gets a notice with the result.
 	static void HandleAction_S(int playerId, int action)
 	{
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
-		if (!QM_RuleEngine.IsGameMaster(playerId) || !QM_Config.Get().HasGmRight(QM_Config.GM_SETTINGS))
+		if (!QM_Config.Get().MayUseSettings(playerId))
 		{
-			QM_Log.Warn("Config", "QM_Gm_NotAllowed", string.Format("player %1 asked for QM config action %2 without the Game Master right 'settings'", playerId, action));
+			QM_Log.Warn("Config", "QM_Gm_NotAllowed", string.Format("player %1 asked for QM config action %2, gm.settingsAccess '%3' does not allow it", playerId, action, QM_Config.Get().m_sGmSettingsAccess));
 			if (controller)
 				controller.QM_Notify("QM_Gm_NotAllowed");
 

@@ -20,13 +20,25 @@ class QM_SettingsEditorAttributes
 	static const ResourceName LAYOUT_SLIDER = "{680E4985E42137FB}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_Slider.layout";
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: may the Game Master see and change the settings? Clients show what the server sends.
-	static bool MayEdit()
+	//! Server: may the editor's player see and change the settings (gm.settingsAccess)? Clients show what the server
+	//! sends. gm.settingsAccess itself is shown to admins only, so a Game Master cannot widen their own access.
+	static bool MayEdit(SCR_AttributesManagerEditorComponent manager, string key)
 	{
 		if (!QM_Authority.IsAuthority())
 			return true;
 
-		return QM_Config.Get().HasGmRight(QM_Config.GM_SETTINGS);
+		// SCR_BaseEditorComponent.c:459, SCR_EditorManagerEntity.c:509
+		if (!manager || !manager.GetManager())
+			return false;
+
+		int playerId = manager.GetManager().GetPlayerID();
+		if (!QM_Config.Get().MayUseSettings(playerId))
+			return false;
+
+		if (key == "gm.settingsAccess")
+			return GetGame().GetPlayerManager().HasPlayerRole(playerId, EPlayerRole.ADMINISTRATOR);
+
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -48,6 +60,7 @@ class QM_SettingsEditorAttributes
 			case "cost.mode": outValues.Copy({"auto", "free", "conflict", "supplies", "fixed"}); break;
 			case "locker.showLoadouts": outValues.Copy({"role", "all"}); break;
 			case "capture.allowed": outValues.Copy({"admin", "gm", "both", "everyone"}); break;
+			case "gm.settingsAccess": outValues.Copy({QM_Config.SETTINGS_ADMIN, QM_Config.SETTINGS_BOTH, QM_Config.SETTINGS_NONE}); break;
 			case "roles.limitScope": outValues.Copy({"none", "group", "faction"}); break;
 			case "arsenal.guard": outValues.Copy({QM_Config.GUARD_REMOVE, QM_Config.GUARD_LOG, QM_Config.GUARD_OFF}); break;
 			case "ui.playerListRoles": outValues.Copy({QM_Config.PLAYER_LIST_OFF, QM_Config.PLAYER_LIST_FACTION, QM_Config.PLAYER_LIST_ALL}); break;
@@ -132,7 +145,7 @@ class QM_SettingChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
 	{
-		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit())
+		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
 			return null;
 
 		array<string> values = {};
@@ -147,7 +160,7 @@ class QM_SettingChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	override void WriteVariable(Managed item, SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, int playerID)
 	{
-		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit())
+		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
 			return;
 
 		array<string> values = {};
@@ -217,7 +230,7 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
 	{
-		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit())
+		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
 			return null;
 
 		return SCR_BaseEditorAttributeVar.CreateBool(QM_Config.Get().GetSettingBool(m_sQM_Key));
@@ -226,7 +239,7 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	override void WriteVariable(Managed item, SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, int playerID)
 	{
-		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit())
+		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
 			return;
 
 		bool value = var.GetBool();
@@ -271,7 +284,7 @@ class QM_SettingNumberEditorAttribute : SCR_BaseValueListEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
 	{
-		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit())
+		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
 			return null;
 
 		return SCR_BaseEditorAttributeVar.CreateFloat(QM_Config.Get().GetSettingInt(m_sQM_Key));
@@ -280,7 +293,7 @@ class QM_SettingNumberEditorAttribute : SCR_BaseValueListEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	override void WriteVariable(Managed item, SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, int playerID)
 	{
-		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit())
+		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
 			return;
 
 		int value = Math.Round(var.GetFloat());

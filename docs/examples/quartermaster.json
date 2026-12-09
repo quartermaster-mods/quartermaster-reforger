@@ -15,7 +15,8 @@
     "allowed": "both"
   },
   "gm": {
-    "rights": "all"
+    "rights": "all",
+    "settingsAccess": "admin"
   },
   "roles": {
     "limitScope": "faction",
