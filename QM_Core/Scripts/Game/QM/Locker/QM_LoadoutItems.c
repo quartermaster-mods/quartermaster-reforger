@@ -18,7 +18,7 @@ class QM_LoadoutItems
 
 		array<ResourceName> order = {};
 		map<ResourceName, int> counts = new map<ResourceName, int>();
-		Walk(context, order, counts, 0);
+		Walk(context, order, counts, 0, true);
 
 		string encoded;
 		foreach (int i, ResourceName prefab : order)
@@ -99,6 +99,15 @@ class QM_LoadoutItems
 
 	//------------------------------------------------------------------------------------------------
 	//! "EquipedWeaponStorageComponent:520EA1D2DB118C70" -> "EquipedWeaponStorageComponent"
+	protected static ResourceName Braced(string prefab)
+	{
+		if (prefab.IsEmpty() || prefab.StartsWith("{"))
+			return prefab;
+
+		return "{" + prefab + "}";
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static string StorageClass(string id)
 	{
 		int colon = id.IndexOf(":");
@@ -172,13 +181,14 @@ class QM_LoadoutItems
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void Walk(notnull LoadContext context, notnull array<ResourceName> order, notnull map<ResourceName, int> counts, int depth)
+	//! listed: false for the parts of an item that are not separate items (the round inside a hand flare)
+	protected static void Walk(notnull LoadContext context, notnull array<ResourceName> order, notnull map<ResourceName, int> counts, int depth, bool listed)
 	{
 		ResourceName prefab;
 		if (!context.Read(prefab))
 			return;
 
-		if (depth > 0 && !prefab.IsEmpty())
+		if (listed && depth > 0 && !prefab.IsEmpty())
 		{
 			int count;
 			if (counts.Find(prefab, count))
@@ -206,6 +216,16 @@ class QM_LoadoutItems
 			if (!context.Read(id))
 				return;
 
+			// A hand flare is a weapon (WT_HANDGUN) whose round sits in its attachment storage; QM lists hand flares as
+			// misc items (QM_ItemDatabase.IsFlareSource), so their round is not listed again as ammunition
+			bool childrenListed = listed;
+			if (depth > 0 && StorageClass(id) == "SCR_WeaponAttachmentsStorageComponent")
+			{
+				QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(Braced(prefab));
+				if (info && info.m_sCategory == QM_ItemCategory.MISC)
+					childrenListed = false;
+			}
+
 			int slotCount;
 			context.StartMap("slots", slotCount);
 			for (int i = 0; i < slotCount; ++i)
@@ -215,7 +235,7 @@ class QM_LoadoutItems
 					return;
 
 				context.StartObject(slotKey);
-				Walk(context, order, counts, depth + 1);
+				Walk(context, order, counts, depth + 1, childrenListed);
 				context.EndObject();
 			}
 

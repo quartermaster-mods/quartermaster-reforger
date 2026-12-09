@@ -320,10 +320,16 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		array<string> itemGroups = {};
 		foreach (ResourceName prefab : prefabs)
 		{
-			if (attached.Contains(prefab))
-				itemGroups.Insert(QM_ArsenalFilter.ATTACHMENTS);
-			else
-				itemGroups.Insert(QM_ArsenalFilter.GroupOf(prefab));
+			// Attachments only when they sit on a weapon (the M203 is a weapon, the magazine in the rifle stays
+			// ammunition); a loose attachment or optic (bayonet in its scabbard, binoculars) is equipment
+			string group = QM_ArsenalFilter.GroupOf(prefab);
+			bool keepsGroup = group == QM_ItemCategory.AMMO || group == QM_ItemCategory.GRENADE || group == QM_ItemCategory.EXPLOSIVE;
+			if (attached.Contains(prefab) && !keepsGroup)
+				group = QM_ArsenalFilter.ATTACHMENTS;
+			else if (!attached.Contains(prefab) && group == QM_ArsenalFilter.ATTACHMENTS)
+				group = QM_ArsenalFilter.EQUIPMENT;
+
+			itemGroups.Insert(group);
 		}
 
 		array<string> groups = {};
@@ -334,6 +340,10 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			foreach (int i, ResourceName prefab : prefabs)
 			{
 				if (itemGroups[i] != group)
+					continue;
+
+				// Holders without a name of their own (canteen holder, bayonet scabbard) are parts of the vest
+				if (group == QM_ArsenalFilter.CLOTHING && !QM_ArsenalFilter.HasDisplayName(prefab))
 					continue;
 
 				if (first)

@@ -101,6 +101,14 @@ class QM_ArsenalFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! True when the item has a name of its own; DisplayNameOf falls back to the file name
+	static bool HasDisplayName(ResourceName prefab)
+	{
+		string name = DisplayNameOf(prefab);
+		return name != FilePath.StripExtension(FilePath.StripPath(prefab)) && !ReadName(prefab).IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The filter group an item belongs to (GetGroups without All); unknown items count as equipment
 	static string GroupOf(ResourceName prefab)
 	{
