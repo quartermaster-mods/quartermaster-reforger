@@ -369,6 +369,24 @@ class QM_RoleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Setup page: the radio every role gets. Radios in the top-level baseKitItems are replaced; empty: none
+	void SetBaseKitRadio(ResourceName radio)
+	{
+		for (int i = m_aBaseKitItems.Count() - 1; i >= 0; i--)
+		{
+			if (QM_BaseKit.IsRadio(m_aBaseKitItems[i].m_sPrefab))
+				m_aBaseKitItems.Remove(i);
+		}
+
+		if (radio.IsEmpty())
+			return;
+
+		QM_BaseKitItem item = new QM_BaseKitItem();
+		item.m_sPrefab = radio;
+		m_aBaseKitItems.Insert(item);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static void WriteBaseKitItems(PrettyJsonSaveContext context, notnull array<ref QM_BaseKitItem> items)
 	{
 		if (items.IsEmpty())

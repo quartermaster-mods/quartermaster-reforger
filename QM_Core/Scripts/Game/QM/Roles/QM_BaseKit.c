@@ -9,18 +9,51 @@ class QM_BaseKit
 	//! \param[out] report short description of the result for the log
 	static bool Apply(notnull IEntity character, QM_Role role, int playerId, out string report)
 	{
-		bool applied = ApplyKit(character, role, playerId, report);
-		report += AddItems(character, role);
+		array<ref QM_BaseKitItem> items = {};
+		QM_RoleStore.Get().GetBaseKitItems(role, QM_LockerService.GetFactionKey(character), items);
+		bool itemRadio;
+		foreach (QM_BaseKitItem item : items)
+		{
+			if (IsRadio(item.m_sPrefab))
+				itemRadio = true;
+		}
+
+		// A radio in baseKitItems replaces the one the soldier spawned with (automatic kit)
+		bool applied = ApplyKit(character, role, playerId, !itemRadio, report);
+		report += AddItems(character, items);
+		if (itemRadio)
+			QM_Radio.RetuneAfterLoadout(character, playerId);
+
 		return applied;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Hand radio or radio backpack (QM_ItemDatabase category radio)
+	static bool IsRadio(ResourceName prefab)
+	{
+		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+		return info && info.m_sCategory == QM_ItemCategory.RADIO;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HasRadio(notnull InventoryStorageManagerComponent manager)
+	{
+		array<IEntity> items = {};
+		manager.GetItems(items);
+		foreach (IEntity item : items)
+		{
+			if (item && item.FindComponent(SCR_RadioComponent) && !item.FindComponent(BaseLoadoutClothComponent))
+				return true;
+		}
+
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! baseKitItems from roles.json (QM_RoleStore.GetBaseKitItems), spawned into the storage the inventory picks
 	//! (TrySpawnPrefabToStorage, as AddGadget). \return the part of the log report, empty without items
-	protected static string AddItems(notnull IEntity character, QM_Role role)
+	protected static string AddItems(notnull IEntity character, notnull array<ref QM_BaseKitItem> items)
 	{
-		array<ref QM_BaseKitItem> items = {};
-		QM_RoleStore.Get().GetBaseKitItems(role, QM_LockerService.GetFactionKey(character), items);
 		if (items.IsEmpty())
 			return string.Empty;
 
@@ -28,9 +61,17 @@ class QM_BaseKit
 		if (!manager)
 			return "; base kit items: no inventory";
 
+		// A saved base kit that brings a hand radio keeps it; the list adds no second one
+		bool hasRadio = HasRadio(manager);
 		string result;
 		foreach (QM_BaseKitItem item : items)
 		{
+			if (hasRadio && IsRadio(item.m_sPrefab))
+			{
+				result += string.Format(" %1 (kit has a radio)", FilePath.StripExtension(FilePath.StripPath(item.m_sPrefab)));
+				continue;
+			}
+
 			int added;
 			for (int i = 0; i < item.m_iCount; i++)
 			{
@@ -50,7 +91,7 @@ class QM_BaseKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool ApplyKit(notnull IEntity character, QM_Role role, int playerId, out string report)
+	protected static bool ApplyKit(notnull IEntity character, QM_Role role, int playerId, bool keepRadio, out string report)
 	{
 		// The base kit is exempt from the inventory guard (the character may already be controlled at this point)
 		QM_InventoryGuard.Suspend(playerId);
@@ -61,7 +102,7 @@ class QM_BaseKit
 			entry = kits.GetBaseKit(role, QM_LockerService.GetFactionKey(character));
 
 		if (!entry)
-			return ApplyAutomatic(character, report);
+			return ApplyAutomatic(character, keepRadio, report);
 
 		string applyReport;
 		if (QM_LoadoutApplier.Apply(character, entry.m_sData, applyReport, playerId))
@@ -73,13 +114,13 @@ class QM_BaseKit
 
 		// A kit that does not fit (other character prefab, broken string) must not leave the player with full gear
 		string automaticReport;
-		bool applied = ApplyAutomatic(character, automaticReport);
+		bool applied = ApplyAutomatic(character, keepRadio, automaticReport);
 		report = string.Format("base kit for %1 from %2 failed (%3), %4", entry.m_sFaction, QM_SourceRegistry.GetSourceId(QM_SourceRegistry.SUBSYSTEM_KITS), applyReport, automaticReport);
 		return applied;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool ApplyAutomatic(notnull IEntity character, out string report)
+	protected static bool ApplyAutomatic(notnull IEntity character, bool keepRadio, out string report)
 	{
 		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
 		if (!manager)
@@ -108,7 +149,7 @@ class QM_BaseKit
 			if (item.FindComponent(BaseLoadoutClothComponent))
 				continue;
 
-			if (!radio && item.FindComponent(SCR_RadioComponent))
+			if (keepRadio && !radio && item.FindComponent(SCR_RadioComponent))
 				radio = item;
 			else if (!mapItem && item.FindComponent(SCR_MapGadgetComponent))
 				mapItem = item;

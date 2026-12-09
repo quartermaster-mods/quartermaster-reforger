@@ -167,6 +167,7 @@ class QM_SelfTest
 		RunRoleCase();
 		RunBaseKitCase();
 		RunBaseKitItemsCase();
+		RunBaseKitRadioCase();
 		RunCapturedBaseKitCase();
 		RunLockerRoleFilterCase();
 		RunOfferOrderCase();
@@ -1154,6 +1155,74 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_BaseKitItems", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit items case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Setup radio: the dropdown lists the hand radios of the arsenals; a radio from baseKitItems replaces the one
+	//! the US medic spawns with, so the medic carries exactly one radio, the chosen one
+	protected static void RunBaseKitRadioCase()
+	{
+		array<ResourceName> radios = {};
+		QM_SetupEditorAttributes.GetRadios(radios);
+		string names;
+		foreach (ResourceName radio : radios)
+		{
+			names += " " + FilePath.StripExtension(FilePath.StripPath(radio));
+		}
+
+		QM_Role medic = QM_RoleStore.Get().Find("medic");
+		Faction us = GetGame().GetFactionManager().GetFactionByKey("US");
+		ResourceName chosen;
+		foreach (ResourceName radio : radios)
+		{
+			if (!radio.Contains("ANPRC68"))
+				chosen = radio;
+		}
+
+		if (!medic || !us || chosen.IsEmpty())
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit radio case: no medic, no US or no second radio; radios:" + names);
+			return;
+		}
+
+		array<ref QM_BaseKitItem> saved = medic.m_aBaseKitItems;
+		medic.m_aBaseKitItems = {};
+		QM_BaseKitItem item = new QM_BaseKitItem();
+		item.m_sPrefab = chosen;
+		medic.m_aBaseKitItems.Insert(item);
+
+		IEntity character = Spawn(QM_RoleService.ResolvePrefab(medic, us, GetGame().GetLoadoutManager()), Vector(1175, 2, 3295));
+		string report;
+		if (character)
+			QM_BaseKit.Apply(character, medic, 0, report);
+
+		medic.m_aBaseKitItems = saved;
+		if (!character)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit radio case: could not spawn the medic");
+			return;
+		}
+
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		array<IEntity> listed = {};
+		manager.GetItems(listed);
+		set<IEntity> items = new set<IEntity>();
+		int radioCount;
+		string carried;
+		foreach (IEntity entity : listed)
+		{
+			if (entity && items.Insert(entity) && entity.FindComponent(SCR_RadioComponent) && !entity.FindComponent(BaseLoadoutClothComponent))
+			{
+				radioCount++;
+				carried += " " + FilePath.StripExtension(FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(entity)));
+			}
+		}
+
+		string result = string.Format("%1 radios in the dropdown:%2; medic with %3 carries %4:%5", radios.Count(), names, FilePath.StripPath(chosen), radioCount, carried);
+		if (radioCount == 1 && CountPrefab(character, chosen) == 1)
+			QM_Log.Info("Test", "QM_SelfTest_BaseKitRadio", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit radio case: " + result + "; " + report);
 	}
 
 	//------------------------------------------------------------------------------------------------

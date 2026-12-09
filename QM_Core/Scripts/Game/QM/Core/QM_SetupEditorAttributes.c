@@ -10,6 +10,12 @@ class QM_SetupEditorAttributes
 	static const string KEY_ROLES = "roles";
 	static const string KEY_CAMO = "camo";
 	static const string KEY_APPLY = "apply";
+	static const string KEY_RADIO = "radio";
+
+	//! Radio answer: no radio from the setup, every soldier keeps the one he spawns with
+	static const string RADIO_OWN = "own";
+	//! Vanilla dropdown of the editor attributes (SCR_DropdownEditorAttributeUIComponent, combobox "Combobox")
+	static const ResourceName LAYOUT_DROPDOWN = "{2ECAE6EA5F6855C9}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_Dropdown.layout";
 
 	static const string ROLES_KEEP = "keep";
 	static const string ROLES_DEFAULT = "default";
@@ -47,6 +53,71 @@ class QM_SetupEditorAttributes
 			return null;
 
 		return factions[index];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every hand radio in the arsenal catalogs of the loaded mods (QM_ItemDatabase, category radio), radio
+	//! backpacks left out (they are clothing). Only catalogued items and sorted by path, so server and clients
+	//! build the same list from the same mods.
+	static int GetRadios(notnull array<ResourceName> outPrefabs)
+	{
+		outPrefabs.Clear();
+		array<QM_ItemInfo> items = {};
+		QM_ItemDatabase.Get().GetItems(items);
+		array<string> paths = {};
+		foreach (QM_ItemInfo info : items)
+		{
+			if (info.m_bCatalogued && info.m_sCategory == QM_ItemCategory.RADIO && IsHandRadio(info.m_sPrefab))
+				paths.Insert(info.m_sPrefab);
+		}
+
+		paths.Sort();
+		foreach (string path : paths)
+		{
+			outPrefabs.Insert(path);
+		}
+
+		return outPrefabs.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A radio gadget the player carries (SCR_RadioComponent), not a radio backpack (clothing) and not a
+	//! deployable radio such as the FIA radio tent (found in the self-test, it has a radio but no gadget)
+	protected static bool IsHandRadio(ResourceName prefab)
+	{
+		Resource resource = Resource.Load(prefab);
+		if (!resource || !resource.IsValid())
+			return false;
+
+		IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
+		if (!source || SCR_BaseContainerTools.FindComponentSource(source, BaseLoadoutClothComponent))
+			return false;
+
+		return SCR_BaseContainerTools.FindComponentSource(source, SCR_RadioComponent) != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Dropdown text of a radio: its inventory name, with the file name when two radios share it
+	static string RadioName(ResourceName prefab, notnull array<ResourceName> allRadios)
+	{
+		string name = QM_ArsenalFilter.DisplayNameOf(prefab);
+		if (name.StartsWith("#"))
+			name = WidgetManager.Translate(name);
+
+		foreach (ResourceName other : allRadios)
+		{
+			if (other == prefab)
+				continue;
+
+			string otherName = QM_ArsenalFilter.DisplayNameOf(other);
+			if (otherName.StartsWith("#"))
+				otherName = WidgetManager.Translate(otherName);
+
+			if (otherName == name)
+				return string.Format("%1 (%2)", name, FilePath.StripExtension(FilePath.StripPath(prefab)));
+		}
+
+		return name;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -268,6 +339,16 @@ class QM_SetupEditorAttributes
 			}
 
 			QM_Log.Info("Config", "QM_Setup_CamoSets", "factions with a camouflage choice:" + summary);
+
+			array<ResourceName> radios = {};
+			GetRadios(radios);
+			string radioNames;
+			foreach (ResourceName radio : radios)
+			{
+				radioNames += " " + FilePath.StripExtension(FilePath.StripPath(radio));
+			}
+
+			QM_Log.Info("Config", "QM_Setup_Radios", string.Format("%1 hand radios for the setup page:%2", radios.Count(), radioNames));
 		}
 
 		for (int i = 0, count = list.GetAttributesCount(); i < count; i++)
@@ -291,6 +372,9 @@ class QM_SetupDraft
 	//! Faction key -> folder of the chosen camouflage set; a faction without entry keeps its soldiers
 	ref map<string, string> m_mCamo = new map<string, string>();
 
+	//! Empty: keep the current baseKitItems radio; RADIO_OWN: none; otherwise the radio prefab for every role
+	string m_sRadio;
+
 	//------------------------------------------------------------------------------------------------
 	static QM_SetupDraft Get()
 	{
@@ -309,7 +393,7 @@ class QM_SetupDraft
 	//------------------------------------------------------------------------------------------------
 	bool HasChanges()
 	{
-		return m_sRoles != QM_SetupEditorAttributes.ROLES_KEEP || !m_mCamo.IsEmpty();
+		return m_sRoles != QM_SetupEditorAttributes.ROLES_KEEP || !m_mCamo.IsEmpty() || !m_sRadio.IsEmpty();
 	}
 }
 
@@ -399,6 +483,17 @@ class QM_SetupBuilder
 			camoSummary += string.Format(" %1=%2 (%3 roles, without soldier:%4)", factionKey, folder, changed, missing);
 		}
 
+		string radioSummary = "kept";
+		if (!draft.m_sRadio.IsEmpty())
+		{
+			ResourceName radio;
+			if (draft.m_sRadio != QM_SetupEditorAttributes.RADIO_OWN)
+				radio = draft.m_sRadio;
+
+			store.SetBaseKitRadio(radio);
+			radioSummary = draft.m_sRadio;
+		}
+
 		if (!store.SaveWithBackup())
 		{
 			QM_Log.Error("Config", "QM_Setup_Failed", string.Format("player %1 applied the setup, but roles.json could not be written", playerId));
@@ -408,8 +503,8 @@ class QM_SetupBuilder
 			return;
 		}
 
-		QM_Log.Info("Config", "QM_Setup_Applied", string.Format("player %1 (%2) applied the setup: roles=%3, camouflage:%4; loadouts and base kits to capture again: %5 (previous file: roles.json.bak)",
-			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), draft.m_sRoles, camoSummary, recapture));
+		QM_Log.Info("Config", "QM_Setup_Applied", string.Format("player %1 (%2) applied the setup: roles=%3, camouflage:%4, radio %5; loadouts and base kits to capture again: %6 (previous file: roles.json.bak)",
+			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), draft.m_sRoles, camoSummary, radioSummary, recapture));
 
 		QM_SetupDraft.Reset();
 		string refused;
@@ -423,7 +518,7 @@ class QM_SetupBuilder
 [BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
 class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 {
-	[Attribute(desc: "roles, camo or apply")]
+	[Attribute(desc: "roles, camo, radio or apply")]
 	protected string m_sQM_Key;
 
 	[Attribute("0", desc: "camo: index of the playable faction")]
@@ -457,7 +552,9 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 		if (m_CategoryConfig.IsEmpty())
 			m_CategoryConfig = QM_SetupEditorAttributes.CATEGORY;
 
-		if (m_Layout.IsEmpty())
+		if (m_Layout.IsEmpty() && m_sQM_Key == QM_SetupEditorAttributes.KEY_RADIO)
+			m_Layout = QM_SetupEditorAttributes.LAYOUT_DROPDOWN;
+		else if (m_Layout.IsEmpty())
 			m_Layout = QM_LockerEditorAttributes.LAYOUT_SELECTION;
 
 		m_bUseIcon = false;
@@ -485,6 +582,20 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			{
 				outValues.Copy({"no", "yes"});
 				outNames.Copy({"#QM_Setup_apply_no", "#QM_Setup_apply_yes"});
+				break;
+			}
+			case QM_SetupEditorAttributes.KEY_RADIO:
+			{
+				outValues.Copy({string.Empty, QM_SetupEditorAttributes.RADIO_OWN});
+				outNames.Copy({"#QM_Setup_radio_keep", "#QM_Setup_radio_own"});
+				array<ResourceName> radios = {};
+				QM_SetupEditorAttributes.GetRadios(radios);
+				foreach (ResourceName radio : radios)
+				{
+					outValues.Insert(radio);
+					outNames.Insert(QM_SetupEditorAttributes.RadioName(radio, radios));
+				}
+
 				break;
 			}
 			case QM_SetupEditorAttributes.KEY_CAMO:
@@ -522,6 +633,14 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			case QM_SetupEditorAttributes.KEY_APPLY:
 				return SCR_BaseEditorAttributeVar.CreateInt(0);
 
+			case QM_SetupEditorAttributes.KEY_RADIO:
+			{
+				if (values.Count() < 3)
+					return null;
+
+				return SCR_BaseEditorAttributeVar.CreateInt(Math.Max(0, values.Find(draft.m_sRadio)));
+			}
+
 			case QM_SetupEditorAttributes.KEY_CAMO:
 			{
 				// Shown once the faction is playable (SCR_Faction.c:342): the server reads the attributes each time
@@ -558,6 +677,11 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			case QM_SetupEditorAttributes.KEY_ROLES:
 			{
 				draft.m_sRoles = values[index];
+				break;
+			}
+			case QM_SetupEditorAttributes.KEY_RADIO:
+			{
+				draft.m_sRadio = values[index];
 				break;
 			}
 			case QM_SetupEditorAttributes.KEY_CAMO:
