@@ -305,10 +305,25 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			return;
 		}
 
+		// What sits in a weapon's attachment slot is an attachment, whatever the item database says (M203: equipment)
+		set<string> attached = new set<string>();
+		array<string> looks = {};
+		preview.m_sAppearance.Split("\n", looks, true);
+		foreach (string look : looks)
+		{
+			array<string> parts = {};
+			look.Split("\t", parts, false);
+			if (parts.Count() == 4 && parts[0] == "A")
+				attached.Insert(parts[3]);
+		}
+
 		array<string> itemGroups = {};
 		foreach (ResourceName prefab : prefabs)
 		{
-			itemGroups.Insert(QM_ArsenalFilter.GroupOf(prefab));
+			if (attached.Contains(prefab))
+				itemGroups.Insert(QM_ArsenalFilter.ATTACHMENTS);
+			else
+				itemGroups.Insert(QM_ArsenalFilter.GroupOf(prefab));
 		}
 
 		array<string> groups = {};

@@ -33,11 +33,57 @@ class QM_SelfTest
 	static void RunIfRequested()
 	{
 		string value;
+		if (System.GetCLIParam("qmSeedKits", value))
+			GetGame().GetCallqueue().CallLater(SeedKits, 2000, false);
+
 		if (!System.GetCLIParam("qmSelfTest", value))
 			return;
 
 		QM_Log.Warn("Test", "QM_SelfTest_Start", "-qmSelfTest is set; running the locker self-test in 2 seconds");
 		GetGame().GetCallqueue().CallLater(Run, 2000, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Development only (-qmSeedKits): captures the vanilla Conflict roles of the US faction and adds them to
+	//! loadouts.json as open loadouts, so a test server has kits to page through in the locker menu
+	protected static void SeedKits()
+	{
+		array<string> names = {"Rifleman", "Automatic rifleman", "Machine gunner", "Anti-tank", "Combat medic", "Radio operator", "Sapper", "Sniper", "Sharpshooter (SF)", "Officer"};
+		array<ResourceName> prefabs = {
+			"{C5574DAD3956486C}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Rifleman.et",
+			"{33CDB2B7C3F1EB63}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_AR.et",
+			"{61DA6CADADBEFF80}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_MG.et",
+			CAMPAIGN_ANTI_TANK,
+			"{62A43F371C0CB447}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_CombatMedic.et",
+			"{671B4F83DE9956B0}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_RTO.et",
+			"{0C37DE09F6CA9385}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Sapper.et",
+			"{E27CC9493BFAF668}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Sniper.et",
+			"{6961F08E41E2A94F}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/GreenBerets/Campaign_US_Player_SF_Sharpshooter.et",
+			"{6648BF10EB8790B8}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Officer.et"};
+
+		foreach (int i, ResourceName prefab : prefabs)
+		{
+			IEntity character = Spawn(prefab, Vector(1175 + i * 3, 2, 3285));
+			if (!character)
+			{
+				QM_Log.Warn("Test", "QM_SeedKits_Failed", "could not spawn " + prefab);
+				continue;
+			}
+
+			string data = QM_LoadoutApplier.Capture(character);
+			QM_Loadout added;
+			if (!data.IsEmpty())
+				added = QM_LoadoutStore.Get().Add(names[i], "US", prefab, data, {});
+
+			if (added)
+				QM_Log.Info("Test", "QM_SeedKits_Added", string.Format("%1 (%2, %3 characters)", names[i], added.m_sId, data.Length()));
+			else
+				QM_Log.Warn("Test", "QM_SeedKits_Failed", "could not capture or store " + names[i]);
+
+			SCR_EntityHelper.DeleteEntityAndChildren(character);
+		}
+
+		QM_LockerService.PushOffers();
 	}
 
 	//------------------------------------------------------------------------------------------------
