@@ -18,18 +18,20 @@ class QM_SetupEditorAttributes
 	protected static const int MIN_ROLES_PER_SET = 3;
 
 	//------------------------------------------------------------------------------------------------
-	//! The playable factions in faction manager order (the same list on server and clients); camouflage entry n
-	//! belongs to the n-th of them
-	static int GetPlayableFactions(notnull array<SCR_Faction> outFactions)
+	//! The factions with a camouflage choice (at least two sets), in faction manager order; camouflage entry n
+	//! belongs to the n-th of them. Not only playable ones: the attribute list is built once when the editor
+	//! starts, and a Game Master scenario makes factions playable later. Catalogs do not change at runtime, so
+	//! server and clients get the same list.
+	static int GetCamoFactions(notnull array<SCR_Faction> outFactions)
 	{
 		outFactions.Clear();
 		array<Faction> all = {};
 		QM_LockerEditorAttributes.GetFactions(all);
+		array<string> folders = {};
 		foreach (Faction faction : all)
 		{
 			SCR_Faction scrFaction = SCR_Faction.Cast(faction);
-			// SCR_Faction.c:342
-			if (scrFaction && scrFaction.IsPlayable())
+			if (scrFaction && GetCamoSets(scrFaction, folders) >= 2)
 				outFactions.Insert(scrFaction);
 		}
 
@@ -37,10 +39,10 @@ class QM_SetupEditorAttributes
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static SCR_Faction GetPlayableFaction(int index)
+	static SCR_Faction GetCamoFaction(int index)
 	{
 		array<SCR_Faction> factions = {};
-		GetPlayableFactions(factions);
+		GetCamoFactions(factions);
 		if (index < 0 || index >= factions.Count())
 			return null;
 
@@ -189,17 +191,17 @@ class QM_SetupEditorAttributes
 		{
 			string summary;
 			array<SCR_Faction> factions = {};
-			GetPlayableFactions(factions);
+			GetCamoFactions(factions);
 			array<string> folders = {};
 			foreach (SCR_Faction faction : factions)
 			{
 				GetCamoSets(faction, folders);
-				summary += string.Format(" %1:", faction.GetFactionKey());
+				summary += string.Format(" %1 (playable %2):", faction.GetFactionKey(), faction.IsPlayable());
 				foreach (string folder : folders)
 					summary += " " + SetName(folder, folders);
 			}
 
-			QM_Log.Info("Config", "QM_Setup_CamoSets", "camouflage sets per playable faction:" + summary);
+			QM_Log.Info("Config", "QM_Setup_CamoSets", "factions with a camouflage choice:" + summary);
 		}
 
 		for (int i = 0, count = list.GetAttributesCount(); i < count; i++)
@@ -374,7 +376,7 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			LocalizedString name = text + "_Name";
 			SCR_Faction faction;
 			if (m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO)
-				faction = QM_SetupEditorAttributes.GetPlayableFaction(m_iQM_Faction);
+				faction = QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction);
 
 			// The camouflage question carries the faction's name (Faction.c:20)
 			if (faction)
@@ -421,7 +423,7 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 				outValues.Insert(string.Empty);
 				outNames.Insert("#QM_Setup_camo_keep");
 				array<string> folders = {};
-				QM_SetupEditorAttributes.GetCamoSets(QM_SetupEditorAttributes.GetPlayableFaction(m_iQM_Faction), folders);
+				QM_SetupEditorAttributes.GetCamoSets(QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction), folders);
 				foreach (string folder : folders)
 				{
 					outValues.Insert(folder);
@@ -454,7 +456,7 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			case QM_SetupEditorAttributes.KEY_CAMO:
 			{
 				// Only factions with more than one set have a choice
-				SCR_Faction faction = QM_SetupEditorAttributes.GetPlayableFaction(m_iQM_Faction);
+				SCR_Faction faction = QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction);
 				if (!faction || values.Count() < 3)
 					return null;
 
@@ -490,7 +492,7 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			}
 			case QM_SetupEditorAttributes.KEY_CAMO:
 			{
-				SCR_Faction faction = QM_SetupEditorAttributes.GetPlayableFaction(m_iQM_Faction);
+				SCR_Faction faction = QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction);
 				if (!faction)
 					return;
 
