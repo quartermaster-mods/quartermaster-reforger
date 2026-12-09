@@ -679,6 +679,115 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Loadout management in the locker menu (design: Loadout management, 1.9.1). Answer to QM_RequestManage: checks
+	//! the capture right at this locker, reach and the loadout's faction, applies the action, writes loadouts.json,
+	//! pushes fresh offers to every player and sends the admin the new list.
+	static void Manage(notnull SCR_PlayerController controller, IEntity locker, int action, string id, string text)
+	{
+		int playerId = controller.GetPlayerId();
+		SCR_ChimeraCharacter user = SCR_ChimeraCharacter.Cast(controller.GetControlledEntity());
+		if (!QM_Config.Get().m_bLockerMenu || !user || !locker || user.GetCharacterController().IsDead())
+			return;
+
+		if (vector.Distance(user.GetOrigin(), locker.GetOrigin()) > QM_LockerDialog.REACH_M || !CanCaptureAt(user, locker))
+		{
+			Notify(playerId, "QM_Capture_NotAllowed");
+			return;
+		}
+
+		string factionKey = GetFactionKey(user);
+		array<QM_Loadout> list = {};
+		QM_LoadoutStore store = QM_LoadoutStore.Get();
+		if (action == QM_LockerDialog.MANAGE_PREVIEW)
+		{
+			store.GetForFaction(factionKey, int.MAX, list, true);
+			int index = text.ToInt();
+			if (index >= 0 && index < list.Count() && list[index].m_sId == id)
+				controller.QM_SendPreview(QM_LockerDialog.MANAGE_SLOT_BASE + index, list[index].m_sName, -1, QM_LoadoutItems.Encode(list[index].m_sData), QM_LoadoutItems.EncodeAppearance(list[index].m_sData));
+			else
+				controller.QM_SendPreview(QM_LockerDialog.MANAGE_SLOT_BASE + index, string.Empty, -1, string.Empty, string.Empty);
+
+			return;
+		}
+
+		if (action != QM_LockerDialog.MANAGE_LIST)
+		{
+			QM_Loadout loadout = store.Find(id);
+			if (!loadout || loadout.m_sFaction != factionKey)
+			{
+				Notify(playerId, "QM_Locker_NotFound");
+				SendManageList(controller, factionKey);
+				return;
+			}
+
+			string name = loadout.m_sName;
+			bool done;
+			string what;
+			switch (action)
+			{
+				case QM_LockerDialog.MANAGE_UP: done = store.Move(id, -1); what = "moved up"; break;
+				case QM_LockerDialog.MANAGE_DOWN: done = store.Move(id, 1); what = "moved down"; break;
+				case QM_LockerDialog.MANAGE_ACTIVE:
+				{
+					done = store.SetActive(id, !loadout.m_bActive);
+					if (loadout.m_bActive)
+						what = "switched on";
+					else
+						what = "switched off";
+
+					break;
+				}
+				case QM_LockerDialog.MANAGE_RENAME:
+				{
+					string newName = CleanName(text);
+					done = store.Rename(id, newName);
+					what = string.Format("renamed to '%1'", newName);
+					break;
+				}
+				case QM_LockerDialog.MANAGE_DELETE:
+				{
+					done = store.Remove(id);
+					what = "deleted";
+					if (done)
+						Notify(playerId, "QM_Loadout_Deleted", name);
+
+					break;
+				}
+			}
+
+			if (done)
+			{
+				QM_Log.Info("Capture", "QM_Loadout_Managed", string.Format("player %1: %2 ('%3') %4", playerId, id, name, what));
+				PushOffers();
+			}
+		}
+
+		SendManageList(controller, factionKey);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every loadout of the faction, inactive ones included, one per line: "id|1 or 0|name"
+	protected static void SendManageList(notnull SCR_PlayerController controller, string factionKey)
+	{
+		array<QM_Loadout> list = {};
+		QM_LoadoutStore.Get().GetForFaction(factionKey, int.MAX, list, true);
+		string encoded;
+		foreach (int i, QM_Loadout loadout : list)
+		{
+			if (i > 0)
+				encoded += "\n";
+
+			string active = "0";
+			if (loadout.m_bActive)
+				active = "1";
+
+			encoded += string.Format("%1|%2|%3", loadout.m_sId, active, loadout.m_sName);
+		}
+
+		controller.QM_SendManageList(encoded);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Saves the user's current gear as the base kit of the user's role for the user's faction (roles.json)
 	static void CaptureBaseKit(IEntity user, IEntity locker = null)
 	{

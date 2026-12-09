@@ -4,6 +4,10 @@
 //! layout ConfigurableDialog.layout, opened through the vanilla ConfigurableDialog menu, so QM needs no menu config
 //! and no layout of its own. The preset is made in script; CreateByPreset (:148) adds this object as the handler.
 //! Controller: LB/RB page, A takes, B closes. Keyboard and mouse: Q/E or the arrows, Enter, Esc.
+//! Loadout management (1.9.1, whoever may capture here): View/Tab switches to the admin view, which pages through every
+//! loadout of the faction, inactive ones included; D-pad or arrow up/down moves the loadout in the offer order, X/R
+//! switches it on or off, Y/F renames it (the capture name dialog), R3/V deletes it on the second press. The server
+//! checks every action again (QM_LockerService.Manage).
 class QM_LockerDialog : SCR_ConfigurableDialogUi
 {
 	//! The server refuses a take from further away (QM_LockerService.TakeFromMenu); the menu closes there as well
@@ -28,6 +32,35 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	protected static const string HEADING = "#QM#";
 
 	protected static QM_LockerDialog s_Current;
+
+	//! Loadout management actions (QM_RequestManage)
+	static const int MANAGE_LIST = 0;
+	static const int MANAGE_UP = 1;
+	static const int MANAGE_DOWN = 2;
+	static const int MANAGE_ACTIVE = 3;
+	static const int MANAGE_RENAME = 4;
+	static const int MANAGE_DELETE = 5;
+	static const int MANAGE_PREVIEW = 6;
+	//! Previews of the admin view come back as slot MANAGE_SLOT_BASE + index
+	static const int MANAGE_SLOT_BASE = 10000;
+
+	protected static const string BUTTON_MANAGE = "qm_manage";
+	protected static const string BUTTON_UP = "qm_up";
+	protected static const string BUTTON_DOWN = "qm_down";
+	protected static const string BUTTON_ACTIVE = "qm_active";
+	protected static const string BUTTON_RENAME = "qm_rename";
+	protected static const string BUTTON_DELETE = "qm_delete";
+	//! Seconds the first press of Delete stays armed
+	protected static const float DELETE_ARMED_SEC = 4;
+
+	protected bool m_bManaging;
+	//! Admin view: the server's list, one entry per loadout
+	protected ref array<string> m_aManageIds = {};
+	protected ref array<string> m_aManageNames = {};
+	protected ref array<bool> m_aManageActive = {};
+	//! The loadout to keep selected when the next list arrives (after a move it has a new index)
+	protected string m_sManageSelectId;
+	protected float m_fDeleteArmed;
 
 	protected IEntity m_Locker;
 	protected int m_iSelected = -1;
@@ -55,6 +88,15 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
 		preset.m_aButtons.Insert(NewButton(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(NewButton(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
+		if (QM_ClientState.CanCapture(locker))
+		{
+			preset.m_aButtons.Insert(NewButton(BUTTON_MANAGE, "MenuConfigure", EConfigurableDialogUiButtonAlign.LEFT));
+			preset.m_aButtons.Insert(NewButton(BUTTON_UP, "MenuUp", EConfigurableDialogUiButtonAlign.LEFT));
+			preset.m_aButtons.Insert(NewButton(BUTTON_DOWN, "MenuDown", EConfigurableDialogUiButtonAlign.LEFT));
+			preset.m_aButtons.Insert(NewButton(BUTTON_ACTIVE, "MenuRefresh", EConfigurableDialogUiButtonAlign.LEFT));
+			preset.m_aButtons.Insert(NewButton(BUTTON_RENAME, "MenuFavourite", EConfigurableDialogUiButtonAlign.LEFT));
+			preset.m_aButtons.Insert(NewButton(BUTTON_DELETE, "MenuDelete", EConfigurableDialogUiButtonAlign.LEFT));
+		}
 
 		QM_LockerDialog dialog = new QM_LockerDialog();
 		dialog.m_Locker = locker;
@@ -87,6 +129,14 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Answer to QM_RequestManage (QM_PlayerController): the admin view's list
+	static void OnManageList(string list)
+	{
+		if (s_Current)
+			s_Current.ReceiveManageList(list);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override protected void OnMenuOpen(SCR_ConfigurableDialogUiPreset preset)
 	{
 		Widget root = GetRootWidget();
@@ -105,7 +155,184 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			cancel.SetLabel(QM_Text.Get("QM_LockerMenu_Close"));
 
 		BuildContent(root.FindAnyWidget("ContentLayoutContainer"));
+		UpdateManageButtons();
 		Select(0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Labels and visibility of the management buttons: "Manage" in the player view, the actions in the admin view
+	protected void UpdateManageButtons()
+	{
+		SCR_InputButtonComponent manage = FindButton(BUTTON_MANAGE);
+		if (!manage)
+			return;
+
+		if (m_bManaging)
+			manage.SetLabel(QM_Text.Get("QM_LockerMenu_ManageDone"));
+		else
+			manage.SetLabel(QM_Text.Get("QM_LockerMenu_Manage"));
+
+		bool any = m_bManaging && m_iSelected >= 0 && m_iSelected < m_aManageIds.Count();
+		SetManageButton(BUTTON_UP, "QM_LockerMenu_Up", any);
+		SetManageButton(BUTTON_DOWN, "QM_LockerMenu_Down", any);
+		if (any && m_aManageActive[m_iSelected])
+			SetManageButton(BUTTON_ACTIVE, "QM_LockerMenu_Deactivate", any);
+		else
+			SetManageButton(BUTTON_ACTIVE, "QM_LockerMenu_Activate", any);
+
+		SetManageButton(BUTTON_RENAME, "QM_LockerMenu_Rename", any);
+		if (m_fDeleteArmed > 0)
+			SetManageButton(BUTTON_DELETE, "QM_LockerMenu_DeleteConfirm", any);
+		else
+			SetManageButton(BUTTON_DELETE, "QM_LockerMenu_Delete", any);
+
+		SCR_InputButtonComponent take = FindButton(BUTTON_CONFIRM);
+		if (take)
+			take.SetVisible(!m_bManaging, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void SetManageButton(string tag, string key, bool visible)
+	{
+		SCR_InputButtonComponent button = FindButton(tag);
+		if (!button)
+			return;
+
+		button.SetLabel(QM_Text.Get(key));
+		button.SetVisible(visible, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Footer buttons other than Close and Take (SCR_ConfigurableDialogUi.OnButtonPressed, SCR_ConfigurableDialogUI.c:452)
+	override protected void OnButtonPressed(SCR_InputButtonComponent button)
+	{
+		super.OnButtonPressed(button);
+
+		string tag = GetButtonTag(button);
+		if (tag == BUTTON_MANAGE)
+		{
+			SetManaging(!m_bManaging);
+			return;
+		}
+
+		if (!m_bManaging || m_iSelected < 0 || m_iSelected >= m_aManageIds.Count())
+			return;
+
+		string id = m_aManageIds[m_iSelected];
+		switch (tag)
+		{
+			case BUTTON_UP: RequestManage(MANAGE_UP, id); break;
+			case BUTTON_DOWN: RequestManage(MANAGE_DOWN, id); break;
+			case BUTTON_ACTIVE: RequestManage(MANAGE_ACTIVE, id); break;
+			case BUTTON_RENAME: QM_CaptureDialog.OpenRename(m_Locker, id, m_aManageNames[m_iSelected]); break;
+			case BUTTON_DELETE:
+			{
+				if (m_fDeleteArmed > 0)
+				{
+					m_fDeleteArmed = 0;
+					RequestManage(MANAGE_DELETE, id);
+				}
+				else
+				{
+					m_fDeleteArmed = DELETE_ARMED_SEC;
+					UpdateManageButtons();
+				}
+
+				break;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RequestManage(int action, string id, string text = string.Empty)
+	{
+		m_sManageSelectId = id;
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (controller)
+			controller.QM_RequestManage(m_Locker, action, id, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Switches between the player view (the offer) and the admin view (every loadout of the faction)
+	protected void SetManaging(bool managing)
+	{
+		m_bManaging = managing;
+		m_fDeleteArmed = 0;
+		m_mPreviews.Clear();
+		m_iSelected = -1;
+		if (managing)
+		{
+			m_aManageIds.Clear();
+			ShowLines({QM_Text.Get("QM_LockerMenu_Loading")});
+			RequestManage(MANAGE_LIST, string.Empty);
+		}
+		else
+		{
+			// The offer may have changed meanwhile: the server pushed a new one after every change
+			UpdatePageButtons();
+			Select(0);
+		}
+
+		UpdateManageButtons();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ReceiveManageList(string list)
+	{
+		if (!m_bManaging)
+			return;
+
+		m_aManageIds.Clear();
+		m_aManageNames.Clear();
+		m_aManageActive.Clear();
+		array<string> lines = {};
+		list.Split("\n", lines, true);
+		foreach (string line : lines)
+		{
+			array<string> parts = {};
+			line.Split("|", parts, false);
+			if (parts.Count() < 3)
+				continue;
+
+			m_aManageIds.Insert(parts[0]);
+			m_aManageActive.Insert(parts[1] == "1");
+			m_aManageNames.Insert(parts[2]);
+		}
+
+		int select = m_aManageIds.Find(m_sManageSelectId);
+		if (select < 0)
+			select = Math.Min(Math.Max(m_iSelected, 0), m_aManageIds.Count() - 1);
+
+		m_mPreviews.Clear();
+		m_iSelected = -1;
+		m_fDeleteArmed = 0;
+		UpdatePageButtons();
+		if (m_aManageIds.IsEmpty())
+			ShowLines({QM_Text.Get("QM_LockerMenu_NoLoadouts")});
+		else
+			Select(select);
+
+		UpdateManageButtons();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int GetCount()
+	{
+		if (m_bManaging)
+			return m_aManageIds.Count();
+
+		return QM_ClientState.GetOfferCount(m_Locker);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void UpdatePageButtons()
+	{
+		bool several = GetCount() > 1;
+		if (m_Previous)
+			m_Previous.SetVisible(several, false);
+
+		if (m_Next)
+			m_Next.SetVisible(several, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -139,12 +366,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		}
 
 		m_Next = CreatePageButton(header, "MenuTabRight", ArrowIcon("sortArrowRight"));
-		bool several = QM_ClientState.GetOfferCount(m_Locker) > 1;
-		if (m_Previous)
-			m_Previous.SetVisible(several, false);
-
-		if (m_Next)
-			m_Next.SetVisible(several, false);
+		UpdatePageButtons();
 
 		// Body: the figure left, the item list right in one or two columns
 		Widget body = workspace.CreateWidget(WidgetType.HorizontalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, page);
@@ -228,7 +450,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	//! One loadout back or forward, round the end
 	protected void Page(int step)
 	{
-		int count = QM_ClientState.GetOfferCount(m_Locker);
+		int count = GetCount();
 		if (count < 2)
 			return;
 
@@ -238,26 +460,40 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	//------------------------------------------------------------------------------------------------
 	protected void Select(int slot)
 	{
-		int count = QM_ClientState.GetOfferCount(m_Locker);
+		int count = GetCount();
 		if (slot < 0 || slot >= count || slot == m_iSelected)
 			return;
 
 		m_iSelected = slot;
+		m_fDeleteArmed = 0;
 		UpdateTakeButton();
+		UpdateManageButtons();
 
 		if (m_wName)
 		{
-			string name = QM_ClientState.GetOfferName(m_Locker, slot);
+			string name;
+			if (m_bManaging)
+				name = m_aManageNames[slot];
+			else
+				name = QM_ClientState.GetOfferName(m_Locker, slot);
+
 			if (name.StartsWith("#"))
 				name = WidgetManager.Translate(name);
 
 			if (count > 1)
 				name += string.Format("  (%1/%2)", slot + 1, count);
 
+			if (m_bManaging && !m_aManageActive[slot])
+				name += "  " + QM_Text.Get("QM_LockerMenu_Inactive");
+
 			m_wName.SetText(name);
 		}
 
-		QM_LockerPreview preview = m_mPreviews.Get(slot);
+		int key = slot;
+		if (m_bManaging)
+			key = MANAGE_SLOT_BASE + slot;
+
+		QM_LockerPreview preview = m_mPreviews.Get(key);
 		if (preview)
 		{
 			ShowPreview(preview);
@@ -266,7 +502,12 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 
 		ShowLines({QM_Text.Get("QM_LockerMenu_Loading")});
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (controller)
+		if (!controller)
+			return;
+
+		if (m_bManaging)
+			controller.QM_RequestManage(m_Locker, MANAGE_PREVIEW, m_aManageIds[slot], slot.ToString());
+		else
 			controller.QM_RequestPreview(m_Locker, slot);
 	}
 
@@ -278,9 +519,18 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		preview.m_sItems = items;
 		preview.m_sAppearance = appearance;
 		preview.m_bFound = !name.IsEmpty();
+		// An answer from the other view is dropped
+		bool managed = slot >= MANAGE_SLOT_BASE;
+		if (managed != m_bManaging)
+			return;
+
 		m_mPreviews.Set(slot, preview);
 
-		if (slot == m_iSelected)
+		int shown = m_iSelected;
+		if (m_bManaging)
+			shown = MANAGE_SLOT_BASE + m_iSelected;
+
+		if (slot == shown)
 			ShowPreview(preview);
 	}
 
@@ -623,6 +873,16 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		if (QM_ClientState.GetCooldownLeftSec() != m_iShownCooldown)
 			UpdateTakeButton();
 
+		if (m_fDeleteArmed > 0)
+		{
+			m_fDeleteArmed -= tDelta;
+			if (m_fDeleteArmed <= 0)
+			{
+				m_fDeleteArmed = 0;
+				UpdateManageButtons();
+			}
+		}
+
 		// Close when the player dies, walks away or the locker is gone
 		SCR_ChimeraCharacter user = SCR_ChimeraCharacter.Cast(SCR_PlayerController.GetLocalControlledEntity());
 		if (!m_Locker || !user || user.GetCharacterController().IsDead() || vector.Distance(user.GetOrigin(), m_Locker.GetOrigin()) > REACH_M)
@@ -633,7 +893,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	//! "Take loadout" (Enter, gamepad A): the server checks everything again (QM_LockerService.TakeFromMenu)
 	override protected void OnConfirm()
 	{
-		if (m_iSelected < 0 || QM_ClientState.GetCooldownLeftSec() > 0)
+		if (m_bManaging || m_iSelected < 0 || QM_ClientState.GetCooldownLeftSec() > 0)
 			return;
 
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());

@@ -174,6 +174,7 @@ class QM_SelfTest
 		RunGmOnlyRoleCase();
 		RunCostModeCase();
 		RunConfigReloadCase();
+		RunLoadoutManageCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
@@ -1337,6 +1338,44 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_ConfigReload", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "config reload case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Loadout management: two test loadouts, the second moved up, switched off (no longer offered, still listed
+	//! for the admin, still off after a reload), renamed; both removed again
+	protected static void RunLoadoutManageCase()
+	{
+		QM_LoadoutStore store = QM_LoadoutStore.Get();
+		QM_Loadout first = store.Add("SelfTest Manage A", "US", RIFLEMAN, "selftest");
+		QM_Loadout second = store.Add("SelfTest Manage B", "US", RIFLEMAN, "selftest");
+		if (!first || !second)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout management case: could not add the test loadouts");
+			return;
+		}
+
+		string idA = first.m_sId;
+		string idB = second.m_sId;
+		bool moved = store.Move(idB, -1);
+		array<QM_Loadout> all = {};
+		store.GetForFaction("US", int.MAX, all, true);
+		bool order = all.Find(store.Find(idB)) == all.Find(store.Find(idA)) - 1;
+		bool lastDown = !store.Move(all[all.Count() - 1].m_sId, 1);
+
+		bool switched = store.SetActive(idB, false);
+		array<QM_Loadout> active = {};
+		store.GetForFaction("US", int.MAX, active);
+		bool hidden = !active.Contains(store.Find(idB));
+		store.Reload();
+		bool keptOff = store.Find(idB) && !store.Find(idB).m_bActive;
+		bool renamed = store.Rename(idB, "SelfTest Renamed") && store.Find(idB).m_sName == "SelfTest Renamed";
+		bool removed = store.Remove(idA) && store.Remove(idB);
+
+		string result = string.Format("moved %1, order %2, last cannot go down %3, off %4, hidden from offers %5, off after reload %6, renamed %7, removed %8", moved, order, lastDown, switched, hidden, keptOff, renamed, removed);
+		if (moved && order && lastDown && switched && hidden && keptOff && renamed && removed)
+			QM_Log.Info("Test", "QM_SelfTest_LoadoutManage", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout management case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

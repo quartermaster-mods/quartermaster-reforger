@@ -230,6 +230,45 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client (locker menu, admin view): one loadout management action (QM_LockerDialog.MANAGE_*)
+	void QM_RequestManage(IEntity locker, int action, string id, string text)
+	{
+		RplId lockerId = SCR_EntityHelper.EntityToRplId(locker);
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_Manage(lockerId, action, id, text);
+		else
+			Rpc(QM_RpcAsk_Manage, lockerId, action, id, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Manage(RplId lockerId, int action, string id, string text)
+	{
+		IEntity locker;
+		if (lockerId.IsValid())
+			locker = SCR_EntityHelper.RplIdToEntity(lockerId);
+
+		QM_LockerService.Manage(this, locker, action, id, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the admin view's list (QM_LockerService.SendManageList)
+	void QM_SendManageList(string list)
+	{
+		if (QM_IsLocalOnAuthority())
+			QM_RpcDo_ManageList(list);
+		else
+			Rpc(QM_RpcDo_ManageList, list);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void QM_RpcDo_ManageList(string list)
+	{
+		QM_LockerDialog.OnManageList(list);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server: asks the owner for its quick bar after a capture (QM_QuickSlots)
 	void QM_AskQuickSlots()
 	{

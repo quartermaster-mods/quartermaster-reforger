@@ -389,7 +389,7 @@ class QM_SetupBuilder
 			}
 
 			array<QM_Loadout> loadouts = {};
-			QM_LoadoutStore.Get().GetForFaction(factionKey, int.MAX, loadouts);
+			QM_LoadoutStore.Get().GetForFaction(factionKey, int.MAX, loadouts, true);
 			foreach (QM_Loadout loadout : loadouts)
 			{
 				if (!loadout.m_sCharacterPrefab.IsEmpty() && !newPrefabs.Contains(loadout.m_sCharacterPrefab))
