@@ -20,7 +20,8 @@ Every server setting. The values below are the defaults; [examples/config.json](
 | --- | --- | --- |
 | `cost.mode` | `auto` | `auto`: in Conflict like `conflict`, elsewhere free. `free`: always free. `conflict`: the vanilla supply price, taken from the Conflict base the locker stands in (outside a base of the player's faction the loadout is refused). `supplies`: the vanilla supply price, taken from supply containers within 185 m of the locker, in any scenario (for example Game Master missions with supply crates). `fixed`: the loadout's `cost` from loadouts.json, taken like `supplies` from containers within 185 m (a Conflict base's depot counts when it is in range). With `supplies` and `fixed` only containers the player could use at a vanilla arsenal count: no faction, the player's own faction, or a harbor; an enemy base in range is left alone. Every mode but `free` and `auto` is free when the scenario has supplies turned off, as vanilla arsenals are |
 | `locker.defaultCooldownSec` | `60` | Wait time between two locker loadouts per player |
-| `locker.slots` | `12` | Loadout actions per locker, at most 12 |
+| `locker.slots` | `12` | Loadout actions per locker, at most 12; also the number of loadouts in the locker menu |
+| `locker.menu` | `false` | `true`: the locker shows one action, "Open locker", instead of one action per loadout. It opens a menu with a 3D figure and the item list of each loadout. See [The locker menu](#the-locker-menu) |
 | `locker.showLoadouts` | `role` | Which loadouts the locker offers: `role` (the player's own role and open loadouts) or `all` (every loadout of the faction). See [loadouts.json and the locker](#loadoutsjson-and-the-locker) |
 | `locker.rolelessSeeAll` | `true` | Players without a QM role (for example in a faction without QM roles) see every loadout of their faction |
 | `locker.takeAssignsRole` | `false` | Taking another role's loadout also gives the player that role, as if chosen in the deploy menu: role limits and `roles.lockAfterFirstChoice` apply |
@@ -91,11 +92,22 @@ Prefabs are written with their GUID, as the game shows them in the Workbench res
 
 The **Quartermaster locker** can be placed in two ways: by the Game Master during a session (content browser, search "Quartermaster"), or in the scenario's world in the World Editor (`Prefabs/QM_Locker.et`). It has no faction of its own: it offers the loadouts of the player's faction from loadouts.json, up to `locker.slots`, as "Take loadout: <name>" in the action menu, in file order. Loadouts are best captured on the soldier of the role that takes them: if a loadout does not fit the soldier (another soldier prefab than `characterPrefab`), applying it fails, the player keeps their gear and gets a message.
 
-To add a loadout: dress at the arsenal, go to a locker, choose "Capture loadout" (who may: `capture.allowed`). QM writes it to loadouts.json, named after the role you spawned as; change `name` by hand if you like and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is the price in the `fixed` cost mode (0 = free) and is ignored in the other modes.
+To add a loadout: dress at the arsenal, go to a locker, choose "Save loadout in QM" (who may: `capture.allowed`). QM writes it to loadouts.json, named after the role you spawned as; change `name` by hand if you like and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is the price in the `fixed` cost mode (0 = free) and is ignored in the other modes.
 
 To change or remove a loadout in game: take it at a locker, then use "Overwrite loadout: <name> (<id>)" (your current gear replaces it; name, roles and cooldown stay, so you can adjust it at the arsenal first) or "Delete loadout: <name> (<id>)". Both act on the loadout you last took or captured and are shown to whoever may capture. Every player's locker updates right away.
 
 Loadout strings (`data`) and `characterPrefab` are written by the game: do not edit them by hand.
+
+### The locker menu
+
+With `locker.menu` set to `true`, the locker has one action, "Open locker", in place of the "Take loadout" actions. "Save loadout in QM", the base kit and the overwrite and delete actions stay in the action menu.
+
+The menu shows one loadout at a time: its name, the cost, a 3D figure of the soldier wearing it, and its items grouped as in the arsenal filter. Q and E, the bumpers (LB and RB on Xbox, L1 and R1 on PlayStation) or the arrows page through the loadouts the locker offers the player. Enter or A takes the loadout; the button shows the cooldown. Esc or B closes the menu.
+
+- The server sends the item list and the figure only for the loadout on screen, so the menu works with any number of loadouts and items.
+- Pouches fixed to vests and belts are not listed; their contents are. Hand flares show as one item, magazines in a weapon as ammunition.
+- The menu closes when the player dies or moves more than 5 m away from the locker. The server checks the faction, the roles, the cooldown and the cost again on take, as for the action.
+- Head and face stay those of the player's soldier.
 
 ### Loadouts per role
 

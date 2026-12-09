@@ -6,6 +6,7 @@
   "locker": {
     "defaultCooldownSec": 60,
     "slots": 12,
+    "menu": false,
     "showLoadouts": "role",
     "rolelessSeeAll": true,
     "takeAssignsRole": false
