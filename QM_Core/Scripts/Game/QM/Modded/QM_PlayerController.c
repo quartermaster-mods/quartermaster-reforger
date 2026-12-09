@@ -110,6 +110,28 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client: saves the player's current gear as a new loadout with the name from the name dialog
+	void QM_RequestCapture(IEntity locker, string name)
+	{
+		RplId lockerId = SCR_EntityHelper.EntityToRplId(locker);
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_Capture(lockerId, name);
+		else
+			Rpc(QM_RpcAsk_Capture, lockerId, name);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Capture(RplId lockerId, string name)
+	{
+		IEntity locker;
+		if (lockerId.IsValid())
+			locker = SCR_EntityHelper.RplIdToEntity(lockerId);
+
+		QM_LockerService.Capture(GetControlledEntity(), locker, name);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server: sends the offer (names separated by line breaks) for lockers with the given state key, the remaining
 	//! cooldown, the capture right, the name of the player's QM role (empty: none) and, for admins, the loadout
 	//! overwrite and delete act on

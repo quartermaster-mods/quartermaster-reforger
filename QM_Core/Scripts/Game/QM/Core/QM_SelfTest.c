@@ -92,6 +92,7 @@ class QM_SelfTest
 		RunSpawnSweepCase();
 		RunBuiltInPartsCase();
 		RunInheritedAllowCase();
+		RunCaptureNameCase();
 		RunRoleCase();
 		RunBaseKitCase();
 		RunCapturedBaseKitCase();
@@ -788,6 +789,21 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_InheritedAllow", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "inherited allow case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The server's check of a typed loadout name: trimmed, separators replaced, cut to NAME_MAX, blank refused
+	protected static void RunCaptureNameCase()
+	{
+		bool trimmed = QM_LockerService.CleanName("  Grenadier  ") == "Grenadier";
+		bool separators = QM_LockerService.CleanName("A|B\nC") == "A B C";
+		bool cut = QM_LockerService.CleanName("0123456789012345678901234567890123456789").Length() == QM_LockerService.NAME_MAX;
+		bool blank = QM_LockerService.CleanName(" \t ").IsEmpty();
+		string result = string.Format("trimmed %1, separators replaced %2, cut to %3: %4, blank refused %5", trimmed, separators, QM_LockerService.NAME_MAX, cut, blank);
+		if (trimmed && separators && cut && blank)
+			QM_Log.Info("Test", "QM_SelfTest_CaptureName", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "capture name case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

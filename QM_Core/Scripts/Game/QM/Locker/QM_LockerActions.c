@@ -119,12 +119,20 @@ class QM_CaptureLoadoutAction : ScriptedUserAction
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Opens the name dialog on the user's machine; saving goes to the server with the name (QM_RequestCapture)
 	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
 	{
-		if (!QM_Authority.IsAuthority() || !pUserEntity)
+		if (pUserEntity != SCR_PlayerController.GetLocalControlledEntity())
 			return;
 
-		QM_LockerService.Capture(pUserEntity, pOwnerEntity);
+		QM_CaptureDialog.Open(pOwnerEntity, pUserEntity);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Opens a dialog: nothing to run on the server (as SCR_FactionCommanderOpenMapUserAction.c:120)
+	override bool HasLocalEffectOnlyScript()
+	{
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------

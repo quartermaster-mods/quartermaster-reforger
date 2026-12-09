@@ -2,6 +2,9 @@
 //! the client only shows what the server offered.
 class QM_LockerService
 {
+	//! Longest loadout name a player may give at capture (QM_CaptureDialog)
+	static const int NAME_MAX = 32;
+
 	//! playerId -> world time (ms) from which the next loadout may be taken. Lives until the server restarts.
 	protected static ref map<int, float> s_mNextAllowedAt;
 
@@ -440,8 +443,9 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Saves the user's current gear as a new loadout of the user's faction
-	static void Capture(IEntity user, IEntity locker = null)
+	//! Saves the user's current gear as a new loadout of the user's faction, under the name the player typed
+	//! (QM_CaptureDialog). The name is trimmed to NAME_MAX characters; an empty name saves nothing.
+	static void Capture(IEntity user, IEntity locker, string name)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
@@ -462,14 +466,11 @@ class QM_LockerService
 			return;
 		}
 
-		// The vanilla loadout (role) the player spawned with gives the name; the admin can rename it in loadouts.json
-		string name = "Loadout";
-		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
-		if (loadoutManager)
+		name = CleanName(name);
+		if (name.IsEmpty())
 		{
-			SCR_BasePlayerLoadout playerLoadout = loadoutManager.GetPlayerLoadout(playerId);
-			if (playerLoadout && !playerLoadout.GetLoadoutName().IsEmpty())
-				name = playerLoadout.GetLoadoutName();
+			Notify(playerId, "QM_Capture_NameEmpty");
+			return;
 		}
 
 		// A player with a QM role captures a loadout for that role; without one the loadout stays open to all
@@ -490,6 +491,22 @@ class QM_LockerService
 		RememberLoadout(playerId, loadout.m_sId);
 		Notify(playerId, "QM_Capture_Saved", loadout.m_sName);
 		PushOffers();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A loadout name as typed: line breaks and the separators of the offer and slot tables become spaces,
+	//! whitespace is trimmed and the name cut to NAME_MAX characters
+	static string CleanName(string name)
+	{
+		name.Replace("\n", " ");
+		name.Replace("\r", " ");
+		name.Replace("\t", " ");
+		name.Replace("|", " ");
+		name = name.Trim();
+		if (name.Length() > NAME_MAX)
+			name = name.Substring(0, NAME_MAX).Trim();
+
+		return name;
 	}
 
 	//------------------------------------------------------------------------------------------------

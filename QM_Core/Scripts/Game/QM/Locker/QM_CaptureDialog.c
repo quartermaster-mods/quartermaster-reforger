@@ -1,0 +1,161 @@
+//! Name dialog of "Capture loadout": a text field with a suggested name, Save and Cancel. Built like the locker menu on
+//! the vanilla configurable dialog (SCR_ConfigurableDialogUI.c) with its base layout ConfigurableDialog.layout and a
+//! preset made in script (CreateByPreset, :148), so QM needs no dialog config of its own. The text field is the vanilla
+//! WLib_EditBox.layout with SCR_EditBoxComponent, focused as SCR_EditboxDialogUi does (SCR_EditboxDialogUI.c:44); on a
+//! console focusing it brings up the on-screen keyboard. The server checks the name again (QM_LockerService.CleanName).
+class QM_CaptureDialog : SCR_ConfigurableDialogUi
+{
+	protected static const ResourceName BASE_LAYOUT = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
+	protected static const ResourceName EDITBOX_LAYOUT = "{0022F0B45ADBC5AC}UI/layouts/WidgetLibrary/EditBox/WLib_EditBox.layout";
+	//! Name without a QM role or a readable soldier type
+	protected static const string DEFAULT_NAME = "Loadout";
+
+	protected static QM_CaptureDialog s_Current;
+
+	protected IEntity m_Locker;
+	protected string m_sSuggested;
+	protected SCR_EditBoxComponent m_Editbox;
+
+	//------------------------------------------------------------------------------------------------
+	//! Opens the dialog for this locker (client, from QM_CaptureLoadoutAction)
+	static void Open(IEntity locker, IEntity user)
+	{
+		if (s_Current)
+			return;
+
+		SCR_ConfigurableDialogUiPreset preset = new SCR_ConfigurableDialogUiPreset();
+		preset.m_sLayout = BASE_LAYOUT;
+		preset.m_sTag = "QM_Capture";
+		preset.m_sTitle = QM_Text.Get("QM_CaptureDialog_Title");
+		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
+		preset.m_aButtons.Insert(NewButton(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
+		preset.m_aButtons.Insert(NewButton(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
+
+		QM_CaptureDialog dialog = new QM_CaptureDialog();
+		dialog.m_Locker = locker;
+		dialog.m_sSuggested = SuggestName(locker, user);
+		s_Current = dialog;
+		if (!CreateByPreset(preset, dialog))
+			s_Current = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A preset made with new gets no attribute defaults (comment at SCR_ConfigurableDialogUI.c:617): all set here.
+	//! The label is set after creation (FindButton), the preset's label is protected.
+	protected static SCR_ConfigurableDialogUiButtonPreset NewButton(string tag, string action, EConfigurableDialogUiButtonAlign align)
+	{
+		SCR_ConfigurableDialogUiButtonPreset button = new SCR_ConfigurableDialogUiButtonPreset();
+		button.m_sTag = tag;
+		button.m_sActionName = action;
+		button.m_eAlign = align;
+		button.m_bShowButton = true;
+		button.m_sSoundHovered = SCR_SoundEvent.SOUND_FE_BUTTON_HOVER;
+		button.m_sSoundClicked = SCR_SoundEvent.CLICK;
+		return button;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The name of the player's QM role; without one the soldier type of the character (its name in the Game Master
+	//! content browser, SCR_EditableEntityComponent.GetInfo, SCR_EditableEntityComponent.c:151), else "Loadout"
+	static string SuggestName(IEntity locker, IEntity user)
+	{
+		string name = QM_ClientState.GetRoleName(locker);
+		if (name.IsEmpty() && user)
+		{
+			SCR_EditableEntityComponent editable = SCR_EditableEntityComponent.GetEditableEntity(user);
+			if (editable && editable.GetInfo())
+				name = editable.GetInfo().GetName();
+		}
+
+		if (!name.IsEmpty() && name.Get(0) == "#")
+			name = WidgetManager.Translate(name);
+
+		// An untranslated key is no name
+		name = QM_LockerService.CleanName(name);
+		if (name.IsEmpty() || name.Get(0) == "#")
+			return DEFAULT_NAME;
+
+		return name;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnMenuOpen(SCR_ConfigurableDialogUiPreset preset)
+	{
+		Widget root = GetRootWidget();
+
+		SCR_InputButtonComponent cancel = FindButton(BUTTON_CANCEL);
+		if (cancel)
+			cancel.SetLabel(QM_Text.Get("QM_CaptureDialog_Cancel"));
+
+		SCR_InputButtonComponent confirm = FindButton(BUTTON_CONFIRM);
+		if (confirm)
+			confirm.SetLabel(QM_Text.Get("QM_CaptureDialog_Save"));
+
+		Widget container = root.FindAnyWidget("ContentLayoutContainer");
+		if (!container)
+			return;
+
+		Widget editboxRoot = GetGame().GetWorkspace().CreateWidgets(EDITBOX_LAYOUT, container);
+		if (!editboxRoot)
+			return;
+
+		m_Editbox = SCR_EditBoxComponent.Cast(editboxRoot.FindHandler(SCR_EditBoxComponent));
+		if (!m_Editbox)
+			return;
+
+		// The field takes no more than the server keeps (EditBoxFilterComponent.SetCharacterLimit, EditBoxFilterComponent.c:289)
+		Widget editbox = m_Editbox.GetEditBoxWidget();
+		if (editbox)
+		{
+			EditBoxFilterComponent filter = EditBoxFilterComponent.Cast(editbox.FindHandler(EditBoxFilterComponent));
+			if (filter)
+				filter.SetCharacterLimit(QM_LockerService.NAME_MAX);
+		}
+
+		m_Editbox.SetValue(m_sSuggested);
+		m_Editbox.m_OnTextChange.Insert(OnTextChange);
+		m_Editbox.m_OnConfirm.Insert(OnEditboxConfirm);
+		GetGame().GetWorkspace().SetFocusedWidget(m_Editbox.GetRootWidget());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Save is off while the name is empty
+	protected void OnTextChange(string text)
+	{
+		SCR_InputButtonComponent confirm = FindButton(BUTTON_CONFIRM);
+		if (confirm)
+			confirm.SetEnabled(!QM_LockerService.CleanName(text).IsEmpty());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Enter in the text field saves as well (SCR_EditBoxComponent.m_OnConfirm, SCR_EditBoxComponent.c:318)
+	protected void OnEditboxConfirm(SCR_EditBoxComponent component, string text)
+	{
+		OnConfirm();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnConfirm()
+	{
+		string name;
+		if (m_Editbox)
+			name = QM_LockerService.CleanName(m_Editbox.GetValue());
+
+		if (name.IsEmpty())
+			return;
+
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (controller)
+			controller.QM_RequestCapture(m_Locker, name);
+
+		super.OnConfirm();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnMenuClose()
+	{
+		super.OnMenuClose();
+		if (s_Current == this)
+			s_Current = null;
+	}
+}
