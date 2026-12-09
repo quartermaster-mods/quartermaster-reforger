@@ -96,7 +96,7 @@ class QM_RoleService
 					table += "\n";
 
 				ResourceName icon = ResolveIconPrefab(role, faction);
-				ResourceName preview = ResolvePreviewPrefab(role, prefab, icon);
+				ResourceName preview = ResolvePreviewPrefab(role, prefab, icon, faction.GetFactionKey());
 				table += string.Format("%1|%2|%3|%4|%5|%6|%7|%8", faction.GetFactionKey(), role.m_sId, role.m_sName, prefab, icon, role.m_iLimit, preview, role.m_bGmOnly);
 				summary += string.Format(" %1=%2/%3", role.m_sId, FilePath.StripPath(prefab), FilePath.StripPath(icon));
 				used++;
@@ -206,14 +206,15 @@ class QM_RoleService
 
 	//------------------------------------------------------------------------------------------------
 	//! Character prefab of a role slot, used for spawn, deploy menu icon and preview:
-	//! 1. characterPrefab from roles.json,
+	//! 1. factionPrefabs or characterPrefab from roles.json,
 	//! 2. the faction's vanilla loadout with the role's name, else with the first matching alias
 	//!    (the default catalog uses vanilla role names),
 	//! 3. the faction's first vanilla loadout (the rifleman in the vanilla loadout managers).
 	static ResourceName ResolvePrefab(QM_Role role, Faction faction, SCR_LoadoutManager loadoutManager)
 	{
-		if (!role.m_sCharacterPrefab.IsEmpty())
-			return role.m_sCharacterPrefab;
+		ResourceName own = role.GetCharacterPrefab(faction.GetFactionKey());
+		if (!own.IsEmpty())
+			return own;
 
 		ResourceName first;
 		ResourceName byAlias;
@@ -286,9 +287,9 @@ class QM_RoleService
 	//! Character the deploy menu preview shows: the role's characterPrefab if roles.json sets one, else the icon
 	//! character, else the spawn prefab. Without it every role previews its spawn prefab, and in Conflict all
 	//! roles spawn the faction's player character (Campaign_US_Player.et), so every role showed the rifleman.
-	static ResourceName ResolvePreviewPrefab(QM_Role role, ResourceName spawnPrefab, ResourceName iconPrefab)
+	static ResourceName ResolvePreviewPrefab(QM_Role role, ResourceName spawnPrefab, ResourceName iconPrefab, string factionKey = string.Empty)
 	{
-		if (role.m_sCharacterPrefab.IsEmpty() && !iconPrefab.IsEmpty())
+		if (role.GetCharacterPrefab(factionKey).IsEmpty() && !iconPrefab.IsEmpty())
 			return iconPrefab;
 
 		return spawnPrefab;

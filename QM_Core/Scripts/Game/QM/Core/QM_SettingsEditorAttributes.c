@@ -248,6 +248,10 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 			return;
 
 		QM_SettingsEditorAttributes.LogChange(playerID, m_sQM_Key, value.ToString());
+		// The whitelist profiles get the pistol group when the rule store loads
+		if (m_sQM_Key == "arsenal.sidearmForAll")
+			QM_RuleStore.ReloadFile();
+
 		QM_ConfigReload.ScheduleApply_S();
 	}
 }

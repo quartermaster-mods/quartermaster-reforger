@@ -321,6 +321,7 @@ modded class SCR_AttributesManagerEditorComponentClass
 	//! The appended attributes live here; m_aAttributes only points to them
 	protected ref SCR_EditorAttributeList m_QM_LockerAttributes;
 	protected ref SCR_EditorAttributeList m_QM_SettingsAttributes;
+	protected ref SCR_EditorAttributeList m_QM_SetupAttributes;
 
 	//------------------------------------------------------------------------------------------------
 	void QM_AppendLockerAttributes()
@@ -352,6 +353,11 @@ modded class SCR_AttributesManagerEditorComponentClass
 		m_QM_SettingsAttributes = QM_SettingsEditorAttributes.LoadList();
 		if (m_QM_SettingsAttributes)
 			m_QM_SettingsAttributes.InsertAllAttributes(m_aAttributes);
+
+		// The setup page (QM_SetupEditorAttributes)
+		m_QM_SetupAttributes = QM_SetupEditorAttributes.LoadList();
+		if (m_QM_SetupAttributes)
+			m_QM_SetupAttributes.InsertAllAttributes(m_aAttributes);
 	}
 }
 

@@ -40,6 +40,10 @@ class QM_Role
 	//! Character prefab for spawn, deploy menu icon and preview; empty: see QM_RoleService.ResolvePrefab
 	ResourceName m_sCharacterPrefab;
 
+	//! "factionPrefabs": the character of a "*" role per faction key, set by the setup assistant's camouflage choice;
+	//! it wins over characterPrefab for that faction (GetCharacterPrefab)
+	ref map<string, ResourceName> m_mFactionPrefabs = new map<string, ResourceName>();
+
 	//! EEditableEntityLabel of the deploy menu icon, for example ROLE_MEDIC (see QM_RoleService.ResolveIconPrefab)
 	string m_sIconLabel;
 
@@ -50,6 +54,17 @@ class QM_Role
 
 	//! Hidden in the deploy menu until a Game Master gives it to a player (GM attribute "QM role")
 	bool m_bGmOnly;
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the character for the faction: its factionPrefabs entry, else characterPrefab (may be empty)
+	ResourceName GetCharacterPrefab(string factionKey)
+	{
+		ResourceName prefab;
+		if (m_mFactionPrefabs.Find(factionKey, prefab) && !prefab.IsEmpty())
+			return prefab;
+
+		return m_sCharacterPrefab;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	//! \return the base kit for the faction, else the "*" entry, else null
@@ -128,6 +143,41 @@ class QM_RoleStore
 
 		s_Instance = loaded;
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a separate copy of roles.json for the setup assistant to change and save; the live state stays
+	//! until the reload. \return null if the file was refused
+	static QM_RoleStore LoadCopy()
+	{
+		QM_RoleStore copy = new QM_RoleStore();
+		if (!copy.Load())
+			return null;
+
+		return copy;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a store with the default role catalog, not saved yet (setup assistant)
+	static QM_RoleStore CreateDefault()
+	{
+		QM_RoleStore store = new QM_RoleStore();
+		store.FillDefaultCatalog();
+		return store;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Writes roles.json and keeps the previous file as roles.json.bak
+	bool SaveWithBackup()
+	{
+		string backup = QM_Paths.ROLES + ".bak";
+		if (FileIO.FileExists(QM_Paths.ROLES))
+		{
+			FileIO.DeleteFile(backup);
+			FileIO.CopyFile(QM_Paths.ROLES, backup);
+		}
+
+		return Save();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -221,6 +271,7 @@ class QM_RoleStore
 				role.m_bGmOnly = gmOnly;
 
 			ReadBaseKits(context, role);
+			ReadFactionPrefabs(context, role);
 
 			context.EndObject();
 
@@ -238,6 +289,31 @@ class QM_RoleStore
 		context.EndArray();
 		QM_Log.Info("Roles", "QM_Roles_Loaded", string.Format("%1 roles", m_aRoles.Count()));
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "factionPrefabs": [ { "faction", "characterPrefab" } ]
+	protected void ReadFactionPrefabs(JsonLoadContext context, QM_Role role)
+	{
+		int count;
+		if (!context.StartArray("factionPrefabs", count))
+			return;
+
+		for (int i = 0; i < count; i++)
+		{
+			if (!context.StartObject())
+				break;
+
+			string factionKey;
+			string prefab;
+			context.ReadValue("faction", factionKey);
+			context.ReadValue("characterPrefab", prefab);
+			context.EndObject();
+			if (!factionKey.IsEmpty() && !prefab.IsEmpty())
+				role.m_mFactionPrefabs.Set(factionKey, prefab);
+		}
+
+		context.EndArray();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -361,6 +437,21 @@ class QM_RoleStore
 			context.WriteValue("aliases", role.m_aAliases);
 			context.WriteValue("vanillaRole", role.m_sVanillaRole);
 			context.WriteValue("characterPrefab", role.m_sCharacterPrefab);
+			if (!role.m_mFactionPrefabs.IsEmpty())
+			{
+				int prefabCount = role.m_mFactionPrefabs.Count();
+				context.StartArray("factionPrefabs", prefabCount);
+				foreach (string factionKey, ResourceName prefab : role.m_mFactionPrefabs)
+				{
+					context.StartObject();
+					context.WriteValue("faction", factionKey);
+					context.WriteValue("characterPrefab", prefab);
+					context.EndObject();
+				}
+
+				context.EndArray();
+			}
+
 			int kitCount = role.m_aBaseKits.Count();
 			context.StartArray("baseKits", kitCount);
 			foreach (QM_BaseKitEntry entry : role.m_aBaseKits)

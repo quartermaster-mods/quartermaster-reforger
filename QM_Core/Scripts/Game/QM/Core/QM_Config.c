@@ -83,6 +83,10 @@ class QM_Config
 	//! everyone but the Game Master, whatever the role profiles say
 	bool m_bArsenalMedicalKits = true;
 
+	//! arsenal.sidearmForAll (Ben, 9 December 2026): every whitelist profile may take pistols, as if each listed
+	//! secondary: pistol (QM_RuleStore.Load adds the group)
+	bool m_bArsenalSidearmForAll;
+
 	//! Items of a hostile faction (only in a hostile faction's arsenal catalog, not in the player's own):
 	//! weapons and their ammo, and uniforms, vests and helmets. ENEMY_ALLOW or ENEMY_BLOCK.
 	string m_sArsenalEnemyWeapons = ENEMY_ALLOW;
@@ -334,6 +338,10 @@ class QM_Config
 			if (context.ReadValue("medicalKits", medicalKits))
 				m_bArsenalMedicalKits = medicalKits;
 
+			bool sidearmForAll;
+			if (context.ReadValue("sidearmForAll", sidearmForAll))
+				m_bArsenalSidearmForAll = sidearmForAll;
+
 			m_sArsenalEnemyWeapons = ReadEnemySwitch(context, "enemyWeapons", m_sArsenalEnemyWeapons);
 			m_sArsenalEnemyClothing = ReadEnemySwitch(context, "enemyClothing", m_sArsenalEnemyClothing);
 
@@ -435,6 +443,7 @@ class QM_Config
 			case "roles.lockAfterFirstChoice": return m_bRoleLockAfterFirstChoice;
 			case "arsenal.guardPickups": return m_bArsenalGuardPickups;
 			case "arsenal.medicalKits": return m_bArsenalMedicalKits;
+			case "arsenal.sidearmForAll": return m_bArsenalSidearmForAll;
 			case "radio.retuneAfterLoadout": return m_bRadioRetuneAfterLoadout;
 		}
 
@@ -453,6 +462,7 @@ class QM_Config
 			case "roles.lockAfterFirstChoice": m_bRoleLockAfterFirstChoice = value; return true;
 			case "arsenal.guardPickups": m_bArsenalGuardPickups = value; return true;
 			case "arsenal.medicalKits": m_bArsenalMedicalKits = value; return true;
+			case "arsenal.sidearmForAll": m_bArsenalSidearmForAll = value; return true;
 			case "radio.retuneAfterLoadout": m_bRadioRetuneAfterLoadout = value; return true;
 		}
 
@@ -605,6 +615,7 @@ class QM_Config
 		context.WriteValue("guard", m_sArsenalGuard);
 		context.WriteValue("guardPickups", m_bArsenalGuardPickups);
 		context.WriteValue("medicalKits", m_bArsenalMedicalKits);
+		context.WriteValue("sidearmForAll", m_bArsenalSidearmForAll);
 		context.WriteValue("enemyWeapons", m_sArsenalEnemyWeapons);
 		context.WriteValue("enemyClothing", m_sArsenalEnemyClothing);
 		context.EndObject();

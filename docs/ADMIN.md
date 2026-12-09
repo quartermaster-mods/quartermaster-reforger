@@ -40,6 +40,7 @@ Every server setting. The values below are the defaults; [examples/quartermaster
 | `arsenal.guard` | `remove` | `remove`: crates hide what the role may not take, the server refuses it and removes it from the inventory. `log`: only log what would be refused or removed (to try rules on a live server). `off` |
 | `arsenal.guardPickups` | `false` | Also check items picked up from the ground, the dead and vehicles. Off: only items that newly appear (arsenal, loadout editor mods) are checked |
 | `arsenal.medicalKits` | `true` | `false`: nobody but the Game Master may take the medic bag, whatever the profiles say |
+| `arsenal.sidearmForAll` | `false` | `true`: every whitelist profile may take pistols, as if each listed `secondary: pistol` |
 | `arsenal.enemyWeapons` | `allow` | `block`: weapons of a hostile faction and their ammo may not be taken or carried, loot included |
 | `arsenal.enemyClothing` | `allow` | `block`: the same for uniforms, vests and helmets; backpacks stay free |
 | `sources.roles`, `sources.kits`, `sources.itemRules` | `qm` | Which mod provides roles, base kits and item rules: `qm` or the ID of another mod that registered as provider ([API.md](API.md)) |
@@ -64,6 +65,7 @@ The roles players choose in the vanilla deploy menu. The default catalog has ten
 | `aliases` | Other names of the role, for example names of vanilla loadouts, so QM finds the faction's matching soldier |
 | `vanillaRole` | `ROLE_MEDIC` or `ROLE_SAPPER`: the vanilla specialist label, which makes treating or building faster. Empty for the others |
 | `characterPrefab` | Spawn soldier; empty: the faction's vanilla soldier for this role |
+| `factionPrefabs` | For a role with faction `*`: the spawn soldier per faction, `[{"faction": "BWAR", "characterPrefab": "…"}]`; wins over `characterPrefab` for that faction. The setup page writes it. |
 | `baseKits` | The gear a player spawns with, per faction (`*` for all). Written by the locker action "Save as base kit"; empty: the automatic base kit |
 
 **Base kit:** without a saved kit, a player spawns with uniform, trousers, boots, dog tags, radio, map and compass, and takes everything else from the arsenal. To save a kit: dress at the arsenal as the role, go to a locker, choose "Save as base kit: <role>". It is stored for your faction.

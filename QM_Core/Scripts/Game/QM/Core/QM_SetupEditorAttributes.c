@@ -1,0 +1,535 @@
+//! Setup assistant (design: Setup assistant in the Game Master): a second global category "Quartermaster setup" in
+//! the vanilla game settings. Its answers are staged in QM_SetupDraft on the server, so nothing changes while the
+//! admin answers; "Apply setup" writes roles.json (old file as roles.json.bak) and reloads at runtime.
+//! Who sees it: gm.settingsAccess, as the settings page (QM_SettingsEditorAttributes.MayEdit).
+class QM_SetupEditorAttributes
+{
+	static const ResourceName CONFIG = "{2EC1B26FB9FCE98E}Configs/Editor/QM_SetupAttributes.conf";
+	static const ResourceName CATEGORY = "{68E2272CF214BCAB}Configs/Editor/AttributeCategories/QM_Setup.conf";
+
+	static const string KEY_ROLES = "roles";
+	static const string KEY_CAMO = "camo";
+	static const string KEY_APPLY = "apply";
+
+	static const string ROLES_KEEP = "keep";
+	static const string ROLES_DEFAULT = "default";
+
+	//! Folders with soldiers of at least this many role labels count as a camouflage set
+	protected static const int MIN_ROLES_PER_SET = 3;
+
+	//------------------------------------------------------------------------------------------------
+	//! The playable factions in faction manager order (the same list on server and clients); camouflage entry n
+	//! belongs to the n-th of them
+	static int GetPlayableFactions(notnull array<SCR_Faction> outFactions)
+	{
+		outFactions.Clear();
+		array<Faction> all = {};
+		QM_LockerEditorAttributes.GetFactions(all);
+		foreach (Faction faction : all)
+		{
+			SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+			// SCR_Faction.c:342
+			if (scrFaction && scrFaction.IsPlayable())
+				outFactions.Insert(scrFaction);
+		}
+
+		return outFactions.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static SCR_Faction GetPlayableFaction(int index)
+	{
+		array<SCR_Faction> factions = {};
+		GetPlayableFactions(factions);
+		if (index < 0 || index >= factions.Count())
+			return null;
+
+		return factions[index];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Labels of the default roles (QM_RoleStore.FillDefaultCatalog). A local list, no static table.
+	protected static void GetRoleLabels(notnull array<string> outLabels)
+	{
+		outLabels.Copy({"ROLE_LEADER", "ROLE_SCOUT", "ROLE_RIFLEMAN", "ROLE_MACHINEGUNNER", "ROLE_GRENADIER", "ROLE_MEDIC", "ROLE_RADIOOPERATOR", "ROLE_SAPPER", "ROLE_ANTITANK", "ROLE_SHARPSHOOTER"});
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Camouflage sets of a faction: the folders of its character catalog (EEntityCatalogType.CHARACTER) that hold
+	//! soldiers of at least MIN_ROLES_PER_SET role labels. Mods keep each pattern in its own folder, for example
+	//! Bundeswehr/ and Bundeswehr/Tropen/ (3FT), RHS_USAF_USMC_MEF/ and RHS_USAF_USMC_MEF_D/ (desert), or
+	//! MSV/VKPO_Summer/ and MSV/Flora/. Sorted, so server and clients number them alike.
+	static int GetCamoSets(SCR_Faction faction, notnull array<string> outFolders)
+	{
+		outFolders.Clear();
+		if (!faction)
+			return 0;
+
+		SCR_EntityCatalog catalog = faction.GetFactionEntityCatalogOfType(EEntityCatalogType.CHARACTER, false);
+		if (!catalog)
+			return 0;
+
+		array<string> labelNames = {};
+		GetRoleLabels(labelNames);
+		map<string, int> coverage = new map<string, int>();
+		array<SCR_EntityCatalogEntry> entries = {};
+		foreach (string labelName : labelNames)
+		{
+			int label = typename.StringToEnum(EEditableEntityLabel, labelName);
+			entries.Clear();
+			// SCR_EntityCatalog.c:279
+			if (catalog.GetEntityListWithLabel(label, entries) == 0)
+				continue;
+
+			set<string> seen = new set<string>();
+			foreach (SCR_EntityCatalogEntry entry : entries)
+			{
+				string folder = FolderOf(entry.GetPrefab());
+				if (folder.IsEmpty() || seen.Contains(folder))
+					continue;
+
+				seen.Insert(folder);
+				coverage.Set(folder, coverage.Get(folder) + 1);
+			}
+		}
+
+		foreach (string folder, int count : coverage)
+		{
+			if (count >= MIN_ROLES_PER_SET)
+				outFolders.Insert(folder);
+		}
+
+		outFolders.Sort();
+		return outFolders.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the folder of a prefab without the GUID, ending with /
+	static string FolderOf(ResourceName prefab)
+	{
+		if (prefab.IsEmpty())
+			return string.Empty;
+
+		return FilePath.StripFileName(prefab.GetPath());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Button text of a set: its last folder name, or the last two if another set ends alike
+	static string SetName(string folder, notnull array<string> allFolders)
+	{
+		string name = LastSegments(folder, 1);
+		foreach (string other : allFolders)
+		{
+			if (other != folder && LastSegments(other, 1) == name)
+				return LastSegments(folder, 2);
+		}
+
+		return name;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string LastSegments(string folder, int count)
+	{
+		array<string> parts = {};
+		folder.Split("/", parts, true);
+		string result;
+		for (int i = Math.Max(0, parts.Count() - count); i < parts.Count(); i++)
+		{
+			if (!result.IsEmpty())
+				result += "/";
+
+			result += parts[i];
+		}
+
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the faction's soldier with the role label in that folder, else empty
+	static ResourceName FindSoldier(SCR_Faction faction, string folder, string labelName)
+	{
+		if (!faction || labelName.IsEmpty())
+			return ResourceName.Empty;
+
+		int label = typename.StringToEnum(EEditableEntityLabel, labelName);
+		if (typename.EnumToString(EEditableEntityLabel, label) != labelName)
+			return ResourceName.Empty;
+
+		SCR_EntityCatalog catalog = faction.GetFactionEntityCatalogOfType(EEntityCatalogType.CHARACTER, false);
+		if (!catalog)
+			return ResourceName.Empty;
+
+		array<SCR_EntityCatalogEntry> entries = {};
+		catalog.GetEntityListWithLabel(label, entries);
+		foreach (SCR_EntityCatalogEntry entry : entries)
+		{
+			if (FolderOf(entry.GetPrefab()) == folder)
+				return entry.GetPrefab();
+		}
+
+		return ResourceName.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static SCR_EditorAttributeList LoadList()
+	{
+		Resource container = BaseContainerTools.LoadContainer(CONFIG);
+		if (!container || !container.IsValid())
+		{
+			QM_Log.Warn("Config", "QM_Settings_AttributesMissing", "cannot load " + CONFIG);
+			return null;
+		}
+
+		SCR_EditorAttributeList list = SCR_EditorAttributeList.Cast(BaseContainerTools.CreateInstanceFromContainer(container.GetResource().ToBaseContainer()));
+		if (!list)
+			return null;
+
+		// Which camouflage sets the server found, so admins see why a faction offers no choice
+		if (QM_Authority.IsAuthority())
+		{
+			string summary;
+			array<SCR_Faction> factions = {};
+			GetPlayableFactions(factions);
+			array<string> folders = {};
+			foreach (SCR_Faction faction : factions)
+			{
+				GetCamoSets(faction, folders);
+				summary += string.Format(" %1:", faction.GetFactionKey());
+				foreach (string folder : folders)
+					summary += " " + SetName(folder, folders);
+			}
+
+			QM_Log.Info("Config", "QM_Setup_CamoSets", "camouflage sets per playable faction:" + summary);
+		}
+
+		for (int i = 0, count = list.GetAttributesCount(); i < count; i++)
+		{
+			QM_SetupChoiceEditorAttribute choice = QM_SetupChoiceEditorAttribute.Cast(list.GetAttribute(i));
+			if (choice)
+				choice.QM_Setup();
+		}
+
+		return list;
+	}
+}
+
+//! The staged answers of the setup page (server). Reset after "Apply setup" and after a reload of the files.
+class QM_SetupDraft
+{
+	protected static ref QM_SetupDraft s_Instance;
+
+	string m_sRoles = QM_SetupEditorAttributes.ROLES_KEEP;
+
+	//! Faction key -> folder of the chosen camouflage set; a faction without entry keeps its soldiers
+	ref map<string, string> m_mCamo = new map<string, string>();
+
+	//------------------------------------------------------------------------------------------------
+	static QM_SetupDraft Get()
+	{
+		if (!s_Instance)
+			s_Instance = new QM_SetupDraft();
+
+		return s_Instance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void Reset()
+	{
+		s_Instance = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool HasChanges()
+	{
+		return m_sRoles != QM_SetupEditorAttributes.ROLES_KEEP || !m_mCamo.IsEmpty();
+	}
+}
+
+//! Builds the configuration from the draft (server)
+class QM_SetupBuilder
+{
+	//------------------------------------------------------------------------------------------------
+	//! Called a moment after the Game Master confirmed the page, so every answer of that confirmation is staged
+	static void Apply_S(int playerId)
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (!QM_Config.Get().MayUseSettings(playerId))
+			return;
+
+		QM_SetupDraft draft = QM_SetupDraft.Get();
+		if (!draft.HasChanges())
+		{
+			if (controller)
+				controller.QM_Notify("QM_Setup_NothingNotice");
+
+			return;
+		}
+
+		QM_RoleStore store;
+		if (draft.m_sRoles == QM_SetupEditorAttributes.ROLES_DEFAULT)
+			store = QM_RoleStore.CreateDefault();
+		else
+			store = QM_RoleStore.LoadCopy();
+
+		if (!store)
+		{
+			QM_Log.Error("Config", "QM_Setup_Failed", "roles.json is not valid, the setup was not applied");
+			if (controller)
+				controller.QM_Notify("QM_Setup_FailedNotice");
+
+			return;
+		}
+
+		string camoSummary;
+		int recapture;
+		foreach (string factionKey, string folder : draft.m_mCamo)
+		{
+			SCR_Faction faction = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey(factionKey));
+			if (!faction)
+				continue;
+
+			int changed;
+			string missing;
+			set<string> newPrefabs = new set<string>();
+			foreach (QM_Role role : store.GetRoles())
+			{
+				if (role.m_sFaction != factionKey && role.m_sFaction != QM_RoleStore.ANY_FACTION)
+					continue;
+
+				ResourceName soldier = QM_SetupEditorAttributes.FindSoldier(faction, folder, role.m_sIconLabel);
+				if (soldier.IsEmpty())
+				{
+					missing += " " + role.m_sId;
+					continue;
+				}
+
+				if (role.m_sFaction == factionKey)
+					role.m_sCharacterPrefab = soldier;
+				else
+					role.m_mFactionPrefabs.Set(factionKey, soldier);
+
+				newPrefabs.Insert(soldier);
+				changed++;
+
+				// A base kit was captured on another soldier: its storage IDs do not fit the new one
+				QM_BaseKitEntry kit = role.FindBaseKit(factionKey);
+				if (kit && kit.m_sFaction == factionKey && kit.m_sCharacterPrefab != soldier)
+					recapture++;
+			}
+
+			array<QM_Loadout> loadouts = {};
+			QM_LoadoutStore.Get().GetForFaction(factionKey, int.MAX, loadouts);
+			foreach (QM_Loadout loadout : loadouts)
+			{
+				if (!loadout.m_sCharacterPrefab.IsEmpty() && !newPrefabs.Contains(loadout.m_sCharacterPrefab))
+					recapture++;
+			}
+
+			camoSummary += string.Format(" %1=%2 (%3 roles, without soldier:%4)", factionKey, folder, changed, missing);
+		}
+
+		if (!store.SaveWithBackup())
+		{
+			QM_Log.Error("Config", "QM_Setup_Failed", string.Format("player %1 applied the setup, but roles.json could not be written", playerId));
+			if (controller)
+				controller.QM_Notify("QM_Setup_FailedNotice");
+
+			return;
+		}
+
+		QM_Log.Info("Config", "QM_Setup_Applied", string.Format("player %1 (%2) applied the setup: roles=%3, camouflage:%4; loadouts and base kits to capture again: %5 (previous file: roles.json.bak)",
+			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), draft.m_sRoles, camoSummary, recapture));
+
+		QM_SetupDraft.Reset();
+		string refused;
+		QM_ConfigReload.ReloadAll_S(playerId, refused);
+		if (controller)
+			controller.QM_Notify("QM_Setup_AppliedNotice", recapture.ToString());
+	}
+}
+
+//! One question of the setup page: the role catalog, the camouflage of one faction, or "Apply setup"
+[BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
+class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
+{
+	[Attribute(desc: "roles, camo or apply")]
+	protected string m_sQM_Key;
+
+	[Attribute("0", desc: "camo: index of the playable faction")]
+	protected int m_iQM_Faction;
+
+	//------------------------------------------------------------------------------------------------
+	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107)
+	override bool BoolAllowDuplicate()
+	{
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void QM_Setup()
+	{
+		if (!m_UIInfo)
+		{
+			string text = "#QM_Setup_" + m_sQM_Key;
+			LocalizedString name = text + "_Name";
+			SCR_Faction faction;
+			if (m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO)
+				faction = QM_SetupEditorAttributes.GetPlayableFaction(m_iQM_Faction);
+
+			// The camouflage question carries the faction's name (Faction.c:20)
+			if (faction)
+				name = faction.GetFactionName();
+
+			m_UIInfo = QM_EditorAttributeUIInfo.Create(name, text + "_Description");
+		}
+
+		if (m_CategoryConfig.IsEmpty())
+			m_CategoryConfig = QM_SetupEditorAttributes.CATEGORY;
+
+		if (m_Layout.IsEmpty())
+			m_Layout = QM_LockerEditorAttributes.LAYOUT_SELECTION;
+
+		m_bUseIcon = false;
+		array<string> values = {};
+		array<string> names = {};
+		GetChoices(values, names);
+		m_iButtonsOnRow = Math.ClampInt(values.Count(), 1, 4);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Values (what the draft stores) and button texts, in button order
+	protected void GetChoices(notnull array<string> outValues, notnull array<string> outNames)
+	{
+		outValues.Clear();
+		outNames.Clear();
+		switch (m_sQM_Key)
+		{
+			case QM_SetupEditorAttributes.KEY_ROLES:
+			{
+				outValues.Copy({QM_SetupEditorAttributes.ROLES_KEEP, QM_SetupEditorAttributes.ROLES_DEFAULT});
+				outNames.Copy({"#QM_Setup_roles_keep", "#QM_Setup_roles_default"});
+				break;
+			}
+			case QM_SetupEditorAttributes.KEY_APPLY:
+			{
+				outValues.Copy({"no", "yes"});
+				outNames.Copy({"#QM_Setup_apply_no", "#QM_Setup_apply_yes"});
+				break;
+			}
+			case QM_SetupEditorAttributes.KEY_CAMO:
+			{
+				outValues.Insert(string.Empty);
+				outNames.Insert("#QM_Setup_camo_keep");
+				array<string> folders = {};
+				QM_SetupEditorAttributes.GetCamoSets(QM_SetupEditorAttributes.GetPlayableFaction(m_iQM_Faction), folders);
+				foreach (string folder : folders)
+				{
+					outValues.Insert(folder);
+					outNames.Insert(QM_SetupEditorAttributes.SetName(folder, folders));
+				}
+
+				break;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
+	{
+		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, "setup." + m_sQM_Key))
+			return null;
+
+		array<string> values = {};
+		array<string> names = {};
+		GetChoices(values, names);
+		QM_SetupDraft draft = QM_SetupDraft.Get();
+		switch (m_sQM_Key)
+		{
+			case QM_SetupEditorAttributes.KEY_ROLES:
+				return SCR_BaseEditorAttributeVar.CreateInt(Math.Max(0, values.Find(draft.m_sRoles)));
+
+			case QM_SetupEditorAttributes.KEY_APPLY:
+				return SCR_BaseEditorAttributeVar.CreateInt(0);
+
+			case QM_SetupEditorAttributes.KEY_CAMO:
+			{
+				// Only factions with more than one set have a choice
+				SCR_Faction faction = QM_SetupEditorAttributes.GetPlayableFaction(m_iQM_Faction);
+				if (!faction || values.Count() < 3)
+					return null;
+
+				string folder;
+				draft.m_mCamo.Find(faction.GetFactionKey(), folder);
+				return SCR_BaseEditorAttributeVar.CreateInt(Math.Max(0, values.Find(folder)));
+			}
+		}
+
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void WriteVariable(Managed item, SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, int playerID)
+	{
+		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, "setup." + m_sQM_Key))
+			return;
+
+		array<string> values = {};
+		array<string> names = {};
+		GetChoices(values, names);
+		int index = var.GetInt();
+		if (!values.IsIndexValid(index))
+			return;
+
+		QM_SetupDraft draft = QM_SetupDraft.Get();
+		switch (m_sQM_Key)
+		{
+			case QM_SetupEditorAttributes.KEY_ROLES:
+			{
+				draft.m_sRoles = values[index];
+				break;
+			}
+			case QM_SetupEditorAttributes.KEY_CAMO:
+			{
+				SCR_Faction faction = QM_SetupEditorAttributes.GetPlayableFaction(m_iQM_Faction);
+				if (!faction)
+					return;
+
+				if (values[index].IsEmpty())
+					draft.m_mCamo.Remove(faction.GetFactionKey());
+				else
+					draft.m_mCamo.Set(faction.GetFactionKey(), values[index]);
+
+				break;
+			}
+			case QM_SetupEditorAttributes.KEY_APPLY:
+			{
+				// After the other answers of the same confirmation are written
+				if (values[index] == "yes")
+					GetGame().GetCallqueue().CallLater(QM_SetupBuilder.Apply_S, 300, false, playerID);
+
+				return;
+			}
+		}
+
+		QM_Log.Info("Config", "QM_Setup_Staged", string.Format("player %1 (%2) set setup %3 to '%4' (applied with Apply setup)", playerID, GetGame().GetPlayerManager().GetPlayerName(playerID), m_sQM_Key, values[index]));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void CreatePresets()
+	{
+		if (!m_aValues)
+			m_aValues = {};
+
+		m_aValues.Clear();
+		array<string> values = {};
+		array<string> names = {};
+		GetChoices(values, names);
+		foreach (int i, string name : names)
+		{
+			SCR_EditorAttributeFloatStringValueHolder holder = new SCR_EditorAttributeFloatStringValueHolder();
+			holder.SetName(name);
+			holder.SetFloatValue(i);
+			m_aValues.Insert(holder);
+		}
+	}
+}

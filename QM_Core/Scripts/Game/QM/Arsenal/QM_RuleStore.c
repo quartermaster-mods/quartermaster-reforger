@@ -371,6 +371,15 @@ class QM_RuleStore
 				wanted.Insert(role.m_sWhitelist);
 		}
 
+		// arsenal.sidearmForAll: one pistol group added to every profile
+		QM_RuleGroup sidearm;
+		if (QM_Config.Get().m_bArsenalSidearmForAll)
+		{
+			sidearm = new QM_RuleGroup();
+			sidearm.m_sName = "sidearmForAll";
+			sidearm.m_aCategories.Insert("pistol");
+		}
+
 		// The default role catalog names a profile per role; a missing one is normal, not an error
 		string missing;
 		bool hasProfiles = context.DoesObjectExist("profiles") && context.StartObject("profiles");
@@ -384,6 +393,9 @@ class QM_RuleStore
 			{
 				if (everyone)
 					profile.m_aGroups.Insert(everyone);
+
+				if (sidearm)
+					profile.m_aGroups.Insert(sidearm);
 
 				foreach (string denied : everyoneDeny)
 					profile.m_Deny.Insert(denied);
@@ -415,8 +427,8 @@ class QM_RuleStore
 		if (everyone)
 			everyoneText = string.Format("%1 categories, %2 allowed, %3 denied", everyone.m_aCategories.Count(), everyone.m_Allow.Count(), everyoneDeny.Count());
 
-		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4; IFAK: %5; everyone: %6; named but not defined (faction default, else the full arsenal applies):%7",
-			m_mProfiles.Count(), summary, defaults, m_sUnclassified, ifakSource, everyoneText, missing));
+		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4; IFAK: %5; everyone: %6; sidearm for all: %8; named but not defined (faction default, else the full arsenal applies):%7",
+			m_mProfiles.Count(), summary, defaults, m_sUnclassified, ifakSource, everyoneText, missing, sidearm != null));
 		return true;
 	}
 
