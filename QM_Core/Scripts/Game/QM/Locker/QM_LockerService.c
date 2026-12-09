@@ -54,16 +54,28 @@ class QM_LockerService
 
 		array<QM_Loadout> faction = {};
 		QM_LoadoutStore.Get().GetForFaction(factionKey, int.MAX, faction);
-		string roleId = QM_RoleService.GetRoleId(playerId);
-		array<QM_Loadout> others = {};
+		array<QM_Loadout> offered = {};
 		foreach (QM_Loadout loadout : faction)
 		{
 			if (settings && !settings.OffersLoadout(loadout))
 				continue;
 
-			if (!IsOffered(playerId, factionKey, loadout))
-				continue;
+			if (IsOffered(playerId, factionKey, loadout))
+				offered.Insert(loadout);
+		}
 
+		OrderOffer(offered, QM_RoleService.GetRoleId(playerId), maxCount, outLoadouts);
+		return outLoadouts.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The loadouts made for the role first, then the rest, each in the given (file) order; at most maxCount
+	static void OrderOffer(notnull array<QM_Loadout> offered, string roleId, int maxCount, notnull array<QM_Loadout> outLoadouts)
+	{
+		outLoadouts.Clear();
+		array<QM_Loadout> others = {};
+		foreach (QM_Loadout loadout : offered)
+		{
 			if (!roleId.IsEmpty() && !loadout.IsOpen() && loadout.IsForRole(roleId))
 				outLoadouts.Insert(loadout);
 			else
@@ -75,8 +87,6 @@ class QM_LockerService
 
 		while (outLoadouts.Count() > maxCount)
 			outLoadouts.Remove(outLoadouts.Count() - 1);
-
-		return outLoadouts.Count();
 	}
 
 	//------------------------------------------------------------------------------------------------
