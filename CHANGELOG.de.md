@@ -49,6 +49,9 @@ Die Einstellungsdatei heißt `quartermaster.json`, damit sie nicht mit der `conf
 ### Geändert
 - Während der Wartezeit bleiben die Nehmen-Aktionen aktiv und zählen die Sekunden im Namen herunter („Ausrüstung nehmen: Grenadier (12 s)“); wer zu früh drückt, bekommt „Bitte … Sekunden warten.“ Vorher konnte die ausgegraute Taste nach der Wartezeit durchgestrichen bleiben, bis man wegschaute.
 
+### Entfernt
+- Das Entwicklungsszenario „QM test (Arland)“ gehört nicht mehr zur Mod und taucht so nicht mehr in den Szenariolisten von Servern und Spielern auf. QM läuft in jedem Szenario; zum schnellen Ausprobieren eignet sich ein Vanilla-Game-Master-Szenario.
+
 ### Behoben
 - Der erste Start legt jetzt auch `whitelist.json` an, ohne Regeln: Hilfezeilen erklären `profiles`, `factionDefaults` und `extraItems`, Admins müssen also nicht mehr das Beispiel kopieren, um die Datei zu finden. Eingeschränkt wird erst, wenn Profile eingetragen sind (`QM_Whitelist_Created`).
 - Direkt nach dem Spawn konnte die Kiste bis zu 30 Sekunden keine Ausrüstungen zeigen, auch nicht die der eigenen Rolle: Der Server berechnete das Angebot, bevor der neue Charakter dem Spieler zugeordnet war. Er schickt es jetzt eine halbe Sekunde später und protokolliert es (`QM_Locker_OfferSent`).

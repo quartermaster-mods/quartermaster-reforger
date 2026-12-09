@@ -5,7 +5,7 @@ Roles, base kits, arsenal whitelist and a loadout locker for any group, faction 
 
 DESCRIPTION
 ----------------------------------------------------------------------
-QUARTERMASTER (QM) - CORE
+QUARTERMASTER - CORE
 
 Every group builds the same things again: who plays which role, what a medic or a machine gunner may take from the crates, and how players get their gear without ten minutes in the arsenal. Quartermaster does that in one lean mod, for any group, faction and game mode, and it depends on nothing but Arma Reforger.
 

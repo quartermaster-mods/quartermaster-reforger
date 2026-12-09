@@ -726,7 +726,7 @@ quartermaster-reforger/
 A milestone is done when every criterion in its row holds on the named environment.
 
 - **Peer Tool:** daily, in Workbench.
-- **Dev server:** a local Linux dedicated server next to Workbench, with the test world “QM test (Arland)”; later the group's server. Needed for REST, real Identity IDs, `$profile` files and the group's modset.
+- **Dev server:** a local Linux dedicated server next to Workbench, with the test world “QM test (Arland)” until 1.9.0, which no longer ships it (Ben, 9 December 2026: it showed in every scenario list); since then vanilla Game Master Arland, where the self-test opens a faction as a Game Master would; later the group's server. Needed for REST, real Identity IDs, `$profile` files and the group's modset.
 - **Self-test:** `-qmSelfTest` runs capture, file round trip, cost, apply and base kit cases on the server without players.
 - **Test evenings:** at least four testers, short sessions from M2, regular sessions from M4.
 - **Console testers:** every test evening includes at least one console player with a controller. A milestone with player-facing UI is only done when that player uses it without explanation.

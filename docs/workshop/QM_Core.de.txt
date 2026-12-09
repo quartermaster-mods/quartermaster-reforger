@@ -5,7 +5,7 @@ Rollen, Grundausstattung, Arsenal-Whitelist und eine Ausrüstungskiste für jede
 
 DESCRIPTION (Beschreibung)
 ----------------------------------------------------------------------
-QUARTERMASTER (QM) - CORE
+QUARTERMASTER - CORE
 
 Wer spielt welche Rolle, was darf ein Sanitäter aus den Kisten nehmen, und wie kommen Spieler ohne zehn Minuten im Arsenal an ihre Ausrüstung? Quartermaster erledigt das in einer schlanken Mod, für jede Gruppe, Fraktion und jeden Spielmodus, und braucht nichts außer Arma Reforger.
 

@@ -26,3 +26,6 @@ desktop.ini
 
 # Enfusion MCP Workbench handlers: local development tool, never committed or published
 **/Scripts/WorkbenchGame/EnfusionMCP/
+
+# Release kits for Ben (copies of docs/workshop, Discord drafts, German checklist): local only
+docs/workshop/qm-release-*/
