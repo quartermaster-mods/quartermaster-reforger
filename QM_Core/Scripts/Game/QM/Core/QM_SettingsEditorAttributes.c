@@ -102,6 +102,14 @@ class QM_SettingChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 	[Attribute(desc: "quartermaster.json key, for example cost.mode")]
 	protected string m_sQM_Key;
 
+
+	//------------------------------------------------------------------------------------------------
+	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107); every QM
+	//! setting uses one of three classes and names its key in the config
+	override bool BoolAllowDuplicate()
+	{
+		return true;
+	}
 	//------------------------------------------------------------------------------------------------
 	void QM_Setup()
 	{
@@ -184,6 +192,14 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 	[Attribute(desc: "quartermaster.json key, for example locker.menu")]
 	protected string m_sQM_Key;
 
+
+	//------------------------------------------------------------------------------------------------
+	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107); every QM
+	//! setting uses one of three classes and names its key in the config
+	override bool BoolAllowDuplicate()
+	{
+		return true;
+	}
 	//------------------------------------------------------------------------------------------------
 	void QM_Setup()
 	{
@@ -230,6 +246,14 @@ class QM_SettingNumberEditorAttribute : SCR_BaseValueListEditorAttribute
 	[Attribute(desc: "quartermaster.json key, for example locker.defaultCooldownSec")]
 	protected string m_sQM_Key;
 
+
+	//------------------------------------------------------------------------------------------------
+	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107); every QM
+	//! setting uses one of three classes and names its key in the config
+	override bool BoolAllowDuplicate()
+	{
+		return true;
+	}
 	//------------------------------------------------------------------------------------------------
 	void QM_Setup()
 	{

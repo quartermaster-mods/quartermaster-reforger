@@ -2,7 +2,7 @@
 //! reaches it). It opens a small vanilla configurable dialog with "Reload QM files" and "Save to server"; the setup
 //! assistant follows. The QM settings themselves are on the QM page of the vanilla game settings
 //! (QM_SettingsEditorAttributes). The button is a vanilla toolbar action from QM_ToolbarActions.conf that QM appends
-//! at runtime next to the vanilla game settings button (SCR_GlobalAttributesToolbarAction), no vanilla toolbar
+//! at runtime after the edit mode's tools (EditToolbar.conf), no vanilla toolbar
 //! config is overridden.
 class QM_ConfigMenu
 {
@@ -177,8 +177,8 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 
 //! Appends the Quartermaster button to the toolbar of the edit mode, once per prefab data, on every machine in
 //! the same order (actions are addressed by index, SCR_BaseActionsEditorComponent.c:47-52). The sorted list is
-//! built in the class constructor (SCR_BaseActionsEditorComponent.c:85-140); QM inserts right after the vanilla
-//! game settings button before the toolbar is shown.
+//! built in the class constructor (SCR_BaseActionsEditorComponent.c:85-140); QM inserts right after the tools button
+//! "Delete destroyed" before the toolbar is shown.
 modded class SCR_ToolbarActionsEditorComponentClass
 {
 	protected bool m_bQM_ToolbarChecked;
@@ -194,11 +194,11 @@ modded class SCR_ToolbarActionsEditorComponentClass
 
 		m_bQM_ToolbarChecked = true;
 
-		// Only the toolbar with the vanilla game settings button (the edit mode)
+		// Only the edit mode toolbar: after its tools button "Delete destroyed" (EditToolbar.conf:54-61, group TOOLS)
 		int after = -1;
 		foreach (int i, SCR_BaseEditorAction action : m_ActionsSorted)
 		{
-			if (SCR_GlobalAttributesToolbarAction.Cast(action))
+			if (SCR_DeleteDestroyedToolbarAction.Cast(action))
 				after = i;
 		}
 
