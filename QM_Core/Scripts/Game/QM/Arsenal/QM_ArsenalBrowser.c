@@ -549,6 +549,13 @@ class QM_ArsenalBrowser
 		if (target.IsEmpty())
 			target = EVERYONE;
 
+		// Without a faction no crate can be shown or changed
+		if (action != ACTION_TARGETS && (factionKey.IsEmpty() || !GetGame().GetFactionManager().GetFactionByKey(factionKey)))
+		{
+			QM_Log.Warn("Arsenal", "QM_Browser_Changed", string.Format("player %1 sent arsenal browser action %2 without a known faction ('%3'); ignored", playerId, action, factionKey));
+			return;
+		}
+
 		switch (action)
 		{
 			case ACTION_TARGETS:

@@ -141,7 +141,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Playable factions (SCR_Faction.IsPlayable, SCR_Faction.c:342); the local player's first
+	//! Every faction of the mission, playable ones (SCR_Faction.IsPlayable, SCR_Faction.c:342) first: in a Game Master
+	//! scenario none may be playable yet. The local player's faction is selected.
 	protected void ReadFactions()
 	{
 		FactionManager factionManager = GetGame().GetFactionManager();
@@ -150,12 +151,21 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 		array<Faction> factions = {};
 		factionManager.GetFactionsList(factions);
+		array<string> others = {};
 		foreach (Faction faction : factions)
 		{
 			SCR_Faction scrFaction = SCR_Faction.Cast(faction);
-			if (scrFaction && scrFaction.IsPlayable())
+			if (!scrFaction)
+				continue;
+
+			if (scrFaction.IsPlayable())
 				m_aFactions.Insert(faction.GetFactionKey());
+			else
+				others.Insert(faction.GetFactionKey());
 		}
+
+		foreach (string key : others)
+			m_aFactions.Insert(key);
 
 		SCR_Faction own = QM_RuleEngine.FactionOf(SCR_PlayerController.GetLocalControlledEntity());
 		if (own)
