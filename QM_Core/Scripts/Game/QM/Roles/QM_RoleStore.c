@@ -436,7 +436,9 @@ class QM_RoleStore
 			context.WriteValue("iconLabel", role.m_sIconLabel);
 			context.WriteValue("aliases", role.m_aAliases);
 			context.WriteValue("vanillaRole", role.m_sVanillaRole);
-			context.WriteValue("characterPrefab", role.m_sCharacterPrefab);
+			// As text: a ResourceName is written as its GUID alone, which admins cannot read
+			string characterPrefab = role.m_sCharacterPrefab;
+			context.WriteValue("characterPrefab", characterPrefab);
 			if (!role.m_mFactionPrefabs.IsEmpty())
 			{
 				int prefabCount = role.m_mFactionPrefabs.Count();
@@ -445,7 +447,8 @@ class QM_RoleStore
 				{
 					context.StartObject();
 					context.WriteValue("faction", factionKey);
-					context.WriteValue("characterPrefab", prefab);
+					string prefabText = prefab;
+					context.WriteValue("characterPrefab", prefabText);
 					context.EndObject();
 				}
 
@@ -458,7 +461,8 @@ class QM_RoleStore
 			{
 				context.StartObject();
 				context.WriteValue("faction", entry.m_sFaction);
-				context.WriteValue("characterPrefab", entry.m_sCharacterPrefab);
+				string kitPrefab = entry.m_sCharacterPrefab;
+				context.WriteValue("characterPrefab", kitPrefab);
 				context.WriteValue("data", entry.m_sData);
 				if (QM_QuickSlots.HasEntries(entry.m_aQuickSlots))
 					context.WriteValue("quickSlots", entry.m_aQuickSlots);
