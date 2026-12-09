@@ -2,7 +2,7 @@
 
 Role-based loadouts and arsenal control for Arma Reforger: free, group- and faction-agnostic, with no dependencies on other mods.
 
-> **Status:** in development (0.x). Nothing is on the Workshop yet. The design (version 1.2) lives in [docs/DESIGN.md](docs/DESIGN.md).
+> **Status:** 1.9.0 is on the Workshop: [Quartermaster - Core](https://reforger.armaplatform.com/workshop/6B036E23C9D5EFD9-QuartermasterCore). 1.9.1 is in development (locker menu, arsenal search). The design (version 1.2) lives in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Add-ons
 
