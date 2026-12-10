@@ -6,13 +6,14 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
-## [Unreleased]
+## [1.9.2] - 2026-12-10
 
-Planned as 1.9.2: the Game Master pages save themselves. Vehicle limits, extra items per player and the Coalition Squad Interface move to 1.9.3.
+The Game Master pages save themselves. Vehicle limits, extra items per player and the Coalition Squad Interface move to 1.9.3.
 
 ### Changed
 - The vanilla "Save and close" of the game settings now writes quartermaster.json on the server (old file as `quartermaster.json.bak`). The "Save to server" button of the Quartermaster toolbar dialog is gone: it was easy to miss, and values changed only live were lost.
 - The setup page applies with "Save and close" as well; the "Apply setup" row is gone. The page opens with what applies now (the camouflage set the faction's roles use, the current radio), and only answers that differ from it are written.
+- roles.json.bak is written once per mission, on the first change from the setup page or the role manager, so a second save keeps the file as it was before the first change.
 - The two pages are named "QM main config" (quartermaster.json) and "QM setup (roles)" (roles.json), so the tab says which file it changes.
 
 ### Added

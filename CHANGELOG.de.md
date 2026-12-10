@@ -6,13 +6,14 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
-## [Unveröffentlicht]
+## [1.9.2] - 2026-12-10
 
-Geplant als 1.9.2: Die Game-Master-Seiten speichern sich selbst. Fahrzeuglimits, Extra-Items pro Spieler und das Coalition Squad Interface rutschen auf 1.9.3.
+Die Game-Master-Seiten speichern sich selbst. Fahrzeuglimits, Extra-Items pro Spieler und das Coalition Squad Interface rutschen auf 1.9.3.
 
 ### Geändert
 - Das Vanilla-„Speichern und schließen“ der Spieleinstellungen schreibt jetzt quartermaster.json auf dem Server (alte Datei als `quartermaster.json.bak`). Der Knopf „Auf Server speichern“ im Quartiermeister-Dialog der Toolbar entfällt: Er wurde leicht übersehen, und nur live geänderte Werte gingen verloren.
 - Auch die Setup-Seite wird mit „Speichern und schließen“ übernommen; die Zeile „Setup anwenden“ entfällt. Die Seite öffnet mit dem aktuellen Stand (der Tarnsatz, den die Rollen der Fraktion nutzen, das aktuelle Funkgerät), und nur Antworten, die davon abweichen, werden geschrieben.
+- roles.json.bak wird einmal pro Mission geschrieben, bei der ersten Änderung über die Setup-Seite oder die Rollenverwaltung; ein zweites Speichern behält so die Datei, wie sie vor der ersten Änderung war.
 - Die beiden Seiten heißen „QM-Hauptkonfiguration“ (quartermaster.json) und „QM-Setup (Rollen)“ (roles.json), damit der Reiter sagt, welche Datei er ändert.
 
 ### Hinzugefügt
