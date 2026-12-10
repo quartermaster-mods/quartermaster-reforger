@@ -50,6 +50,8 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 	protected int m_iSelectAfter = -1;
 	protected bool m_bWaiting;
 	protected string m_sNotice;
+	//! Delete needs a second hold on the same role (Ben, 10 December 2026: one hold deleted a role by accident)
+	protected string m_sDeleteArmed;
 
 	//! Faction keys of the mission, playable ones first; for a role of every faction the soldier is set per faction
 	protected ref array<string> m_aFactions = {};
@@ -613,6 +615,7 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 			return;
 
 		m_sNotice = string.Empty;
+		m_sDeleteArmed = string.Empty;
 		if (m_iLevel == LEVEL_EDIT)
 		{
 			m_iField = (m_iField + step + FIELD_COUNT) % FIELD_COUNT;
@@ -753,6 +756,7 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 			return;
 
 		m_sNotice = string.Empty;
+		m_sDeleteArmed = string.Empty;
 		array<string> role = SelectedRole();
 		if (!role)
 			return;
@@ -800,6 +804,7 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 			return;
 
 		m_sNotice = string.Empty;
+		m_sDeleteArmed = string.Empty;
 		if (m_iLevel == LEVEL_EDIT)
 		{
 			m_iLevel = LEVEL_LIST;
@@ -822,6 +827,9 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 		array<string> role = SelectedRole();
 		if (!role)
 			return;
+
+		string armed = m_sDeleteArmed;
+		m_sDeleteArmed = string.Empty;
 
 		if (m_iLevel == LEVEL_EDIT)
 		{
@@ -856,6 +864,14 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 
 			case BUTTON_DELETE:
 			{
+				if (armed != role[0])
+				{
+					m_sDeleteArmed = role[0];
+					m_sNotice = QM_Text.Get("QM_Roles_DeleteConfirm", Translated(role[1]));
+					Refresh();
+					return;
+				}
+
 				Send(QM_RoleManager.ACTION_DELETE, role[0]);
 				return;
 			}
