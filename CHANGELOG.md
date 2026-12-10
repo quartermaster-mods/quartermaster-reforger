@@ -8,7 +8,7 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [1.9.6] - 2026-12-10
 
-Long loadouts work again, the Game Master sees why a loadout fails, and the arsenal can be released in one step.
+Feature release: QM roles can be switched off. With `roles.enabled` off, Quartermaster is a simple arsenal control: the Game Master decides in the arsenal item selection what is in the crates, for everyone, without roles, profiles or JSON work. Units that want roles keep them as before. Also: long loadouts work again, the Game Master sees why a loadout fails, the arsenal can be released in one step, and the item selection files items under the right mod.
 
 [Fixed] Loadouts of more than about 8,000 characters (for example a full medic loadout) could not be taken: "The loadout could not be equipped", and the server log said "loadout string is not readable". The text was cut at 8191 characters. Loadouts of any length are read whole now.
 

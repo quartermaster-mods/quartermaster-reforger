@@ -8,7 +8,7 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [1.9.6] - 2026-12-10
 
-Lange Loadouts funktionieren wieder, der Game Master sieht, warum ein Loadout scheitert, und das Arsenal lässt sich in einem Schritt freigeben.
+Feature-Release: QM-Rollen lassen sich abschalten. Mit `roles.enabled` aus ist Quartermaster eine einfache Arsenal-Steuerung: Der Game Master legt in der Arsenal-Auswahl fest, was in den Kisten liegt, für alle, ohne Rollen, Profile oder JSON-Arbeit. Units, die Rollen wollen, behalten sie wie bisher. Außerdem: Lange Loadouts funktionieren wieder, der Game Master sieht, warum ein Loadout scheitert, das Arsenal lässt sich in einem Schritt freigeben, und die Arsenal-Auswahl sortiert Items unter der richtigen Mod ein.
 
 [Behoben] Loadouts mit mehr als etwa 8.000 Zeichen (zum Beispiel ein volles Sanitäter-Loadout) ließen sich nicht nehmen: „Die Ausrüstung konnte nicht angelegt werden“, im Server-Log stand „loadout string is not readable“. Der Text wurde nach 8191 Zeichen abgeschnitten. Loadouts werden jetzt in jeder Länge vollständig gelesen.
 
