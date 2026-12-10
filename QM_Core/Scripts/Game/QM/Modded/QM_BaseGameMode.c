@@ -89,6 +89,7 @@ modded class SCR_BaseGameMode
 		if (IsMaster() && requestComponent)
 		{
 			QM_SpawnService.OnPlayerSpawned(requestComponent.GetPlayerId());
+			QM_FaceService.ApplyAfterSpawn_S(requestComponent.GetPlayerId(), entity);
 			// The locker offer depends on the role: send the new one, the client would keep the old one up to 30 s.
 			// Sent a moment later: right here the new character may not count as the player's controlled entity yet,
 			// and an offer built then came out empty and stayed on the client until the next refresh.

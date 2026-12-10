@@ -123,7 +123,7 @@ The menu shows one loadout at a time: its name, the cost, a 3D figure of the sol
 - The server sends the item list and the figure only for the loadout on screen, so the menu works with any number of loadouts and items.
 - Pouches fixed to vests and belts are not listed; their contents are. Hand flares show as one item, magazines in a weapon as ammunition.
 - The menu closes when the player dies or moves more than 5 m away from the locker. The server checks the faction, the roles, the cooldown and the cost again on take, as for the action.
-- Head and face stay those of the player's soldier.
+- Face: "Face 3/9" (Menu or X on a controller, X on the keyboard) switches to the next face of the faction's identity (the faces and skin colours the faction's soldiers spawn with). The figure shows it, the server puts it on the player's character at once and after every spawn in that faction. The choice is kept per player and faction in `$profile:Quartermaster/faces.json` (holds Identity IDs, keep it on the server). The button is hidden if the faction has fewer than two faces.
 
 ### Managing loadouts in the menu
 

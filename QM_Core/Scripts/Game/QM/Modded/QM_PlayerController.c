@@ -230,6 +230,28 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client (locker menu): the face picked for the player's faction (QM_FaceService)
+	void QM_RequestFace(IEntity locker, string head)
+	{
+		RplId lockerId = SCR_EntityHelper.EntityToRplId(locker);
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_Face(lockerId, head);
+		else
+			Rpc(QM_RpcAsk_Face, lockerId, head);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Face(RplId lockerId, string head)
+	{
+		IEntity locker;
+		if (lockerId.IsValid())
+			locker = SCR_EntityHelper.RplIdToEntity(lockerId);
+
+		QM_FaceService.Choose_S(GetPlayerId(), locker, head);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Client (locker menu, admin view): one loadout management action (QM_LockerDialog.MANAGE_*)
 	void QM_RequestManage(IEntity locker, int action, string id, string text)
 	{

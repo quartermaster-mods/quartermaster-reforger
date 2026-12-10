@@ -50,6 +50,8 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	protected static const string BUTTON_ACTIVE = "qm_active";
 	protected static const string BUTTON_RENAME = "qm_rename";
 	protected static const string BUTTON_DELETE = "qm_delete";
+	//! Face choice (Menu / X, MenuFilter): the next face of the faction (QM_FaceService)
+	protected static const string BUTTON_FACE = "qm_face";
 	//! Seconds the first press of Delete stays armed
 	protected static const float DELETE_ARMED_SEC = 4;
 
@@ -73,6 +75,10 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	protected ItemPreviewWidget m_wFigure;
 	protected SCR_InputButtonComponent m_Previous;
 	protected SCR_InputButtonComponent m_Next;
+	//! The faction's faces and the one picked; -1 until the player picks (the figure keeps the spawn face)
+	protected ref array<ResourceName> m_aFaceHeads = {};
+	protected ref array<ResourceName> m_aFaceBodies = {};
+	protected int m_iFace = -1;
 
 	//------------------------------------------------------------------------------------------------
 	//! Opens the menu for this locker (client, from QM_LockerMenuAction)
@@ -88,6 +94,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
 		preset.m_aButtons.Insert(NewButton(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(NewButton(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
+		preset.m_aButtons.Insert(NewButton(BUTTON_FACE, "MenuFilter", EConfigurableDialogUiButtonAlign.RIGHT));
 		if (QM_ClientState.CanCapture(locker))
 		{
 			preset.m_aButtons.Insert(NewButton(BUTTON_MANAGE, "MenuConfigure", EConfigurableDialogUiButtonAlign.LEFT));
@@ -155,6 +162,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			cancel.SetLabel(QM_Text.Get("QM_LockerMenu_Close"));
 
 		BuildContent(root.FindAnyWidget("ContentLayoutContainer"));
+		InitFaces();
 		UpdateManageButtons();
 		Select(0);
 	}
@@ -209,6 +217,12 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		super.OnButtonPressed(button);
 
 		string tag = GetButtonTag(button);
+		if (tag == BUTTON_FACE)
+		{
+			NextFace();
+			return;
+		}
+
 		if (tag == BUTTON_MANAGE)
 		{
 			SetManaging(!m_bManaging);
@@ -244,6 +258,52 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The faces of the player's faction; the current one is the face the player wears now
+	protected void InitFaces()
+	{
+		QM_FaceService.GetFaces(SCR_FactionManager.SGetLocalPlayerFaction(), m_aFaceHeads, m_aFaceBodies);
+		m_iFace = m_aFaceHeads.Find(QM_FaceService.GetHead(SCR_PlayerController.GetLocalControlledEntity()));
+		QM_Log.Info("Locker", "QM_Face_List", string.Format("%1 faces, wearing face %2", m_aFaceHeads.Count(), m_iFace + 1));
+		UpdateFaceButton();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void UpdateFaceButton()
+	{
+		SCR_InputButtonComponent button = FindButton(BUTTON_FACE);
+		if (!button)
+			return;
+
+		int count = m_aFaceHeads.Count();
+		button.SetVisible(count > 1 && !m_bManaging, false);
+		int shown = m_iFace + 1;
+		if (shown < 1)
+			shown = 1;
+
+		button.SetLabel(QM_Text.Get("QM_LockerMenu_Face", shown.ToString(), count.ToString()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Next face: the server sets it on the character at once and after every spawn; the figure shows it
+	protected void NextFace()
+	{
+		int count = m_aFaceHeads.Count();
+		if (count < 2 || m_bManaging)
+			return;
+
+		m_iFace = (m_iFace + 1) % count;
+		UpdateFaceButton();
+
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (controller)
+			controller.QM_RequestFace(m_Locker, m_aFaceHeads[m_iFace]);
+
+		QM_LockerPreview preview = m_mPreviews.Get(m_iSelected);
+		if (preview)
+			ShowFigure(preview.m_sAppearance);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void RequestManage(int action, string id, string text = string.Empty)
 	{
 		m_sManageSelectId = id;
@@ -274,6 +334,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		}
 
 		UpdateManageButtons();
+		UpdateFaceButton();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -731,6 +792,8 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			return;
 
 		RemoveGear(character, false);
+		if (m_iFace >= 0 && m_iFace < m_aFaceHeads.Count())
+			QM_FaceService.Apply(character, m_aFaceHeads[m_iFace], m_aFaceBodies[m_iFace]);
 
 		EquipedLoadoutStorageComponent clothing = EquipedLoadoutStorageComponent.Cast(character.FindComponent(EquipedLoadoutStorageComponent));
 		EquipedWeaponStorageComponent weapons = EquipedWeaponStorageComponent.Cast(character.FindComponent(EquipedWeaponStorageComponent));
