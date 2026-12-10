@@ -69,6 +69,7 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 	protected Widget m_wFigureBox;
 	protected ItemPreviewWidget m_wFigure;
 	protected ResourceName m_sFigurePrefab;
+	protected ref QM_FigureTurn m_FigureTurn = new QM_FigureTurn();
 	protected Widget m_wName;
 	protected SCR_EditBoxComponent m_NameBox;
 	protected bool m_bWriting;
@@ -141,8 +142,17 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
+	override void OnMenuUpdate(float tDelta)
+	{
+		super.OnMenuUpdate(tDelta);
+		if (m_wFigureBox && m_wFigureBox.IsVisible())
+			m_FigureTurn.Update(tDelta);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void OnMenuClose()
 	{
+		m_FigureTurn.Reset();
 		GetGame().GetCallqueue().Remove(EndWriting);
 		InputManager input = GetGame().GetInputManager();
 		input.RemoveActionListener("MenuUp", EActionTrigger.DOWN, OnUp);
@@ -266,7 +276,10 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 			m_wFigure = ItemPreviewWidget.Cast(figureRoot.FindAnyWidget("Preview"));
 			// The vanilla layout draws it at 0.393
 			if (m_wFigure)
+			{
 				m_wFigure.SetOpacity(1);
+				m_FigureTurn.Attach(m_wFigure);
+			}
 		}
 
 		figureSize.SetVisible(false);
@@ -328,7 +341,12 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 				return;
 		}
 
-		manager.SetPreviewItemFromPrefab(m_wFigure, prefab, null, true);
+		m_FigureTurn.Reset();
+		IEntity figure = manager.ResolvePreviewEntityForPrefab(prefab);
+		if (figure)
+			manager.SetPreviewItem(m_wFigure, figure, m_FigureTurn.SetEntity(figure), true);
+		else
+			manager.SetPreviewItemFromPrefab(m_wFigure, prefab, null, true);
 	}
 
 	//================================================================================================

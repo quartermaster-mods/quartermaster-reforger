@@ -97,7 +97,7 @@ class QM_LockerService
 	//! hiding it would shift the slot numbers whenever another player takes or leaves the role.
 	static bool IsOffered(int playerId, string factionKey, notnull QM_Loadout loadout)
 	{
-		if (loadout.IsOpen() || QM_RuleEngine.IsGameMaster(playerId))
+		if (loadout.IsOpen() || QM_RuleEngine.IsArsenalExempt(playerId))
 			return true;
 
 		string roleId = QM_RoleService.GetRoleId(playerId);
@@ -411,7 +411,8 @@ class QM_LockerService
 
 		// locker.takeAssignsRole: another role's loadout brings its role; checked before anything is paid
 		QM_RoleSlotLoadout newRole;
-		if (QM_Config.Get().m_bLockerTakeAssignsRole && !QM_RuleEngine.IsGameMaster(playerId))
+		// A Game Master is exempt only with arsenal.gmSeesAll, as for the arsenal (Ben, 10 December 2026)
+		if (QM_Config.Get().m_bLockerTakeAssignsRole && !QM_RuleEngine.IsArsenalExempt(playerId))
 		{
 			string reason;
 			int pick = QM_RoleService.PickRoleForLoadout(playerId, GetFactionKey(user), loadout, newRole, reason, true);

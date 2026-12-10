@@ -77,6 +77,57 @@ class QM_LockerComponent : ScriptComponent
 		// Every machine reads the same World Editor attributes; the game mode may not exist yet here, and
 		// clients get the server's key through replication anyway
 		m_sQM_StateKey = BuildKey(m_sQM_Faction, m_aQM_Roles);
+
+		// QM arsenal: the locker and the vanilla arsenal on the same box share one faction
+		if (QM_Authority.IsAuthority() && owner.FindComponent(SCR_ArsenalComponent))
+		{
+			SCR_FactionAffiliationComponent affiliation = SCR_FactionAffiliationComponent.Cast(owner.FindComponent(SCR_FactionAffiliationComponent));
+			if (affiliation)
+			{
+				affiliation.GetOnFactionChanged().Insert(QM_OnArsenalFactionChanged);
+				if (!m_sQM_Faction.IsEmpty())
+					affiliation.SetAffiliatedFactionByKey(m_sQM_Faction);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server, QM arsenal: the Game Master set the vanilla arsenal's faction; the locker follows
+	//! (SCR_FactionAffiliationComponent's invoker, signature as SCR_ArsenalComponent.OnFactionChanged, :480)
+	protected void QM_OnArsenalFactionChanged(FactionAffiliationComponent owner, Faction previousFaction, Faction newFaction)
+	{
+		string key;
+		if (newFaction)
+			key = newFaction.GetFactionKey();
+
+		if (key != m_sQM_Faction)
+			SetState(key, m_aQM_Roles);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! QM arsenal: the vanilla arsenal on the same box serves the locker's faction
+	protected void QM_SyncArsenalFaction()
+	{
+		IEntity owner = GetOwner();
+		if (!owner || !owner.FindComponent(SCR_ArsenalComponent))
+			return;
+
+		SCR_FactionAffiliationComponent affiliation = SCR_FactionAffiliationComponent.Cast(owner.FindComponent(SCR_FactionAffiliationComponent));
+		if (!affiliation)
+			return;
+
+		Faction current = affiliation.GetAffiliatedFaction();
+		string currentKey;
+		if (current)
+			currentKey = current.GetFactionKey();
+
+		if (currentKey == m_sQM_Faction)
+			return;
+
+		if (m_sQM_Faction.IsEmpty())
+			affiliation.SetAffiliatedFaction(null);
+		else
+			affiliation.SetAffiliatedFactionByKey(m_sQM_Faction);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -156,6 +207,7 @@ class QM_LockerComponent : ScriptComponent
 		m_aQM_Roles.Copy(roles);
 		m_sQM_StateKey = BuildKey(m_sQM_Faction, m_aQM_Roles);
 		Replication.BumpMe();
+		QM_SyncArsenalFaction();
 		QM_LockerStore.OnLockerChanged(this);
 		QM_LockerService.PushOffers();
 	}
