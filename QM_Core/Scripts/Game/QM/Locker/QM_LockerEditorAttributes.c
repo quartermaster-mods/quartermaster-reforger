@@ -9,8 +9,9 @@ class QM_LockerEditorAttributes
 	//! SCR_EditorAttributeList with the two attributes (UI info, category, layout)
 	static const ResourceName CONFIG = "{8AE1D2DCD5CFF57F}Configs/Editor/QM_LockerAttributes.conf";
 
-	//! Category "Entity" and button box layouts as the vanilla faction attributes use them (Edit.conf:186-237)
-	static const ResourceName CATEGORY_ENTITY = "{416C6E9ECC3D231D}Configs/Editor/AttributeCategories/Entity.conf";
+	//! QM's own category in an entity's attributes (QM icon, so admins find the QM fields at once); button box layouts
+	//! as the vanilla faction attributes use them (Edit.conf:186-237)
+	static const ResourceName CATEGORY_ENTITY = "{09D6EDE450A5F7CB}Configs/Editor/AttributeCategories/QM_Entity.conf";
 	static const ResourceName LAYOUT_SELECTION = "{D1F686225704ADC2}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_ButtonBox_Selection.layout";
 	static const ResourceName LAYOUT_MULTI_SELECTION = "{6E34D64D72CAB7DC}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_ButtonBox_MultiSelection.layout";
 
