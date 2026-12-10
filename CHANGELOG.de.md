@@ -6,6 +6,16 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
+## [1.9.4] - 2026-12-10
+
+Kisten und Loadout-Editoren zeigen wieder Items, auch wenn in der Arsenal-Auswahl viele Items ausgeschaltet sind. Fahrzeug-Limits, Extra-Items pro Spieler und das Coalition Squad Interface rücken auf 1.9.5.
+
+### Behoben
+- Waren in der Arsenal-Auswahl etwa 480 oder mehr Items ausgeschaltet, sahen Spieler gar keine Items mehr: Kisten blieben leer, und der Bacon Loadout Editor meldete „This Arsenal doesn't seem to have items!“. Die Item-Regeln für jeden Spieler wurden beim Spieler nach 8191 Zeichen abgeschnitten, dem Rollenprofil fehlten so die erlaubten Kategorien. Die Regeln kommen jetzt vollständig an, egal wie viele Items ausgeschaltet sind.
+
+### Geändert
+- Die Item-Regeln gehen in Teilen an den Spieler. Das Server-Log nennt ihre Länge (`QM_Rules_Sent`), das Log des Spielers, was ankam (`QM_Rules_Received`) und warum Items verborgen sind (`QM_Rules_Survey`); das Server-Log zeigt beim Start dieselbe Zählung für das Standardprofil, so lassen sich beide vergleichen.
+
 ## [1.9.3] - 2026-12-10
 
 Das Kisten-Menü öffnet auch ohne Ausrüstungen. Fahrzeug-Limits, Extra-Items pro Spieler und das Coalition Squad Interface rücken auf 1.9.4.
