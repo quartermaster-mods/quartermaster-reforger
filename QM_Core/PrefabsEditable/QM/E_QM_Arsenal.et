@@ -8,7 +8,7 @@ GenericEntity : "{3035B041058D8E97}Prefabs/QM_Arsenal.et" {
     Icon "{CEB75C83E37697CE}UI/Textures/QM/QM_Icon.edds"
     m_Image "{7EDEAAC89131B224}UI/Textures/EditorPreviews/Auto/Systems/Arsenal/ArsenalBoxes/US/E_ArsenalBox_US.edds"
     m_aAuthoredLabels {
-     TRAIT_ARSENAL
+     74210 280
     }
     m_aAutoLabels {
      ENTITYTYPE_SYSTEM SIZE_M
