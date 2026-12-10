@@ -90,6 +90,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected Widget m_wSearch;
 	protected string m_sSearch;
 	protected bool m_bWriting;
+	//! Result of the last held V, shown in the path line until the next key
+	protected string m_sNotice;
 	//! Display names that two items of the open category share
 	protected ref set<string> m_aDuplicateNames = new set<string>();
 
@@ -602,6 +604,13 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool HasOwnRule(ResourceName prefab)
+	{
+		string state = StateOf(prefab);
+		return state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_OFF || state == QM_ArsenalBrowser.STATE_BLOCKED || state == QM_ArsenalBrowser.STATE_MISSING;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected string StateOf(ResourceName prefab)
 	{
 		if (!HasOpenStates() || m_sMod != QM_ArsenalBrowser.ModOf(prefab))
@@ -811,6 +820,9 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			if (m_bWaiting)
 				path += "   …";
 
+			if (!m_sNotice.IsEmpty())
+				path += "   –   " + m_sNotice;
+
 			m_wPath.SetText(path);
 		}
 
@@ -986,6 +998,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		if (m_bWriting)
 			return;
 
+		m_sNotice = string.Empty;
+
 		if (m_aRows.IsEmpty())
 			return;
 
@@ -1039,6 +1053,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	{
 		if (m_bWriting)
 			return;
+
+		m_sNotice = string.Empty;
 
 		if (!m_aRows.IsIndexValid(m_aSelected[m_iLevel]))
 			return;
@@ -1102,6 +1118,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		if (m_bWriting)
 			return;
 
+		m_sNotice = string.Empty;
+
 		if (m_iLevel == LEVEL_MODS)
 		{
 			super.OnCancel();
@@ -1136,6 +1154,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 		super.OnButtonPressed(button);
 		string tag = GetButtonTag(button);
+		m_sNotice = string.Empty;
 		if (tag == BUTTON_SEARCH)
 		{
 			if (m_Search && m_iLevel >= LEVEL_GROUPS)
@@ -1173,8 +1192,25 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 					shown.Insert(shownRow);
 			}
 
-			SendSet(QM_ArsenalBrowser.SET_DEFAULT, shown, m_sFaction);
+			// Only the items with a rule of their own: else the list would look the same and say nothing
+			array<ResourceName> ownRule = {};
+			foreach (ResourceName shownPrefab : shown)
+			{
+				if (HasOwnRule(shownPrefab))
+					ownRule.Insert(shownPrefab);
+			}
+
+			if (ownRule.IsEmpty())
+			{
+				m_sNotice = QM_Text.Get("QM_Browser_ResetNothing");
+				Refresh();
+				return;
+			}
+
+			m_sNotice = QM_Text.Get("QM_Browser_ResetDone", ownRule.Count().ToString());
+			SendSet(QM_ArsenalBrowser.SET_DEFAULT, ownRule, m_sFaction);
 			return;
+
 		}
 
 		if (tag != BUTTON_ALL && tag != BUTTON_DEFAULT)
