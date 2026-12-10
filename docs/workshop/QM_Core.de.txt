@@ -72,7 +72,6 @@ KOMMT IN 1.9.2
 - Fahrzeuge pro Fraktion und Rolle, mit Limits.
 - Extra-Items für einzelne Spieler zusätzlich zur Rolle.
 - Coalition Squad Interface: die QM-Rolle wird dort angezeigt.
-- Bacon Loadout Editor: ein kleines Compat-Addon, damit Bacon den QM-Regeln sofort folgt.
 
 SPÄTER
 
