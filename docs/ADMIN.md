@@ -40,8 +40,9 @@ Every server setting. The values below are the defaults; [examples/quartermaster
 | `deploy.roleOnMap` | `false` | `true`: players pick their role once, on the map next to the spawn point. Joining a faction preselects its first free role, so the first menu shows no role list. If no role is free, the list shows as before |
 | `arsenal.guard` | `remove` | `remove`: crates hide what the role may not take, the server refuses it and removes it from the inventory. `log`: only log what would be refused or removed (to try rules on a live server). `off` |
 | `arsenal.guardPickups` | `false` | Also check items picked up from the ground, the dead and vehicles. Off: only items that newly appear (arsenal, loadout editor mods) are checked |
-| `arsenal.medicalKits` | `true` | `false`: nobody but the Game Master may take the medic bag, whatever the profiles say |
+| `arsenal.medicalKits` | `true` | `false`: nobody may take the medic bag, whatever the profiles say (a Game Master only with `arsenal.gmSeesAll`) |
 | `arsenal.sidearmForAll` | `false` | `true`: every whitelist profile may take pistols, as if each listed `secondary: pistol` |
+| `arsenal.gmSeesAll` | `false` | `true`: a Game Master sees and takes every item in crates and other arsenal menus, and the inventory guard leaves them alone. `false`: the rules of the Game Master's role apply, as for every player; spawn what else you need in the editor |
 | `arsenal.enemyWeapons` | `allow` | `block`: weapons of a hostile faction and their ammo may not be taken or carried, loot included |
 | `arsenal.enemyClothing` | `allow` | `block`: the same for uniforms, vests and helmets; backpacks stay free |
 | `sources.roles`, `sources.kits`, `sources.itemRules` | `qm` | Which mod provides roles, base kits and item rules: `qm` or the ID of another mod that registered as provider ([API.md](API.md)) |
