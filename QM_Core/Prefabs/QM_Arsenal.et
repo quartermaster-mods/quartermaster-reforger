@@ -1,123 +1,123 @@
 GenericEntity : "{54986385A6AF77B2}Prefabs/Props/Military/Arsenal/ArsenalBoxes/ArsenalBox_Base.et" {
  ID "56F2C6D6F7C6DAFA"
  components {
-  QM_LockerComponent {
+  QM_LockerComponent "{6B143373E106BABD}" {
   }
   ActionsManagerComponent "{56F2C6D1431ADB12}" {
    additionalActions {
-    QM_LockerMenuAction {
+    QM_LockerMenuAction "{6B143373E106BADC}" {
      ParentContextList {
       "default"
      }
     }
-    QM_LockerSlotAction {
-     ParentContextList {
-      "default"
-     }
-     Duration 1
-    }
-    QM_CaptureLoadoutAction {
+    QM_LockerSlotAction "{6B143373E106BAF6}" {
      ParentContextList {
       "default"
      }
      Duration 1
     }
-    QM_LockerSlotAction {
+    QM_CaptureLoadoutAction "{6B143373E106BAEF}" {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+    }
+    QM_LockerSlotAction "{6B143373E106BB16}" {
      ParentContextList {
       "default"
      }
      Duration 1
      m_iSlot 1
     }
-    QM_LockerSlotAction {
+    QM_LockerSlotAction "{6B143373E106BB1B}" {
      ParentContextList {
       "default"
      }
      Duration 1
      m_iSlot 2
     }
-    QM_LockerSlotAction {
+    QM_LockerSlotAction "{6B143373E106BB04}" {
      ParentContextList {
       "default"
      }
      Duration 1
      m_iSlot 3
     }
-    QM_LockerSlotAction {
+    QM_LockerSlotAction "{6B143373E106BB0E}" {
      ParentContextList {
       "default"
      }
      Duration 1
      m_iSlot 4
     }
-    QM_LockerSlotAction {
+    QM_LockerSlotAction "{6B143373E106BB08}" {
      ParentContextList {
       "default"
      }
      Duration 1
      m_iSlot 5
     }
-    QM_LockerSlotAction {
+    QM_LockerSlotAction "{6B143373E106BB32}" {
      ParentContextList {
       "default"
      }
      Duration 1
      m_iSlot 6
     }
-    QM_LockerSlotAction {
+    QM_LockerSlotAction "{6B143373E106BB3D}" {
      ParentContextList {
       "default"
      }
      Duration 1
      m_iSlot 7
     }
-    QM_LockerSlotAction {
+    QM_LockerSlotAction "{6B143373E106BB26}" {
      ParentContextList {
       "default"
      }
      Duration 1
      m_iSlot 8
     }
-    QM_LockerSlotAction {
+    QM_LockerSlotAction "{6B143373E106BB20}" {
      ParentContextList {
       "default"
      }
      Duration 1
      m_iSlot 9
     }
-    QM_LockerSlotAction {
+    QM_LockerSlotAction "{6B143373E106BB29}" {
      ParentContextList {
       "default"
      }
      Duration 1
      m_iSlot 10
     }
-    QM_LockerSlotAction {
+    QM_LockerSlotAction "{6B143373E106BB5C}" {
      ParentContextList {
       "default"
      }
      Duration 1
      m_iSlot 11
     }
-    QM_CaptureBaseKitAction {
+    QM_CaptureBaseKitAction "{6B143373E106BB4B}" {
      ParentContextList {
       "default"
      }
      Duration 1
     }
-    QM_OverwriteLoadoutAction {
+    QM_OverwriteLoadoutAction "{6B143373E106BB67}" {
      ParentContextList {
       "default"
      }
      Duration 1
     }
-    QM_DeleteLoadoutAction {
+    QM_DeleteLoadoutAction "{6B143373E106BB93}" {
      ParentContextList {
       "default"
      }
      Duration 2
     }
-    QM_LockerInfoAction {
+    QM_LockerInfoAction "{6B143373E106BB81}" {
      ParentContextList {
       "default"
      }
