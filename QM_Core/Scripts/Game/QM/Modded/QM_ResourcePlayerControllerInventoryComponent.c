@@ -10,7 +10,28 @@ modded class SCR_ResourcePlayerControllerInventoryComponent
 		if (QM_TakeCheck.IsRefused(SCR_PlayerController.Cast(GetOwner()), resourceComponentRplId, resourceNameItem))
 			return;
 
+		SCR_ArsenalComponent.QM_SetRequestFaction(QM_PlayerFaction());
 		super.RpcAsk_ArsenalRequestItem_(resourceComponentRplId, storageComponentRplId, resourceNameItem, resourceType);
+		SCR_ArsenalComponent.QM_SetRequestFaction(null);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! SCR_ResourcePlayerControllerInventoryComponent.c:582; refunds price the item by the arsenal's faction as well
+	override protected void RpcAsk_ArsenalRefundItem_(RplId resourceComponentRplId, RplId inventoryItemRplId, EResourceType resourceType)
+	{
+		SCR_ArsenalComponent.QM_SetRequestFaction(QM_PlayerFaction());
+		super.RpcAsk_ArsenalRefundItem_(resourceComponentRplId, inventoryItemRplId, resourceType);
+		SCR_ArsenalComponent.QM_SetRequestFaction(null);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected Faction QM_PlayerFaction()
+	{
+		PlayerController controller = PlayerController.Cast(GetOwner());
+		if (!controller)
+			return null;
+
+		return SCR_FactionManager.SGetPlayerFaction(controller.GetPlayerId());
 	}
 }
 

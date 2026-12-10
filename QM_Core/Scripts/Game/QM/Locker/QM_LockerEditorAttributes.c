@@ -249,11 +249,12 @@ class QM_LockerRolesEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 		// Resets the flags (SCR_BaseMultiSelectPresetsEditorAttribute.ReadVariable)
 		super.ReadVariable(item, manager);
 
+		// No roles set means every role (QM_LockerComponent.OffersLoadout): all boxes ticked, the admin unticks
 		array<string> selected = {};
 		locker.GetRoles(selected);
 		foreach (string roleId : ids)
 		{
-			AddOrderedState(selected.Contains(roleId));
+			AddOrderedState(selected.IsEmpty() || selected.Contains(roleId));
 		}
 
 		return SCR_BaseEditorAttributeVar.CreateVector(GetFlagVector());
@@ -283,11 +284,18 @@ class QM_LockerRolesEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 				roles.Insert(roleId);
 		}
 
+		bool all = true;
 		foreach (string roleId : ids)
 		{
 			if (GetOrderedState())
 				roles.Insert(roleId);
+			else
+				all = false;
 		}
+
+		// Every role ticked is stored as "no roles", so roles added to roles.json later are offered as well
+		if (all && roles.Count() == ids.Count())
+			roles.Clear();
 
 		locker.SetState(locker.GetFactionKey(), roles);
 		QM_Log.Info("Locker", "QM_Locker_SettingsChanged", string.Format("player %1 set the roles of the locker at %2 to '%3'", playerID, locker.GetOwner().GetOrigin(), QM_LockerComponent.BuildKey(string.Empty, roles)));

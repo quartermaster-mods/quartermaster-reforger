@@ -285,6 +285,40 @@ modded class SCR_ArsenalComponent
 	//! Depth of GetAvailablePrefabs calls: GetFilteredArsenalItems inside them is not filtered
 	protected static int s_iQM_InAvailable;
 
+	//! Server: the faction of the player whose arsenal request is being handled (QM arsenal without a faction)
+	protected static Faction s_QM_RequestFaction;
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: set around the vanilla take and refund RPCs (QM_ResourcePlayerControllerInventoryComponent)
+	static void QM_SetRequestFaction(Faction faction)
+	{
+		s_QM_RequestFaction = faction;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! SCR_ArsenalComponent.c:322. A QM arsenal whose locker serves every faction (no faction set) has no faction of its
+	//! own: each player sees and takes from the catalogue of their own faction. On a client that is the local
+	//! player's faction; on the server the faction of the player whose request runs. A faction set in the Game
+	//! Master (vanilla arsenal or QM locker attributes) wins as before.
+	override SCR_Faction GetAssignedFaction()
+	{
+		SCR_Faction faction = super.GetAssignedFaction();
+		if (faction)
+			return faction;
+
+		IEntity owner = GetOwner();
+		if (!owner || !owner.FindComponent(QM_LockerComponent))
+			return null;
+
+		if (s_QM_RequestFaction)
+			return SCR_Faction.Cast(s_QM_RequestFaction);
+
+		if (!Replication.IsServer() || !GetGame().GetPlayerController())
+			return SCR_Faction.Cast(SCR_FactionManager.SGetLocalPlayerFaction());
+
+		return null;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	//! SCR_ArsenalComponent.c:302; QM only filters while a client arsenal view builds (QM_ArsenalTiming)
 	override bool GetAvailablePrefabs(out notnull array<ResourceName> availablePrefabs)
