@@ -164,6 +164,7 @@ class QM_SelfTest
 		RunBuiltInPartsCase();
 		RunInheritedAllowCase();
 		RunCaptureNameCase();
+		RunLongStringCase();
 		RunRoleCase();
 		RunBaseKitCase();
 		RunBaseKitItemsCase();
@@ -1000,6 +1001,69 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_InheritedAllow", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "inherited allow case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Long texts over the engine limits (Substring 8191, Format about 8000; 10 December 2026, group server):
+	//! QM_Str pieces, a rule profile of about 50,000 characters, and a loadout padded to over 20,000 characters
+	//! that must still be remapped, read and applied
+	protected static void RunLongStringCase()
+	{
+		string chunk = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF";
+		string longText;
+		for (int i = 0; i < 250; i++)
+			longText += chunk;
+
+		longText += "END";
+		string sliced = QM_Str.Slice(longText, 0, longText.Length());
+		string tail = QM_Str.Tail(longText, 5);
+		bool sliceOk = sliced == longText && tail.Length() == longText.Length() - 5 && tail.EndsWith("END");
+
+		QM_RuleProfile profile = new QM_RuleProfile();
+		profile.m_sId = "selftest_long";
+		string lastGuid;
+		for (int g = 0; g < 3000; g++)
+		{
+			lastGuid = "QMTEST" + g.ToString(10);
+			profile.m_Deny.Insert(lastGuid);
+		}
+
+		string encoded = profile.Encode();
+		QM_RuleProfile decoded = QM_RuleProfile.Decode(encoded);
+		bool rulesOk = decoded && decoded.m_Deny.Count() == profile.m_Deny.Count() && decoded.m_Deny.Contains(lastGuid);
+		int decodedCount = -1;
+		if (decoded)
+			decodedCount = decoded.m_Deny.Count();
+
+		bool loadoutOk;
+		int paddedLength;
+		string report;
+		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3300));
+		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3300));
+		if (source && target)
+		{
+			string data = QM_LoadoutApplier.Capture(source);
+			int open = data.IndexOf("{");
+			if (open >= 0)
+			{
+				// An extra key the reader ignores, so the real content sits behind the 8191st character
+				string padded = QM_Str.Slice(data, 0, open + 1) + "\"qmPad\":\"" + longText + "\"," + QM_Str.Tail(data, open + 1);
+				paddedLength = padded.Length();
+				string problem;
+				string remapped = QM_LoadoutApplier.RemapCharacterStorages(padded, target, problem);
+				JsonLoadContext context = new JsonLoadContext();
+				bool readable = !remapped.IsEmpty() && context.LoadFromString(remapped);
+				bool applied = QM_LoadoutApplier.Apply(target, padded, report);
+				loadoutOk = readable && applied;
+			}
+		}
+
+		string result = string.Format("pieces %1 (%2 characters); rule profile %3 (%4 characters, %5 entries, %9 decoded); loadout %6 (%7 characters: %8)",
+			sliceOk, longText.Length(), rulesOk, encoded.Length(), profile.m_Deny.Count(), loadoutOk, paddedLength, report, decodedCount);
+		if (sliceOk && rulesOk && loadoutOk)
+			QM_Log.Info("Test", "QM_SelfTest_LongStrings", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "long strings case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -21,6 +21,7 @@
 8. Use `modded class` only where needed, keep overrides small and call `super`.
 9. After applying a loadout, always compare the target state with the actual state and log mismatches.
 10. Console first: most players are on Xbox or PS5. Use vanilla menus (deploy menu, action menu) wherever possible; every player action must work with a controller in at most two steps. Keep downloads small, mostly scripts, because console mod storage is limited. Consoles only load mods from the Workshop, so console test builds are unlisted Workshop versions.
+11. Engine string limits (10 December 2026, group server): `string.Substring` returns at most 8191 characters and `string.Format` cuts its result at about 8000. Texts that grow with the modset or the group (loadouts, rule profiles, item lists, network payloads) never go through either: cut with `QM_Str.Slice`/`QM_Str.Tail`, split with `Split`, join with `+`. `Format` only for short pieces. The self-test `QM_SelfTest_LongStrings` must pass; extend it when a new long text path is added.
 
 ## Workflow
 
