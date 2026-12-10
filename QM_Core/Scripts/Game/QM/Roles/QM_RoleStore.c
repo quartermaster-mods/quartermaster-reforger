@@ -186,15 +186,21 @@ class QM_RoleStore
 	//! Writes roles.json and keeps the previous file as roles.json.bak
 	bool SaveWithBackup()
 	{
-		string backup = QM_Paths.ROLES + ".bak";
-		if (FileIO.FileExists(QM_Paths.ROLES))
+		// Only the first write of a mission keeps roles.json.bak, so the file as it was before the first change
+		// survives a second change (Ben, 10 December 2026: two setup saves left only the first one's result)
+		if (!s_bBackupWritten && FileIO.FileExists(QM_Paths.ROLES))
 		{
+			string backup = QM_Paths.ROLES + ".bak";
 			FileIO.DeleteFile(backup);
 			FileIO.CopyFile(QM_Paths.ROLES, backup);
+			s_bBackupWritten = true;
 		}
 
 		return Save();
 	}
+
+	//! roles.json.bak written in this mission (setup page and role manager share it)
+	protected static bool s_bBackupWritten;
 
 	//------------------------------------------------------------------------------------------------
 	//! All roles in file order
