@@ -88,14 +88,66 @@ class QM_ArsenalTiming
 			QM_Log.Info("Arsenal", "QM_Arsenal_Filtered", string.Format("another arsenal menu asked for the items: %1 listed, %2 hidden", items.Count(), hidden));
 	}
 
+	//! Weapon racks with a QM role: "roleId|faction" -> prefab -> allowed, for the rules in s_RackContext. Racks refresh
+	//! every 4 s; the cache keeps that to one rule check per item until the rules change.
+	protected static ref map<string, ref map<ResourceName, bool>> s_mRackAllowed;
+	protected static QM_RuleContext s_RackContext;
+
 	//------------------------------------------------------------------------------------------------
-	//! Server: removes from a weapon rack's list what the arsenal browser switched off for everyone
-	static void FilterRack(notnull array<SCR_ArsenalItem> items)
+	//! Server: removes from a weapon rack's list what the arsenal browser switched off for everyone and, for a rack
+	//! with a QM role (Game Master attribute "QM: rack shows"), what that role may not take
+	static void FilterRack(notnull array<SCR_ArsenalItem> items, string roleId = string.Empty, SCR_Faction faction = null)
 	{
 		if (!QM_RuleStore.IsLoaded())
 			return;
 
 		RemoveGuids(items, QM_RuleStore.Get().GetContext().m_NoProfileDeny);
+		if (roleId.IsEmpty())
+			return;
+
+		for (int i = items.Count() - 1; i >= 0; i--)
+		{
+			SCR_ArsenalItem item = items[i];
+			if (item && !IsRackAllowed(item.GetItemResourceName(), roleId, faction))
+				items.Remove(i);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: may the rack's role take the prefab? True for a rack without a role, or before the rules are loaded.
+	static bool IsRackAllowed(ResourceName prefab, string roleId, SCR_Faction faction)
+	{
+		if (roleId.IsEmpty() || prefab.IsEmpty() || !QM_RuleStore.IsLoaded())
+			return true;
+
+		QM_RuleContext context = QM_RuleStore.Get().GetContext();
+		if (!s_mRackAllowed || s_RackContext != context)
+		{
+			s_mRackAllowed = new map<string, ref map<ResourceName, bool>>();
+			s_RackContext = context;
+		}
+
+		string factionKey;
+		if (faction)
+			factionKey = faction.GetFactionKey();
+
+		string key = roleId + "|" + factionKey;
+		map<ResourceName, bool> allowed = s_mRackAllowed.Get(key);
+		if (!allowed)
+		{
+			allowed = new map<ResourceName, bool>();
+			s_mRackAllowed.Set(key, allowed);
+		}
+
+		bool result;
+		if (allowed.Find(prefab, result))
+			return result;
+
+		QM_Role role = QM_RoleService.FindRole(roleId);
+		string reason;
+		result = QM_RuleEngine.Evaluate(QM_RuleEngine.ProfileOfRole(role, factionKey), context, prefab, reason, factionKey);
+		allowed.Set(prefab, result);
+		return result;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -255,8 +307,9 @@ modded class SCR_ArsenalComponent
 
 		if (Replication.IsServer())
 		{
-			if (SCR_ArsenalDisplayComponent.Cast(this))
-				QM_ArsenalTiming.FilterRack(filteredArsenalItems);
+			SCR_ArsenalDisplayComponent display = SCR_ArsenalDisplayComponent.Cast(this);
+			if (display)
+				QM_ArsenalTiming.FilterRack(filteredArsenalItems, display.QM_GetRackRole(), GetAssignedFaction());
 		}
 		else if (!SCR_ArsenalDisplayComponent.Cast(this))
 		{
@@ -268,11 +321,47 @@ modded class SCR_ArsenalComponent
 }
 
 //------------------------------------------------------------------------------------------------
-//! Weapon racks on the server: a slot that holds an item switched off for everyone counts as invalid, so the next
-//! refresh (every m_fRefreshDelay s, SCR_ArsenalDisplayComponent.c EOnInit) removes it and spawns an allowed item
-//! (RefreshArsenal: an invalid occupied slot is emptied first)
+//! Weapon racks on the server: a slot that holds an item switched off for everyone, or one the rack's QM role may not
+//! take, counts as invalid, so the next refresh (every m_fRefreshDelay s, SCR_ArsenalDisplayComponent.c EOnInit)
+//! removes it and spawns an allowed item (RefreshArsenal: an invalid occupied slot is emptied first)
 modded class SCR_ArsenalDisplayComponent
 {
+	//! Game Master attribute "QM: rack shows" (QM_RackRoleEditorAttribute): only what this role may take; empty: all.
+	//! Server only, for the session.
+	protected string m_sQM_RackRole;
+
+	//------------------------------------------------------------------------------------------------
+	string QM_GetRackRole()
+	{
+		return m_sQM_RackRole;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the rack shows only what the role may take (empty: everything its arsenal offers); refills at once
+	void QM_SetRackRole(string roleId)
+	{
+		if (roleId == m_sQM_RackRole)
+			return;
+
+		m_sQM_RackRole = roleId;
+		ClearArsenal();
+		RefreshArsenal(false, GetAssignedFaction());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Vanilla leaves the slots as they are when no item is left (RefreshArsenal returns early): a rack whose role
+	//! may take nothing of it is emptied here
+	override void RefreshArsenal(bool init = false, SCR_Faction faction = null)
+	{
+		super.RefreshArsenal(init, faction);
+		if (m_sQM_RackRole.IsEmpty() || !Replication.IsServer())
+			return;
+
+		array<SCR_ArsenalItem> items = {};
+		if (!GetFilteredArsenalItems(items, m_eArsenalItemDisplayType))
+			ClearArsenal();
+	}
+
 	//------------------------------------------------------------------------------------------------
 	override protected bool GetSlotValid(SCR_WeaponRackSlotEntity slotEntity, out bool isEmpty = true)
 	{
@@ -284,7 +373,11 @@ modded class SCR_ArsenalDisplayComponent
 		if (!item || !item.GetPrefabData())
 			return valid;
 
-		return !QM_ArsenalTiming.IsOffForEveryone(item.GetPrefabData().GetPrefabName());
+		ResourceName prefab = item.GetPrefabData().GetPrefabName();
+		if (QM_ArsenalTiming.IsOffForEveryone(prefab))
+			return false;
+
+		return QM_ArsenalTiming.IsRackAllowed(prefab, m_sQM_RackRole, GetAssignedFaction());
 	}
 }
 

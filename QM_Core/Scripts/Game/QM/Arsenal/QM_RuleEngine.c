@@ -251,6 +251,20 @@ class QM_RuleEngine
 		return LockAllProfile();
 	}
 
+	//------------------------------------------------------------------------------------------------
+	//! Server: the profile a role gets in a faction, without a player (weapon rack shows a role, QM_RackRole)
+	static QM_RuleProfile ProfileOfRole(QM_Role role, string factionKey)
+	{
+		QM_ItemRuleProvider provider = QM_SourceRegistry.GetItemRules();
+		if (provider)
+			return provider.GetProfile(0, role, factionKey);
+
+		if (QM_Config.Get().m_sItemRuleFallback == QM_Config.ITEM_RULE_FALLBACK_UNFILTERED)
+			return null;
+
+		return LockAllProfile();
+	}
+
 	protected static ref QM_RuleProfile s_LockAll;
 
 	//------------------------------------------------------------------------------------------------

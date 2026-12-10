@@ -102,6 +102,10 @@ class QM_LockerEditorAttributes
 			QM_PlayerRoleEditorAttribute playerRole = QM_PlayerRoleEditorAttribute.Cast(list.GetAttribute(i));
 			if (playerRole)
 				playerRole.QM_Setup();
+
+			QM_RackRoleEditorAttribute rackRole = QM_RackRoleEditorAttribute.Cast(list.GetAttribute(i));
+			if (rackRole)
+				rackRole.QM_Setup();
 		}
 
 		return list;
