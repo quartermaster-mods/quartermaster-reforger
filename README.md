@@ -28,7 +28,7 @@ Usually not. Mods such as "BW Mod to US Arsenal" only put one mod's items into a
 
 - **Condition:** the item mod lists its items in a vanilla arsenal catalog (the usual way). Items no arsenal catalog lists cannot be added yet.
 - **Still needed:** compat mods that rebuild a faction's soldiers, groups or vehicles, and compat mods that join the scripts of two mods.
-- **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: hiding and the server check still work, the QM category filter does not.
+- **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: hiding and the server check still work, the QM search field and category bar do not.
 
 ## Requirements
 

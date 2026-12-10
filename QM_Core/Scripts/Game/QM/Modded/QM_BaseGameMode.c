@@ -13,6 +13,19 @@ modded class SCR_BaseGameMode
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: a reloaded whitelist.json brings new extra items to every machine (QM_ExtraItems.Apply adds only
+	//! the lines it has not added yet)
+	void QM_SetExtraItems_S(string spec)
+	{
+		if (spec == m_sQM_ExtraItems)
+			return;
+
+		m_sQM_ExtraItems = spec;
+		QM_ExtraItems.Apply(spec);
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected override void OnGameStart()
 	{
 		super.OnGameStart();
@@ -76,6 +89,7 @@ modded class SCR_BaseGameMode
 		if (IsMaster() && requestComponent)
 		{
 			QM_SpawnService.OnPlayerSpawned(requestComponent.GetPlayerId());
+			QM_FaceService.ApplyAfterSpawn_S(requestComponent.GetPlayerId(), entity);
 			// The locker offer depends on the role: send the new one, the client would keep the old one up to 30 s.
 			// Sent a moment later: right here the new character may not count as the player's controlled entity yet,
 			// and an offer built then came out empty and stayed on the client until the next refresh.

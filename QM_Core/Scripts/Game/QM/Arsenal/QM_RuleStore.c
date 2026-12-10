@@ -157,6 +157,14 @@ class QM_RuleStore
 
 	//------------------------------------------------------------------------------------------------
 	//! Server only. Loads the file on first use.
+	//! \return true once the rules were loaded; entities that ask during world init must not trigger the load (the
+	//! role catalog it reads may not be ready then)
+	static bool IsLoaded()
+	{
+		return s_Instance != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static QM_RuleStore Get()
 	{
 		if (!s_Instance)
@@ -169,12 +177,42 @@ class QM_RuleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: reads the file again into a new instance (design: Reload the QM files at runtime). The new state
+	//! replaces the old one only if the file loaded; a file that does not parse keeps the old state.
+	//! \return false if the file was refused
+	static bool ReloadFile()
+	{
+		QM_RuleStore loaded = new QM_RuleStore();
+		if (!loaded.Load())
+			return false;
+
+		s_Instance = loaded;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	QM_RuleProfile FindProfile(string id)
 	{
 		if (id.IsEmpty())
 			return null;
 
 		return m_mProfiles.Get(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The IDs of the loaded profiles, sorted, one per line (arsenal browser targets)
+	string GetProfileIdList()
+	{
+		array<string> ids = {};
+		foreach (string id, QM_RuleProfile profile : m_mProfiles)
+			ids.Insert(id);
+
+		ids.Sort();
+		string list;
+		foreach (string profileId : ids)
+			list += profileId + "\n";
+
+		return list;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -196,6 +234,13 @@ class QM_RuleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: builds the switches again on the next query, after quartermaster.json values changed in the GM
+	void ResetContext()
+	{
+		m_Context = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The switches that apply to every profile, built once (whitelist.json and quartermaster.json are read at start only)
 	QM_RuleContext GetContext()
 	{
@@ -208,6 +253,7 @@ class QM_RuleStore
 		m_Context.m_bMedicalKitsAllow = config.m_bArsenalMedicalKits;
 		m_Context.m_bBlockEnemyWeapons = config.m_sArsenalEnemyWeapons == QM_Config.ENEMY_BLOCK;
 		m_Context.m_bBlockEnemyClothing = config.m_sArsenalEnemyClothing == QM_Config.ENEMY_BLOCK;
+		QM_ArsenalBrowser.Get().GetEveryoneDeny(m_Context.m_NoProfileDeny);
 		if (m_IfakFromFile)
 		{
 			foreach (string guid : m_IfakFromFile)
@@ -290,12 +336,12 @@ class QM_RuleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Load()
+	protected bool Load()
 	{
 		if (!FileIO.FileExists(QM_Paths.WHITELIST))
 		{
 			QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", "no whitelist.json: every role may take what its faction's arsenal offers");
-			return;
+			return true;
 		}
 
 		// Missing objects: see QM_Config.Load (skipEmptyObjects, LoadContainerContext.c:18-23)
@@ -303,7 +349,7 @@ class QM_RuleStore
 		if (!context.LoadFromFile(QM_Paths.WHITELIST))
 		{
 			QM_Log.Error("Arsenal", "QM_Whitelist_Invalid", "whitelist.json is not valid JSON, no item rules apply");
-			return;
+			return false;
 		}
 
 		string unclassified;
@@ -350,6 +396,15 @@ class QM_RuleStore
 				wanted.Insert(role.m_sWhitelist);
 		}
 
+		// arsenal.sidearmForAll: one pistol group added to every profile
+		QM_RuleGroup sidearm;
+		if (QM_Config.Get().m_bArsenalSidearmForAll)
+		{
+			sidearm = new QM_RuleGroup();
+			sidearm.m_sName = "sidearmForAll";
+			sidearm.m_aCategories.Insert("pistol");
+		}
+
 		// The default role catalog names a profile per role; a missing one is normal, not an error
 		string missing;
 		bool hasProfiles = context.DoesObjectExist("profiles") && context.StartObject("profiles");
@@ -359,10 +414,22 @@ class QM_RuleStore
 			if (hasProfiles)
 				profile = ReadProfile(context, id);
 
+			// A role made as a copy (role manager): its own profile is the base profile read again under its ID
+			string base = QM_ArsenalBrowser.Get().GetBase(id);
+			if (!profile && hasProfiles && !base.IsEmpty())
+			{
+				profile = ReadProfile(context, base);
+				if (profile)
+					profile.m_sId = id;
+			}
+
 			if (profile)
 			{
 				if (everyone)
 					profile.m_aGroups.Insert(everyone);
+
+				if (sidearm)
+					profile.m_aGroups.Insert(sidearm);
 
 				foreach (string denied : everyoneDeny)
 					profile.m_Deny.Insert(denied);
@@ -377,6 +444,9 @@ class QM_RuleStore
 
 		if (hasProfiles)
 			context.EndObject();
+
+		// The arsenal browser's rules (arsenal.json) on top of the file's
+		QM_ArsenalBrowser.Get().FoldInto(m_mProfiles);
 
 		string summary;
 		foreach (string id, QM_RuleProfile profile : m_mProfiles)
@@ -394,8 +464,9 @@ class QM_RuleStore
 		if (everyone)
 			everyoneText = string.Format("%1 categories, %2 allowed, %3 denied", everyone.m_aCategories.Count(), everyone.m_Allow.Count(), everyoneDeny.Count());
 
-		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4; IFAK: %5; everyone: %6; named but not defined (faction default, else the full arsenal applies):%7",
-			m_mProfiles.Count(), summary, defaults, m_sUnclassified, ifakSource, everyoneText, missing));
+		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4; IFAK: %5; everyone: %6; sidearm for all: %8; named but not defined (faction default, else the full arsenal applies):%7",
+			m_mProfiles.Count(), summary, defaults, m_sUnclassified, ifakSource, everyoneText, missing, sidearm != null));
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------

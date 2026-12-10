@@ -132,22 +132,237 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client (Game Master, Quartermaster toolbar button): reload the QM files or save the settings on the server
+	void QM_RequestConfigAction(int action)
+	{
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_ConfigAction(action);
+		else
+			Rpc(QM_RpcAsk_ConfigAction, action);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_ConfigAction(int action)
+	{
+		QM_ConfigMenu.HandleAction_S(GetPlayerId(), action);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server: sends the offer (names separated by line breaks) for lockers with the given state key, the remaining
 	//! cooldown, the capture right, the name of the player's QM role (empty: none) and, for admins, the loadout
-	//! overwrite and delete act on
-	void QM_SendOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId)
+	//! overwrite and delete act on; menu, faceChoice: locker.menu and locker.faceChoice from quartermaster.json
+	void QM_SendOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, bool menu, bool faceChoice)
 	{
+		// Rpc takes at most eight arguments: the two switches travel as bits
+		int switches;
+		if (menu)
+			switches |= 1;
+		if (faceChoice)
+			switches |= 2;
+
 		if (QM_IsLocalOnAuthority())
-			QM_RpcDo_Offer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId);
+			QM_RpcDo_Offer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, switches);
 		else
-			Rpc(QM_RpcDo_Offer, lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId);
+			Rpc(QM_RpcDo_Offer, lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, switches);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_Offer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId)
+	protected void QM_RpcDo_Offer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, int switches)
 	{
-		QM_ClientState.SetOffer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId);
+		QM_ClientState.SetOffer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, (switches & 1) != 0, (switches & 2) != 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client (locker menu): asks for the item list of the loadout in this slot of the player's offer at the locker
+	void QM_RequestPreview(IEntity locker, int slot)
+	{
+		RplId lockerId = SCR_EntityHelper.EntityToRplId(locker);
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_Preview(lockerId, slot);
+		else
+			Rpc(QM_RpcAsk_Preview, lockerId, slot);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Preview(RplId lockerId, int slot)
+	{
+		IEntity locker;
+		if (lockerId.IsValid())
+			locker = SCR_EntityHelper.RplIdToEntity(lockerId);
+
+		QM_LockerService.SendPreview(this, locker, slot);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the item list and the appearance (QM_LoadoutItems) of one slot; cost -1: loadouts are free here
+	void QM_SendPreview(int slot, string name, int cost, string items, string appearance)
+	{
+		if (QM_IsLocalOnAuthority())
+			QM_RpcDo_Preview(slot, name, cost, items, appearance);
+		else
+			Rpc(QM_RpcDo_Preview, slot, name, cost, items, appearance);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void QM_RpcDo_Preview(int slot, string name, int cost, string items, string appearance)
+	{
+		QM_LockerDialog.OnPreview(slot, name, cost, items, appearance);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client (locker menu): takes the loadout in this slot; name: the loadout the player saw, so a changed offer
+	//! never gives another one
+	void QM_RequestTake(IEntity locker, int slot, string name)
+	{
+		RplId lockerId = SCR_EntityHelper.EntityToRplId(locker);
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_Take(lockerId, slot, name);
+		else
+			Rpc(QM_RpcAsk_Take, lockerId, slot, name);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Take(RplId lockerId, int slot, string name)
+	{
+		IEntity locker;
+		if (lockerId.IsValid())
+			locker = SCR_EntityHelper.RplIdToEntity(lockerId);
+
+		QM_LockerService.TakeFromMenu(this, locker, slot, name);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client (locker menu): the face picked for the player's faction (QM_FaceService)
+	void QM_RequestFace(IEntity locker, string head)
+	{
+		RplId lockerId = SCR_EntityHelper.EntityToRplId(locker);
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_Face(lockerId, head);
+		else
+			Rpc(QM_RpcAsk_Face, lockerId, head);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Face(RplId lockerId, string head)
+	{
+		IEntity locker;
+		if (lockerId.IsValid())
+			locker = SCR_EntityHelper.RplIdToEntity(lockerId);
+
+		QM_FaceService.Choose_S(GetPlayerId(), locker, head);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client (locker menu, admin view): one loadout management action (QM_LockerDialog.MANAGE_*)
+	void QM_RequestManage(IEntity locker, int action, string id, string text)
+	{
+		RplId lockerId = SCR_EntityHelper.EntityToRplId(locker);
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_Manage(lockerId, action, id, text);
+		else
+			Rpc(QM_RpcAsk_Manage, lockerId, action, id, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Manage(RplId lockerId, int action, string id, string text)
+	{
+		IEntity locker;
+		if (lockerId.IsValid())
+			locker = SCR_EntityHelper.RplIdToEntity(lockerId);
+
+		QM_LockerService.Manage(this, locker, action, id, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the admin view's list (QM_LockerService.SendManageList)
+	void QM_SendManageList(string list)
+	{
+		if (QM_IsLocalOnAuthority())
+			QM_RpcDo_ManageList(list);
+		else
+			Rpc(QM_RpcDo_ManageList, list);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void QM_RpcDo_ManageList(string list)
+	{
+		QM_LockerDialog.OnManageList(list);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Owner: a request of the arsenal browser (QM_ArsenalBrowser.Handle_S)
+	void QM_RequestArsenal(int action, string factionKey, string target, string arg)
+	{
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_Arsenal(action, factionKey, target, arg);
+		else
+			Rpc(QM_RpcAsk_Arsenal, action, factionKey, target, arg);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Arsenal(int action, string factionKey, string target, string arg)
+	{
+		QM_ArsenalBrowser.Handle_S(GetPlayerId(), action, factionKey, target, arg);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: an answer for the arsenal browser dialog
+	void QM_SendArsenal(int action, string payload)
+	{
+		if (QM_IsLocalOnAuthority())
+			QM_RpcDo_Arsenal(action, payload);
+		else
+			Rpc(QM_RpcDo_Arsenal, action, payload);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void QM_RpcDo_Arsenal(int action, string payload)
+	{
+		QM_ArsenalBrowserDialog.OnAnswer(action, payload);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Owner: a request of the role manager (QM_RoleManager.Handle_S)
+	void QM_RequestRoles(int action, string arg)
+	{
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_Roles(action, arg);
+		else
+			Rpc(QM_RpcAsk_Roles, action, arg);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Roles(int action, string arg)
+	{
+		QM_RoleManager.Handle_S(GetPlayerId(), action, arg);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: an answer for the role manager dialog
+	void QM_SendRoles(int action, string payload)
+	{
+		if (QM_IsLocalOnAuthority())
+			QM_RpcDo_Roles(action, payload);
+		else
+			Rpc(QM_RpcDo_Roles, action, payload);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void QM_RpcDo_Roles(int action, string payload)
+	{
+		QM_RoleManagerDialog.OnAnswer(action, payload);
 	}
 
 	//------------------------------------------------------------------------------------------------

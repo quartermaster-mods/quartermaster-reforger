@@ -9,8 +9,9 @@ class QM_LockerEditorAttributes
 	//! SCR_EditorAttributeList with the two attributes (UI info, category, layout)
 	static const ResourceName CONFIG = "{8AE1D2DCD5CFF57F}Configs/Editor/QM_LockerAttributes.conf";
 
-	//! Category "Entity" and button box layouts as the vanilla faction attributes use them (Edit.conf:186-237)
-	static const ResourceName CATEGORY_ENTITY = "{416C6E9ECC3D231D}Configs/Editor/AttributeCategories/Entity.conf";
+	//! QM's own category in an entity's attributes (QM icon, so admins find the QM fields at once); button box layouts
+	//! as the vanilla faction attributes use them (Edit.conf:186-237)
+	static const ResourceName CATEGORY_ENTITY = "{09D6EDE450A5F7CB}Configs/Editor/AttributeCategories/QM_Entity.conf";
 	static const ResourceName LAYOUT_SELECTION = "{D1F686225704ADC2}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_ButtonBox_Selection.layout";
 	static const ResourceName LAYOUT_MULTI_SELECTION = "{6E34D64D72CAB7DC}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_ButtonBox_MultiSelection.layout";
 
@@ -102,6 +103,10 @@ class QM_LockerEditorAttributes
 			QM_PlayerRoleEditorAttribute playerRole = QM_PlayerRoleEditorAttribute.Cast(list.GetAttribute(i));
 			if (playerRole)
 				playerRole.QM_Setup();
+
+			QM_RackRoleEditorAttribute rackRole = QM_RackRoleEditorAttribute.Cast(list.GetAttribute(i));
+			if (rackRole)
+				rackRole.QM_Setup();
 		}
 
 		return list;
@@ -245,11 +250,12 @@ class QM_LockerRolesEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 		// Resets the flags (SCR_BaseMultiSelectPresetsEditorAttribute.ReadVariable)
 		super.ReadVariable(item, manager);
 
+		// No roles set means every role (QM_LockerComponent.OffersLoadout): all boxes ticked, the admin unticks
 		array<string> selected = {};
 		locker.GetRoles(selected);
 		foreach (string roleId : ids)
 		{
-			AddOrderedState(selected.Contains(roleId));
+			AddOrderedState(selected.IsEmpty() || selected.Contains(roleId));
 		}
 
 		return SCR_BaseEditorAttributeVar.CreateVector(GetFlagVector());
@@ -279,11 +285,18 @@ class QM_LockerRolesEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 				roles.Insert(roleId);
 		}
 
+		bool all = true;
 		foreach (string roleId : ids)
 		{
 			if (GetOrderedState())
 				roles.Insert(roleId);
+			else
+				all = false;
 		}
+
+		// Every role ticked is stored as "no roles", so roles added to roles.json later are offered as well
+		if (all && roles.Count() == ids.Count())
+			roles.Clear();
 
 		locker.SetState(locker.GetFactionKey(), roles);
 		QM_Log.Info("Locker", "QM_Locker_SettingsChanged", string.Format("player %1 set the roles of the locker at %2 to '%3'", playerID, locker.GetOwner().GetOrigin(), QM_LockerComponent.BuildKey(string.Empty, roles)));
@@ -320,6 +333,8 @@ modded class SCR_AttributesManagerEditorComponentClass
 
 	//! The appended attributes live here; m_aAttributes only points to them
 	protected ref SCR_EditorAttributeList m_QM_LockerAttributes;
+	protected ref SCR_EditorAttributeList m_QM_SettingsAttributes;
+	protected ref SCR_EditorAttributeList m_QM_SetupAttributes;
 
 	//------------------------------------------------------------------------------------------------
 	void QM_AppendLockerAttributes()
@@ -346,6 +361,16 @@ modded class SCR_AttributesManagerEditorComponentClass
 		m_QM_LockerAttributes = QM_LockerEditorAttributes.LoadList();
 		if (m_QM_LockerAttributes)
 			m_QM_LockerAttributes.InsertAllAttributes(m_aAttributes);
+
+		// The QM page of the game settings (QM_SettingsEditorAttributes), after the locker attributes
+		m_QM_SettingsAttributes = QM_SettingsEditorAttributes.LoadList();
+		if (m_QM_SettingsAttributes)
+			m_QM_SettingsAttributes.InsertAllAttributes(m_aAttributes);
+
+		// The setup page (QM_SetupEditorAttributes)
+		m_QM_SetupAttributes = QM_SetupEditorAttributes.LoadList();
+		if (m_QM_SetupAttributes)
+			m_QM_SetupAttributes.InsertAllAttributes(m_aAttributes);
 	}
 }
 

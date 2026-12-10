@@ -10,11 +10,11 @@
 class QM_RuleEngine
 {
 	//------------------------------------------------------------------------------------------------
-	//! Server: may this player carry the prefab? The Game Master always may.
+	//! Server: may this player carry the prefab? A Game Master always may with arsenal.gmSeesAll.
 	//! \param[out] reason why the item is not allowed, for the log and the player's notification
 	static bool IsAllowed(int playerId, notnull IEntity character, ResourceName prefab, out string reason)
 	{
-		if (prefab.IsEmpty() || IsGameMaster(playerId))
+		if (prefab.IsEmpty() || IsArsenalExempt(playerId))
 			return true;
 
 		string factionKey;
@@ -30,7 +30,7 @@ class QM_RuleEngine
 	//! player? The inventory guard asks this for picked up items even with arsenal.guardPickups off.
 	static bool IsEnemyBlocked(int playerId, notnull IEntity character, ResourceName prefab, out string reason)
 	{
-		if (prefab.IsEmpty() || IsGameMaster(playerId))
+		if (prefab.IsEmpty() || IsArsenalExempt(playerId))
 			return false;
 
 		string factionKey;
@@ -118,6 +118,12 @@ class QM_RuleEngine
 		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
 		array<string> lineage = QM_ItemDatabase.Get().LineageOf(prefab);
 
+		if (!profile && NamesAny(context.m_NoProfileDeny, lineage))
+		{
+			reason = "switched off for everyone in the arsenal browser";
+			return false;
+		}
+
 		if (profile && NamesAny(profile.m_Deny, lineage))
 		{
 			reason = string.Format("denied by profile '%1'", profile.m_sId);
@@ -168,7 +174,7 @@ class QM_RuleEngine
 	//! \param[out] max the limit, for the player's notification
 	static bool ExceedsMax(int playerId, notnull IEntity character, ResourceName prefab, int adding, out string reason, out int max)
 	{
-		if (prefab.IsEmpty() || IsGameMaster(playerId))
+		if (prefab.IsEmpty() || IsArsenalExempt(playerId))
 			return false;
 
 		string factionKey;
@@ -245,6 +251,20 @@ class QM_RuleEngine
 		return LockAllProfile();
 	}
 
+	//------------------------------------------------------------------------------------------------
+	//! Server: the profile a role gets in a faction, without a player (weapon rack shows a role, QM_RackRole)
+	static QM_RuleProfile ProfileOfRole(QM_Role role, string factionKey)
+	{
+		QM_ItemRuleProvider provider = QM_SourceRegistry.GetItemRules();
+		if (provider)
+			return provider.GetProfile(0, role, factionKey);
+
+		if (QM_Config.Get().m_sItemRuleFallback == QM_Config.ITEM_RULE_FALLBACK_UNFILTERED)
+			return null;
+
+		return LockAllProfile();
+	}
+
 	protected static ref QM_RuleProfile s_LockAll;
 
 	//------------------------------------------------------------------------------------------------
@@ -258,6 +278,23 @@ class QM_RuleEngine
 		}
 
 		return s_LockAll;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A server admin for QM: the vanilla role ADMINISTRATOR, given by #login, the admins list of the server config and
+	//! tools such as Server Admin Tools (its admins get ADMINISTRATOR and SESSION_ADMINISTRATOR). Admins elected by a vote
+	//! only get SESSION_ADMINISTRATOR (SCR_VotingAdmin.c:16) and do not count: QM settings are saved to the server's files.
+	static bool IsServerAdmin(int playerId)
+	{
+		return GetGame().GetPlayerManager().HasPlayerRole(playerId, EPlayerRole.ADMINISTRATOR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: do the item rules leave this player out? Only a Game Master, and only with arsenal.gmSeesAll (Ben,
+	//! 10 December 2026; before 1.9.1 every Game Master was left out)
+	static bool IsArsenalExempt(int playerId)
+	{
+		return QM_Config.Get().m_bArsenalGmSeesAll && IsGameMaster(playerId);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -398,4 +435,7 @@ class QM_RuleContext
 	//! arsenal.enemyWeapons / arsenal.enemyClothing "block" in quartermaster.json
 	bool m_bBlockEnemyWeapons;
 	bool m_bBlockEnemyClothing;
+	//! GUIDs the arsenal browser switched off for everyone; for players without a profile (with a profile they are
+	//! in its deny, QM_ArsenalBrowser.FoldInto)
+	ref set<string> m_NoProfileDeny = new set<string>();
 }

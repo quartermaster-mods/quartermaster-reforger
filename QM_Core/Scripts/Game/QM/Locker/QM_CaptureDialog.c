@@ -18,6 +18,8 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	//! Enter in the text field confirms twice, through the field (m_OnConfirm) and the dialog's confirm action:
 	//! the first one sends, the second is ignored (one press saved two loadouts in the 1.9.0 retest)
 	protected bool m_bSent;
+	//! Loadout management: the loadout to rename; empty: capture
+	protected string m_sRenameId;
 
 	//------------------------------------------------------------------------------------------------
 	//! Opens the dialog for this locker (client, from QM_CaptureLoadoutAction)
@@ -40,6 +42,37 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		s_Current = dialog;
 		if (!CreateByPreset(preset, dialog))
 			s_Current = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Loadout management (locker menu, admin view): the same dialog renames a loadout
+	static void OpenRename(IEntity locker, string id, string name)
+	{
+		if (s_Current)
+			return;
+
+		SCR_ConfigurableDialogUiPreset preset = new SCR_ConfigurableDialogUiPreset();
+		preset.m_sLayout = BASE_LAYOUT;
+		preset.m_sTag = "QM_Rename";
+		preset.m_sTitle = QM_Text.Get("QM_LockerMenu_RenameTitle");
+		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
+		preset.m_aButtons.Insert(NewButton(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
+		preset.m_aButtons.Insert(NewButton(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
+
+		QM_CaptureDialog dialog = new QM_CaptureDialog();
+		dialog.m_Locker = locker;
+		dialog.m_sSuggested = name;
+		dialog.m_sRenameId = id;
+		s_Current = dialog;
+		if (!CreateByPreset(preset, dialog))
+			s_Current = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For other QM dialogs (QM_ConfigDialog)
+	static SCR_ConfigurableDialogUiButtonPreset NewButtonPreset(string tag, string action, EConfigurableDialogUiButtonAlign align)
+	{
+		return NewButton(tag, action, align);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -151,7 +184,9 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 			return;
 
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (controller)
+		if (controller && !m_sRenameId.IsEmpty())
+			controller.QM_RequestManage(m_Locker, QM_LockerDialog.MANAGE_RENAME, m_sRenameId, name);
+		else if (controller)
 			controller.QM_RequestCapture(m_Locker, name);
 
 		m_bSent = true;

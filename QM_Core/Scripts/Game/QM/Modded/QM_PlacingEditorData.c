@@ -1,4 +1,4 @@
-//! Adds the editable QM locker to the Game Master's content browser without overriding a vanilla config.
+//! Adds the editable QM locker and the QM arsenal to the Game Master's content browser without overriding a vanilla config.
 //!
 //! Placing is index based: the client sends a prefab index (SCR_PlacingEditorComponent.c:392), the server resolves
 //! it with GetPrefab (:423), and the content browser stores one UI info per index (SCR_ContentBrowserEditorComponent.c
@@ -9,45 +9,61 @@
 //! (EditorModeEdit.et m_AllowedPlacingFlags 31; Building has PLACING_ACTION only, Strategy none; EEditorPlacingFlags.c).
 modded class SCR_PlacingEditorComponentClass
 {
+	//! The editable QM locker and the QM arsenal (a vanilla arsenal with the locker), appended in this order
 	protected static const ResourceName QM_EDITABLE_LOCKER = "{6D07179F8B04FB04}PrefabsEditable/QM/E_QM_Locker.et";
+	protected static const ResourceName QM_EDITABLE_ARSENAL = "{DF7324709DEBABD3}PrefabsEditable/QM/E_QM_Arsenal.et";
 
-	//! 0 not checked yet, 1 the locker is appended, -1 not for this mode
-	protected int m_iQM_LockerState;
+	//! null until checked; the QM prefabs this mode appends (none outside the Game Master mode)
+	protected ref array<ResourceName> m_aQM_Prefabs;
 
 	//------------------------------------------------------------------------------------------------
-	protected bool QM_HasLocker()
+	protected array<ResourceName> QM_GetPrefabs()
 	{
-		if (m_iQM_LockerState != 0)
-			return m_iQM_LockerState == 1;
+		if (m_aQM_Prefabs)
+			return m_aQM_Prefabs;
 
-		m_iQM_LockerState = -1;
+		m_aQM_Prefabs = {};
 		if (!HasPlacingFlag(EEditorPlacingFlags.CHARACTER_PLAYER))
-			return false;
+			return m_aQM_Prefabs;
 
-		//--- Another mod or a config may already register it; then vanilla handles it
-		foreach (SCR_PlaceableEntitiesRegistry registry : m_Registries)
+		array<ResourceName> candidates = {QM_EDITABLE_LOCKER, QM_EDITABLE_ARSENAL};
+		foreach (ResourceName prefab : candidates)
 		{
-			if (registry.GetPrefabs().Contains(QM_EDITABLE_LOCKER))
-				return false;
+			//--- Another mod or a config may already register it; then vanilla handles it
+			bool registered;
+			foreach (SCR_PlaceableEntitiesRegistry registry : m_Registries)
+			{
+				if (registry.GetPrefabs().Contains(prefab))
+				{
+					registered = true;
+					break;
+				}
+			}
+
+			if (registered)
+				continue;
+
+			Resource resource = Resource.Load(prefab);
+			if (!resource || !resource.IsValid())
+			{
+				QM_Log.Warn("Editor", "QM_Editor_PrefabMissing", "editable prefab " + prefab + " not found, the Game Master cannot place it");
+				continue;
+			}
+
+			m_aQM_Prefabs.Insert(prefab);
 		}
 
-		Resource resource = Resource.Load(QM_EDITABLE_LOCKER);
-		if (!resource || !resource.IsValid())
-		{
-			QM_Log.Warn("Editor", "QM_Editor_PrefabMissing", "editable locker " + QM_EDITABLE_LOCKER + " not found, the Game Master cannot place lockers");
-			return false;
-		}
-
-		m_iQM_LockerState = 1;
-		QM_Log.Info("Editor", "QM_Editor_LockerPlaceable", string.Format("the Game Master can place the locker, prefab index %1", m_iPrefabCount));
-		return true;
+		QM_Log.Info("Editor", "QM_Editor_LockerPlaceable", string.Format("the Game Master can place %1 QM prefabs from index %2", m_aQM_Prefabs.Count(), m_iPrefabCount));
+		return m_aQM_Prefabs;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override ResourceName GetPrefab(int index)
 	{
-		if (QM_HasLocker() && index == super.CountPrefabs())
-			return QM_EDITABLE_LOCKER;
+		int own = index - super.CountPrefabs();
+		array<ResourceName> prefabs = QM_GetPrefabs();
+		if (own >= 0 && own < prefabs.Count())
+			return prefabs[own];
 
 		return super.GetPrefab(index);
 	}
@@ -56,28 +72,27 @@ modded class SCR_PlacingEditorComponentClass
 	override int GetPrefabID(ResourceName prefab)
 	{
 		int id = super.GetPrefabID(prefab);
-		if (id == -1 && prefab == QM_EDITABLE_LOCKER && QM_HasLocker())
-			return super.CountPrefabs();
+		if (id != -1)
+			return id;
 
-		return id;
+		int own = QM_GetPrefabs().Find(prefab);
+		if (own < 0)
+			return -1;
+
+		return super.CountPrefabs() + own;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override int CountPrefabs()
 	{
-		if (QM_HasLocker())
-			return super.CountPrefabs() + 1;
-
-		return super.CountPrefabs();
+		return super.CountPrefabs() + QM_GetPrefabs().Count();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override int GetPrefabs(out notnull array<ResourceName> outPrefabs, bool onlyExposed = false)
 	{
 		super.GetPrefabs(outPrefabs, onlyExposed);
-		if (QM_HasLocker())
-			outPrefabs.Insert(QM_EDITABLE_LOCKER);
-
+		outPrefabs.InsertAll(QM_GetPrefabs());
 		return outPrefabs.Count();
 	}
 }

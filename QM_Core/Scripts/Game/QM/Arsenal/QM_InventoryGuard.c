@@ -161,7 +161,7 @@ class QM_InventoryGuard
 			return;
 		}
 
-		if (QM_RuleEngine.IsGameMaster(playerId))
+		if (QM_RuleEngine.IsArsenalExempt(playerId))
 			return;
 
 		string factionKey;

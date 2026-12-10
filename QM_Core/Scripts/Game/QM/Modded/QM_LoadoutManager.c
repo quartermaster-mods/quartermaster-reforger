@@ -28,6 +28,10 @@ modded class SCR_LoadoutManager
 	[RplProp()]
 	protected int m_iQM_PlayerListRoles = QM_PLAYER_LIST_FACTION;
 
+	//! deploy.roleOnMap: the first deploy menu hides the role list
+	[RplProp()]
+	protected bool m_bQM_RoleOnMap;
+
 	static const int QM_PLAYER_LIST_OFF = 0;
 	static const int QM_PLAYER_LIST_FACTION = 1;
 	static const int QM_PLAYER_LIST_ALL = 2;
@@ -108,12 +112,35 @@ modded class SCR_LoadoutManager
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: sets limit scope and role lock from quartermaster.json and replicates them
-	void QM_SetRoleRules_S(int limitScope, bool roleLock, int playerListRoles)
+	void QM_SetRoleRules_S(int limitScope, bool roleLock, int playerListRoles, bool roleOnMap = false)
 	{
 		m_iQM_LimitScope = limitScope;
 		m_bQM_RoleLock = roleLock;
 		m_iQM_PlayerListRoles = playerListRoles;
+		m_bQM_RoleOnMap = roleOnMap;
 		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client and server: deploy.roleOnMap
+	bool QM_IsRoleOnMap()
+	{
+		return m_bQM_RoleOnMap;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server, deploy.roleOnMap: the first slot of the faction the player may take, or null
+	QM_RoleSlotLoadout QM_FindFirstFreeSlot(string factionKey, int playerId)
+	{
+		QM_EnsureRoleSlots();
+		foreach (QM_RoleSlotLoadout slot : m_aQM_RoleSlots)
+		{
+			string reason;
+			if (slot.QM_IsActive() && slot.GetFactionKey() == factionKey && QM_CanTakeRole(slot, playerId, reason))
+				return slot;
+		}
+
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------

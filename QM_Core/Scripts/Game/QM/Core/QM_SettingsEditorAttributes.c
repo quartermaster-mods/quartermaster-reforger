@@ -1,0 +1,313 @@
+//! The QM page in the Game Master's game settings (design: QM settings page in the Game Master, M6/1.9.1).
+//! The attributes are global attributes: the item is the game mode, as the vanilla game settings
+//! (SCR_LoadoutSupplyCostMultiplierEditorAttribute.c, ReadVariable casts the item to SCR_BaseGameMode). They are
+//! server attributes (SCR_BaseEditorAttribute.c:8, m_bIsServer defaults to 1): the server reads quartermaster.json
+//! values, the client only shows them. A change applies at once (QM_ConfigReload.ScheduleApply_S); the file on the
+//! server changes only with "Save to server" on the Quartermaster toolbar button, so a restart without it restores
+//! the file. QM appends the list at runtime (QM_AppendLockerAttributes in QM_LockerEditorAttributes.c), no vanilla
+//! config is overridden. gm.rights "settings" decides whether the page shows.
+//! Each attribute names its quartermaster.json key in QM_SettingsAttributes.conf (m_sQM_Key); texts follow the key:
+//! #QM_Setting_<key with _ for .>_Name, _Description and, for choices, _<value>.
+class QM_SettingsEditorAttributes
+{
+	//! SCR_EditorAttributeList with the settings attributes
+	static const ResourceName CONFIG = "{62D36E67219B920E}Configs/Editor/QM_SettingsAttributes.conf";
+	//! The global "Quartermaster" category (m_bIsGlobalAttributeCategory, as GameSettings.conf)
+	static const ResourceName CATEGORY = "{3A86DFA08736FA46}Configs/Editor/AttributeCategories/QM_Quartermaster.conf";
+
+	//! Layouts of the vanilla game settings (Edit.conf: checkbox :252, slider :260) and button boxes
+	static const ResourceName LAYOUT_CHECKBOX = "{D0F3CE0C63A5AEBB}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_Checkbox.layout";
+	static const ResourceName LAYOUT_SLIDER = "{680E4985E42137FB}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_Slider.layout";
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: may the editor's player see and change the settings (gm.settingsAccess)? Clients show what the server
+	//! sends. gm.settingsAccess itself is shown to admins only, so a Game Master cannot widen their own access.
+	static bool MayEdit(SCR_AttributesManagerEditorComponent manager, string key)
+	{
+		if (!QM_Authority.IsAuthority())
+			return true;
+
+		// SCR_BaseEditorComponent.c:459, SCR_EditorManagerEntity.c:509
+		if (!manager || !manager.GetManager())
+			return false;
+
+		int playerId = manager.GetManager().GetPlayerID();
+		if (!QM_Config.Get().MayUseSettings(playerId))
+			return false;
+
+		if (key == "gm.settingsAccess")
+			return QM_RuleEngine.IsServerAdmin(playerId);
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the string key part for a quartermaster.json key ("cost.mode" -> "QM_Setting_cost_mode")
+	static string TextKey(string key)
+	{
+		string text = key;
+		text.Replace(".", "_");
+		return "#QM_Setting_" + text;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The values a choice offers, in button order. A local list, no static table (CLAUDE.md rule 3).
+	static void GetChoices(string key, notnull array<string> outValues)
+	{
+		outValues.Clear();
+		switch (key)
+		{
+			case "cost.mode": outValues.Copy({"auto", "free", "conflict", "supplies", "fixed"}); break;
+			case "locker.showLoadouts": outValues.Copy({"role", "all"}); break;
+			case "capture.allowed": outValues.Copy({"admin", "gm", "both", "everyone"}); break;
+			case "gm.settingsAccess": outValues.Copy({QM_Config.SETTINGS_ADMIN, QM_Config.SETTINGS_BOTH, QM_Config.SETTINGS_NONE}); break;
+			case "roles.limitScope": outValues.Copy({"none", "group", "faction"}); break;
+			case "arsenal.guard": outValues.Copy({QM_Config.GUARD_REMOVE, QM_Config.GUARD_LOG, QM_Config.GUARD_OFF}); break;
+			case "arsenal.enemyWeapons": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_BLOCK}); break;
+			case "arsenal.enemyClothing": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_BLOCK}); break;
+			case "ui.playerListRoles": outValues.Copy({QM_Config.PLAYER_LIST_OFF, QM_Config.PLAYER_LIST_FACTION, QM_Config.PLAYER_LIST_ALL}); break;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void LogChange(int playerId, string key, string value)
+	{
+		QM_Log.Info("Config", "QM_Config_Changed", string.Format("player %1 (%2) set %3 to %4 (live; Save to server keeps it after a restart)", playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), key, value));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Loads the attribute list once and fills in texts, category and layout. \return null if the config is missing
+	static SCR_EditorAttributeList LoadList()
+	{
+		// As SCR_XPHandlerComponent.c:1039-1040
+		Resource container = BaseContainerTools.LoadContainer(CONFIG);
+		if (!container || !container.IsValid())
+		{
+			QM_Log.Warn("Config", "QM_Settings_AttributesMissing", "cannot load " + CONFIG);
+			return null;
+		}
+
+		SCR_EditorAttributeList list = SCR_EditorAttributeList.Cast(BaseContainerTools.CreateInstanceFromContainer(container.GetResource().ToBaseContainer()));
+		if (!list)
+			return null;
+
+		for (int i = 0, count = list.GetAttributesCount(); i < count; i++)
+		{
+			QM_SettingChoiceEditorAttribute choice = QM_SettingChoiceEditorAttribute.Cast(list.GetAttribute(i));
+			if (choice)
+				choice.QM_Setup();
+
+			QM_SettingToggleEditorAttribute toggle = QM_SettingToggleEditorAttribute.Cast(list.GetAttribute(i));
+			if (toggle)
+				toggle.QM_Setup();
+
+			QM_SettingNumberEditorAttribute number = QM_SettingNumberEditorAttribute.Cast(list.GetAttribute(i));
+			if (number)
+				number.QM_Setup();
+		}
+
+		return list;
+	}
+}
+
+//! A quartermaster.json value with a few fixed choices: one button per value
+[BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
+class QM_SettingChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
+{
+	[Attribute(desc: "quartermaster.json key, for example cost.mode")]
+	protected string m_sQM_Key;
+
+
+	//------------------------------------------------------------------------------------------------
+	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107); every QM
+	//! setting uses one of three classes and names its key in the config
+	override bool BoolAllowDuplicate()
+	{
+		return true;
+	}
+	//------------------------------------------------------------------------------------------------
+	void QM_Setup()
+	{
+		string text = QM_SettingsEditorAttributes.TextKey(m_sQM_Key);
+		if (!m_UIInfo)
+			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
+
+		if (m_CategoryConfig.IsEmpty())
+			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+
+		if (m_Layout.IsEmpty())
+			m_Layout = QM_LockerEditorAttributes.LAYOUT_SELECTION;
+
+		m_bUseIcon = false;
+		array<string> values = {};
+		QM_SettingsEditorAttributes.GetChoices(m_sQM_Key, values);
+		m_iButtonsOnRow = Math.ClampInt(values.Count(), 1, 5);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
+	{
+		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
+			return null;
+
+		array<string> values = {};
+		QM_SettingsEditorAttributes.GetChoices(m_sQM_Key, values);
+		int index = values.Find(QM_Config.Get().GetSettingText(m_sQM_Key));
+		if (index < 0)
+			index = 0;
+
+		return SCR_BaseEditorAttributeVar.CreateInt(index);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void WriteVariable(Managed item, SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, int playerID)
+	{
+		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
+			return;
+
+		array<string> values = {};
+		QM_SettingsEditorAttributes.GetChoices(m_sQM_Key, values);
+		int index = var.GetInt();
+		if (!values.IsIndexValid(index))
+			return;
+
+		QM_Config config = QM_Config.Get();
+		if (config.GetSettingText(m_sQM_Key) == values[index] || !config.SetSettingText(m_sQM_Key, values[index]))
+			return;
+
+		QM_SettingsEditorAttributes.LogChange(playerID, m_sQM_Key, values[index]);
+		QM_ConfigReload.ScheduleApply_S();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void CreatePresets()
+	{
+		if (!m_aValues)
+			m_aValues = {};
+
+		m_aValues.Clear();
+
+		string text = QM_SettingsEditorAttributes.TextKey(m_sQM_Key);
+		array<string> values = {};
+		QM_SettingsEditorAttributes.GetChoices(m_sQM_Key, values);
+		foreach (int i, string value : values)
+		{
+			SCR_EditorAttributeFloatStringValueHolder holder = new SCR_EditorAttributeFloatStringValueHolder();
+			holder.SetName(text + "_" + value);
+			holder.SetFloatValue(i);
+			m_aValues.Insert(holder);
+		}
+	}
+}
+
+//! A quartermaster.json switch: a checkbox
+[BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
+class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
+{
+	[Attribute(desc: "quartermaster.json key, for example locker.menu")]
+	protected string m_sQM_Key;
+
+
+	//------------------------------------------------------------------------------------------------
+	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107); every QM
+	//! setting uses one of three classes and names its key in the config
+	override bool BoolAllowDuplicate()
+	{
+		return true;
+	}
+	//------------------------------------------------------------------------------------------------
+	void QM_Setup()
+	{
+		string text = QM_SettingsEditorAttributes.TextKey(m_sQM_Key);
+		if (!m_UIInfo)
+			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
+
+		if (m_CategoryConfig.IsEmpty())
+			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+
+		if (m_Layout.IsEmpty())
+			m_Layout = QM_SettingsEditorAttributes.LAYOUT_CHECKBOX;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
+	{
+		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
+			return null;
+
+		return SCR_BaseEditorAttributeVar.CreateBool(QM_Config.Get().GetSettingBool(m_sQM_Key));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void WriteVariable(Managed item, SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, int playerID)
+	{
+		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
+			return;
+
+		bool value = var.GetBool();
+		QM_Config config = QM_Config.Get();
+		if (config.GetSettingBool(m_sQM_Key) == value || !config.SetSettingBool(m_sQM_Key, value))
+			return;
+
+		QM_SettingsEditorAttributes.LogChange(playerID, m_sQM_Key, value.ToString());
+		// The whitelist profiles get the pistol group when the rule store loads
+		if (m_sQM_Key == "arsenal.sidearmForAll")
+			QM_RuleStore.ReloadFile();
+
+		QM_ConfigReload.ScheduleApply_S();
+	}
+}
+
+//! A quartermaster.json number: a slider (range and step from m_baseValues in QM_SettingsAttributes.conf)
+[BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
+class QM_SettingNumberEditorAttribute : SCR_BaseValueListEditorAttribute
+{
+	[Attribute(desc: "quartermaster.json key, for example locker.defaultCooldownSec")]
+	protected string m_sQM_Key;
+
+
+	//------------------------------------------------------------------------------------------------
+	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107); every QM
+	//! setting uses one of three classes and names its key in the config
+	override bool BoolAllowDuplicate()
+	{
+		return true;
+	}
+	//------------------------------------------------------------------------------------------------
+	void QM_Setup()
+	{
+		string text = QM_SettingsEditorAttributes.TextKey(m_sQM_Key);
+		if (!m_UIInfo)
+			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
+
+		if (m_CategoryConfig.IsEmpty())
+			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+
+		if (m_Layout.IsEmpty())
+			m_Layout = QM_SettingsEditorAttributes.LAYOUT_SLIDER;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
+	{
+		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
+			return null;
+
+		return SCR_BaseEditorAttributeVar.CreateFloat(QM_Config.Get().GetSettingInt(m_sQM_Key));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void WriteVariable(Managed item, SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, int playerID)
+	{
+		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
+			return;
+
+		int value = Math.Round(var.GetFloat());
+		QM_Config config = QM_Config.Get();
+		if (config.GetSettingInt(m_sQM_Key) == value || !config.SetSettingInt(m_sQM_Key, value))
+			return;
+
+		QM_SettingsEditorAttributes.LogChange(playerID, m_sQM_Key, value.ToString());
+		QM_ConfigReload.ScheduleApply_S();
+	}
+}

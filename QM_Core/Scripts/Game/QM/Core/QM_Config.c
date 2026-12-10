@@ -25,16 +25,32 @@ class QM_Config
 	//! Taking a loadout of another role also gives the player that role (limits and role lock apply)
 	bool m_bLockerTakeAssignsRole = false;
 
+	//! Locker menu with an item list preview (M6); off: the take actions in the action menu only
+	bool m_bLockerMenu = false;
+
+	//! Face choice in the locker menu ("< Face x/y >"); off: the row is hidden and stored faces are not applied after
+	//! a respawn (faces.json stays, so switching it on again brings them back)
+	bool m_bLockerFaceChoice = true;
+
 	//! Who may capture loadouts: admin, gm, both, or everyone (test servers only)
 	string m_sCaptureAllowed = "both";
 
 	//! gm.rights: "all", "none", or the functions a Game Master may use (GM_EDIT_LOCKER, ...)
 	ref array<string> m_aGmRights = {GM_ALL};
 
+	//! gm.settingsAccess (Ben, 9 December 2026): who sees the QM pages and the Quartermaster toolbar dialog in the
+	//! editor: admin (logged-in server admins), both (admins and Game Masters with gm.rights "settings"), none (file only)
+	string m_sGmSettingsAccess = SETTINGS_ADMIN;
+	static const string SETTINGS_ADMIN = "admin";
+	static const string SETTINGS_BOTH = "both";
+	static const string SETTINGS_NONE = "none";
+
 	static const string GM_ALL = "all";
 	static const string GM_NONE = "none";
 	static const string GM_EDIT_LOCKER = "editLocker";
 	static const string GM_CHANGE_ROLE = "changeRole";
+	//! The QM page in the Game Master's game settings and the Quartermaster toolbar button (1.9.1)
+	static const string GM_SETTINGS = "settings";
 
 	//! Role limits (roles.json "limit"): none, group or faction
 	string m_sRoleLimitScope = "none";
@@ -70,6 +86,19 @@ class QM_Config
 	//! Medical kits (the medic bag, a heal station players carry) may be taken from arsenals; false takes them out for
 	//! everyone but the Game Master, whatever the role profiles say
 	bool m_bArsenalMedicalKits = true;
+
+	//! deploy.roleOnMap (design: Role on the map): the role is picked on the map only; joining a faction gives the
+	//! player its first free role so the first menu can continue
+	//! On by default since 1.9.1 (Ben, 10 December 2026): one role choice instead of two confuses players less
+	bool m_bDeployRoleOnMap = true;
+
+	//! arsenal.sidearmForAll (Ben, 9 December 2026): every whitelist profile may take pistols, as if each listed
+	//! secondary: pistol (QM_RuleStore.Load adds the group)
+	bool m_bArsenalSidearmForAll;
+
+	//! arsenal.gmSeesAll (Ben, 10 December 2026): a Game Master sees and takes every item; off (default) the Game
+	//! Master's role rules apply as for every player, in crates, other arsenal menus and the inventory guard
+	bool m_bArsenalGmSeesAll;
 
 	//! Items of a hostile faction (only in a hostile faction's arsenal catalog, not in the player's own):
 	//! weapons and their ammo, and uniforms, vests and helmets. ENEMY_ALLOW or ENEMY_BLOCK.
@@ -108,7 +137,21 @@ class QM_Config
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Load()
+	//! Server: reads the file again into a new instance (design: Reload the QM files at runtime). The new state
+	//! replaces the old one only if the file loaded; a file that does not parse keeps the old state.
+	//! \return false if the file was refused
+	static bool ReloadFile()
+	{
+		QM_Config loaded = new QM_Config();
+		if (!loaded.Load())
+			return false;
+
+		s_Instance = loaded;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Load()
 	{
 		string path = QM_Paths.CONFIG;
 		if (!FileIO.FileExists(path))
@@ -118,7 +161,7 @@ class QM_Config
 				if (Save())
 					QM_Log.Info("Config", "QM_Config_Created", QM_Paths.CONFIG);
 
-				return;
+				return true;
 			}
 
 			// A server set up with a test build before 1.9.0 keeps working until the admin renames the file
@@ -133,14 +176,14 @@ class QM_Config
 		if (!context.LoadFromFile(path))
 		{
 			QM_Log.Error("Config", "QM_Config_Invalid", string.Format("%1 is not valid JSON, defaults are used", FilePath.StripPath(path)));
-			return;
+			return false;
 		}
 
 		int version;
 		if (context.ReadValue("version", version) && version > VERSION)
 		{
 			QM_Log.Error("Config", "QM_Config_Invalid", string.Format("%1 version %2 is newer than this QM version (%3), defaults are used", FilePath.StripPath(path), version, VERSION));
-			return;
+			return false;
 		}
 
 		string text;
@@ -184,6 +227,12 @@ class QM_Config
 			if (context.ReadValue("takeAssignsRole", lockerFlag))
 				m_bLockerTakeAssignsRole = lockerFlag;
 
+			if (context.ReadValue("menu", lockerFlag))
+				m_bLockerMenu = lockerFlag;
+
+			if (context.ReadValue("faceChoice", lockerFlag))
+				m_bLockerFaceChoice = lockerFlag;
+
 			context.EndObject();
 		}
 
@@ -212,6 +261,15 @@ class QM_Config
 
 			if (!rights.IsEmpty())
 				m_aGmRights = rights;
+
+			if (context.ReadValue("settingsAccess", text))
+			{
+				text.ToLower();
+				if (text == SETTINGS_ADMIN || text == SETTINGS_BOTH || text == SETTINGS_NONE)
+					m_sGmSettingsAccess = text;
+				else
+					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("gm.settingsAccess '%1' is unknown, using '%2'", text, m_sGmSettingsAccess));
+			}
 
 			context.EndObject();
 		}
@@ -296,6 +354,14 @@ class QM_Config
 			if (context.ReadValue("medicalKits", medicalKits))
 				m_bArsenalMedicalKits = medicalKits;
 
+			bool sidearmForAll;
+			if (context.ReadValue("sidearmForAll", sidearmForAll))
+				m_bArsenalSidearmForAll = sidearmForAll;
+
+			bool gmSeesAll;
+			if (context.ReadValue("gmSeesAll", gmSeesAll))
+				m_bArsenalGmSeesAll = gmSeesAll;
+
 			m_sArsenalEnemyWeapons = ReadEnemySwitch(context, "enemyWeapons", m_sArsenalEnemyWeapons);
 			m_sArsenalEnemyClothing = ReadEnemySwitch(context, "enemyClothing", m_sArsenalEnemyClothing);
 
@@ -307,6 +373,15 @@ class QM_Config
 			bool retune;
 			if (context.ReadValue("retuneAfterLoadout", retune))
 				m_bRadioRetuneAfterLoadout = retune;
+
+			context.EndObject();
+		}
+
+		if (context.DoesObjectExist("deploy") && context.StartObject("deploy"))
+		{
+			bool roleOnMap;
+			if (context.ReadValue("roleOnMap", roleOnMap))
+				m_bDeployRoleOnMap = roleOnMap;
 
 			context.EndObject();
 		}
@@ -327,11 +402,146 @@ class QM_Config
 
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
 		summary += string.Format(", gm.rights=%1, ui.playerListRoles=%2", JoinRights(), m_sUiPlayerListRoles);
-		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole);
+		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3, locker.menu=%4, locker.faceChoice=%5", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole, m_bLockerMenu, m_bLockerFaceChoice);
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
-		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5",
-			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing);
+		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5, arsenal.gmSeesAll=%6",
+			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing, m_bArsenalGmSeesAll);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: writes the current values to quartermaster.json (GM "Save to server"). The previous file is kept as
+	//! quartermaster.json.bak (FileIO.CopyFile, as SCR_FileIOHelper.c:226).
+	bool SaveWithBackup()
+	{
+		string backup = QM_Paths.CONFIG + ".bak";
+		if (FileIO.FileExists(QM_Paths.CONFIG))
+		{
+			FileIO.DeleteFile(backup);
+			FileIO.CopyFile(QM_Paths.CONFIG, backup);
+		}
+
+		return Save();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The settings the Game Master page shows (QM_SettingsEditorAttributes), read by their JSON key
+	string GetSettingText(string key)
+	{
+		switch (key)
+		{
+			case "cost.mode": return m_sCostMode;
+			case "locker.showLoadouts": return m_sLockerShowLoadouts;
+			case "capture.allowed": return m_sCaptureAllowed;
+			case "gm.settingsAccess": return m_sGmSettingsAccess;
+			case "roles.limitScope": return m_sRoleLimitScope;
+			case "arsenal.guard": return m_sArsenalGuard;
+			case "arsenal.enemyWeapons": return m_sArsenalEnemyWeapons;
+			case "arsenal.enemyClothing": return m_sArsenalEnemyClothing;
+			case "ui.playerListRoles": return m_sUiPlayerListRoles;
+		}
+
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return false if the key is not a text setting
+	bool SetSettingText(string key, string value)
+	{
+		switch (key)
+		{
+			case "cost.mode": m_sCostMode = value; return true;
+			case "locker.showLoadouts": m_sLockerShowLoadouts = value; return true;
+			case "capture.allowed": m_sCaptureAllowed = value; return true;
+			case "gm.settingsAccess": m_sGmSettingsAccess = value; return true;
+			case "roles.limitScope": m_sRoleLimitScope = value; return true;
+			case "arsenal.guard": m_sArsenalGuard = value; return true;
+			case "arsenal.enemyWeapons": m_sArsenalEnemyWeapons = value; return true;
+			case "arsenal.enemyClothing": m_sArsenalEnemyClothing = value; return true;
+			case "ui.playerListRoles": m_sUiPlayerListRoles = value; return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GetSettingBool(string key)
+	{
+		switch (key)
+		{
+			case "locker.menu": return m_bLockerMenu;
+			case "locker.faceChoice": return m_bLockerFaceChoice;
+			case "locker.rolelessSeeAll": return m_bLockerRolelessSeeAll;
+			case "locker.takeAssignsRole": return m_bLockerTakeAssignsRole;
+			case "roles.lockAfterFirstChoice": return m_bRoleLockAfterFirstChoice;
+			case "arsenal.guardPickups": return m_bArsenalGuardPickups;
+			case "arsenal.medicalKits": return m_bArsenalMedicalKits;
+			case "arsenal.sidearmForAll": return m_bArsenalSidearmForAll;
+			case "arsenal.gmSeesAll": return m_bArsenalGmSeesAll;
+			case "deploy.roleOnMap": return m_bDeployRoleOnMap;
+			case "radio.retuneAfterLoadout": return m_bRadioRetuneAfterLoadout;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return false if the key is not a switch
+	bool SetSettingBool(string key, bool value)
+	{
+		switch (key)
+		{
+			case "locker.menu": m_bLockerMenu = value; return true;
+			case "locker.faceChoice": m_bLockerFaceChoice = value; return true;
+			case "locker.rolelessSeeAll": m_bLockerRolelessSeeAll = value; return true;
+			case "locker.takeAssignsRole": m_bLockerTakeAssignsRole = value; return true;
+			case "roles.lockAfterFirstChoice": m_bRoleLockAfterFirstChoice = value; return true;
+			case "arsenal.guardPickups": m_bArsenalGuardPickups = value; return true;
+			case "arsenal.medicalKits": m_bArsenalMedicalKits = value; return true;
+			case "arsenal.sidearmForAll": m_bArsenalSidearmForAll = value; return true;
+			case "arsenal.gmSeesAll": m_bArsenalGmSeesAll = value; return true;
+			case "deploy.roleOnMap": m_bDeployRoleOnMap = value; return true;
+			case "radio.retuneAfterLoadout": m_bRadioRetuneAfterLoadout = value; return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GetSettingInt(string key)
+	{
+		if (key == "locker.defaultCooldownSec")
+			return m_iLockerCooldownSec;
+
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return false if the key is not a number setting
+	bool SetSettingInt(string key, int value)
+	{
+		if (key != "locker.defaultCooldownSec")
+			return false;
+
+		m_iLockerCooldownSec = Math.Max(0, value);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: may this player see and change the QM settings in the editor (gm.settingsAccess)?
+	//! Admin: QM_RuleEngine.IsServerAdmin (voted admins do not count). Game Master: an unlimited editor, which vanilla marks with the role
+	//! GAME_MASTER (SCR_EditorManagerEntity.c:593-600); tools that grant Game Master without admin (Server Admin
+	//! Manager and role mods) end up here as well. Game Masters also need gm.rights "settings".
+	bool MayUseSettings(int playerId)
+	{
+		if (m_sGmSettingsAccess == SETTINGS_NONE)
+			return false;
+
+		if (QM_RuleEngine.IsServerAdmin(playerId))
+			return true;
+
+		return m_sGmSettingsAccess == SETTINGS_BOTH && QM_RuleEngine.IsGameMaster(playerId) && HasGmRight(GM_SETTINGS);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -399,6 +609,8 @@ class QM_Config
 		context.WriteValue("showLoadouts", m_sLockerShowLoadouts);
 		context.WriteValue("rolelessSeeAll", m_bLockerRolelessSeeAll);
 		context.WriteValue("takeAssignsRole", m_bLockerTakeAssignsRole);
+		context.WriteValue("menu", m_bLockerMenu);
+		context.WriteValue("faceChoice", m_bLockerFaceChoice);
 		context.EndObject();
 
 		context.StartObject("capture");
@@ -410,6 +622,7 @@ class QM_Config
 			context.WriteValue("rights", m_aGmRights[0]);
 		else
 			context.WriteValue("rights", m_aGmRights);
+		context.WriteValue("settingsAccess", m_sGmSettingsAccess);
 		context.EndObject();
 
 		context.StartObject("roles");
@@ -438,10 +651,16 @@ class QM_Config
 		context.WriteValue("playerListRoles", m_sUiPlayerListRoles);
 		context.EndObject();
 
+		context.StartObject("deploy");
+		context.WriteValue("roleOnMap", m_bDeployRoleOnMap);
+		context.EndObject();
+
 		context.StartObject("arsenal");
 		context.WriteValue("guard", m_sArsenalGuard);
 		context.WriteValue("guardPickups", m_bArsenalGuardPickups);
 		context.WriteValue("medicalKits", m_bArsenalMedicalKits);
+		context.WriteValue("sidearmForAll", m_bArsenalSidearmForAll);
+		context.WriteValue("gmSeesAll", m_bArsenalGmSeesAll);
 		context.WriteValue("enemyWeapons", m_sArsenalEnemyWeapons);
 		context.WriteValue("enemyClothing", m_sArsenalEnemyClothing);
 		context.EndObject();

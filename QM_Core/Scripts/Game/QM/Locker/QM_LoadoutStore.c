@@ -21,6 +21,9 @@ class QM_Loadout
 	//! Role IDs this loadout is meant for (roles.json); empty: open to every role of the faction
 	ref array<string> m_aRoles = {};
 
+	//! "active" in loadouts.json (loadout management, 1.9.1): an inactive loadout is never offered
+	bool m_bActive = true;
+
 	//------------------------------------------------------------------------------------------------
 	bool IsOpen()
 	{
@@ -59,14 +62,28 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: reads the file again into a new instance (design: Reload the QM files at runtime). The new state
+	//! replaces the old one only if the file loaded; a file that does not parse keeps the old state.
+	//! \return false if the file was refused
+	static bool ReloadFile()
+	{
+		QM_LoadoutStore loaded = new QM_LoadoutStore();
+		if (!loaded.Load())
+			return false;
+
+		s_Instance = loaded;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	int Count()
 	{
 		return m_aLoadouts.Count();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Loadouts of one faction in file order, at most maxCount. Slot n of a locker is index n of this list.
-	int GetForFaction(string factionKey, int maxCount, notnull array<QM_Loadout> outLoadouts)
+	//! Loadouts of one faction in file order, at most maxCount; inactive ones only with withInactive
+	int GetForFaction(string factionKey, int maxCount, notnull array<QM_Loadout> outLoadouts, bool withInactive = false)
 	{
 		outLoadouts.Clear();
 		foreach (QM_Loadout loadout : m_aLoadouts)
@@ -74,7 +91,7 @@ class QM_LoadoutStore
 			if (outLoadouts.Count() >= maxCount)
 				break;
 
-			if (loadout.m_sFaction == factionKey)
+			if (loadout.m_sFaction == factionKey && (withInactive || loadout.m_bActive))
 				outLoadouts.Insert(loadout);
 		}
 
@@ -158,6 +175,100 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Loadout management: moves the loadout before the previous (step -1) or after the next (step 1) loadout of
+	//! its faction; the file order is the offer order. \return false at the end of the list or if the file could not be written
+	bool Move(string id, int step)
+	{
+		QM_Loadout loadout = Find(id);
+		if (!loadout || step == 0)
+			return false;
+
+		int index = m_aLoadouts.Find(loadout);
+		int other = index + step;
+		while (other >= 0 && other < m_aLoadouts.Count() && m_aLoadouts[other].m_sFaction != loadout.m_sFaction)
+		{
+			other += step;
+		}
+
+		if (other < 0 || other >= m_aLoadouts.Count())
+			return false;
+
+		m_aLoadouts.SwapItems(index, other);
+		if (Save())
+			return true;
+
+		m_aLoadouts.SwapItems(index, other);
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Loadout management: switches a loadout on or off. \return false if there is no such loadout or the file could not be written
+	bool SetActive(string id, bool active)
+	{
+		QM_Loadout loadout = Find(id);
+		if (!loadout)
+			return false;
+
+		bool old = loadout.m_bActive;
+		loadout.m_bActive = active;
+		if (Save())
+			return true;
+
+		loadout.m_bActive = old;
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Loadout management: new display name, the ID stays (players' last loadout and per-locker choices keep working)
+	bool Rename(string id, string name)
+	{
+		QM_Loadout loadout = Find(id);
+		if (!loadout || name.IsEmpty())
+			return false;
+
+		string old = loadout.m_sName;
+		loadout.m_sName = name;
+		if (Save())
+			return true;
+
+		loadout.m_sName = old;
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Role manager: a role was deleted (Ben, 10 December 2026). Loadouts only for that role become inactive and keep
+	//! their roles, so the locker menu can switch them on again; loadouts for several roles lose the ID. Writes the
+	//! file if anything changed. \return how many loadouts were switched off, -1 if the file could not be written
+	int ForgetRole(string roleId)
+	{
+		int switchedOff;
+		bool changed;
+		foreach (QM_Loadout loadout : m_aLoadouts)
+		{
+			if (!loadout.IsForRole(roleId))
+				continue;
+
+			changed = true;
+			if (loadout.m_aRoles.Count() == 1)
+			{
+				if (loadout.m_bActive)
+					switchedOff++;
+
+				loadout.m_bActive = false;
+			}
+			else
+			{
+				loadout.m_aRoles.RemoveItem(roleId);
+			}
+		}
+
+		if (changed && !Save())
+			return -1;
+
+		return switchedOff;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Reads loadouts.json again (after an admin edited it, or in the self-test)
 	void Reload()
 	{
@@ -165,7 +276,7 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Load()
+	protected bool Load()
 	{
 		m_aLoadouts.Clear();
 
@@ -174,28 +285,28 @@ class QM_LoadoutStore
 			if (Save())
 				QM_Log.Info("Locker", "QM_Loadouts_Created", QM_Paths.LOADOUTS);
 
-			return;
+			return true;
 		}
 
 		JsonLoadContext context = new JsonLoadContext();
 		if (!context.LoadFromFile(QM_Paths.LOADOUTS))
 		{
 			QM_Log.Error("Locker", "QM_Config_Invalid", "loadouts.json is not valid JSON, no loadouts are offered");
-			return;
+			return false;
 		}
 
 		int version;
 		if (context.ReadValue("version", version) && version > VERSION)
 		{
 			QM_Log.Error("Locker", "QM_Config_Invalid", string.Format("loadouts.json version %1 is newer than this QM version (%2), no loadouts are offered", version, VERSION));
-			return;
+			return false;
 		}
 
 		int count;
 		if (!context.StartArray("loadouts", count))
 		{
 			QM_Log.Warn("Locker", "QM_Config_Invalid", "loadouts.json has no 'loadouts' list");
-			return;
+			return false;
 		}
 
 		set<string> ids = new set<string>();
@@ -220,6 +331,10 @@ class QM_LoadoutStore
 			if (context.ReadValue("cost", number))
 				loadout.m_iCost = number;
 
+			bool active;
+			if (context.ReadValue("active", active))
+				loadout.m_bActive = active;
+
 			context.EndObject();
 
 			string problem = Validate(loadout, ids);
@@ -235,6 +350,7 @@ class QM_LoadoutStore
 
 		context.EndArray();
 		QM_Log.Info("Locker", "QM_Loadouts_Loaded", string.Format("%1 loadouts", m_aLoadouts.Count()));
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -284,6 +400,8 @@ class QM_LoadoutStore
 			context.WriteValue("characterPrefab", loadout.m_sCharacterPrefab);
 			context.WriteValue("cooldownSec", loadout.m_iCooldownSec);
 			context.WriteValue("cost", loadout.m_iCost);
+			if (!loadout.m_bActive)
+				context.WriteValue("active", false);
 			if (!loadout.IsOpen())
 				context.WriteValue("roles", loadout.m_aRoles);
 

@@ -5,10 +5,10 @@ GenericEntity : "{5CB9B2942AEB610F}Prefabs/QM_Locker.et" {
    m_UIInfo SCR_EditableEntityUIInfo "{58D2A1BEBFDC56CC}" {
     Name "#QM_Locker_Name"
     Description "#QM_Editor_LockerDescription"
-    Icon "{EA975C03DF5422AD}UI/Textures/Editor/EditableEntities/Systems/EditableEntity_System_Arsenal.edds"
+    Icon "{CEB75C83E37697CE}UI/Textures/QM/QM_Icon.edds"
     m_Image "{7EDEAAC89131B224}UI/Textures/EditorPreviews/Auto/Systems/Arsenal/ArsenalBoxes/US/E_ArsenalBox_US.edds"
     m_aAuthoredLabels {
-     280
+     74210
     }
     m_aAutoLabels {
      7 122

@@ -11,15 +11,19 @@ class QM_LockerSlotAction : ScriptedUserAction
 	//------------------------------------------------------------------------------------------------
 	override bool CanBeShownScript(IEntity user)
 	{
-		// The authority (dedicated server, host or single player) decides with its own data
+		// The authority (dedicated server, host or single player) decides with its own data.
+		// With locker.menu on, "Open locker" (QM_LockerMenuAction) replaces the slot actions
 		if (QM_Authority.IsAuthority())
 		{
+			if (QM_Config.Get().m_bLockerMenu)
+				return false;
+
 			array<QM_Loadout> offer = {};
 			return QM_LockerService.GetOffer(user, offer, GetOwner()) > m_iSlot;
 		}
 
 		QM_ClientState.EnsureOffer(GetOwner());
-		return QM_ClientState.GetOfferCount(GetOwner()) > m_iSlot;
+		return !QM_ClientState.IsMenuOn() && QM_ClientState.GetOfferCount(GetOwner()) > m_iSlot;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -57,6 +61,53 @@ class QM_LockerSlotAction : ScriptedUserAction
 		return false;
 	}
 
+}
+
+//! "Open locker" (locker.menu in quartermaster.json): opens the locker menu with an item list preview (QM_LockerDialog).
+//! Only on the player's own machine; taking from the menu goes to the server as a message.
+class QM_LockerMenuAction : ScriptedUserAction
+{
+	//------------------------------------------------------------------------------------------------
+	override bool CanBeShownScript(IEntity user)
+	{
+		if (QM_Authority.IsAuthority())
+		{
+			array<QM_Loadout> offer = {};
+			return QM_Config.Get().m_bLockerMenu && QM_LockerService.GetOffer(user, offer, GetOwner()) > 0;
+		}
+
+		QM_ClientState.EnsureOffer(GetOwner());
+		return QM_ClientState.IsMenuOn() && QM_ClientState.GetOfferCount(GetOwner()) > 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool GetActionNameScript(out string outName)
+	{
+		outName = QM_Text.Get("QM_LockerMenu_Open");
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
+	{
+		if (pUserEntity != SCR_PlayerController.GetLocalControlledEntity())
+			return;
+
+		QM_LockerDialog.Open(pOwnerEntity);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Opens a menu: nothing to run on the server (as SCR_FactionCommanderOpenMapUserAction.c:120)
+	override bool HasLocalEffectOnlyScript()
+	{
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBroadcastScript()
+	{
+		return false;
+	}
 }
 
 //! Saves the user's current gear as the base kit of the user's role (shown with the capture right and a QM role)

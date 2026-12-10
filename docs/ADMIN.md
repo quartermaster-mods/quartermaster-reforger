@@ -1,6 +1,6 @@
-# Quartermaster: admin guide (1.9.0)
+# Quartermaster: admin guide (1.9.1)
 
-This guide covers what a server admin needs to run QM Core 1.9.0: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
+This guide covers what a server admin needs to run QM Core 1.9.1: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
 
 ## Install
 
@@ -22,12 +22,15 @@ Every server setting. The values below are the defaults; [examples/quartermaster
 | --- | --- | --- |
 | `cost.mode` | `auto` | `auto`: in Conflict like `conflict`, elsewhere free. `free`: always free. `conflict`: the vanilla supply price, taken from the Conflict base the locker stands in (outside a base of the player's faction the loadout is refused). `supplies`: the vanilla supply price, taken from supply containers within 185 m of the locker, in any scenario (for example Game Master missions with supply crates). `fixed`: the loadout's `cost` from loadouts.json, taken like `supplies` from containers within 185 m (a Conflict base's depot counts when it is in range). With `supplies` and `fixed` only containers the player could use at a vanilla arsenal count: no faction, the player's own faction, or a harbor; an enemy base in range is left alone. Every mode but `free` and `auto` is free when the scenario has supplies turned off, as vanilla arsenals are |
 | `locker.defaultCooldownSec` | `60` | Wait time between two locker loadouts per player |
-| `locker.slots` | `12` | Loadout actions per locker, at most 12 |
+| `locker.slots` | `12` | Loadout actions per locker, at most 12; also the number of loadouts in the locker menu |
+| `locker.menu` | `false` | `true`: the locker shows one action, "Open locker", instead of one action per loadout. It opens a menu with a 3D figure and the item list of each loadout. See [The locker menu](#the-locker-menu) |
 | `locker.showLoadouts` | `role` | Which loadouts the locker offers: `role` (the player's own role and open loadouts) or `all` (every loadout of the faction). See [loadouts.json and the locker](#loadoutsjson-and-the-locker) |
 | `locker.rolelessSeeAll` | `true` | Players without a QM role (for example in a faction without QM roles) see every loadout of their faction |
+| `locker.faceChoice` | `true` | Players choose their face in the locker menu ("< Face x/y >"); kept after a respawn and a reconnect (`faces.json`). Off: the row is hidden and stored faces are not applied, the file stays |
 | `locker.takeAssignsRole` | `false` | Taking another role's loadout also gives the player that role, as if chosen in the deploy menu: role limits and `roles.lockAfterFirstChoice` apply |
 | `capture.allowed` | `both` | Who may capture loadouts and base kits: `admin` (logged-in server admins), `gm` (players with Game Master rights), `both`, or `everyone` (test servers only) |
-| `gm.rights` | `all` | What a Game Master may do with QM: `all`, `none`, or a list of functions. Functions: `editLocker` (the locker attributes, see [Settings per locker](#settings-per-locker)) and `changeRole` (the "QM role" attribute of a player, see [Roles from the Game Master](#roles-from-the-game-master)). Example: `"rights": ["editLocker"]` |
+| `gm.rights` | `all` | What a Game Master may do with QM: `all`, `none`, or a list of functions. Functions: `editLocker` (the locker attributes, see [Settings per locker](#settings-per-locker)) and `changeRole` (the "QM role" attribute of a player, see [Roles from the Game Master](#roles-from-the-game-master)). Functions also: `settings` (the QM settings page, with `gm.settingsAccess` `both`). Example: `"rights": ["editLocker"]` |
+| `gm.settingsAccess` | `admin` | Who sees the Quartermaster pages of the game settings and the Quartermaster toolbar button in the editor: `admin` (server admins: `#login`, the admins list of the server config, admins of tools such as Server Admin Tools; admins elected by vote do not count), `both` (admins and Game Masters with the right `settings`), `none` (only this file). Only admins see this choice in game. |
 | `roles.limitScope` | `none` | Where the `limit` of a role counts: `none`, `group` or `faction` |
 | `roles.lockAfterFirstChoice` | `true` | After the first spawn a player keeps the role until the server restarts, also across a reconnect |
 | `spawn.respawnPoints` | `[]` | Entity names of the spawn points allowed for respawns; an entry ending in `*` matches a prefix (`QM_Spawn_North_*`). Empty: every point vanilla offers |
@@ -35,9 +38,12 @@ Every server setting. The values below are the defaults; [examples/quartermaster
 | `spawn.radioBackpack` | `group` | Radio backpack spawns: `off`, `group` (own group only) or `faction` |
 | `radio.retuneAfterLoadout` | `true` | After a base kit, a locker loadout or a group change, the radio is tuned to the group frequencies again |
 | `ui.playerListRoles` | `faction` | Role icons in the player list: `faction` (as vanilla shows loadout icons: players of the own faction, the Game Master sees all), `all` (every player's role, for coop and PvE) or `off` (the vanilla icon of the soldier) |
+| `deploy.roleOnMap` | `true` | `true`: players pick their role once, on the map next to the spawn point. Joining a faction preselects its first free role, so the first menu shows no role list. If no role is free, the list shows as before. On by default: one choice instead of two (role list, then the map) keeps players from picking twice. `false`: the vanilla way |
 | `arsenal.guard` | `remove` | `remove`: crates hide what the role may not take, the server refuses it and removes it from the inventory. `log`: only log what would be refused or removed (to try rules on a live server). `off` |
 | `arsenal.guardPickups` | `false` | Also check items picked up from the ground, the dead and vehicles. Off: only items that newly appear (arsenal, loadout editor mods) are checked |
-| `arsenal.medicalKits` | `true` | `false`: nobody but the Game Master may take the medic bag, whatever the profiles say |
+| `arsenal.medicalKits` | `true` | `false`: nobody may take the medic bag, whatever the profiles say (a Game Master only with `arsenal.gmSeesAll`) |
+| `arsenal.sidearmForAll` | `false` | `true`: every whitelist profile may take pistols, as if each listed `secondary: pistol` |
+| `arsenal.gmSeesAll` | `false` | `true`: a Game Master sees and takes every item in crates and other arsenal menus, and the inventory guard leaves them alone. `false`: the rules of the Game Master's role apply, as for every player; spawn what else you need in the editor |
 | `arsenal.enemyWeapons` | `allow` | `block`: weapons of a hostile faction and their ammo may not be taken or carried, loot included |
 | `arsenal.enemyClothing` | `allow` | `block`: the same for uniforms, vests and helmets; backpacks stay free |
 | `sources.roles`, `sources.kits`, `sources.itemRules` | `qm` | Which mod provides roles, base kits and item rules: `qm` or the ID of another mod that registered as provider ([API.md](API.md)) |
@@ -62,7 +68,9 @@ The roles players choose in the vanilla deploy menu. The default catalog has ten
 | `aliases` | Other names of the role, for example names of vanilla loadouts, so QM finds the faction's matching soldier |
 | `vanillaRole` | `ROLE_MEDIC` or `ROLE_SAPPER`: the vanilla specialist label, which makes treating or building faster. Empty for the others |
 | `characterPrefab` | Spawn soldier; empty: the faction's vanilla soldier for this role |
+| `factionPrefabs` | For a role with faction `*`: the spawn soldier per faction, `[{"faction": "BWAR", "characterPrefab": "…"}]`; wins over `characterPrefab` for that faction. The setup page writes it. |
 | `baseKits` | The gear a player spawns with, per faction (`*` for all). Written by the locker action "Save as base kit"; empty: the automatic base kit |
+| `baseKitItems` | Items added after the base kit, `[{"prefab": "…", "count": 2, "faction": "BWAR"}]` (`count` 1 to 50, default 1; `faction` default `*`). The same list at the top level of roles.json (next to `roles`) applies to every role. An item that finds no room is logged as `QM_BaseKit_NoRoom` |
 
 **Base kit:** without a saved kit, a player spawns with uniform, trousers, boots, dog tags, radio, map and compass, and takes everything else from the arsenal. To save a kit: dress at the arsenal as the role, go to a locker, choose "Save as base kit: <role>". It is stored for your faction.
 
@@ -101,11 +109,40 @@ A group with `categories` and `allow` releases only the listed prefabs of its ca
 
 The **Quartermaster locker** can be placed in two ways: by the Game Master during a session (content browser, search "Quartermaster"), or in the scenario's world in the World Editor (`Prefabs/QM_Locker.et`). It has no faction of its own: it offers the loadouts of the player's faction from loadouts.json, up to `locker.slots`, as "Take loadout: <name>" in the action menu: the loadouts of the player's own role first, then the others in file order. If a captured loadout does not fit into the slots, the player who saved it gets a message and the log shows `QM_Capture_NotOffered`; sort out older loadouts in loadouts.json or set `locker.showLoadouts` to `role`. Loadouts are best captured on the soldier of the role that takes them: if a loadout does not fit the soldier (another soldier prefab than `characterPrefab`), applying it fails, the player keeps their gear and gets a message.
 
-To add a loadout: dress at the arsenal, go to a locker, choose "Capture loadout" (who may: `capture.allowed`). A dialog asks for the name (up to 32 characters; it suggests your QM role, without one your soldier type), then QM writes the loadout to loadouts.json. You can still change `name` by hand and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is the price in the `fixed` cost mode (0 = free) and is ignored in the other modes.
+To add a loadout: dress at the arsenal, go to a locker, choose "Save loadout in QM" (who may: `capture.allowed`). A dialog asks for the name (up to 32 characters; it suggests your QM role, without one your soldier type), then QM writes the loadout to loadouts.json. You can still change `name` by hand and restart. `cooldownSec` per loadout overrides the default; `-1` uses `locker.defaultCooldownSec`. `cost` is the price in the `fixed` cost mode (0 = free) and is ignored in the other modes.
 
 To change or remove a loadout in game: take it at a locker, then use "Overwrite loadout: <name> (<id>)" (your current gear replaces it; name, roles and cooldown stay, so you can adjust it at the arsenal first) or "Delete loadout: <name> (<id>)". Both act on the loadout you last took or captured and are shown to whoever may capture. Every player's locker updates right away.
 
 Loadout strings (`data`) and `characterPrefab` are written by the game: do not edit them by hand.
+
+### The locker menu
+
+With `locker.menu` set to `true`, the locker has one action, "Open locker", in place of the "Take loadout" actions. "Save loadout in QM", the base kit and the overwrite and delete actions stay in the action menu.
+
+The menu shows one loadout at a time: its name, the cost, a 3D figure of the soldier wearing it, and its items grouped as in the arsenal filter. Q and E, the bumpers (LB and RB on Xbox, L1 and R1 on PlayStation) or the arrows page through the loadouts the locker offers the player. Enter or A takes the loadout; the button shows the cooldown. Esc or B closes the menu.
+
+- The server sends the item list and the figure only for the loadout on screen, so the menu works with any number of loadouts and items.
+- Pouches fixed to vests and belts are not listed; their contents are. Hand flares show as one item, magazines in a weapon as ammunition.
+- The right stick or a mouse drag on the figure turns it, also in the role manager.
+- The menu closes when the player dies or moves more than 5 m away from the locker. The server checks the faction, the roles, the cooldown and the cost again on take, as for the action.
+- Face: "< Face 3/9 >" under the figure (d-pad or arrow keys left/right, or click the arrows) switches to the previous or next face of the faction's identity (the faces and skin colours the faction's soldiers spawn with). The figure shows it, the server puts it on the player's character at once and after every spawn in that faction. The choice is kept per player and faction in `$profile:Quartermaster/faces.json` (holds Identity IDs, keep it on the server). The button is hidden if the faction has fewer than two faces.
+
+### The QM arsenal
+
+"Quartermaster arsenal" in the Game Master's content browser is a vanilla arsenal box with the locker on it: the vanilla arsenal (and menus built on it, such as the Bacon Loadout Editor) and every QM action on one box. Its locker faction and the vanilla arsenal faction are one setting: setting either in the Game Master sets both. Without a faction the vanilla arsenal lists only the general items.
+
+### Managing loadouts in the menu
+
+Whoever may save loadouts at this locker (`capture.allowed`) sees "Manage" in the locker menu (View button on a controller, Tab on the keyboard). It switches to every loadout of your faction, switched-off ones included, and shows the actions for the one on screen:
+
+| Action | Controller | Keyboard |
+| --- | --- | --- |
+| Move up or down in the offer order (the order of loadouts.json) | D-pad up and down | arrow keys up and down |
+| Turn off or on (`"active": false`: never offered) | X | R |
+| Rename (the name dialog) | Y | F |
+| Delete (press twice within four seconds) | R3 | V |
+
+"Done" goes back to the player view. The server checks the right, the distance and the faction again, writes loadouts.json and updates every player's locker at once.
 
 ### Loadouts per role
 
@@ -139,6 +176,17 @@ A single locker can serve one faction only, or only some roles. Empty settings (
 - After loading, the log shows `QM_LockerStore_Applied: settings of N lockers restored`. Entries for lockers that no longer exist are removed a minute later (`QM_LockerStore_Pruned`).
 - Without the vanilla persistence system (`QM_LockerStore_Off`), changes last until the restart. Other persistence mods can store the settings themselves with `QM_Api.GetLockerState` and `SetLockerState` ([API.md](API.md)).
 
+## Quartermaster in the Game Master
+
+Admins (and with `gm.settingsAccess` `both` also Game Masters with the right `settings`) find two QM pages in the vanilla game settings of the editor, and a "Quartermaster" button in the editor toolbar.
+
+- **Quartermaster:** the simple values of quartermaster.json. A change applies at once and is lost at the next restart unless saved.
+- **Quartermaster setup:** "Roles" (keep your own roles.json or write the 10 default roles) and, for each playable faction whose soldier catalog has several camouflage sets (for example the Bundeswehr's Flecktarn and Tropentarn), "Camouflage". Nothing changes until "Apply setup": QM then writes roles.json (the old one stays as `roles.json.bak`), gives every role the soldier of the chosen set with the closest name, loads the roles at once and tells you how many saved base kits and loadouts sit on soldiers that changed; save those again. "Radio for every role" lists every hand radio in the arsenals of the loaded mods; the choice goes into the top-level `baseKitItems` and replaces the radio the soldiers spawn with. A saved base kit that has its own radio keeps it.
+- **Arsenal browser ("Arsenal item selection" in the toolbar dialog, Y or F):** every item the arsenal catalogs of the loaded mods list, in four levels: mods, the factions of the mission (with how many of the mod's items each has on), the crate categories, the items. Y (F) picks the target: "Faction arsenal" or one profile of whitelist.json; a line under the header says what a switch does for it. A (Enter) opens a level or switches an item, X (R) switches the mod for the selected faction or the selected category as a whole, R3 (V) sets it back to what whitelist.json says; holding R3 (V) sets everything on the screen back (on the category list the whole mod, on the item list the items shown, e.g. the search results). B (Esc) goes back. Menu (X) opens a search (name or file name): inside a category it filters the category, on the category list it lists the matching items of the whole mod; X (R) then switches all items found, for example every "coyote" pouch at once. Items marked `* (set here, V resets)` carry a browser rule, V shows only for them; two items of the same name show their file names; on the item list the selected item shows on the right in a vanilla inventory slot, as in the arsenal. "Default" (or off for everyone) also takes an item the browser added out of the crate again, at once. Switching on an item the faction's crate does not list adds it to that crate (with its ammo). Each switch is saved at once to `arsenal.json` (the first change of a mission keeps `arsenal.json.bak`) and sent to every player. QM never rewrites whitelist.json: arsenal.json lies on top of it. "On" in the faction arsenal puts the item into the faction's crate; the profiles still decide by their categories, so a rifleman without `sniper` does not get a sniper rifle that is on in the faction arsenal. "On" for a profile releases the item for that profile even if its categories do not. "Off" in the faction arsenal blocks it for every role, also roles without a profile; a profile's own "on" wins over it. `[+]` marks an item switched on for the role that this faction's crates do not have yet (rules for a profile hold for every faction, the crate is per faction); Enter adds it. `[!]` marks an item switched on that is still off; the right side names the reason (a deny in the profile, also of a parent prefab with its file name, a category the profile does not allow, `arsenal.medicalKits` off, or not in this faction's crates). Rules for a profile are not per faction, like the whitelist itself. Items that no catalog lists do not show; add them with `extraItems`.
+- **Role manager ("Role manager" in the toolbar dialog, Menu or X):** the roles of roles.json in deploy menu order, one line each with state, name, faction, limit and "GM only". Up/down pick a role, A (Enter) opens its fields: name (A types it; a string table key such as `#AR-Role_Medic` shows translated and stays until you type a new name), faction (`*` for every playable faction), icon (the vanilla `ROLE_*` labels), limit (0 to 99), soldier (the faction's soldier catalog, "automatic" for the vanilla choice; for a `*` role one soldier per faction, LB/RB pick the faction, written to `factionPrefabs`), only by Game Master, active. While a role is open, its soldier shows on the right (for "automatic" the one the deploy menu shows). Left/right change a value, B goes back. "Arsenal items of this role" closes the manager and opens the arsenal browser with the role's profile as target. On the list: Y (F) copies the selected role into a new one right below it (ID made from the name; aliases, soldier, base kits and `baseKitItems` copied). Its `whitelist` is its own ID, and arsenal.json gets a profile entry with `"base": "<source profile>"`, so QM reads the source's whitelist.json profile again under the new ID, with the source's browser rules; from then on the two profiles are switched apart. A source without a whitelist.json profile gives a copy without one. X (R) switches a role on or off, LB/RB (Q/E) move it, holding R3 (V) twice deletes it (the first hold asks): loadouts.json loadouts that belong only to it are switched off (their `roles` stay, so you can give them a role again), loadouts of several roles lose the ID, and its own arsenal.json profile goes. The last role cannot be deleted. Each change writes roles.json at once (the first of a mission keeps `roles.json.bak`); one second after the last change QM reads roles, rules and loadouts again and sends them to every player, as "Reload QM files" does. If another mod provides the roles (`sources.roles`), the manager says so: it still edits roles.json, which then does not apply. `aliases`, `vanillaRole` and `baseKitItems` stay file-only.
+- **Weapon racks ("QM: rack shows"):** double-click a weapon rack (or "Edit attributes"): "Everything" shows what the rack's arsenal offers, minus items switched off for everyone; a role shows only what that role may take in the rack's faction (its whitelist profile, or the faction default). The vanilla attributes of the rack narrow the list first: its faction and its weapon types (rifles, machine guns, launchers…), so "BWAR, rifles, rifleman" is a rack of Bundeswehr rifles a rifleman may take. Items that no longer fit leave the rack at its next refresh (4 seconds). The choice lasts until the server restarts. Who may: `gm.rights` `settings`. A weapon taken from a rack is a pickup: only `arsenal.guardPickups` makes the inventory guard check it.
+- **Toolbar button "Quartermaster":** "Save to server" writes quartermaster.json (the old one stays as `.bak`); "Reload QM files" reads all QM files again without a restart. A file with an error is not loaded, the old state stays, and the log names the error (`QM_Config_Invalid`).
+
 ## After a start: check the log
 
 QM writes one line per event to the server's `console.log`, in the format `[QM][<level>][<area>] <key>: <message>`. After each change, look for these:
@@ -161,10 +209,12 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Source_Missing` | A configured provider mod is not loaded; the fallback applies |
 | `QM_Guard_Removed` | The inventory guard removed an item (or would have with `arsenal.guard` set to `log`): player, item, reason |
 
-## Known limits of 1.9.0
+## Known limits of 1.9.1
 
-- **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: the QM category filter is missing there and their search lists hidden items. Taking them is still refused and removed.
+- **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: the QM search field and category bar are missing there. Menus that ask the vanilla arsenal for its items (the Bacon Loadout Editor, for example) list only the items the player's role may take when `arsenal.guard` is `remove`; a menu that reads the catalogs itself may still list hidden items. Taking them is still refused and removed.
 - **Magazine in the weapon after taking a loadout:** a partly used magazine inside the weapon is filled on the server at once, but the player's ammo display shows the old count until the next shot or reload. Magazines in pouches are replaced and show correctly.
 - **Weapon slots refuse an item while the weapon is busy** (seen: the underbarrel grenade launcher still reloading after a shot): the item goes into the inventory, and QM puts it into the weapon again 2 seconds later (`QM_Locker_RefusedRetry`). If the slot is taken by then, the item stays in the inventory. The server log notes it as `moved:` in `QM_Locker_Applied`.
 - **Shotguns** with a tube magazine are untested (no mod with a shotgun was available).
-- **Not yet in 1.9.0:** the locker menu with an item list, text search in arsenal crates and a QM settings page come in a later release; predefined groups and QM Muster after that.
+- **Arsenal browser:** rows are not clickable with the mouse yet; use the arrow keys.
+- **baseKitItems** are not checked against the whitelist yet: an item the role may not take is still given at spawn.
+- **Not yet in this version:** predefined groups and QM Muster come in a later release.

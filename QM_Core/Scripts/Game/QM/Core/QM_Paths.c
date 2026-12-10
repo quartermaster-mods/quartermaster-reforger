@@ -8,6 +8,8 @@ class QM_Paths
 	static const string LOADOUTS = "$profile:Quartermaster/loadouts.json";
 	static const string ROLES = "$profile:Quartermaster/roles.json";
 	static const string WHITELIST = "$profile:Quartermaster/whitelist.json";
+	//! Rules of the arsenal browser in the Game Master (QM_ArsenalBrowser), written by QM only
+	static const string ARSENAL = "$profile:Quartermaster/arsenal.json";
 
 	//------------------------------------------------------------------------------------------------
 	//! \return true if the directory exists or was created

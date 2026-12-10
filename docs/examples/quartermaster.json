@@ -6,6 +6,7 @@
   "locker": {
     "defaultCooldownSec": 60,
     "slots": 12,
+    "menu": false,
     "showLoadouts": "role",
     "rolelessSeeAll": true,
     "takeAssignsRole": false
@@ -14,7 +15,8 @@
     "allowed": "both"
   },
   "gm": {
-    "rights": "all"
+    "rights": "all",
+    "settingsAccess": "admin"
   },
   "roles": {
     "limitScope": "faction",
@@ -36,6 +38,9 @@
   },
   "ui": {
     "playerListRoles": "faction"
+  },
+  "deploy": {
+    "roleOnMap": true
   },
   "arsenal": {
     "guard": "remove",

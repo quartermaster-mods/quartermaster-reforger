@@ -33,11 +33,81 @@ class QM_SelfTest
 	static void RunIfRequested()
 	{
 		string value;
+		if (System.GetCLIParam("qmSeedKits", value))
+			GetGame().GetCallqueue().CallLater(SeedKits, 2000, false, value);
+
 		if (!System.GetCLIParam("qmSelfTest", value))
 			return;
 
 		QM_Log.Warn("Test", "QM_SelfTest_Start", "-qmSelfTest is set; running the locker self-test in 2 seconds");
 		GetGame().GetCallqueue().CallLater(Run, 2000, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Development only (-qmSeedKits US or -qmSeedKits BWAR): captures the role prefabs of the faction and adds them
+	//! to loadouts.json as open loadouts, so a test server has kits to page through in the locker menu.
+	//! BWAR needs the Bundeswehr mod (59673B087BFF710C).
+	protected static void SeedKits(string faction)
+	{
+		array<string> names;
+		array<ResourceName> prefabs;
+		if (faction == "BWAR")
+		{
+			names = {"Rifleman", "Grenadier", "Machine gunner", "Assistant machine gunner", "Anti-tank", "Medic", "Marksman", "Engineer", "Sapper", "Radio operator", "Squad leader", "Rifleman (tropical)"};
+			prefabs = {
+				"{9A5161184FEEEDBF}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Rifleman.et",
+				"{DA758A4FD5998CF3}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Grenadier.et",
+				"{D4A48867674F2C88}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_MG.et",
+				"{55C787F9CF964831}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_AMG.et",
+				"{149BDF6162AB5470}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_AT.et",
+				"{6B2DA1277F16C6B7}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Medic.et",
+				"{30D1786FC6E2F847}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Marksman.et",
+				"{8F41526498108AC4}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Engineer.et",
+				"{9585DBF6F55C2FAF}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_Sapper.et",
+				"{03E3BE7DC3BDACB7}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_RTO.et",
+				"{9AF20C687BF04BF5}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/BWAR_Character_SL.et",
+				"{2B099D45A90FAF36}Prefabs/Characters/Factions/BLUFOR/Bundeswehr/Tropen/BWAR_Character_Rifleman_3FT.et"};
+		}
+		else
+		{
+			faction = "US";
+			names = {"Rifleman", "Automatic rifleman", "Machine gunner", "Anti-tank", "Combat medic", "Radio operator", "Sapper", "Sniper", "Sharpshooter (SF)", "Officer"};
+			prefabs = {
+				"{C5574DAD3956486C}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Rifleman.et",
+				"{33CDB2B7C3F1EB63}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_AR.et",
+				"{61DA6CADADBEFF80}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_MG.et",
+				CAMPAIGN_ANTI_TANK,
+				"{62A43F371C0CB447}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_CombatMedic.et",
+				"{671B4F83DE9956B0}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_RTO.et",
+				"{0C37DE09F6CA9385}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Sapper.et",
+				"{E27CC9493BFAF668}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Sniper.et",
+				"{6961F08E41E2A94F}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/GreenBerets/Campaign_US_Player_SF_Sharpshooter.et",
+				"{6648BF10EB8790B8}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_Officer.et"};
+		}
+
+		foreach (int i, ResourceName prefab : prefabs)
+		{
+			IEntity character = Spawn(prefab, Vector(1175 + i * 3, 2, 3285));
+			if (!character)
+			{
+				QM_Log.Warn("Test", "QM_SeedKits_Failed", "could not spawn " + prefab);
+				continue;
+			}
+
+			string data = QM_LoadoutApplier.Capture(character);
+			QM_Loadout added;
+			if (!data.IsEmpty())
+				added = QM_LoadoutStore.Get().Add(names[i], faction, prefab, data, {});
+
+			if (added)
+				QM_Log.Info("Test", "QM_SeedKits_Added", string.Format("%1 (%2, %3 characters)", names[i], added.m_sId, data.Length()));
+			else
+				QM_Log.Warn("Test", "QM_SeedKits_Failed", "could not capture or store " + names[i]);
+
+			SCR_EntityHelper.DeleteEntityAndChildren(character);
+		}
+
+		QM_LockerService.PushOffers();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -87,6 +157,7 @@ class QM_SelfTest
 		RunEnemyCase();
 		RunItemRuleSourceCase();
 		RunBipodCase();
+		RunArsenalSearchCase();
 		RunStringTableCase();
 		RunEditableLockerCase();
 		RunSpawnSweepCase();
@@ -95,12 +166,20 @@ class QM_SelfTest
 		RunCaptureNameCase();
 		RunRoleCase();
 		RunBaseKitCase();
+		RunBaseKitItemsCase();
+		RunBaseKitRadioCase();
 		RunCapturedBaseKitCase();
 		RunLockerRoleFilterCase();
 		RunOfferOrderCase();
 		RunLockerSettingsCase();
 		RunGmOnlyRoleCase();
 		RunCostModeCase();
+		RunConfigReloadCase();
+		RunLoadoutManageCase();
+		RunArsenalBrowserCase();
+		RunOtherMenuFilterCase();
+		RunRoleManagerCase();
+		RunRoleManagerFileCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
@@ -116,6 +195,8 @@ class QM_SelfTest
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "capture returned an empty string");
 			return;
 		}
+
+		RunLoadoutItemsCase(data);
 
 		QM_Loadout added = QM_LoadoutStore.Get().Add("SelfTest Rifleman", "US", SCR_ResourceNameUtils.GetPrefabName(source), data, {"rifleman"});
 		if (!added)
@@ -685,6 +766,87 @@ class QM_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Locker menu preview (QM_LoadoutItems): the captured rifleman's item list has his rifle, more than one of some
+	//! item (magazines) and survives encode and decode
+	protected static void RunLoadoutItemsCase(string data)
+	{
+		string encoded = QM_LoadoutItems.Encode(data);
+		array<ResourceName> prefabs = {};
+		array<int> counts = {};
+		QM_LoadoutItems.Decode(encoded, prefabs, counts);
+
+		bool rifle, several;
+		int total;
+		foreach (int i, ResourceName prefab : prefabs)
+		{
+			total += counts[i];
+			if (counts[i] > 1)
+				several = true;
+
+			QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+			if (info && info.m_sCategory == QM_ItemCategory.RIFLE)
+				rifle = true;
+		}
+
+		string result = string.Format("%1 distinct items, %2 in total, %3 characters; rifle: %4, an item more than once: %5", prefabs.Count(), total, encoded.Length(), rifle, several);
+		if (rifle && several && prefabs.Count() > 5)
+			QM_Log.Info("Test", "QM_SelfTest_LoadoutItems", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout items case: " + result);
+
+		// Hand flares are equipment, not pistols (FlareStarParachute_M195_green.et is a Handgun to the engine)
+		QM_ItemInfo flare = QM_ItemDatabase.Get().FindOrClassify("{51D9E3AEC8476BA4}Prefabs/Weapons/Flares/FlareStarParachute_M195_green.et");
+		if (!flare || flare.m_sCategory != QM_ItemCategory.MISC)
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "hand flare is not equipment");
+
+		// Appearance for the menu's figure: the character, clothing slots and the rifle
+		string appearance = QM_LoadoutItems.EncodeAppearance(data);
+		array<string> lines = {};
+		appearance.Split("\n", lines, true);
+		int characters, clothes, weapons, attachments;
+		foreach (string line : lines)
+		{
+			string kind = line.Substring(0, 1);
+			if (kind == "P")
+				characters++;
+			else if (kind == "C")
+				clothes++;
+			else if (kind == "W")
+				weapons++;
+			else if (kind == "A")
+				attachments++;
+		}
+
+		string look = string.Format("character %1, clothing %2, weapons %3, attachments %4, %5 characters", characters, clothes, weapons, attachments, appearance.Length());
+		if (characters == 1 && clothes >= 4 && weapons >= 1)
+			QM_Log.Info("Test", "QM_SelfTest_LoadoutAppearance", look);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout appearance case: " + look);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Text search in crates (QM_ArsenalFilter): the M16A2's display name is read from its prefab, "m16" keeps it and
+	//! drops the AK-74, an empty search keeps both. The filter state is reset afterwards.
+	protected static void RunArsenalSearchCase()
+	{
+		QM_ArsenalFilter.Reset();
+		string m16Name = QM_ArsenalFilter.NameOf(US_M16);
+		string akName = QM_ArsenalFilter.NameOf(USSR_AK74);
+		QM_ArsenalFilter.SetSearch(" M16 ");
+		bool m16Kept = QM_ArsenalFilter.Matches(US_M16);
+		bool akDropped = !QM_ArsenalFilter.Matches(USSR_AK74);
+		QM_ArsenalFilter.SetSearch("");
+		bool bothWithout = QM_ArsenalFilter.Matches(US_M16) && QM_ArsenalFilter.Matches(USSR_AK74);
+		QM_ArsenalFilter.Reset();
+
+		string result = string.Format("names '%1' and '%2'; search m16 keeps the M16: %3, drops the AK-74: %4; empty search keeps both: %5", m16Name, akName, m16Kept, akDropped, bothWithout);
+		if (m16Kept && akDropped && bothWithout && !m16Name.Contains("rifle_m16"))
+			QM_Log.Info("Test", "QM_SelfTest_ArsenalSearch", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "arsenal search case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The spawn sweep's selection on a vanilla grenadier: a profile without rifles and with "max" 3 for his
 	//! magazine selects the rifle and the loose magazines over 3 (the loaded one counts and stays), nothing else
 	protected static void RunSpawnSweepCase()
@@ -951,6 +1113,143 @@ class QM_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! baseKitItems: two US bandages for the medic and one canteen for USSR only; a fresh US medic must carry two more
+	//! bandages after the base kit and no extra canteen. The role's list is restored afterwards.
+	protected static void RunBaseKitItemsCase()
+	{
+		QM_Role medic = QM_RoleStore.Get().Find("medic");
+		Faction us = GetGame().GetFactionManager().GetFactionByKey("US");
+		if (!medic || !us)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit items case: no medic role or no US faction");
+			return;
+		}
+
+		array<ref QM_BaseKitItem> saved = medic.m_aBaseKitItems;
+		medic.m_aBaseKitItems = {};
+		QM_BaseKitItem bandages = new QM_BaseKitItem();
+		bandages.m_sFaction = "US";
+		bandages.m_sPrefab = BANDAGE;
+		bandages.m_iCount = 2;
+		medic.m_aBaseKitItems.Insert(bandages);
+		QM_BaseKitItem canteen = new QM_BaseKitItem();
+		canteen.m_sFaction = "USSR";
+		canteen.m_sPrefab = CANTEEN;
+		medic.m_aBaseKitItems.Insert(canteen);
+
+		ResourceName prefab = QM_RoleService.ResolvePrefab(medic, us, GetGame().GetLoadoutManager());
+		IEntity character = Spawn(prefab, Vector(1175, 2, 3290));
+		string report;
+		bool applied;
+		if (character)
+			applied = QM_BaseKit.Apply(character, medic, 0, report);
+
+		medic.m_aBaseKitItems = saved;
+		if (!character)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit items case: could not spawn " + prefab);
+			return;
+		}
+
+		int bandageCount = CountPrefab(character, BANDAGE);
+		int canteenCount = CountPrefab(character, CANTEEN);
+		bool listed = report.Contains("FieldDressing_US_01 2/2") && !report.Contains("Canteen_US_01");
+		string result = string.Format("applied=%1, bandages %2, canteens %3, report: %4", applied, bandageCount, canteenCount, report);
+		if (applied && bandageCount >= 2 && listed)
+			QM_Log.Info("Test", "QM_SelfTest_BaseKitItems", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit items case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Setup radio: the dropdown lists the hand radios of the arsenals; a radio from baseKitItems replaces the one
+	//! the US medic spawns with, so the medic carries exactly one radio, the chosen one
+	protected static void RunBaseKitRadioCase()
+	{
+		array<ResourceName> radios = {};
+		QM_SetupEditorAttributes.GetRadios(radios);
+		string names;
+		foreach (ResourceName radio : radios)
+		{
+			names += " " + FilePath.StripExtension(FilePath.StripPath(radio));
+		}
+
+		QM_Role medic = QM_RoleStore.Get().Find("medic");
+		Faction us = GetGame().GetFactionManager().GetFactionByKey("US");
+		ResourceName chosen;
+		foreach (ResourceName radio : radios)
+		{
+			if (!radio.Contains("ANPRC68"))
+				chosen = radio;
+		}
+
+		if (!medic || !us || chosen.IsEmpty())
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit radio case: no medic, no US or no second radio; radios:" + names);
+			return;
+		}
+
+		array<ref QM_BaseKitItem> saved = medic.m_aBaseKitItems;
+		medic.m_aBaseKitItems = {};
+		QM_BaseKitItem item = new QM_BaseKitItem();
+		item.m_sPrefab = chosen;
+		medic.m_aBaseKitItems.Insert(item);
+
+		IEntity character = Spawn(QM_RoleService.ResolvePrefab(medic, us, GetGame().GetLoadoutManager()), Vector(1175, 2, 3295));
+		string report;
+		if (character)
+			QM_BaseKit.Apply(character, medic, 0, report);
+
+		medic.m_aBaseKitItems = saved;
+		if (!character)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit radio case: could not spawn the medic");
+			return;
+		}
+
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		array<IEntity> listed = {};
+		manager.GetItems(listed);
+		set<IEntity> items = new set<IEntity>();
+		int radioCount;
+		string carried;
+		foreach (IEntity entity : listed)
+		{
+			if (entity && items.Insert(entity) && entity.FindComponent(SCR_RadioComponent) && !entity.FindComponent(BaseLoadoutClothComponent))
+			{
+				radioCount++;
+				carried += " " + FilePath.StripExtension(FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(entity)));
+			}
+		}
+
+		string result = string.Format("%1 radios in the dropdown:%2; medic with %3 carries %4:%5", radios.Count(), names, FilePath.StripPath(chosen), radioCount, carried);
+		if (radioCount == 1 && CountPrefab(character, chosen) == 1)
+			QM_Log.Info("Test", "QM_SelfTest_BaseKitRadio", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "base kit radio case: " + result + "; " + report);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int CountPrefab(notnull IEntity character, ResourceName prefab)
+	{
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+			return 0;
+
+		array<IEntity> listed = {};
+		manager.GetItems(listed);
+		set<IEntity> items = new set<IEntity>();
+		int count;
+		foreach (IEntity item : listed)
+		{
+			if (item && items.Insert(item) && SCR_ResourceNameUtils.GetPrefabName(item) == prefab)
+				count++;
+		}
+
+		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Captured base kit: the gear of a rifleman is saved as the medic's US base kit, goes through roles.json
 	//! and is applied to a fresh medic. The medic's kit list is restored afterwards.
 	protected static void RunCapturedBaseKitCase()
@@ -1078,6 +1377,349 @@ class QM_SelfTest
 		string report;
 		bool applied = QM_LoadoutApplier.Apply(target, data, report);
 		QM_Log.Info("Test", "QM_SelfTest_Apply", string.Format("cross-prefab apply: %1 (%2); the target/actual check follows", applied, report));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Reload at runtime: a roles.json that does not parse keeps the old roles; after restoring it, every file
+	//! reloads. The file is copied aside first and put back (FileIO.CopyFile, as SCR_FileIOHelper.c:226).
+	protected static void RunConfigReloadCase()
+	{
+		string backup = QM_Paths.ROLES + ".selftest";
+		FileIO.DeleteFile(backup);
+		if (!FileIO.CopyFile(QM_Paths.ROLES, backup))
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "config reload case: could not copy roles.json aside");
+			return;
+		}
+
+		int before = QM_RoleStore.Get().GetRoles().Count();
+		DumpToFile(QM_Paths.ROLES, "{ \"roles\": [ broken");
+		bool brokenLoaded = QM_RoleStore.ReloadFile();
+		int kept = QM_RoleStore.Get().GetRoles().Count();
+
+		// Deleted first: whether CopyFile overwrites is not documented
+		FileIO.DeleteFile(QM_Paths.ROLES);
+		bool restored = FileIO.CopyFile(backup, QM_Paths.ROLES);
+		FileIO.DeleteFile(backup);
+
+		string refused;
+		bool allLoaded = QM_ConfigReload.ReloadAll_S(0, refused);
+		int after = QM_RoleStore.Get().GetRoles().Count();
+
+		string result = string.Format("broken roles.json refused=%1, roles kept %2/%3, restored=%4, reload all=%5 (refused: %6), roles after %7", !brokenLoaded, kept, before, restored, allLoaded, refused, after);
+		if (!brokenLoaded && kept == before && restored && allLoaded && after == before)
+			QM_Log.Info("Test", "QM_SelfTest_ConfigReload", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "config reload case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Loadout management: two test loadouts, the second moved up, switched off (no longer offered, still listed
+	//! for the admin, still off after a reload), renamed; both removed again
+	protected static void RunLoadoutManageCase()
+	{
+		QM_LoadoutStore store = QM_LoadoutStore.Get();
+		QM_Loadout first = store.Add("SelfTest Manage A", "US", RIFLEMAN, "selftest");
+		QM_Loadout second = store.Add("SelfTest Manage B", "US", RIFLEMAN, "selftest");
+		if (!first || !second)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout management case: could not add the test loadouts");
+			return;
+		}
+
+		string idA = first.m_sId;
+		string idB = second.m_sId;
+		bool moved = store.Move(idB, -1);
+		array<QM_Loadout> all = {};
+		store.GetForFaction("US", int.MAX, all, true);
+		bool order = all.Find(store.Find(idB)) == all.Find(store.Find(idA)) - 1;
+		bool lastDown = !store.Move(all[all.Count() - 1].m_sId, 1);
+
+		bool switched = store.SetActive(idB, false);
+		array<QM_Loadout> active = {};
+		store.GetForFaction("US", int.MAX, active);
+		bool hidden = !active.Contains(store.Find(idB));
+		store.Reload();
+		bool keptOff = store.Find(idB) && !store.Find(idB).m_bActive;
+		bool renamed = store.Rename(idB, "SelfTest Renamed") && store.Find(idB).m_sName == "SelfTest Renamed";
+		bool removed = store.Remove(idA) && store.Remove(idB);
+
+		string result = string.Format("moved %1, order %2, last cannot go down %3, off %4, hidden from offers %5, off after reload %6, renamed %7, removed %8", moved, order, lastDown, switched, hidden, keptOff, renamed, removed);
+		if (moved && order && lastDown && switched && hidden && keptOff && renamed && removed)
+			QM_Log.Info("Test", "QM_SelfTest_LoadoutManage", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout management case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Arsenal browser rules over a profile that allows grenades: on for everyone, off for the profile, the profile's
+	//! own on over off for everyone, off for everyone without a profile, extra items for an item of another faction,
+	//! back to default (design: Arsenal browser)
+	protected static void RunArsenalBrowserCase()
+	{
+		QM_ArsenalBrowser browser = new QM_ArsenalBrowser();
+		array<ResourceName> m16 = {US_M16};
+		array<ResourceName> m67 = {US_M67};
+		array<ResourceName> canteen = {CANTEEN};
+		array<ResourceName> saline = {SALINE};
+		array<ResourceName> ak74 = {USSR_AK74};
+		string id = "selftest_browser";
+		browser.SetRules(m16, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_ON);
+		browser.SetRules(m67, "US", id, QM_ArsenalBrowser.SET_OFF);
+		browser.SetRules(canteen, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_OFF);
+		browser.SetRules(canteen, "US", id, QM_ArsenalBrowser.SET_ON);
+		browser.SetRules(saline, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_OFF);
+		browser.SetRules(ak74, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_ON);
+
+		QM_RuleContext context = new QM_RuleContext();
+		browser.GetEveryoneDeny(context.m_NoProfileDeny);
+		QM_RuleProfile profile = NewGrenadeProfile(id);
+		map<string, ref QM_RuleProfile> profiles = new map<string, ref QM_RuleProfile>();
+		profiles.Set(id, profile);
+		browser.FoldInto(profiles);
+
+		string reason;
+		// On for everyone fills the crate only: the grenade profile still refuses the rifle
+		bool m16On = !QM_RuleEngine.Evaluate(profile, context, US_M16, reason, "US");
+		bool m67Off = !QM_RuleEngine.Evaluate(profile, context, US_M67, reason, "US");
+		bool canteenOwn = QM_RuleEngine.Evaluate(profile, context, CANTEEN, reason, "US");
+		bool salineNoProfile = !QM_RuleEngine.Evaluate(null, context, SALINE, reason, "US");
+		bool m16NoProfile = QM_RuleEngine.Evaluate(null, context, US_M16, reason, "US");
+		bool extra = browser.GetExtraSpec().Contains("US|" + USSR_AK74) && !browser.GetExtraSpec().Contains(US_M16);
+
+		// On for the profile overrides its categories; default hands it back to them
+		browser.SetRules(m16, "US", id, QM_ArsenalBrowser.SET_ON);
+		QM_RuleProfile own = NewGrenadeProfile(id);
+		profiles.Set(id, own);
+		browser.FoldInto(profiles);
+		bool m16Own = QM_RuleEngine.Evaluate(own, context, US_M16, reason, "US");
+		browser.SetRules(m16, "US", id, QM_ArsenalBrowser.SET_DEFAULT);
+		QM_RuleProfile fresh = NewGrenadeProfile(id);
+		profiles.Set(id, fresh);
+		browser.FoldInto(profiles);
+		bool m16Default = m16Own && !QM_RuleEngine.Evaluate(fresh, context, US_M16, reason, "US");
+
+		// Extra item into the US crate and out again when its line is gone
+		string spec = QM_ExtraItems.LoadSpec();
+		bool before = QM_ArsenalBrowser.IsInCrate(USSR_AK74, "US");
+		QM_ExtraItems.Apply(spec + "US|" + USSR_AK74 + ":noammo\n");
+		bool added = QM_ArsenalBrowser.IsInCrate(USSR_AK74, "US");
+		QM_ExtraItems.Apply(spec);
+		bool taken = !QM_ArsenalBrowser.IsInCrate(USSR_AK74, "US");
+		bool crate = !before && added && taken;
+
+		string result = string.Format("on for everyone keeps the role limit %1, off for the profile %2, profile on over everyone off %3, off without a profile %4, untouched without a profile %5, extra item %6, profile on and back to default %7, into the crate and out again %8",
+			m16On, m67Off, canteenOwn, salineNoProfile, m16NoProfile, extra, m16Default, crate);
+		if (m16On && m67Off && canteenOwn && salineNoProfile && m16NoProfile && extra && m16Default && crate)
+			QM_Log.Info("Test", "QM_SelfTest_ArsenalBrowser", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "arsenal browser case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Other arsenal menus (Bacon Loadout Editor) and weapon racks: the list of the US arsenal, filtered as a client
+	//! with a grenades-only profile filters it, keeps the grenade and drops the rifle; the rack filter drops what is
+	//! off for everyone. Also measures the client filter.
+	protected static void RunRoleManagerCase()
+	{
+		// On the default catalog in memory: no file is written
+		QM_RoleStore store = QM_RoleStore.CreateDefault();
+		array<ref QM_Role> roles = store.GetRoles();
+		if (roles.Count() < 3)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", string.Format("role manager case: default catalog has %1 roles", roles.Count()));
+			return;
+		}
+
+		int start = System.GetTickCount();
+		QM_Role source = roles[1];
+		string error;
+		QM_Role copy = QM_RoleManager.AddCopy(store, source.m_sId, "Selftest | Copy", error);
+		QM_Role second = QM_RoleManager.AddCopy(store, source.m_sId, "Selftest | Copy", error);
+		bool copyOk = copy && second && roles[2] == second && roles[3] == copy && copy.m_sId != second.m_sId && copy.m_sName == "Selftest / Copy";
+		copyOk = copyOk && copy.m_sFaction == source.m_sFaction && copy.m_sIconLabel == source.m_sIconLabel;
+		copyOk = copyOk && (source.m_sWhitelist.IsEmpty() || copy.m_sWhitelist == copy.m_sId);
+
+		string setLimit = QM_RoleManager.SetField(store, copy.m_sId, QM_RoleManager.FIELD_LIMIT, "3");
+		string setBadIcon = QM_RoleManager.SetField(store, copy.m_sId, QM_RoleManager.FIELD_ICON, "NOT_A_LABEL");
+		string setFaction = QM_RoleManager.SetField(store, copy.m_sId, QM_RoleManager.FIELD_FACTION, "US");
+		string setBadSoldier = QM_RoleManager.SetField(store, copy.m_sId, QM_RoleManager.FIELD_SOLDIER, RIFLEMAN + "x");
+		bool setOk = setLimit.IsEmpty() && copy.m_iLimit == 3 && !setBadIcon.IsEmpty() && setFaction.IsEmpty() && !setBadSoldier.IsEmpty();
+
+		QM_RoleManager.Move(store, copy.m_sId, -1);
+		bool moveOk = roles[2] == copy;
+		int count = roles.Count();
+		string deleted = QM_RoleManager.Delete(store, second.m_sId);
+		bool deleteOk = deleted.IsEmpty() && roles.Count() == count - 1 && !store.Find(second.m_sId);
+		string encoded = QM_RoleManager.Encode(store, string.Empty);
+		array<string> lines = {};
+		encoded.Split("\n", lines, false);
+		bool encodeOk = lines.Count() == roles.Count() + 2;
+
+		bool ok = copyOk && setOk && moveOk && deleteOk && encodeOk;
+		string text = string.Format("copy %1 (id %2), fields %3, move %4, delete %5, list %6 lines in %7 ms",
+			copyOk, copy.m_sId, setOk, moveOk, deleteOk, lines.Count(), System.GetTickCount() - start);
+		if (ok)
+			QM_Log.Info("Test", "QM_SelfTest_RoleManager", text);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "role manager case: " + text + " / " + setLimit + setBadIcon + setFaction + setBadSoldier + deleted);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The role manager's files: a copied role gets its own profile read from the source's whitelist.json profile
+	//! (arsenal.json "base"), a deleted role switches off loadouts only for it. roles.json and arsenal.json are restored.
+	protected static void RunRoleManagerFileCase()
+	{
+		string rolesAside = QM_Paths.ROLES + ".selftest";
+		string arsenalAside = QM_Paths.ARSENAL + ".selftest";
+		string whitelistAside = QM_Paths.WHITELIST + ".selftest";
+		bool hadArsenal = FileIO.FileExists(QM_Paths.ARSENAL);
+		FileIO.DeleteFile(rolesAside);
+		FileIO.DeleteFile(arsenalAside);
+		FileIO.DeleteFile(whitelistAside);
+		if (!FileIO.CopyFile(QM_Paths.ROLES, rolesAside) || !FileIO.CopyFile(QM_Paths.WHITELIST, whitelistAside) || (hadArsenal && !FileIO.CopyFile(QM_Paths.ARSENAL, arsenalAside)))
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "role manager file case: could not copy roles.json, whitelist.json or arsenal.json aside");
+			return;
+		}
+
+		// A whitelist.json profile for the rifleman of the default catalog
+		DumpToFile(QM_Paths.WHITELIST, "{ \"version\": 1, \"profiles\": { \"rifleman\": { \"primary\": { \"categories\": [\"rifle\"] } } } }");
+		QM_RuleStore.ReloadFile();
+
+		QM_RoleStore store = QM_RoleStore.LoadCopy();
+		QM_Role source;
+		if (store)
+		{
+			foreach (QM_Role role : store.GetRoles())
+			{
+				if (!source && !role.m_sWhitelist.IsEmpty() && QM_RuleStore.Get().FindProfile(role.m_sWhitelist))
+					source = role;
+			}
+		}
+
+		if (!source)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "role manager file case: no role uses the test profile 'rifleman'");
+			FileIO.DeleteFile(QM_Paths.WHITELIST);
+			FileIO.CopyFile(whitelistAside, QM_Paths.WHITELIST);
+			FileIO.DeleteFile(rolesAside);
+			FileIO.DeleteFile(arsenalAside);
+			FileIO.DeleteFile(whitelistAside);
+			QM_RuleStore.ReloadFile();
+			return;
+		}
+
+		string error;
+		QM_Role made = QM_RoleManager.AddCopy(store, source.m_sId, "Selftest Copy", error);
+		bool written = made && store.Save() && QM_ArsenalBrowser.Get().CopyProfile(source.m_sWhitelist, made.m_sId);
+		QM_RoleStore.ReloadFile();
+		QM_ArsenalBrowser.ReloadFile();
+		QM_RuleStore.ReloadFile();
+		bool profileOk = written && QM_RuleStore.Get().FindProfile(made.m_sId) != null && QM_ArsenalBrowser.Get().GetBase(made.m_sId) == source.m_sWhitelist;
+
+		// Loadouts: one only for the new role (switched off, roles kept), one shared (loses the ID)
+		bool forgetOk;
+		if (made)
+		{
+			QM_LoadoutStore loadouts = QM_LoadoutStore.Get();
+			QM_Loadout only = loadouts.Add("SelfTest Role Only", "US", RIFLEMAN, "selftest", {made.m_sId});
+			QM_Loadout shared = loadouts.Add("SelfTest Role Shared", "US", RIFLEMAN, "selftest", {made.m_sId, source.m_sId});
+			if (only && shared)
+			{
+				string onlyId = only.m_sId;
+				string sharedId = shared.m_sId;
+				int switchedOff = loadouts.ForgetRole(made.m_sId);
+				loadouts.Reload();
+				QM_Loadout onlyAfter = loadouts.Find(onlyId);
+				QM_Loadout sharedAfter = loadouts.Find(sharedId);
+				forgetOk = switchedOff == 1 && onlyAfter && !onlyAfter.m_bActive && onlyAfter.IsForRole(made.m_sId);
+				forgetOk = forgetOk && sharedAfter && sharedAfter.m_bActive && !sharedAfter.IsForRole(made.m_sId) && sharedAfter.IsForRole(source.m_sId);
+				loadouts.Remove(onlyId);
+				loadouts.Remove(sharedId);
+			}
+		}
+
+		FileIO.DeleteFile(QM_Paths.ROLES);
+		bool restored = FileIO.CopyFile(rolesAside, QM_Paths.ROLES);
+		FileIO.DeleteFile(QM_Paths.ARSENAL);
+		if (hadArsenal)
+			restored = FileIO.CopyFile(arsenalAside, QM_Paths.ARSENAL) && restored;
+
+		FileIO.DeleteFile(QM_Paths.WHITELIST);
+		restored = FileIO.CopyFile(whitelistAside, QM_Paths.WHITELIST) && restored;
+		FileIO.DeleteFile(rolesAside);
+		FileIO.DeleteFile(arsenalAside);
+		FileIO.DeleteFile(whitelistAside);
+		string refused;
+		QM_ConfigReload.ReloadAll_S(0, refused);
+		bool gone = made && !QM_RuleStore.Get().FindProfile(made.m_sId);
+
+		string result = string.Format("copy of %1 has its own profile %2 (written %3), loadouts forgotten %4, files restored %5, profile gone after restore %6", source.m_sId, profileOk, written, forgetOk, restored, gone);
+		if (profileOk && forgetOk && restored && gone)
+			QM_Log.Info("Test", "QM_SelfTest_RoleManager", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "role manager file case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void RunOtherMenuFilterCase()
+	{
+		SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
+		SCR_Faction us = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey("US"));
+		if (!catalogs || !us)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "other menu filter case: no catalog manager or no US faction");
+			return;
+		}
+
+		array<SCR_ArsenalItem> items = {};
+		catalogs.GetFactionArsenalItems(items, us);
+		int total = items.Count();
+		array<SCR_ArsenalItem> rack = {};
+		rack.Copy(items);
+
+		// The rules a client gets (QM_ClientRules.EncodeFor): guard remove, faction US, the grenades-only profile
+		QM_ClientRules.OnReceived(string.Format("%1;0;1;;0;0;US;~%2", QM_Config.GUARD_REMOVE, NewGrenadeProfile("selftest_menu").Encode()));
+		int start = System.GetTickCount();
+		QM_ArsenalTiming.FilterItems(items);
+		int ms = System.GetTickCount() - start;
+		QM_ClientRules.OnReceived(string.Empty);
+
+		bool grenadeKept;
+		bool rifleGone = true;
+		foreach (SCR_ArsenalItem item : items)
+		{
+			if (item.GetItemResourceName() == US_M67)
+				grenadeKept = true;
+
+			if (item.GetItemResourceName() == US_M16)
+				rifleGone = false;
+		}
+
+		set<string> off = new set<string>();
+		off.Insert(QM_LoadoutApplier.ToGuid(US_M16));
+		QM_ArsenalTiming.RemoveGuids(rack, off);
+		bool rackDropped = rack.Count() == total - 1;
+
+		string result = string.Format("US arsenal %1 items, %2 left for the grenades profile in %3 ms: grenade kept %4, rifle gone %5; rack without the rifle switched off for everyone %6",
+			total, items.Count(), ms, grenadeKept, rifleGone, rackDropped);
+		if (total > 0 && grenadeKept && rifleGone && rackDropped)
+			QM_Log.Info("Test", "QM_SelfTest_OtherMenus", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "other menu filter case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static QM_RuleProfile NewGrenadeProfile(string id)
+	{
+		QM_RuleProfile profile = new QM_RuleProfile();
+		profile.m_sId = id;
+		QM_RuleGroup group = new QM_RuleGroup();
+		group.m_sName = "equipment";
+		group.m_aCategories.Insert(QM_ItemCategory.GRENADE);
+		profile.m_aGroups.Insert(group);
+		return profile;
 	}
 
 	//------------------------------------------------------------------------------------------------

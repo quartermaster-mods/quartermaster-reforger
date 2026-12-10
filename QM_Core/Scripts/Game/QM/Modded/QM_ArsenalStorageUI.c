@@ -65,6 +65,117 @@ class QM_ArsenalTiming
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client: removes what the local player's role may not take from a list another arsenal menu asked for
+	//! (SCR_ArsenalComponent.GetFilteredArsenalItems outside GetAvailablePrefabs). One set lookup per item: the rules
+	//! were evaluated when they arrived (QM_ClientRules.Build).
+	static void FilterItems(notnull array<SCR_ArsenalItem> items)
+	{
+		if (!QM_ClientRules.IsHiding())
+			return;
+
+		int hidden;
+		for (int i = items.Count() - 1; i >= 0; i--)
+		{
+			SCR_ArsenalItem item = items[i];
+			if (item && !QM_ClientRules.IsAllowed(item.GetItemResourceName()))
+			{
+				items.Remove(i);
+				hidden++;
+			}
+		}
+
+		if (hidden > 0)
+			QM_Log.Info("Arsenal", "QM_Arsenal_Filtered", string.Format("another arsenal menu asked for the items: %1 listed, %2 hidden", items.Count(), hidden));
+	}
+
+	//! Weapon racks with a QM role: "roleId|faction" -> prefab -> allowed, for the rules in s_RackContext. Racks refresh
+	//! every 4 s; the cache keeps that to one rule check per item until the rules change.
+	protected static ref map<string, ref map<ResourceName, bool>> s_mRackAllowed;
+	protected static QM_RuleContext s_RackContext;
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: removes from a weapon rack's list what the arsenal browser switched off for everyone and, for a rack
+	//! with a QM role (Game Master attribute "QM: rack shows"), what that role may not take
+	static void FilterRack(notnull array<SCR_ArsenalItem> items, string roleId = string.Empty, SCR_Faction faction = null)
+	{
+		if (!QM_RuleStore.IsLoaded())
+			return;
+
+		RemoveGuids(items, QM_RuleStore.Get().GetContext().m_NoProfileDeny);
+		if (roleId.IsEmpty())
+			return;
+
+		for (int i = items.Count() - 1; i >= 0; i--)
+		{
+			SCR_ArsenalItem item = items[i];
+			if (item && !IsRackAllowed(item.GetItemResourceName(), roleId, faction))
+				items.Remove(i);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: may the rack's role take the prefab? True for a rack without a role, or before the rules are loaded.
+	static bool IsRackAllowed(ResourceName prefab, string roleId, SCR_Faction faction)
+	{
+		if (roleId.IsEmpty() || prefab.IsEmpty() || !QM_RuleStore.IsLoaded())
+			return true;
+
+		QM_RuleContext context = QM_RuleStore.Get().GetContext();
+		if (!s_mRackAllowed || s_RackContext != context)
+		{
+			s_mRackAllowed = new map<string, ref map<ResourceName, bool>>();
+			s_RackContext = context;
+		}
+
+		string factionKey;
+		if (faction)
+			factionKey = faction.GetFactionKey();
+
+		string key = roleId + "|" + factionKey;
+		map<ResourceName, bool> allowed = s_mRackAllowed.Get(key);
+		if (!allowed)
+		{
+			allowed = new map<ResourceName, bool>();
+			s_mRackAllowed.Set(key, allowed);
+		}
+
+		bool result;
+		if (allowed.Find(prefab, result))
+			return result;
+
+		QM_Role role = QM_RoleService.FindRole(roleId);
+		string reason;
+		result = QM_RuleEngine.Evaluate(QM_RuleEngine.ProfileOfRole(role, factionKey), context, prefab, reason, factionKey);
+		allowed.Set(prefab, result);
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Removes the items whose prefab GUID is in the set
+	static void RemoveGuids(notnull array<SCR_ArsenalItem> items, notnull set<string> guids)
+	{
+		if (guids.IsEmpty())
+			return;
+
+		for (int i = items.Count() - 1; i >= 0; i--)
+		{
+			SCR_ArsenalItem item = items[i];
+			if (item && guids.Contains(QM_LoadoutApplier.ToGuid(item.GetItemResourceName())))
+				items.Remove(i);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: did the arsenal browser switch the prefab off for everyone?
+	static bool IsOffForEveryone(ResourceName prefab)
+	{
+		if (!QM_RuleStore.IsLoaded() || prefab.IsEmpty())
+			return false;
+
+		return QM_RuleStore.Get().GetContext().m_NoProfileDeny.Contains(QM_LoadoutApplier.ToGuid(prefab));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void Log(BaseInventoryStorageComponent storage, int items, int ms)
 	{
 		string crate = "?";
@@ -82,7 +193,7 @@ class QM_ArsenalTiming
 
 		string filter;
 		if (QM_ArsenalFilter.IsActive())
-			filter = string.Format(", filter %1 left out %2", QM_ArsenalFilter.GetGroup(), s_iFiltered);
+			filter = string.Format(", filter %1 '%2' left out %3", QM_ArsenalFilter.GetGroup(), QM_ArsenalFilter.GetSearch(), s_iFiltered);
 
 		QM_Log.Info("Arsenal", "QM_Arsenal_Opened", string.Format("%1 (faction %2): %3 items listed, %4 hidden%5, in %6 ms", crate, faction, items, s_iHidden, filter, ms));
 	}
@@ -113,6 +224,8 @@ modded class SCR_InventoryStorageBaseUI
 	{
 		if (!QM_ArsenalTiming.IsArsenal(pStorage))
 		{
+			// The vicinity panel also shows backpacks and boxes on the ground: no search field there
+			QM_ArsenalSearchBar.Show(m_widget, false);
 			super.GetAllItems(pItemsInStorage, pStorage);
 			return;
 		}
@@ -122,6 +235,7 @@ modded class SCR_InventoryStorageBaseUI
 		super.GetAllItems(pItemsInStorage, pStorage);
 		QM_ArsenalTiming.End();
 		QM_ArsenalTiming.Log(pStorage, pItemsInStorage.Count(), System.GetTickCount() - start);
+		QM_ArsenalSearchBar.Show(m_widget, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -150,6 +264,7 @@ modded class SCR_InventoryOpenedStorageArsenalUI
 		super.GetAllItems(pItemsInStorage, pStorage);
 		QM_ArsenalTiming.End();
 		QM_ArsenalTiming.Log(m_Storage, pItemsInStorage.Count(), System.GetTickCount() - start);
+		QM_ArsenalSearchBar.Show(m_widget, true);
 
 		// The opened crate shows its name in "StorageName", set once in Init (SCR_InventoryStorageBaseUI.c:107, 166)
 		if (m_wStorageName && m_Storage)
@@ -158,15 +273,145 @@ modded class SCR_InventoryOpenedStorageArsenalUI
 }
 
 //------------------------------------------------------------------------------------------------
+//! Other arsenal menus and weapon racks (design: Arsenal whitelist, hiding). Mods with an own arsenal menu (Bacon
+//! Loadout Editor) read GetFilteredArsenalItems directly; every vanilla caller goes through GetAvailablePrefabs
+//! (SCR_ArsenalInventoryStorageManagerComponent.c:129 and :147, SCR_InventoryStorageBaseUI.c:1481,
+//! SCR_InventoryOpenedStorageArsenalUI.c:22). So on a client QM filters GetFilteredArsenalItems except while
+//! GetAvailablePrefabs runs, which keeps its own path (the crate view filters while it builds, the crate's storage
+//! keeps its full list). On the server only weapon racks leave out what the arsenal browser switched off for
+//! everyone.
 modded class SCR_ArsenalComponent
 {
+	//! Depth of GetAvailablePrefabs calls: GetFilteredArsenalItems inside them is not filtered
+	protected static int s_iQM_InAvailable;
+
+	//! Server: the faction of the player whose arsenal request is being handled (QM arsenal without a faction)
+	protected static Faction s_QM_RequestFaction;
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: set around the vanilla take and refund RPCs (QM_ResourcePlayerControllerInventoryComponent)
+	static void QM_SetRequestFaction(Faction faction)
+	{
+		s_QM_RequestFaction = faction;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! SCR_ArsenalComponent.c:322. A QM arsenal whose locker serves every faction (no faction set) has no faction of its
+	//! own: each player sees and takes from the catalogue of their own faction. On a client that is the local
+	//! player's faction; on the server the faction of the player whose request runs. A faction set in the Game
+	//! Master (vanilla arsenal or QM locker attributes) wins as before.
+	override SCR_Faction GetAssignedFaction()
+	{
+		SCR_Faction faction = super.GetAssignedFaction();
+		if (faction)
+			return faction;
+
+		IEntity owner = GetOwner();
+		if (!owner || !owner.FindComponent(QM_LockerComponent))
+			return null;
+
+		if (s_QM_RequestFaction)
+			return SCR_Faction.Cast(s_QM_RequestFaction);
+
+		if (!Replication.IsServer() || !GetGame().GetPlayerController())
+			return SCR_Faction.Cast(SCR_FactionManager.SGetLocalPlayerFaction());
+
+		return null;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	//! SCR_ArsenalComponent.c:302; QM only filters while a client arsenal view builds (QM_ArsenalTiming)
 	override bool GetAvailablePrefabs(out notnull array<ResourceName> availablePrefabs)
 	{
+		s_iQM_InAvailable++;
 		bool result = super.GetAvailablePrefabs(availablePrefabs);
+		s_iQM_InAvailable--;
 		QM_ArsenalTiming.Filter(availablePrefabs);
 		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! SCR_ArsenalComponent.c:351. Both vanilla sources return a new array (SCR_EntityCatalogManagerComponent
+	//! GetFilteredArsenalItems, SCR_ArsenalItemListConfig.c:49), so removing from it changes no catalog.
+	override bool GetFilteredArsenalItems(out notnull array<SCR_ArsenalItem> filteredArsenalItems, EArsenalItemDisplayType requiresDisplayType = -1)
+	{
+		bool result = super.GetFilteredArsenalItems(filteredArsenalItems, requiresDisplayType);
+		if (!result || s_iQM_InAvailable > 0)
+			return result;
+
+		if (Replication.IsServer())
+		{
+			SCR_ArsenalDisplayComponent display = SCR_ArsenalDisplayComponent.Cast(this);
+			if (display)
+				QM_ArsenalTiming.FilterRack(filteredArsenalItems, display.QM_GetRackRole(), GetAssignedFaction());
+		}
+		else if (!SCR_ArsenalDisplayComponent.Cast(this))
+		{
+			QM_ArsenalTiming.FilterItems(filteredArsenalItems);
+		}
+
+		return !filteredArsenalItems.IsEmpty();
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! Weapon racks on the server: a slot that holds an item switched off for everyone, or one the rack's QM role may not
+//! take, counts as invalid, so the next refresh (every m_fRefreshDelay s, SCR_ArsenalDisplayComponent.c EOnInit)
+//! removes it and spawns an allowed item (RefreshArsenal: an invalid occupied slot is emptied first)
+modded class SCR_ArsenalDisplayComponent
+{
+	//! Game Master attribute "QM: rack shows" (QM_RackRoleEditorAttribute): only what this role may take; empty: all.
+	//! Server only, for the session.
+	protected string m_sQM_RackRole;
+
+	//------------------------------------------------------------------------------------------------
+	string QM_GetRackRole()
+	{
+		return m_sQM_RackRole;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the rack shows only what the role may take (empty: everything its arsenal offers); refills at once
+	void QM_SetRackRole(string roleId)
+	{
+		if (roleId == m_sQM_RackRole)
+			return;
+
+		m_sQM_RackRole = roleId;
+		ClearArsenal();
+		RefreshArsenal(false, GetAssignedFaction());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Vanilla leaves the slots as they are when no item is left (RefreshArsenal returns early): a rack whose role
+	//! may take nothing of it is emptied here
+	override void RefreshArsenal(bool init = false, SCR_Faction faction = null)
+	{
+		super.RefreshArsenal(init, faction);
+		if (m_sQM_RackRole.IsEmpty() || !Replication.IsServer())
+			return;
+
+		array<SCR_ArsenalItem> items = {};
+		if (!GetFilteredArsenalItems(items, m_eArsenalItemDisplayType))
+			ClearArsenal();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected bool GetSlotValid(SCR_WeaponRackSlotEntity slotEntity, out bool isEmpty = true)
+	{
+		bool valid = super.GetSlotValid(slotEntity, isEmpty);
+		if (!valid || !Replication.IsServer())
+			return valid;
+
+		IEntity item = slotEntity.GetChildren();
+		if (!item || !item.GetPrefabData())
+			return valid;
+
+		ResourceName prefab = item.GetPrefabData().GetPrefabName();
+		if (QM_ArsenalTiming.IsOffForEveryone(prefab))
+			return false;
+
+		return QM_ArsenalTiming.IsRackAllowed(prefab, m_sQM_RackRole, GetAssignedFaction());
 	}
 }
 
@@ -182,6 +427,8 @@ modded class SCR_InventoryMenuUI
 		InputManager input = GetGame().GetInputManager();
 		input.RemoveActionListener("QM_ArsenalFilterNext", EActionTrigger.DOWN, QM_OnArsenalFilterNext);
 		input.AddActionListener("QM_ArsenalFilterNext", EActionTrigger.DOWN, QM_OnArsenalFilterNext);
+		QM_ArsenalSearchBar.GetOnSearch().Remove(QM_RefreshArsenalViews);
+		QM_ArsenalSearchBar.GetOnSearch().Insert(QM_RefreshArsenalViews);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -189,6 +436,8 @@ modded class SCR_InventoryMenuUI
 	override protected void Action_CloseInventory()
 	{
 		GetGame().GetInputManager().RemoveActionListener("QM_ArsenalFilterNext", EActionTrigger.DOWN, QM_OnArsenalFilterNext);
+		QM_ArsenalSearchBar.GetOnSearch().Remove(QM_RefreshArsenalViews);
+		QM_ArsenalSearchBar.Reset();
 		QM_ArsenalFilter.Reset();
 		super.Action_CloseInventory();
 	}
@@ -208,10 +457,10 @@ modded class SCR_InventoryMenuUI
 
 	//------------------------------------------------------------------------------------------------
 	//! F alone equips (Inventory_Equip, SCR_InventoryMenuUI.c:1350); with Ctrl it is the filter key and must not
-	//! take the focused crate item as well
+	//! take the focused crate item as well. While the player types into the search field, F is a letter.
 	override protected void Action_EquipItem()
 	{
-		if (GetGame().GetInputManager().GetActionValue("QM_ArsenalFilterModifier") > 0)
+		if (GetGame().GetInputManager().GetActionValue("QM_ArsenalFilterModifier") > 0 || QM_ArsenalSearchBar.IsWriting())
 			return;
 
 		super.Action_EquipItem();
@@ -257,6 +506,8 @@ modded class SCR_InventoryMenuUI
 
 	protected void QM_OnArsenalFilterNext()
 	{
+		// While the player types, the edit box keeps Ctrl+F from the inventory (tested 9 December 2026): Enter first
+
 		if (System.GetTickCount() - m_iQM_LastFilterStep < QM_FILTER_REPEAT_MS)
 			return;
 

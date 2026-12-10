@@ -12,18 +12,31 @@
 //! items on the client and the server lets players take them. Which of them a role may take is decided by the
 //! whitelist profiles, not here. Source factions that are not in the mission are read from the editor faction
 //! manager of the loaded mods (QM_FactionCatalogs). Prefabs that no arsenal catalog lists cannot be added yet.
+//! Items QM added for a line that is gone are taken out again on every machine (QM_RemoveSharedEntry).
 class QM_ExtraItems
 {
-	//! One spec line per entry: "targetFaction|entry"
-	protected static string s_sApplied;
+	//! The spec lines already added on this machine, one per entry: "targetFaction|entry"
+	protected static ref set<string> s_Applied;
+	//! "targetFaction|prefab" -> how many applied spec lines added this entry; only QM's own additions are counted
+	protected static ref map<string, int> s_mAddedBy;
+	//! spec line -> the prefabs it added to the target catalog
+	protected static ref map<string, ref array<ResourceName>> s_mLineAdded;
+	//! Prefabs no catalog listed before QM added them
+	protected static ref set<ResourceName> s_WasUncatalogued;
 
 	//! Entry suffix: add the weapons without their matching ammo
 	static const string NO_AMMO = ":noammo";
-	protected static bool s_bApplied;
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: reads "extraItems" from whitelist.json. \return the spec, empty if there is none
+	//! Server: "extraItems" of whitelist.json and of the arsenal browser (arsenal.json). \return the spec, empty if
+	//! there is none
 	static string LoadSpec()
+	{
+		return LoadWhitelistSpec() + QM_ArsenalBrowser.Get().GetExtraSpec();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string LoadWhitelistSpec()
 	{
 		if (!FileIO.FileExists(QM_Paths.WHITELIST))
 			return string.Empty;
@@ -62,16 +75,50 @@ class QM_ExtraItems
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every machine: adds the items of the spec once. Retries until the faction catalogs are ready.
+	//! Every machine: adds the items of the spec lines not added yet and takes out what QM added for lines that are
+	//! gone (arsenal browser, reload of whitelist.json). Entries the catalog listed before QM are never removed.
+	//! Retries until the faction catalogs are ready.
 	static void Apply(string spec)
 	{
-		if (s_bApplied || spec.IsEmpty())
+		if (!s_Applied)
 		{
-			if (s_bApplied && spec != s_sApplied)
-				QM_Log.Warn("Arsenal", "QM_ExtraItems_Added", "extra items changed during the mission; the change applies after a restart");
-
-			return;
+			s_Applied = new set<string>();
+			s_mAddedBy = new map<string, int>();
+			s_mLineAdded = new map<string, ref array<ResourceName>>();
+			s_WasUncatalogued = new set<ResourceName>();
 		}
+
+		array<string> lines = {};
+		spec.Split("\n", lines, true);
+
+		set<string> wanted = new set<string>();
+		foreach (string specLine : lines)
+			wanted.Insert(specLine);
+
+		// Reported once: the line is forgotten, so adding it again later only finds its items already listed
+		array<string> removed = {};
+		foreach (string appliedLine : s_Applied)
+		{
+			if (!wanted.Contains(appliedLine))
+				removed.Insert(appliedLine);
+		}
+
+		foreach (string removedLine : removed)
+		{
+			s_Applied.RemoveItem(removedLine);
+			int taken = RemoveLine(removedLine);
+			QM_Log.Info("Arsenal", "QM_ExtraItems_Added", string.Format("'%1' is no longer configured: %2 items taken out of the crates", removedLine, taken));
+		}
+
+		array<string> pending = {};
+		foreach (string wantedLine : wanted)
+		{
+			if (!s_Applied.Contains(wantedLine))
+				pending.Insert(wantedLine);
+		}
+
+		if (pending.IsEmpty())
+			return;
 
 		if (!AreCatalogsReady())
 		{
@@ -79,8 +126,8 @@ class QM_ExtraItems
 			return;
 		}
 
-		s_bApplied = true;
-		s_sApplied = spec;
+		foreach (string pendingLine : pending)
+			s_Applied.Insert(pendingLine);
 
 		// The database records the original catalogs first, so "faction:category" and the enemy rule see the
 		// factions as configured by their mods
@@ -88,9 +135,7 @@ class QM_ExtraItems
 		FactionManager factionManager = GetGame().GetFactionManager();
 
 		map<string, int> addedPerFaction = new map<string, int>();
-		array<string> lines = {};
-		spec.Split("\n", lines, true);
-		foreach (string line : lines)
+		foreach (string line : pending)
 		{
 			int separator = line.IndexOf("|");
 			if (separator < 1)
@@ -115,14 +160,39 @@ class QM_ExtraItems
 				continue;
 
 			int added;
+			array<ResourceName> lineAdded = {};
+			s_mLineAdded.Set(line, lineAdded);
 			foreach (SCR_EntityCatalogEntry catalogEntry : found)
 			{
+				string key = targetKey + "|" + catalogEntry.GetPrefab();
+				if (s_mAddedBy.Contains(key))
+				{
+					// Added by another line already: count this one too, so it stays while either line does
+					if (!lineAdded.Contains(catalogEntry.GetPrefab()))
+					{
+						s_mAddedBy.Set(key, s_mAddedBy.Get(key) + 1);
+						lineAdded.Insert(catalogEntry.GetPrefab());
+					}
+
+					continue;
+				}
+
 				if (!targetCatalog.QM_AddSharedEntry(catalogEntry))
 					continue;
 
 				added++;
-				QM_ItemInfo info = database.Find(catalogEntry.GetPrefab());
-				if (info && !info.m_aFactions.Contains(targetKey))
+				s_mAddedBy.Set(key, 1);
+				lineAdded.Insert(catalogEntry.GetPrefab());
+				// Now in an arsenal catalog, also a prefab no mod catalogs (GRS lists the MPU5 only in pouches)
+				QM_ItemInfo info = database.FindOrClassify(catalogEntry.GetPrefab());
+				if (!info)
+					continue;
+
+				if (!info.m_bCatalogued)
+					s_WasUncatalogued.Insert(info.m_sPrefab);
+
+				info.m_bCatalogued = true;
+				if (!info.m_aFactions.Contains(targetKey))
 					info.m_aFactions.Insert(targetKey);
 			}
 
@@ -136,6 +206,51 @@ class QM_ExtraItems
 			summary += string.Format(" %1=+%2", key, count);
 
 		QM_Log.Info("Arsenal", "QM_ExtraItems_Added", "extra arsenal items:" + summary);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Takes out of the target catalog what this line added and no other applied line still needs
+	//! \return how many entries were taken out
+	protected static int RemoveLine(string line)
+	{
+		array<ResourceName> lineAdded = s_mLineAdded.Get(line);
+		s_mLineAdded.Remove(line);
+		int separator = line.IndexOf("|");
+		if (!lineAdded || separator < 1)
+			return 0;
+
+		string targetKey = line.Substring(0, separator);
+		SCR_Faction target = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey(targetKey));
+		SCR_EntityCatalog targetCatalog;
+		if (target)
+			targetCatalog = target.GetFactionEntityCatalogOfType(EEntityCatalogType.ITEM, false);
+
+		int taken;
+		foreach (ResourceName prefab : lineAdded)
+		{
+			string key = targetKey + "|" + prefab;
+			int count = s_mAddedBy.Get(key) - 1;
+			if (count > 0)
+			{
+				s_mAddedBy.Set(key, count);
+				continue;
+			}
+
+			s_mAddedBy.Remove(key);
+			if (!targetCatalog || !targetCatalog.QM_RemoveSharedEntry(prefab))
+				continue;
+
+			taken++;
+			QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+			if (!info)
+				continue;
+
+			info.m_aFactions.RemoveItem(targetKey);
+			if (s_WasUncatalogued.Contains(prefab) && info.m_aFactions.IsEmpty())
+				info.m_bCatalogued = false;
+		}
+
+		return taken;
 	}
 
 	//------------------------------------------------------------------------------------------------

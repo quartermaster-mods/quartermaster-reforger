@@ -1,4 +1,14 @@
 //! Base kit of a role for one faction: a loadout string, captured at the locker or written by hand
+//! One entry of baseKitItems (Ben, 9 December 2026): an item added after the base kit, for example map, compass and
+//! the unit's radio for every role
+class QM_BaseKitItem
+{
+	//! Faction key, or "*" for every faction
+	string m_sFaction = "*";
+	ResourceName m_sPrefab;
+	int m_iCount = 1;
+}
+
 class QM_BaseKitEntry
 {
 	//! Faction key, or "*" for every faction without its own entry
@@ -40,16 +50,34 @@ class QM_Role
 	//! Character prefab for spawn, deploy menu icon and preview; empty: see QM_RoleService.ResolvePrefab
 	ResourceName m_sCharacterPrefab;
 
+	//! "factionPrefabs": the character of a "*" role per faction key, set by the setup assistant's camouflage choice;
+	//! it wins over characterPrefab for that faction (GetCharacterPrefab)
+	ref map<string, ResourceName> m_mFactionPrefabs = new map<string, ResourceName>();
+
 	//! EEditableEntityLabel of the deploy menu icon, for example ROLE_MEDIC (see QM_RoleService.ResolveIconPrefab)
 	string m_sIconLabel;
 
 	//! Base kits per faction; none for the character's faction: the automatic base kit
 	ref array<ref QM_BaseKitEntry> m_aBaseKits = {};
 
+	//! baseKitItems of the role, added after the base kit (see QM_RoleStore.GetBaseKitItems)
+	ref array<ref QM_BaseKitItem> m_aBaseKitItems = {};
+
 	bool m_bActive = true;
 
 	//! Hidden in the deploy menu until a Game Master gives it to a player (GM attribute "QM role")
 	bool m_bGmOnly;
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the character for the faction: its factionPrefabs entry, else characterPrefab (may be empty)
+	ResourceName GetCharacterPrefab(string factionKey)
+	{
+		ResourceName prefab;
+		if (m_mFactionPrefabs.Find(factionKey, prefab) && !prefab.IsEmpty())
+			return prefab;
+
+		return m_sCharacterPrefab;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	//! \return the base kit for the faction, else the "*" entry, else null
@@ -103,6 +131,9 @@ class QM_RoleStore
 
 	protected ref array<ref QM_Role> m_aRoles = {};
 
+	//! Top-level baseKitItems: added for every role after its base kit
+	protected ref array<ref QM_BaseKitItem> m_aBaseKitItems = {};
+
 	//------------------------------------------------------------------------------------------------
 	//! Server only. Loads the file on first use.
 	static QM_RoleStore Get()
@@ -114,6 +145,55 @@ class QM_RoleStore
 		}
 
 		return s_Instance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: reads the file again into a new instance (design: Reload the QM files at runtime). The new state
+	//! replaces the old one only if the file loaded; a file that does not parse keeps the old state.
+	//! \return false if the file was refused
+	static bool ReloadFile()
+	{
+		QM_RoleStore loaded = new QM_RoleStore();
+		if (!loaded.Load())
+			return false;
+
+		s_Instance = loaded;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a separate copy of roles.json for the setup assistant to change and save; the live state stays
+	//! until the reload. \return null if the file was refused
+	static QM_RoleStore LoadCopy()
+	{
+		QM_RoleStore copy = new QM_RoleStore();
+		if (!copy.Load())
+			return null;
+
+		return copy;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a store with the default role catalog, not saved yet (setup assistant)
+	static QM_RoleStore CreateDefault()
+	{
+		QM_RoleStore store = new QM_RoleStore();
+		store.FillDefaultCatalog();
+		return store;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Writes roles.json and keeps the previous file as roles.json.bak
+	bool SaveWithBackup()
+	{
+		string backup = QM_Paths.ROLES + ".bak";
+		if (FileIO.FileExists(QM_Paths.ROLES))
+		{
+			FileIO.DeleteFile(backup);
+			FileIO.CopyFile(QM_Paths.ROLES, backup);
+		}
+
+		return Save();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -142,7 +222,7 @@ class QM_RoleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Load()
+	protected bool Load()
 	{
 		m_aRoles.Clear();
 
@@ -152,28 +232,28 @@ class QM_RoleStore
 			if (Save())
 				QM_Log.Info("Roles", "QM_Roles_Created", string.Format("%1 with %2 default roles", QM_Paths.ROLES, m_aRoles.Count()));
 
-			return;
+			return true;
 		}
 
 		JsonLoadContext context = new JsonLoadContext();
 		if (!context.LoadFromFile(QM_Paths.ROLES))
 		{
 			QM_Log.Error("Roles", "QM_Config_Invalid", "roles.json is not valid JSON, no QM roles are offered");
-			return;
+			return false;
 		}
 
 		int version;
 		if (context.ReadValue("version", version) && version > VERSION)
 		{
 			QM_Log.Error("Roles", "QM_Config_Invalid", string.Format("roles.json version %1 is newer than this QM version (%2), no QM roles are offered", version, VERSION));
-			return;
+			return false;
 		}
 
 		int count;
 		if (!context.StartArray("roles", count))
 		{
 			QM_Log.Warn("Roles", "QM_Config_Invalid", "roles.json has no 'roles' list");
-			return;
+			return false;
 		}
 
 		set<string> ids = new set<string>();
@@ -207,6 +287,8 @@ class QM_RoleStore
 				role.m_bGmOnly = gmOnly;
 
 			ReadBaseKits(context, role);
+			ReadFactionPrefabs(context, role);
+			ReadBaseKitItems(context, "role " + role.m_sId, role.m_aBaseKitItems);
 
 			context.EndObject();
 
@@ -222,7 +304,136 @@ class QM_RoleStore
 		}
 
 		context.EndArray();
-		QM_Log.Info("Roles", "QM_Roles_Loaded", string.Format("%1 roles", m_aRoles.Count()));
+		ReadBaseKitItems(context, "all roles", m_aBaseKitItems);
+		QM_Log.Info("Roles", "QM_Roles_Loaded", string.Format("%1 roles, %2 base kit items for all roles", m_aRoles.Count(), m_aBaseKitItems.Count()));
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "baseKitItems": [ { "prefab", "count" (1-50, default 1), "faction" (default "*") } ]
+	protected void ReadBaseKitItems(JsonLoadContext context, string owner, notnull array<ref QM_BaseKitItem> target)
+	{
+		int count;
+		if (!context.StartArray("baseKitItems", count))
+			return;
+
+		for (int i = 0; i < count; i++)
+		{
+			if (!context.StartObject())
+				break;
+
+			QM_BaseKitItem item = new QM_BaseKitItem();
+			string prefab;
+			context.ReadValue("prefab", prefab);
+			context.ReadValue("faction", item.m_sFaction);
+			int number;
+			if (context.ReadValue("count", number))
+				item.m_iCount = number;
+
+			context.EndObject();
+			if (item.m_sFaction.IsEmpty())
+				item.m_sFaction = ANY_FACTION;
+
+			if (prefab.IsEmpty() || item.m_iCount < 1 || item.m_iCount > 50)
+			{
+				QM_Log.Warn("Roles", "QM_Config_Invalid", string.Format("%1: base kit item %2 skipped, it needs a prefab and a count of 1 to 50", owner, i + 1));
+				continue;
+			}
+
+			item.m_sPrefab = prefab;
+			target.Insert(item);
+		}
+
+		context.EndArray();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Items added after the base kit: the entries for all roles, then the role's, each for "*" or the faction
+	void GetBaseKitItems(QM_Role role, string factionKey, notnull array<ref QM_BaseKitItem> outItems)
+	{
+		outItems.Clear();
+		foreach (QM_BaseKitItem item : m_aBaseKitItems)
+		{
+			if (item.m_sFaction == ANY_FACTION || item.m_sFaction == factionKey)
+				outItems.Insert(item);
+		}
+
+		if (!role)
+			return;
+
+		foreach (QM_BaseKitItem item : role.m_aBaseKitItems)
+		{
+			if (item.m_sFaction == ANY_FACTION || item.m_sFaction == factionKey)
+				outItems.Insert(item);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Setup page: the radio every role gets. Radios in the top-level baseKitItems are replaced; empty: none
+	void SetBaseKitRadio(ResourceName radio)
+	{
+		for (int i = m_aBaseKitItems.Count() - 1; i >= 0; i--)
+		{
+			if (QM_BaseKit.IsRadio(m_aBaseKitItems[i].m_sPrefab))
+				m_aBaseKitItems.Remove(i);
+		}
+
+		if (radio.IsEmpty())
+			return;
+
+		QM_BaseKitItem item = new QM_BaseKitItem();
+		item.m_sPrefab = radio;
+		m_aBaseKitItems.Insert(item);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WriteBaseKitItems(PrettyJsonSaveContext context, notnull array<ref QM_BaseKitItem> items)
+	{
+		if (items.IsEmpty())
+			return;
+
+		int count = items.Count();
+		context.StartArray("baseKitItems", count);
+		foreach (QM_BaseKitItem item : items)
+		{
+			context.StartObject();
+			string prefab = item.m_sPrefab;
+			context.WriteValue("prefab", prefab);
+			if (item.m_iCount != 1)
+				context.WriteValue("count", item.m_iCount);
+
+			if (item.m_sFaction != ANY_FACTION)
+				context.WriteValue("faction", item.m_sFaction);
+
+			context.EndObject();
+		}
+
+		context.EndArray();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "factionPrefabs": [ { "faction", "characterPrefab" } ]
+	protected void ReadFactionPrefabs(JsonLoadContext context, QM_Role role)
+	{
+		int count;
+		if (!context.StartArray("factionPrefabs", count))
+			return;
+
+		for (int i = 0; i < count; i++)
+		{
+			if (!context.StartObject())
+				break;
+
+			string factionKey;
+			string prefab;
+			context.ReadValue("faction", factionKey);
+			context.ReadValue("characterPrefab", prefab);
+			context.EndObject();
+			if (!factionKey.IsEmpty() && !prefab.IsEmpty())
+				role.m_mFactionPrefabs.Set(factionKey, prefab);
+		}
+
+		context.EndArray();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -345,14 +556,34 @@ class QM_RoleStore
 			context.WriteValue("iconLabel", role.m_sIconLabel);
 			context.WriteValue("aliases", role.m_aAliases);
 			context.WriteValue("vanillaRole", role.m_sVanillaRole);
-			context.WriteValue("characterPrefab", role.m_sCharacterPrefab);
+			// As text: a ResourceName is written as its GUID alone, which admins cannot read
+			string characterPrefab = role.m_sCharacterPrefab;
+			context.WriteValue("characterPrefab", characterPrefab);
+			if (!role.m_mFactionPrefabs.IsEmpty())
+			{
+				int prefabCount = role.m_mFactionPrefabs.Count();
+				context.StartArray("factionPrefabs", prefabCount);
+				foreach (string factionKey, ResourceName prefab : role.m_mFactionPrefabs)
+				{
+					context.StartObject();
+					context.WriteValue("faction", factionKey);
+					string prefabText = prefab;
+					context.WriteValue("characterPrefab", prefabText);
+					context.EndObject();
+				}
+
+				context.EndArray();
+			}
+
+			WriteBaseKitItems(context, role.m_aBaseKitItems);
 			int kitCount = role.m_aBaseKits.Count();
 			context.StartArray("baseKits", kitCount);
 			foreach (QM_BaseKitEntry entry : role.m_aBaseKits)
 			{
 				context.StartObject();
 				context.WriteValue("faction", entry.m_sFaction);
-				context.WriteValue("characterPrefab", entry.m_sCharacterPrefab);
+				string kitPrefab = entry.m_sCharacterPrefab;
+				context.WriteValue("characterPrefab", kitPrefab);
 				context.WriteValue("data", entry.m_sData);
 				if (QM_QuickSlots.HasEntries(entry.m_aQuickSlots))
 					context.WriteValue("quickSlots", entry.m_aQuickSlots);
@@ -365,6 +596,7 @@ class QM_RoleStore
 		}
 
 		context.EndArray();
+		WriteBaseKitItems(context, m_aBaseKitItems);
 
 		if (!context.SaveToFile(QM_Paths.ROLES))
 		{

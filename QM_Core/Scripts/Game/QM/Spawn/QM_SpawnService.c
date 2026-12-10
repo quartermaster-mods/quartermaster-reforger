@@ -23,6 +23,14 @@ class QM_SpawnService
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: builds the spawn rules again from a reloaded quartermaster.json
+	static void Reload()
+	{
+		s_Base = null;
+		Init();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The mission header field m_sQM_RespawnPoints overrides spawn.respawnPoints
 	protected static QM_SpawnRules GetBase()
 	{
