@@ -254,9 +254,19 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The faces of the player's faction; the current one is the face the player wears now
+	//! The faces of the player's faction; the current one is the face the player wears now. With locker.faceChoice off
+	//! the list stays empty, which hides the row and keeps the figure's own face
 	protected void InitFaces()
 	{
+		m_aFaceHeads.Clear();
+		m_aFaceIndices.Clear();
+		m_iFace = -1;
+		if (!QM_ClientState.IsFaceChoiceOn())
+		{
+			UpdateFaceButton();
+			return;
+		}
+
 		QM_FaceService.GetFaces(SCR_FactionManager.SGetLocalPlayerFaction(), m_aFaceHeads, m_aFaceIndices);
 		m_iFace = m_aFaceHeads.Find(QM_FaceService.GetHead(SCR_PlayerController.GetLocalControlledEntity()));
 		QM_Log.Info("Locker", "QM_Face_List", string.Format("%1 faces, wearing face %2", m_aFaceHeads.Count(), m_iFace + 1));

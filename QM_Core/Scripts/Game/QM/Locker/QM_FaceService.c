@@ -105,6 +105,12 @@ class QM_FaceService
 	//! Server: a player picked a face at a locker (QM_PlayerController.QM_RequestFace)
 	static void Choose_S(int playerId, IEntity locker, string head)
 	{
+		if (!QM_Config.Get().m_bLockerFaceChoice)
+		{
+			QM_Log.Warn("Locker", "QM_Face_Refused", string.Format("player %1: locker.faceChoice is off", playerId));
+			return;
+		}
+
 		IEntity character = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
 		if (!character || !locker || vector.Distance(character.GetOrigin(), locker.GetOrigin()) > QM_LockerDialog.REACH_M + 2)
 		{
@@ -144,7 +150,7 @@ class QM_FaceService
 	//! Server: after a spawn, the face the player chose for this faction
 	static void ApplyAfterSpawn_S(int playerId, IEntity character)
 	{
-		if (!character)
+		if (!character || !QM_Config.Get().m_bLockerFaceChoice)
 			return;
 
 		Faction faction = SCR_FactionManager.SGetPlayerFaction(playerId);

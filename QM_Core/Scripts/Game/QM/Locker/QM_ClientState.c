@@ -26,6 +26,8 @@ class QM_ClientState
 	protected static float s_fCooldownUntil;
 	//! locker.menu from quartermaster.json, sent with every offer
 	protected static bool s_bMenu;
+	//! locker.faceChoice, sent with every offer
+	protected static bool s_bFaceChoice;
 
 	//------------------------------------------------------------------------------------------------
 	protected static float Now()
@@ -89,9 +91,10 @@ class QM_ClientState
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void SetOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, bool menu)
+	static void SetOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, bool menu, bool faceChoice)
 	{
 		s_bMenu = menu;
+		s_bFaceChoice = faceChoice;
 
 		// The unrestricted offer also arrives as a push when loadouts or locker settings changed: the offers of
 		// restricted lockers may be outdated as well
@@ -209,6 +212,13 @@ class QM_ClientState
 	static bool IsMenuOn()
 	{
 		return s_bMenu;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does the server offer the face choice in the locker menu (locker.faceChoice)?
+	static bool IsFaceChoiceOn()
+	{
+		return s_bFaceChoice;
 	}
 
 	//------------------------------------------------------------------------------------------------

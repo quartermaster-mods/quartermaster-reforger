@@ -151,20 +151,27 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	//! Server: sends the offer (names separated by line breaks) for lockers with the given state key, the remaining
 	//! cooldown, the capture right, the name of the player's QM role (empty: none) and, for admins, the loadout
-	//! overwrite and delete act on; menu: locker.menu from quartermaster.json
-	void QM_SendOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, bool menu)
+	//! overwrite and delete act on; menu, faceChoice: locker.menu and locker.faceChoice from quartermaster.json
+	void QM_SendOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, bool menu, bool faceChoice)
 	{
+		// Rpc takes at most eight arguments: the two switches travel as bits
+		int switches;
+		if (menu)
+			switches |= 1;
+		if (faceChoice)
+			switches |= 2;
+
 		if (QM_IsLocalOnAuthority())
-			QM_RpcDo_Offer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, menu);
+			QM_RpcDo_Offer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, switches);
 		else
-			Rpc(QM_RpcDo_Offer, lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, menu);
+			Rpc(QM_RpcDo_Offer, lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, switches);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_Offer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, bool menu)
+	protected void QM_RpcDo_Offer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, int switches)
 	{
-		QM_ClientState.SetOffer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, menu);
+		QM_ClientState.SetOffer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, (switches & 1) != 0, (switches & 2) != 0);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -256,7 +256,7 @@ class QM_LockerService
 			editId = editable.m_sId;
 		}
 
-		controller.QM_SendOffer(QM_LockerComponent.GetStateKey(locker), names, GetCooldownLeftSec(playerId), canCapture, roleName, editName, editId, QM_Config.Get().m_bLockerMenu);
+		controller.QM_SendOffer(QM_LockerComponent.GetStateKey(locker), names, GetCooldownLeftSec(playerId), canCapture, roleName, editName, editId, QM_Config.Get().m_bLockerMenu, QM_Config.Get().m_bLockerFaceChoice);
 	}
 
 	//------------------------------------------------------------------------------------------------
