@@ -18,62 +18,83 @@ Kisten und Loadout-Editoren zeigen wieder Items, auch wenn in der Arsenal-Auswah
 
 Das Kisten-Menü öffnet auch ohne Ausrüstungen. Fahrzeug-Limits, Extra-Items pro Spieler und das Coalition Squad Interface rücken auf 1.9.4.
 
-### Behoben
-- Mit `locker.menu` fehlte „Kiste öffnen“ an Kisten ohne gespeicherte Ausrüstung, Spieler kamen so nicht an die Gesichtswahl. Das Menü öffnet jetzt auch dort, sagt, dass noch keine Ausrüstung gespeichert ist, und bietet die Gesichtswahl und, wer speichern darf, die Verwaltung.
-- Der Filter im Inhaltsbrowser und der Attribut-Reiter der Kiste hießen seit 1.9.2 „QM-Hauptkonfiguration“; sie heißen wieder „Quartiermeister“.
-- Die Spieleinstellungen zeigen „QM-Hauptkonfiguration“ vor „QM-Setup (Rollen)“.
+[Behoben] Mit `locker.menu` fehlte „Kiste öffnen“ an Kisten ohne gespeicherte Ausrüstung, Spieler kamen so nicht an die Gesichtswahl. Das Menü öffnet jetzt auch dort, sagt, dass noch keine Ausrüstung gespeichert ist, und bietet die Gesichtswahl und, wer speichern darf, die Verwaltung.
+
+[Behoben] Der Filter im Inhaltsbrowser und der Attribut-Reiter der Kiste hießen seit 1.9.2 „QM-Hauptkonfiguration“; sie heißen wieder „Quartiermeister“.
+
+[Behoben] Die Spieleinstellungen zeigen „QM-Hauptkonfiguration“ vor „QM-Setup (Rollen)“.
 
 ## [1.9.2] - 2026-12-10
 
 Die Game-Master-Seiten speichern sich selbst. Fahrzeuglimits, Extra-Items pro Spieler und das Coalition Squad Interface rutschen auf 1.9.3.
 
-### Geändert
-- Das Vanilla-„Speichern und schließen“ der Spieleinstellungen schreibt jetzt quartermaster.json auf dem Server (alte Datei als `quartermaster.json.bak`). Der Knopf „Auf Server speichern“ im Quartiermeister-Dialog der Toolbar entfällt: Er wurde leicht übersehen, und nur live geänderte Werte gingen verloren.
-- Auch die Setup-Seite wird mit „Speichern und schließen“ übernommen; die Zeile „Setup anwenden“ entfällt. Die Seite öffnet mit dem aktuellen Stand (der Tarnsatz, den die Rollen der Fraktion nutzen, das aktuelle Funkgerät), und nur Antworten, die davon abweichen, werden geschrieben.
-- roles.json.bak wird einmal pro Mission geschrieben, bei der ersten Änderung über die Setup-Seite oder die Rollenverwaltung; ein zweites Speichern behält so die Datei, wie sie vor der ersten Änderung war.
-- Die beiden Seiten heißen „QM-Hauptkonfiguration“ (quartermaster.json) und „QM-Setup (Rollen)“ (roles.json), damit der Reiter sagt, welche Datei er ändert.
+[Geändert] Das Vanilla-„Speichern und schließen“ der Spieleinstellungen schreibt jetzt quartermaster.json auf dem Server (alte Datei als `quartermaster.json.bak`). Der Knopf „Auf Server speichern“ im Quartiermeister-Dialog der Toolbar entfällt: Er wurde leicht übersehen, und nur live geänderte Werte gingen verloren.
 
-### Hinzugefügt
-- `spawn.radioBackpack` und die Game-Master-Rechte (`gm.rights`, je ein Schalter für Spinde bearbeiten, Rollen ändern und QM-Einstellungen; nur für Admins) auf der Seite QM-Hauptkonfiguration.
+[Geändert] Auch die Setup-Seite wird mit „Speichern und schließen“ übernommen; die Zeile „Setup anwenden“ entfällt. Die Seite öffnet mit dem aktuellen Stand (der Tarnsatz, den die Rollen der Fraktion nutzen, das aktuelle Funkgerät), und nur Antworten, die davon abweichen, werden geschrieben.
 
-### Behoben
-- Das Übernehmen der Setup-Seite liest quartermaster.json nicht mehr neu ein. Bisher gingen dadurch Einstellungen verloren, die auf der Hauptkonfiguration nur live geändert waren.
+[Geändert] roles.json.bak wird einmal pro Mission geschrieben, bei der ersten Änderung über die Setup-Seite oder die Rollenverwaltung; ein zweites Speichern behält so die Datei, wie sie vor der ersten Änderung war.
+
+[Geändert] Die beiden Seiten heißen „QM-Hauptkonfiguration“ (quartermaster.json) und „QM-Setup (Rollen)“ (roles.json), damit der Reiter sagt, welche Datei er ändert.
+
+[Hinzugefügt] `spawn.radioBackpack` und die Game-Master-Rechte (`gm.rights`, je ein Schalter für Spinde bearbeiten, Rollen ändern und QM-Einstellungen; nur für Admins) auf der Seite QM-Hauptkonfiguration.
+
+[Behoben] Das Übernehmen der Setup-Seite liest quartermaster.json nicht mehr neu ein. Bisher gingen dadurch Einstellungen verloren, die auf der Hauptkonfiguration nur live geändert waren.
 
 ## [1.9.1] - 2026-12-10
 
 Einrichtung im Game Master, das Kisten-Menü und das Quartiermeister-Arsenal.
 
-### Neu
-- Textsuche in Arsenalkisten: Ein Suchfeld über der Itemliste blendet jedes Item aus, dessen Name den Text nicht enthält, in der Sprache des Spiels; sie lässt sich mit dem Kategoriefilter kombinieren. Die Kiste baut sich neu auf, sobald man beim Tippen kurz innehält; Enter übernimmt die Suche sofort und gibt die Maus zum Nehmen frei.
-- Kategorieleiste in Arsenalkisten: Eine Spalte links neben der Kiste mit einem Knopf je Kategorie mit Items in den offenen Kisten („Alle“, „Gewehre“, „Munition“ usw.); ein Klick wählt sie, Strg+F oder L3 verschiebt die Markierung durch dieselbe Leiste.
-- Kisten-Menü (`locker.menu` in der quartermaster.json, standardmäßig aus): Eine Aktion, „Kiste öffnen“, öffnet ein Menü, das jeweils eine Ausrüstung zeigt, mit Name, Kosten, einer 3D-Figur des Soldaten in dieser Ausrüstung und den Items, gruppiert wie im Arsenalfilter. Q/E, die Schultertasten oder die Pfeile blättern durch die Ausrüstungen, Enter oder A nimmt eine. Ist das Menü an, fallen die Aktionen „Ausrüstung nehmen“ an der Kiste weg; Speichern, Grundausstattung, Überschreiben und Löschen bleiben.
-- Quartiermeister-Einstellungen im Game Master: Der Vanilla-Dialog der Spieleinstellungen bekommt eine Seite „Quartiermeister“ mit den einfachen Werten der quartermaster.json (Kostenmodus, Kisten-Menü, Arsenal-Wache, feindliche Waffen und Kleidung, Rollensperre, Rechte zum Speichern und mehr); Änderungen gelten sofort. Ein Knopf „Quartiermeister“ in der Editor-Werkzeugleiste bietet „Auf Server speichern“ (schreibt die quartermaster.json, die alte bleibt als `.bak`) und „QM-Dateien neu laden“ (liest alle QM-Dateien ohne Neustart neu; eine Datei mit Fehler wird nicht geladen, der alte Stand bleibt). Wer sie sieht: `gm.settingsAccess` (Standard `admin`, `both` zusätzlich Game Master mit dem Recht `settings`, oder `none`).
-- Setup-Seite „Quartiermeister-Setup“ daneben: der Rollenkatalog (eigene Rollen behalten oder die 10 Standard-Rollen) und, je spielbarer Fraktion mit mehreren Tarnmustern im Soldatenkatalog, das Tarnmuster (zum Beispiel Bundeswehr Flecktarn oder Tropentarn, US Regular oder Green Berets). „Setup anwenden“ schreibt die roles.json (die alte als `roles.json.bak`), wählt für jede Rolle den passenden Soldaten nach Namen, lädt sie sofort und meldet, wie viele gespeicherte Ausrüstungen auf geänderten Soldaten liegen. „Funkgerät für alle Rollen“ ist eine Auswahlliste mit jedem Handfunkgerät aus den Arsenalen der geladenen Mods (zum Beispiel dem MPU5 mit GRS); das gewählte Funkgerät ersetzt das, mit dem die Soldaten spawnen, und wird auf die Gruppenfrequenz gestimmt.
-- `arsenal.sidearmForAll`: Jedes Whitelist-Profil darf Pistolen nehmen.
-- Game-Master-Attribut „QM: Ständer zeigt“ an Waffenständern: Man wählt eine Rolle, und der Ständer zeigt nur, was diese Rolle in der Fraktion des Ständers nehmen darf; den Rest tauscht er binnen weniger Sekunden aus. Zusammen mit den Vanilla-Attributen Fraktion und Waffentypen ergibt das zum Beispiel einen Ständer mit Bundeswehr-Gewehren für Scharfschützen. Gilt bis zum Neustart.
-- `arsenal.gmSeesAll` (standardmäßig aus): Ist es an, sieht und nimmt ein Game Master jedes Item; aus gelten für den Game Master die Regeln seiner Rolle wie für jeden Spieler.
-- `deploy.roleOnMap` (standardmäßig an): Spieler wählen ihre Rolle nur einmal, auf der Karte beim Spawnpunkt. Beim Fraktionsbeitritt wird die erste freie Rolle vorausgewählt, das erste Einsatzmenü fragt nicht mehr nach der Rolle. Ist keine Rolle frei, erscheint die Liste wie bisher.
-- `baseKitItems` in der roles.json: Items, die jeder Spieler einer Rolle (oder aller Rollen, auf oberster Ebene) zusätzlich zur Grundausstattung bekommt, mit Anzahl und Fraktion, zum Beispiel Karte, Kompass und das Funkgerät der Einheit. Ein Item ohne Platz meldet das Log als `QM_BaseKit_NoRoom`.
-- Ausrüstungsverwaltung im Kisten-Menü für alle, die Ausrüstungen speichern dürfen: „Verwalten“ (Ansicht-Taste, Tab) zeigt jede Ausrüstung der Fraktion, auch ausgeschaltete; man verschiebt sie in der Angebotsreihenfolge nach oben oder unten, schaltet sie aus oder ein, benennt sie um oder löscht sie (zweimal drücken). Die loadouts.json bekommt das Feld `active`; die Kisten aller Spieler aktualisieren sich sofort.
-- Arsenal-Browser im Game Master („Arsenal-Itemauswahl“ im Quartiermeister-Dialog der Werkzeugleiste): jedes Item aus den Arsenalkatalogen der geladenen Mods, sortiert nach Mod, dann Fraktion, dann Kategorie, dann Item. Ein Item, eine Kategorie oder eine ganze Mod lässt sich je Fraktion für alle oder für ein Whitelist-Profil (Y) an- oder ausschalten. „An“ für alle legt das Item in die Kiste der Fraktion und überlässt die Wahl den Rollenprofilen; „an“ für ein Profil gibt es für diese Rolle frei. Ein Item, das die Kiste der Fraktion noch nicht hat, kommt mit passender Munition hinein. Jeder Schalter gilt sofort und wird in einer neuen Datei gespeichert, der `arsenal.json`, die QM über die whitelist.json legt (die QM nie umschreibt). „Standard“ (R3, V) gibt das Item an die whitelist.json zurück und nimmt Items, die der Browser hinzugefügt hat, wieder aus der Kiste. Eine Suche (Menü, X) filtert nach Name oder Dateiname, in einer Kategorie oder über die ganze Mod, und „Alle an/aus“ schaltet dann alle Treffer; V (R3) gedrückt halten setzt alle angezeigten Items auf die Whitelist zurück. Das gewählte Item erscheint wie im Arsenal; ein angeschaltetes Item, das trotzdem aus ist (`[!]`), nennt die Regel, die es sperrt. Mit Controller bedienbar. Aus der whitelist.json entfernte Zusatz-Items verschwinden jetzt auch bei „QM-Dateien neu laden“ aus den Kisten, statt bis zum Neustart zu bleiben.
-- Rollenverwaltung im Game Master („Rollenverwaltung“ im Quartiermeister-Dialog der Werkzeugleiste, Menü-Taste oder X): die Rollen der roles.json in der Reihenfolge des Einsatzmenüs. Hoch und runter wählen eine Rolle, A (Enter) bearbeitet sie: Name (eintippen), Fraktion oder alle Fraktionen, Symbol im Einsatzmenü, Limit, Soldat (aus dem Soldatenkatalog der Fraktion; bei einer Rolle für alle Fraktionen je Fraktion, LB/RB wählen die Fraktion), nur durch Game Master, aktiv, mit dem Soldaten rechts als Vorschau. Links und rechts ändern einen Wert. „Arsenal-Items dieser Rolle“ öffnet die Arsenal-Itemauswahl mit dem Profil der Rolle. Y (F) legt eine neue Rolle als Kopie der gewählten an, direkt darunter, mit eigener Kopie des Arsenal-Profils; X (R) schaltet eine Rolle an oder aus; LB/RB (Q/E) verschieben sie; R3 (V) zweimal gehalten löscht sie. Gespeicherte Spind-Loadouts, die nur zur gelöschten Rolle gehören, werden abgeschaltet, nicht gelöscht. Jede Änderung landet sofort in der roles.json (die erste einer Mission behält `roles.json.bak`) und erreicht jeden Spieler binnen einer Sekunde; Spieler behalten ihre Ausrüstung, Spieler einer gelöschten Rolle verlieren die Rolle.
-- Gesichtsauswahl im Kisten-Menü: „< Gesicht 3/9 >“ unter der Figur (Steuerkreuz oder Pfeiltasten) wechselt Gesicht und Hautfarbe innerhalb der Fraktion; gilt sofort und nach jedem Spawn, gemerkt je Spieler und Fraktion in `faces.json`. `locker.faceChoice` (Einstellungsseite, Standard an) schaltet sie ab.
-- Die Figur im Kisten-Menü und in der Rollenverwaltung dreht sich mit dem rechten Stick oder per Maus-Ziehen.
-- Quartiermeister-Arsenal für den Game Master: eine Holz-Waffenkiste mit „QUARTERMASTER / ARSENAL“ auf dem Deckel, mit Vanilla-Arsenal und QM-Kiste darauf; Kisten-Fraktion und Arsenal-Fraktion sind eine Einstellung. Ohne Fraktion bekommt jeder Spieler das Sortiment seiner eigenen Fraktion, so wie die Kiste allen Fraktionen dient.
-- Neue QM-Kisten und QM-Arsenale haben unter „Angebotene Rollen“ alle Rollen angehakt; der Game Master hakt ab, was eine Kiste nicht anbieten soll. Alle angehakt gilt als jede Rolle, auch für später hinzugefügte.
-- QM-Symbol im Game Master: Werkzeugleisten-Knopf, die beiden Einstellungsseiten, die QM-Kisten im Inhaltsbrowser und auf der Karte und eine eigene Kategorie „Quartiermeister“ in den Eigenschaften von Kisten, Arsenalen, Waffenständern und Spielern.
-- Filter „Quartiermeister“ im Inhaltsbrowser (bei den übrigen Eigenschaften, ganz oben): zeigt QM-Kiste und QM-Arsenal ohne Textsuche.
-- Mit `arsenal.gmSeesAll` aus gilt ein Game Master auch an der Kiste als Spieler: nur die Loadouts seiner Rolle, und das Loadout einer anderen Rolle bringt deren Rolle mit (`locker.takeAssignsRole`).
-- Andere Arsenal-Menüs zeigen nur erlaubte Items: Menüs, die das Vanilla-Arsenal nach seinen Items fragen (zum Beispiel der Bacon Loadout Editor), listen auf dem Rechner jedes Spielers nur, was seine Rolle nehmen darf, wenn `arsenal.guard` auf `remove` steht. Vanilla-Waffenständer geben ein für alle abgeschaltetes Item binnen weniger Sekunden ab.
+[Hinzugefügt] Textsuche in Arsenalkisten: Ein Suchfeld über der Itemliste blendet jedes Item aus, dessen Name den Text nicht enthält, in der Sprache des Spiels; sie lässt sich mit dem Kategoriefilter kombinieren. Die Kiste baut sich neu auf, sobald man beim Tippen kurz innehält; Enter übernimmt die Suche sofort und gibt die Maus zum Nehmen frei.
 
-### Geändert
-- „Ausrüstung aufnehmen“ heißt jetzt „Ausrüstung in QM speichern“, in allen 13 Sprachen.
-- Game Master folgen den Item-Regeln ihrer Rolle wie jeder Spieler (Kisten, andere Arsenal-Menüs, Inventarwächter); bisher sahen und nahmen sie alles. `arsenal.gmSeesAll` stellt das alte Verhalten wieder her.
-- Handfackeln zählen im Arsenalfilter und in der whitelist.json als Ausrüstung (Kategorie `misc`), nicht mehr als Pistolen: Ein Profil, das `pistol` erlaubt, erlaubt keine Handfackeln mehr.
+[Hinzugefügt] Kategorieleiste in Arsenalkisten: Eine Spalte links neben der Kiste mit einem Knopf je Kategorie mit Items in den offenen Kisten („Alle“, „Gewehre“, „Munition“ usw.); ein Klick wählt sie, Strg+F oder L3 verschiebt die Markierung durch dieselbe Leiste.
 
-### Behoben
-- Bundeswehr-Soldaten in Tropentarn (3FT) spawnten mit der automatischen Grundausstattung ohne Karte und Kompass. Die Ursache liegt in der Bundeswehr-Mod: Ihre 3FT-Soldaten legen die Hosentaschen-Items in den Stauraum der Flecktarn-Hose, deshalb spawnt das Spiel keines davon. Mit `baseKitItems` lassen sie sich ergänzen.
-- Eine von QM geschriebene roles.json behält Soldaten-Prefabs als lesbare Pfade statt nackter GUIDs.
+[Hinzugefügt] Kisten-Menü (`locker.menu` in der quartermaster.json, standardmäßig aus): Eine Aktion, „Kiste öffnen“, öffnet ein Menü, das jeweils eine Ausrüstung zeigt, mit Name, Kosten, einer 3D-Figur des Soldaten in dieser Ausrüstung und den Items, gruppiert wie im Arsenalfilter. Q/E, die Schultertasten oder die Pfeile blättern durch die Ausrüstungen, Enter oder A nimmt eine. Ist das Menü an, fallen die Aktionen „Ausrüstung nehmen“ an der Kiste weg; Speichern, Grundausstattung, Überschreiben und Löschen bleiben.
+
+[Hinzugefügt] Quartiermeister-Einstellungen im Game Master: Der Vanilla-Dialog der Spieleinstellungen bekommt eine Seite „Quartiermeister“ mit den einfachen Werten der quartermaster.json (Kostenmodus, Kisten-Menü, Arsenal-Wache, feindliche Waffen und Kleidung, Rollensperre, Rechte zum Speichern und mehr); Änderungen gelten sofort. Ein Knopf „Quartiermeister“ in der Editor-Werkzeugleiste bietet „Auf Server speichern“ (schreibt die quartermaster.json, die alte bleibt als `.bak`) und „QM-Dateien neu laden“ (liest alle QM-Dateien ohne Neustart neu; eine Datei mit Fehler wird nicht geladen, der alte Stand bleibt). Wer sie sieht: `gm.settingsAccess` (Standard `admin`, `both` zusätzlich Game Master mit dem Recht `settings`, oder `none`).
+
+[Hinzugefügt] Setup-Seite „Quartiermeister-Setup“ daneben: der Rollenkatalog (eigene Rollen behalten oder die 10 Standard-Rollen) und, je spielbarer Fraktion mit mehreren Tarnmustern im Soldatenkatalog, das Tarnmuster (zum Beispiel Bundeswehr Flecktarn oder Tropentarn, US Regular oder Green Berets). „Setup anwenden“ schreibt die roles.json (die alte als `roles.json.bak`), wählt für jede Rolle den passenden Soldaten nach Namen, lädt sie sofort und meldet, wie viele gespeicherte Ausrüstungen auf geänderten Soldaten liegen. „Funkgerät für alle Rollen“ ist eine Auswahlliste mit jedem Handfunkgerät aus den Arsenalen der geladenen Mods (zum Beispiel dem MPU5 mit GRS); das gewählte Funkgerät ersetzt das, mit dem die Soldaten spawnen, und wird auf die Gruppenfrequenz gestimmt.
+
+[Hinzugefügt] `arsenal.sidearmForAll`: Jedes Whitelist-Profil darf Pistolen nehmen.
+
+[Hinzugefügt] Game-Master-Attribut „QM: Ständer zeigt“ an Waffenständern: Man wählt eine Rolle, und der Ständer zeigt nur, was diese Rolle in der Fraktion des Ständers nehmen darf; den Rest tauscht er binnen weniger Sekunden aus. Zusammen mit den Vanilla-Attributen Fraktion und Waffentypen ergibt das zum Beispiel einen Ständer mit Bundeswehr-Gewehren für Scharfschützen. Gilt bis zum Neustart.
+
+[Hinzugefügt] `arsenal.gmSeesAll` (standardmäßig aus): Ist es an, sieht und nimmt ein Game Master jedes Item; aus gelten für den Game Master die Regeln seiner Rolle wie für jeden Spieler.
+
+[Hinzugefügt] `deploy.roleOnMap` (standardmäßig an): Spieler wählen ihre Rolle nur einmal, auf der Karte beim Spawnpunkt. Beim Fraktionsbeitritt wird die erste freie Rolle vorausgewählt, das erste Einsatzmenü fragt nicht mehr nach der Rolle. Ist keine Rolle frei, erscheint die Liste wie bisher.
+
+[Hinzugefügt] `baseKitItems` in der roles.json: Items, die jeder Spieler einer Rolle (oder aller Rollen, auf oberster Ebene) zusätzlich zur Grundausstattung bekommt, mit Anzahl und Fraktion, zum Beispiel Karte, Kompass und das Funkgerät der Einheit. Ein Item ohne Platz meldet das Log als `QM_BaseKit_NoRoom`.
+
+[Hinzugefügt] Ausrüstungsverwaltung im Kisten-Menü für alle, die Ausrüstungen speichern dürfen: „Verwalten“ (Ansicht-Taste, Tab) zeigt jede Ausrüstung der Fraktion, auch ausgeschaltete; man verschiebt sie in der Angebotsreihenfolge nach oben oder unten, schaltet sie aus oder ein, benennt sie um oder löscht sie (zweimal drücken). Die loadouts.json bekommt das Feld `active`; die Kisten aller Spieler aktualisieren sich sofort.
+
+[Hinzugefügt] Arsenal-Browser im Game Master („Arsenal-Itemauswahl“ im Quartiermeister-Dialog der Werkzeugleiste): jedes Item aus den Arsenalkatalogen der geladenen Mods, sortiert nach Mod, dann Fraktion, dann Kategorie, dann Item. Ein Item, eine Kategorie oder eine ganze Mod lässt sich je Fraktion für alle oder für ein Whitelist-Profil (Y) an- oder ausschalten. „An“ für alle legt das Item in die Kiste der Fraktion und überlässt die Wahl den Rollenprofilen; „an“ für ein Profil gibt es für diese Rolle frei. Ein Item, das die Kiste der Fraktion noch nicht hat, kommt mit passender Munition hinein. Jeder Schalter gilt sofort und wird in einer neuen Datei gespeichert, der `arsenal.json`, die QM über die whitelist.json legt (die QM nie umschreibt). „Standard“ (R3, V) gibt das Item an die whitelist.json zurück und nimmt Items, die der Browser hinzugefügt hat, wieder aus der Kiste. Eine Suche (Menü, X) filtert nach Name oder Dateiname, in einer Kategorie oder über die ganze Mod, und „Alle an/aus“ schaltet dann alle Treffer; V (R3) gedrückt halten setzt alle angezeigten Items auf die Whitelist zurück. Das gewählte Item erscheint wie im Arsenal; ein angeschaltetes Item, das trotzdem aus ist (`[!]`), nennt die Regel, die es sperrt. Mit Controller bedienbar. Aus der whitelist.json entfernte Zusatz-Items verschwinden jetzt auch bei „QM-Dateien neu laden“ aus den Kisten, statt bis zum Neustart zu bleiben.
+
+[Hinzugefügt] Rollenverwaltung im Game Master („Rollenverwaltung“ im Quartiermeister-Dialog der Werkzeugleiste, Menü-Taste oder X): die Rollen der roles.json in der Reihenfolge des Einsatzmenüs. Hoch und runter wählen eine Rolle, A (Enter) bearbeitet sie: Name (eintippen), Fraktion oder alle Fraktionen, Symbol im Einsatzmenü, Limit, Soldat (aus dem Soldatenkatalog der Fraktion; bei einer Rolle für alle Fraktionen je Fraktion, LB/RB wählen die Fraktion), nur durch Game Master, aktiv, mit dem Soldaten rechts als Vorschau. Links und rechts ändern einen Wert. „Arsenal-Items dieser Rolle“ öffnet die Arsenal-Itemauswahl mit dem Profil der Rolle. Y (F) legt eine neue Rolle als Kopie der gewählten an, direkt darunter, mit eigener Kopie des Arsenal-Profils; X (R) schaltet eine Rolle an oder aus; LB/RB (Q/E) verschieben sie; R3 (V) zweimal gehalten löscht sie. Gespeicherte Spind-Loadouts, die nur zur gelöschten Rolle gehören, werden abgeschaltet, nicht gelöscht. Jede Änderung landet sofort in der roles.json (die erste einer Mission behält `roles.json.bak`) und erreicht jeden Spieler binnen einer Sekunde; Spieler behalten ihre Ausrüstung, Spieler einer gelöschten Rolle verlieren die Rolle.
+
+[Hinzugefügt] Gesichtsauswahl im Kisten-Menü: „< Gesicht 3/9 >“ unter der Figur (Steuerkreuz oder Pfeiltasten) wechselt Gesicht und Hautfarbe innerhalb der Fraktion; gilt sofort und nach jedem Spawn, gemerkt je Spieler und Fraktion in `faces.json`. `locker.faceChoice` (Einstellungsseite, Standard an) schaltet sie ab.
+
+[Hinzugefügt] Die Figur im Kisten-Menü und in der Rollenverwaltung dreht sich mit dem rechten Stick oder per Maus-Ziehen.
+
+[Hinzugefügt] Quartiermeister-Arsenal für den Game Master: eine Holz-Waffenkiste mit „QUARTERMASTER / ARSENAL“ auf dem Deckel, mit Vanilla-Arsenal und QM-Kiste darauf; Kisten-Fraktion und Arsenal-Fraktion sind eine Einstellung. Ohne Fraktion bekommt jeder Spieler das Sortiment seiner eigenen Fraktion, so wie die Kiste allen Fraktionen dient.
+
+[Hinzugefügt] Neue QM-Kisten und QM-Arsenale haben unter „Angebotene Rollen“ alle Rollen angehakt; der Game Master hakt ab, was eine Kiste nicht anbieten soll. Alle angehakt gilt als jede Rolle, auch für später hinzugefügte.
+
+[Hinzugefügt] QM-Symbol im Game Master: Werkzeugleisten-Knopf, die beiden Einstellungsseiten, die QM-Kisten im Inhaltsbrowser und auf der Karte und eine eigene Kategorie „Quartiermeister“ in den Eigenschaften von Kisten, Arsenalen, Waffenständern und Spielern.
+
+[Hinzugefügt] Filter „Quartiermeister“ im Inhaltsbrowser (bei den übrigen Eigenschaften, ganz oben): zeigt QM-Kiste und QM-Arsenal ohne Textsuche.
+
+[Hinzugefügt] Mit `arsenal.gmSeesAll` aus gilt ein Game Master auch an der Kiste als Spieler: nur die Loadouts seiner Rolle, und das Loadout einer anderen Rolle bringt deren Rolle mit (`locker.takeAssignsRole`).
+
+[Hinzugefügt] Andere Arsenal-Menüs zeigen nur erlaubte Items: Menüs, die das Vanilla-Arsenal nach seinen Items fragen (zum Beispiel der Bacon Loadout Editor), listen auf dem Rechner jedes Spielers nur, was seine Rolle nehmen darf, wenn `arsenal.guard` auf `remove` steht. Vanilla-Waffenständer geben ein für alle abgeschaltetes Item binnen weniger Sekunden ab.
+
+[Geändert] „Ausrüstung aufnehmen“ heißt jetzt „Ausrüstung in QM speichern“, in allen 13 Sprachen.
+
+[Geändert] Game Master folgen den Item-Regeln ihrer Rolle wie jeder Spieler (Kisten, andere Arsenal-Menüs, Inventarwächter); bisher sahen und nahmen sie alles. `arsenal.gmSeesAll` stellt das alte Verhalten wieder her.
+
+[Geändert] Handfackeln zählen im Arsenalfilter und in der whitelist.json als Ausrüstung (Kategorie `misc`), nicht mehr als Pistolen: Ein Profil, das `pistol` erlaubt, erlaubt keine Handfackeln mehr.
+
+[Behoben] Bundeswehr-Soldaten in Tropentarn (3FT) spawnten mit der automatischen Grundausstattung ohne Karte und Kompass. Die Ursache liegt in der Bundeswehr-Mod: Ihre 3FT-Soldaten legen die Hosentaschen-Items in den Stauraum der Flecktarn-Hose, deshalb spawnt das Spiel keines davon. Mit `baseKitItems` lassen sie sich ergänzen.
+
+[Behoben] Eine von QM geschriebene roles.json behält Soldaten-Prefabs als lesbare Pfade statt nackter GUIDs.
 
 ## [1.9.0] - 2026-12-09 (erstes Workshop-Release)
 
@@ -81,110 +102,162 @@ Das erste öffentliche Release von QM Core. Es enthält alles Folgende, auch die
 
 Die Einstellungsdatei heißt `quartermaster.json`, damit sie nicht mit der `config.json` des Servers verwechselt wird. Ein Server, der einen Testbuild (0.9.x) mit `Quartermaster/config.json` lief, läuft weiter: QM liest den alten Namen, solange `quartermaster.json` fehlt, und meldet `QM_Config_OldName`; benenne die Datei um.
 
-### Neu
-- Kostenmodi `conflict`, `supplies` und `fixed` für `cost.mode`. `supplies` berechnet den Vanilla-Preis aus Supply-Kisten im Umkreis von 185 m um die QM-Kiste, in jedem Szenario, zum Beispiel in Game-Master-Missionen; `fixed` berechnet den Preis `cost` aus der loadouts.json, aus denselben Kisten. Dabei zählen nur Kisten der eigenen Fraktion, ohne Fraktion oder am Hafen, wie bei Spielern an Vanilla-Supplies. Sind Supplies im Szenario abgeschaltet, sind sie gratis, wie Vanilla-Arsenale.
-- Die QM-Kiste hat wie ein Vanilla-Arsenal einen Supply-Verbraucher und -Erzeuger (dieselben Configs, 185 m Reichweite).
-- Einstellungen je Kiste: Eine Kiste kann nur eine Fraktion bedienen und nur Ausrüstungen bestimmter Rollen anbieten. Der Game Master stellt das in den Attributen der Kiste ein („Fraktion der Kiste“, „Angebotene Rollen“), Missionsbauer am `QM_LockerComponent` im World Editor. Spieler einer anderen Fraktion sehen nur ausgegraut „Kiste einer anderen Fraktion“, ohne den Namen der Fraktion; wer wegen der Rollen nichts bekommt, sieht „Nur für andere Rollen“. Aufnehmen, Grundausstattung, Überschreiben und Löschen gibt es nur an einer Kiste, die den Spieler bedient.
-- Änderungen des Game Masters an Kisten überstehen einen Server-Neustart, der den Spielstand lädt (`-loadSessionSave`); gespeichert in `$profile:Quartermaster/lockers.json`.
-- `gm.rights` in der quartermaster.json: `all`, `none` oder eine Liste von Funktionen; `editLocker` steht für die Attribute der Kiste, `changeRole` für die Rolle eines Spielers.
-- API: `QM_Api.GetLockerState` und `SetLockerState`, damit andere Persistenz-Mods die Einstellungen der Kiste speichern können.
-- Rollen vom Game Master: Das Attribut „QM-Rolle“ am Soldaten eines Spielers gibt ihm sofort eine Rolle und hält ihn darin, bis der GM „Freie Wahl“ wählt; das hebt auch die Rollensperre auf. `gmOnly` in der roles.json verbirgt eine Rolle im Einsatzmenü, bis der Game Master sie vergibt, zum Beispiel Kommandant oder Pilot. `gm.rights`-Funktion `changeRole`.
-- Die Spielerliste zeigt für jeden Spieler das Icon seiner QM-Rolle, dasselbe wie im Einsatzmenü, statt des Icons des Fraktions-Soldaten, das sich alle QM-Rollen teilen. `ui.playerListRoles` in der quartermaster.json: `faction` (Standard, wie Vanilla), `all` oder `off`.
-- Auf der Kiste steht vorne und auf dem Deckel QUARTERMASTER statt EQUIPMENT, in der Schablonenschrift des Spiels.
-- Der Game Master kann die Kiste platzieren („Quartiermeister-Kiste“ im Content Browser), in jedem Spielmodus; Szenarien können sie weiterhin im World Editor setzen. QM fügt sie den platzierbaren Objekten des Game Masters hinzu, ohne Vanilla-Configs zu überschreiben, sodass Ergänzungen anderer Mods erhalten bleiben.
-- Spielertexte kommen jetzt aus der String-Tabelle der Mod, in allen 13 Sprachen des Spiels (Deutsch geprüft, die anderen Entwürfe); vorher sah jeder Spieler den englischen Ersatztext.
-- Kisten-Loadouts pro Rolle: `roles` in loadouts.json nennt die Rollen, für die ein Loadout gedacht ist, und „Ausrüstung aufnehmen“ trägt die Rolle des Aufnehmenden ein. Standardmäßig bietet die Kiste einem Spieler die Loadouts seiner Rolle und offene Loadouts ohne `roles` an; Spieler ohne QM-Rolle und der Game Master sehen alle. Der Server prüft beim Nehmen erneut.
-- `locker.showLoadouts` (`role` oder `all`), `locker.rolelessSeeAll` und `locker.takeAssignsRole` in `quartermaster.json`. Mit `takeAssignsRole` bekommt, wer das Loadout einer anderen Rolle nimmt, auch diese Rolle, mit Rollenlimits und Rollensperre wie im Einsatzmenü; `QM_Api.GetOnRoleChanged()` meldet das.
-- Wer ein Kisten-Loadout nimmt, bekommt auch die Magazine aufgefüllt, die schon am richtigen Platz stecken; vorher blieb ein halb leeres Magazin halb leer (Vanilla behält Items, deren Prefab schon passt).
-- Kisten-Loadouts im Spiel ändern oder entfernen: Nach dem Nehmen eines Loadouts sieht, wer aufnehmen darf, „Ausrüstung überschreiben“ (die aktuelle Ausrüstung ersetzt es, Name und Rollen bleiben) und „Ausrüstung löschen“.
-- `allow` und `deny` in der whitelist.json gelten auch für jedes Prefab, das vom genannten erbt: ein Eintrag für ein Eltern-Prefab gibt alle Kinder frei, zum Beispiel die Animations-Items von BON Action Animations (`AnimationPlayerItem_Base.et`), die der Inventarwächter mit `unclassified: deny` entfernte.
-- „Ausrüstung aufnehmen“ fragt den Namen der Ausrüstung in einem Textfeld ab (höchstens 32 Zeichen). Vorgeschlagen wird die QM-Rolle, ohne Rolle der Soldatentyp; bisher bekam eine Aufnahme ohne Rolle einen Vanilla-Platzhaltertext als Namen. Auf der Konsole öffnet das Feld die Bildschirmtastatur.
-- Die Kiste listet die Ausrüstungen der eigenen Rolle zuerst, danach die übrigen in Dateireihenfolge; mit `locker.showLoadouts: all` drängen die Kits anderer Rollen die eigenen nicht mehr aus den 12 Plätzen. Eine gespeicherte Ausrüstung, die nicht in die Plätze passt, bringt jetzt eine Meldung an den Spieler und `QM_Capture_NotOffered` im Log, statt stillschweigend in der Kiste zu fehlen.
-- Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `quartermaster.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
+[Hinzugefügt] Kostenmodi `conflict`, `supplies` und `fixed` für `cost.mode`. `supplies` berechnet den Vanilla-Preis aus Supply-Kisten im Umkreis von 185 m um die QM-Kiste, in jedem Szenario, zum Beispiel in Game-Master-Missionen; `fixed` berechnet den Preis `cost` aus der loadouts.json, aus denselben Kisten. Dabei zählen nur Kisten der eigenen Fraktion, ohne Fraktion oder am Hafen, wie bei Spielern an Vanilla-Supplies. Sind Supplies im Szenario abgeschaltet, sind sie gratis, wie Vanilla-Arsenale.
 
-### Geändert
-- Während der Wartezeit bleiben die Nehmen-Aktionen aktiv und zählen die Sekunden im Namen herunter („Ausrüstung nehmen: Grenadier (12 s)“); wer zu früh drückt, bekommt „Bitte … Sekunden warten.“ Vorher konnte die ausgegraute Taste nach der Wartezeit durchgestrichen bleiben, bis man wegschaute.
+[Hinzugefügt] Die QM-Kiste hat wie ein Vanilla-Arsenal einen Supply-Verbraucher und -Erzeuger (dieselben Configs, 185 m Reichweite).
 
-### Entfernt
-- Das Entwicklungsszenario „QM test (Arland)“ gehört nicht mehr zur Mod und taucht so nicht mehr in den Szenariolisten von Servern und Spielern auf. QM läuft in jedem Szenario; zum schnellen Ausprobieren eignet sich ein Vanilla-Game-Master-Szenario.
+[Hinzugefügt] Einstellungen je Kiste: Eine Kiste kann nur eine Fraktion bedienen und nur Ausrüstungen bestimmter Rollen anbieten. Der Game Master stellt das in den Attributen der Kiste ein („Fraktion der Kiste“, „Angebotene Rollen“), Missionsbauer am `QM_LockerComponent` im World Editor. Spieler einer anderen Fraktion sehen nur ausgegraut „Kiste einer anderen Fraktion“, ohne den Namen der Fraktion; wer wegen der Rollen nichts bekommt, sieht „Nur für andere Rollen“. Aufnehmen, Grundausstattung, Überschreiben und Löschen gibt es nur an einer Kiste, die den Spieler bedient.
 
-### Behoben
-- Der erste Start legt jetzt auch `whitelist.json` an, ohne Regeln: Hilfezeilen erklären `profiles`, `factionDefaults` und `extraItems`, Admins müssen also nicht mehr das Beispiel kopieren, um die Datei zu finden. Eingeschränkt wird erst, wenn Profile eingetragen sind (`QM_Whitelist_Created`).
-- Direkt nach dem Spawn konnte die Kiste bis zu 30 Sekunden keine Ausrüstungen zeigen, auch nicht die der eigenen Rolle: Der Server berechnete das Angebot, bevor der neue Charakter dem Spieler zugeordnet war. Er schickt es jetzt eine halbe Sekunde später und protokolliert es (`QM_Locker_OfferSent`).
-- Game-Master-Szenarien, die ohne spielbare Fraktion starten (Vanilla Game Master Arland, viele PvE-Szenarien), boten keine QM-Rollen an: QM veröffentlichte seine Rollen einmal beim Start, für die Fraktionen, die dann spielbar waren. Jetzt kommen die Rollen einer Fraktion dazu, sobald der Game Master sie spielbar macht (`QM_Roles_FactionPlayable` im Log); Fraktionen, die schon im Einsatzmenü stehen, behalten ihren Platz, sodass sich keine Rolle eines Spielers ändert.
-- Der Wächter entfernt keine fest verbauten Teile von Kleidung mehr, zum Beispiel Taschen, Holster und Feldflaschenhalter einer ALICE-Weste. Kein Arsenal-Katalog führt sie, daher galten sie mit `unclassified: deny` als unbekannte Items; jetzt gehören sie zu dem Stück, mit dem sie kommen. Das gilt auch für die Teile in den Ausrüstungsplätzen einer Weste (Magazintaschen, Buttpack, Erste-Hilfe-Tasche, Bajonettscheide des Vanilla-US-Soldaten), die direkt am Soldaten hängen; auf dem Gruppenserver wurden sie bei jedem Spawn eines Spielers ohne QM-Rolle entfernt.
-- Mit `capture.allowed` auf `gm` oder `both` dürfen Game Master jetzt Ausrüstungen aufnehmen, überschreiben und löschen; vorher nur eingeloggte Admins. Der Standard ist jetzt `both`; bestehende quartermaster.json-Dateien behalten ihren Wert.
-- Erstes Einsatzmenü: Q/E (LB/RB am Controller) blättern durch die Seiten der Rollenliste. Die Liste zeigt 6 Rollen pro Seite, vorher waren Rollen ab der siebten dort nicht erreichbar. Zwei Knöpfe unten zeigen die Tasten und lassen sich auch anklicken.
-- Die Vorschau im Einsatzmenü zeigt den Charakter der jeweiligen Rolle. In Conflict spawnt jede Rolle als Spielercharakter der Fraktion, deshalb zeigte die Vorschau jede Rolle als Schützen. Jetzt zeigt sie den `characterPrefab` der Rolle, sonst den Charakter, von dem ihr Icon stammt.
-- Wer das Spiel selbst hostet (oder in Workbench testet), bekam das automatische Basis-Kit statt des Rollen-Kits: Die Waffe in der Hand ließ sich direkt nach dem Spawn nicht austauschen. Das Basis-Kit des Hosts folgt jetzt eine Sekunde später. Der Abgleich nach dem Anlegen meldet auf so einem Host nicht mehr jedes Item als fehlend und überzählig.
-- Ein Kisten-Loadout scheitert nicht mehr, wenn ein Waffenslot ein Item verweigert, etwa die Granate im Unterlauf-Granatwerfer, solange er nach einem Schuss noch nachlädt: Das Item kommt ins Inventar, der Rest des Loadouts wird angelegt, und 2 Sekunden später wird das Item in die Waffe gesteckt.
-- Ein bezahltes Kisten-Loadout, das nicht angelegt werden kann (der Spieler behält seine bisherige Ausrüstung), gibt die Supplies zurück.
-- Die String-Tabellen von QM haben einen eigenen Eintrag im Projekt statt den des Spiels: Vorher nahmen sie den Platz des Spiel-Eintrags ein, was bei manchen Mod-Kombinationen Spieltexte verdecken konnte.
+[Hinzugefügt] Änderungen des Game Masters an Kisten überstehen einen Server-Neustart, der den Spielstand lädt (`-loadSessionSave`); gespeichert in `$profile:Quartermaster/lockers.json`.
+
+[Hinzugefügt] `gm.rights` in der quartermaster.json: `all`, `none` oder eine Liste von Funktionen; `editLocker` steht für die Attribute der Kiste, `changeRole` für die Rolle eines Spielers.
+
+[Hinzugefügt] API: `QM_Api.GetLockerState` und `SetLockerState`, damit andere Persistenz-Mods die Einstellungen der Kiste speichern können.
+
+[Hinzugefügt] Rollen vom Game Master: Das Attribut „QM-Rolle“ am Soldaten eines Spielers gibt ihm sofort eine Rolle und hält ihn darin, bis der GM „Freie Wahl“ wählt; das hebt auch die Rollensperre auf. `gmOnly` in der roles.json verbirgt eine Rolle im Einsatzmenü, bis der Game Master sie vergibt, zum Beispiel Kommandant oder Pilot. `gm.rights`-Funktion `changeRole`.
+
+[Hinzugefügt] Die Spielerliste zeigt für jeden Spieler das Icon seiner QM-Rolle, dasselbe wie im Einsatzmenü, statt des Icons des Fraktions-Soldaten, das sich alle QM-Rollen teilen. `ui.playerListRoles` in der quartermaster.json: `faction` (Standard, wie Vanilla), `all` oder `off`.
+
+[Hinzugefügt] Auf der Kiste steht vorne und auf dem Deckel QUARTERMASTER statt EQUIPMENT, in der Schablonenschrift des Spiels.
+
+[Hinzugefügt] Der Game Master kann die Kiste platzieren („Quartiermeister-Kiste“ im Content Browser), in jedem Spielmodus; Szenarien können sie weiterhin im World Editor setzen. QM fügt sie den platzierbaren Objekten des Game Masters hinzu, ohne Vanilla-Configs zu überschreiben, sodass Ergänzungen anderer Mods erhalten bleiben.
+
+[Hinzugefügt] Spielertexte kommen jetzt aus der String-Tabelle der Mod, in allen 13 Sprachen des Spiels (Deutsch geprüft, die anderen Entwürfe); vorher sah jeder Spieler den englischen Ersatztext.
+
+[Hinzugefügt] Kisten-Loadouts pro Rolle: `roles` in loadouts.json nennt die Rollen, für die ein Loadout gedacht ist, und „Ausrüstung aufnehmen“ trägt die Rolle des Aufnehmenden ein. Standardmäßig bietet die Kiste einem Spieler die Loadouts seiner Rolle und offene Loadouts ohne `roles` an; Spieler ohne QM-Rolle und der Game Master sehen alle. Der Server prüft beim Nehmen erneut.
+
+[Hinzugefügt] `locker.showLoadouts` (`role` oder `all`), `locker.rolelessSeeAll` und `locker.takeAssignsRole` in `quartermaster.json`. Mit `takeAssignsRole` bekommt, wer das Loadout einer anderen Rolle nimmt, auch diese Rolle, mit Rollenlimits und Rollensperre wie im Einsatzmenü; `QM_Api.GetOnRoleChanged()` meldet das.
+
+[Hinzugefügt] Wer ein Kisten-Loadout nimmt, bekommt auch die Magazine aufgefüllt, die schon am richtigen Platz stecken; vorher blieb ein halb leeres Magazin halb leer (Vanilla behält Items, deren Prefab schon passt).
+
+[Hinzugefügt] Kisten-Loadouts im Spiel ändern oder entfernen: Nach dem Nehmen eines Loadouts sieht, wer aufnehmen darf, „Ausrüstung überschreiben“ (die aktuelle Ausrüstung ersetzt es, Name und Rollen bleiben) und „Ausrüstung löschen“.
+
+[Hinzugefügt] `allow` und `deny` in der whitelist.json gelten auch für jedes Prefab, das vom genannten erbt: ein Eintrag für ein Eltern-Prefab gibt alle Kinder frei, zum Beispiel die Animations-Items von BON Action Animations (`AnimationPlayerItem_Base.et`), die der Inventarwächter mit `unclassified: deny` entfernte.
+
+[Hinzugefügt] „Ausrüstung aufnehmen“ fragt den Namen der Ausrüstung in einem Textfeld ab (höchstens 32 Zeichen). Vorgeschlagen wird die QM-Rolle, ohne Rolle der Soldatentyp; bisher bekam eine Aufnahme ohne Rolle einen Vanilla-Platzhaltertext als Namen. Auf der Konsole öffnet das Feld die Bildschirmtastatur.
+
+[Hinzugefügt] Die Kiste listet die Ausrüstungen der eigenen Rolle zuerst, danach die übrigen in Dateireihenfolge; mit `locker.showLoadouts: all` drängen die Kits anderer Rollen die eigenen nicht mehr aus den 12 Plätzen. Eine gespeicherte Ausrüstung, die nicht in die Plätze passt, bringt jetzt eine Meldung an den Spieler und `QM_Capture_NotOffered` im Log, statt stillschweigend in der Kiste zu fehlen.
+
+[Hinzugefügt] Admin-Anleitung (`docs/ADMIN.md`) mit allen Einstellungen von 1.9.0, den Log-Prüfungen und bekannten Grenzen, dazu Beispiele für `quartermaster.json`, `roles.json` und `whitelist.json` in `docs/examples/`.
+
+[Geändert] Während der Wartezeit bleiben die Nehmen-Aktionen aktiv und zählen die Sekunden im Namen herunter („Ausrüstung nehmen: Grenadier (12 s)“); wer zu früh drückt, bekommt „Bitte … Sekunden warten.“ Vorher konnte die ausgegraute Taste nach der Wartezeit durchgestrichen bleiben, bis man wegschaute.
+
+[Entfernt] Das Entwicklungsszenario „QM test (Arland)“ gehört nicht mehr zur Mod und taucht so nicht mehr in den Szenariolisten von Servern und Spielern auf. QM läuft in jedem Szenario; zum schnellen Ausprobieren eignet sich ein Vanilla-Game-Master-Szenario.
+
+[Behoben] Der erste Start legt jetzt auch `whitelist.json` an, ohne Regeln: Hilfezeilen erklären `profiles`, `factionDefaults` und `extraItems`, Admins müssen also nicht mehr das Beispiel kopieren, um die Datei zu finden. Eingeschränkt wird erst, wenn Profile eingetragen sind (`QM_Whitelist_Created`).
+
+[Behoben] Direkt nach dem Spawn konnte die Kiste bis zu 30 Sekunden keine Ausrüstungen zeigen, auch nicht die der eigenen Rolle: Der Server berechnete das Angebot, bevor der neue Charakter dem Spieler zugeordnet war. Er schickt es jetzt eine halbe Sekunde später und protokolliert es (`QM_Locker_OfferSent`).
+
+[Behoben] Game-Master-Szenarien, die ohne spielbare Fraktion starten (Vanilla Game Master Arland, viele PvE-Szenarien), boten keine QM-Rollen an: QM veröffentlichte seine Rollen einmal beim Start, für die Fraktionen, die dann spielbar waren. Jetzt kommen die Rollen einer Fraktion dazu, sobald der Game Master sie spielbar macht (`QM_Roles_FactionPlayable` im Log); Fraktionen, die schon im Einsatzmenü stehen, behalten ihren Platz, sodass sich keine Rolle eines Spielers ändert.
+
+[Behoben] Der Wächter entfernt keine fest verbauten Teile von Kleidung mehr, zum Beispiel Taschen, Holster und Feldflaschenhalter einer ALICE-Weste. Kein Arsenal-Katalog führt sie, daher galten sie mit `unclassified: deny` als unbekannte Items; jetzt gehören sie zu dem Stück, mit dem sie kommen. Das gilt auch für die Teile in den Ausrüstungsplätzen einer Weste (Magazintaschen, Buttpack, Erste-Hilfe-Tasche, Bajonettscheide des Vanilla-US-Soldaten), die direkt am Soldaten hängen; auf dem Gruppenserver wurden sie bei jedem Spawn eines Spielers ohne QM-Rolle entfernt.
+
+[Behoben] Mit `capture.allowed` auf `gm` oder `both` dürfen Game Master jetzt Ausrüstungen aufnehmen, überschreiben und löschen; vorher nur eingeloggte Admins. Der Standard ist jetzt `both`; bestehende quartermaster.json-Dateien behalten ihren Wert.
+
+[Behoben] Erstes Einsatzmenü: Q/E (LB/RB am Controller) blättern durch die Seiten der Rollenliste. Die Liste zeigt 6 Rollen pro Seite, vorher waren Rollen ab der siebten dort nicht erreichbar. Zwei Knöpfe unten zeigen die Tasten und lassen sich auch anklicken.
+
+[Behoben] Die Vorschau im Einsatzmenü zeigt den Charakter der jeweiligen Rolle. In Conflict spawnt jede Rolle als Spielercharakter der Fraktion, deshalb zeigte die Vorschau jede Rolle als Schützen. Jetzt zeigt sie den `characterPrefab` der Rolle, sonst den Charakter, von dem ihr Icon stammt.
+
+[Behoben] Wer das Spiel selbst hostet (oder in Workbench testet), bekam das automatische Basis-Kit statt des Rollen-Kits: Die Waffe in der Hand ließ sich direkt nach dem Spawn nicht austauschen. Das Basis-Kit des Hosts folgt jetzt eine Sekunde später. Der Abgleich nach dem Anlegen meldet auf so einem Host nicht mehr jedes Item als fehlend und überzählig.
+
+[Behoben] Ein Kisten-Loadout scheitert nicht mehr, wenn ein Waffenslot ein Item verweigert, etwa die Granate im Unterlauf-Granatwerfer, solange er nach einem Schuss noch nachlädt: Das Item kommt ins Inventar, der Rest des Loadouts wird angelegt, und 2 Sekunden später wird das Item in die Waffe gesteckt.
+
+[Behoben] Ein bezahltes Kisten-Loadout, das nicht angelegt werden kann (der Spieler behält seine bisherige Ausrüstung), gibt die Supplies zurück.
+
+[Behoben] Die String-Tabellen von QM haben einen eigenen Eintrag im Projekt statt den des Spiels: Vorher nahmen sie den Platz des Spiel-Eintrags ein, was bei manchen Mod-Kombinationen Spieltexte verdecken konnte.
 
 ## [0.4.0] - 2026-12-04 (M4 Arsenal-Whitelist)
 
-### Neu
-- Item-Datenbank: Beim Start liest QM die Arsenal-Kataloge aller Fraktionen der Mission (Vanilla und Mods) und ordnet jedes Item einer QM-Kategorie zu, bei Waffen und Magazinen mit Magazinschacht. Das Server-Log zeigt eine Zusammenfassung (`QM_Items_Scanned`).
-- Zusätzliche Arsenal-Items pro Fraktion: `extraItems` in `$profile:Quartermaster/whitelist.json` bringt Items anderer Fraktionen oder Mods in die Arsenalkisten einer Fraktion, ohne Compat-Mod. Ein Eintrag ist ein Fraktionsschlüssel (deren ganzes Arsenal), `fraktion:kategorie` (zum Beispiel `RHS_USAF:optic`) oder ein einzelnes Prefab. Quellfraktionen, die nicht in der Mission sind, liest QM aus dem Editor-Fraktionsmanager der geladenen Mods, sodass RHS-Items auch in einer Vanilla-Mission mit US/USSR verfügbar sind.
-- Waffen aus `extraItems` bringen ihre passende Munition mit (Magazine, Gurte, Raketen und Granaten, die in eine Mündung der Waffe passen). Mit `:noammo` am Eintrag kommen nur die Waffen, zum Beispiel `RHS_AFRF:launcher:noammo`.
-- Item-Regeln pro Rolle: `profiles` und `factionDefaults` in `whitelist.json`. Das Feld `whitelist` einer Rolle nennt ihr Profil; ein Profil gibt Kategorien pro Gruppe frei (`primary`, `secondary`, `ammo`, `attachments`, `clothing`, `equipment`, `radio`, `tools`), eingegrenzt mit `allow` und `deny`; `"ammo": "derived"` erlaubt die Magazine der erlaubten Waffen. Ohne Profil darf eine Rolle nehmen, was das Arsenal ihrer Fraktion bietet.
-- Arsenalkisten verweigern Items, die die Rolle nicht nehmen darf, und nennen sie dem Spieler.
-- Inventarwächter: Der Server entfernt neu erzeugte Items, die die Rolle nicht tragen darf, egal woher sie kommen (zum Beispiel von einer Loadout-Editor-Mod wie dem Bacon Loadout Editor), und nennt sie dem Spieler. Aufheben vom Boden, von Toten und aus Fahrzeugen bleibt frei, außer `arsenal.guardPickups` ist an. `arsenal.guard` in `quartermaster.json`: `remove` (Standard), `log` (nur protokollieren, was entfernt würde) oder `off`. Der Game Master und QMs eigene Loadouts sind ausgenommen.
-- Arsenalkisten blenden die Items aus, die die Rolle nicht nehmen darf (bei `arsenal.guard` `remove`). Die Regeln jedes Spielers werden einmal nach dem Spawn ausgewertet, dadurch öffnen sich Kisten für eingeschränkte Rollen schneller.
-- Sanitätsmaterial außerhalb der Arsenal-Kataloge (zum Beispiel aus Mods) wird als `medical` erkannt: Verbrauchsmaterial mit Heilwirkung und Sanitätstaschen. Die Feldflasche bleibt `misc`.
-- Nach jedem Spawn prüft der Server einmal, was der Charakter trägt, und entfernt, was die Rolle nicht haben darf (Vanilla oder gespeicherte Arsenal-Loadouts, Ausrüstung, die andere Mods beim Spawn verteilen). QMs eigene Grundausstattungen und Kisten-Loadouts sind ausgenommen.
-- Die Vanilla-Kistenaktion zum Speichern des Loadouts ist ausgeblendet, solange die Fraktion des Spielers QM-Rollen hat: QM ersetzt das gespeicherte Loadout im Einsatzmenü durch seine Rollen, Speichern bewirkte also nichts. Nutze stattdessen die Quartiermeister-Kiste.
-- `arsenal.enemyWeapons` und `arsenal.enemyClothing` in `quartermaster.json` (`allow` als Standard, `block`): sperren Waffen samt Munition sowie Uniformen, Westen und Helme einer feindlichen Fraktion für jede Rolle, aus jeder Quelle, auch aufgehobene Beute (auch bei ausgeschaltetem `arsenal.guardPickups`). Ein Item gilt als feindlich, wenn der Katalog der eigenen Fraktion es nicht führt und der einer feindlichen Fraktion schon; ein `allow` im Rollenprofil, das das Prefab nennt, hat Vorrang. Kisten blenden diese Items aus.
-- `max` in den Gruppen von `whitelist.json` begrenzt, wie viele Exemplare eines Prefabs eine Rolle tragen darf, zum Beispiel `"max": { "<Splittergranaten-Prefab>": 2 }`. Gezählt wird alles, was der Charakter trägt, auch ein Magazin in der Waffe. Wer mehr aus der Kiste nehmen will, bekommt eine Meldung; ein Item, das auf anderem Weg kommt (andere Mods, Aufheben bei `arsenal.guardPickups`), wird entfernt. Grundausstattungen und Kisten-Loadouts dürfen mehr enthalten; der Game Master hat kein Limit.
-- Sanitätsmaterial aufgeteilt in IFAK und Sanitäter: Die Profilkategorie `medical_ifak` gibt die IFAK-Items frei (Verband, Tourniquet, Morphin; mit ACE auch Epinephrin, Chest Seal, NCD-Kit, King LT, Sauerstoffmaske, Riechsalz), `medical_medic` (wie `medical`) gibt alles Sanitätsmaterial frei. `whitelist.json` nimmt die IFAK-Liste aus `medicalIfak` (fehlt sie, gilt eine eingebaute Liste) und eine Gruppe `everyone`, die jedes Profil bekommt, zum Beispiel `{ "categories": ["medical_ifak"] }`.
-- `arsenal.medicalKits` in `quartermaster.json` (Standard `true`): `false` nimmt die Sanitätstasche (Medic Bag) für alle Rollen außer dem Game Master aus jedem Arsenal. Verbände, Tourniquets und anderes Sanitätsmaterial bleiben.
-- Kategoriefilter in Arsenalkisten: Strg+F (Gamepad: linken Stick drücken) schaltet durch Alle, Gewehre, Maschinengewehre, Scharfschützengewehre, Raketenwerfer, Pistolen, Munition, Granaten, Sanität, Anbauteile, Kleidung und Ausrüstung. Eine Waffengruppe zeigt auch die Munition, die zu ihren Waffen passt; eine Gruppe, deren Waffen alle ausgeblendet sind, wird übersprungen. Gruppen ohne Items in der Kiste werden übersprungen; der Filter setzt sich zurück, wenn das Inventar öffnet. Ist der Spieler Game Master und würden Kisten Items ausblenden, zeigen Kistentitel und Filterknopf „GM: voller QM-Zugriff“; wirst du Game Master oder hörst damit auf, sagt dir ein Popup, was Kisten zeigen.
-- Item-Regeln aus anderen Mods: `sources.itemRules` in `quartermaster.json` wählt einen registrierten `QM_ItemRuleProvider` (siehe docs/API.md); QM setzt die Regeln weiterhin in Kisten, bei der Entnahmeprüfung und im Inventarwächter durch. Fehlt die genannte Quelle, entscheidet `sources.itemRuleFallback`: `lockAll` (Standard, jedes Item verweigert), `qm` (whitelist.json) oder `unfiltered`.
-- Lose Zweibeine (zum Beispiel das RHS-Harris-Zweibein) gelten als `bipod` statt `attachment`, sodass ein Profil sie einzeln freigeben kann; die Filtergruppe Anbauteile zeigt sie weiterhin.
+[Hinzugefügt] Item-Datenbank: Beim Start liest QM die Arsenal-Kataloge aller Fraktionen der Mission (Vanilla und Mods) und ordnet jedes Item einer QM-Kategorie zu, bei Waffen und Magazinen mit Magazinschacht. Das Server-Log zeigt eine Zusammenfassung (`QM_Items_Scanned`).
+
+[Hinzugefügt] Zusätzliche Arsenal-Items pro Fraktion: `extraItems` in `$profile:Quartermaster/whitelist.json` bringt Items anderer Fraktionen oder Mods in die Arsenalkisten einer Fraktion, ohne Compat-Mod. Ein Eintrag ist ein Fraktionsschlüssel (deren ganzes Arsenal), `fraktion:kategorie` (zum Beispiel `RHS_USAF:optic`) oder ein einzelnes Prefab. Quellfraktionen, die nicht in der Mission sind, liest QM aus dem Editor-Fraktionsmanager der geladenen Mods, sodass RHS-Items auch in einer Vanilla-Mission mit US/USSR verfügbar sind.
+
+[Hinzugefügt] Waffen aus `extraItems` bringen ihre passende Munition mit (Magazine, Gurte, Raketen und Granaten, die in eine Mündung der Waffe passen). Mit `:noammo` am Eintrag kommen nur die Waffen, zum Beispiel `RHS_AFRF:launcher:noammo`.
+
+[Hinzugefügt] Item-Regeln pro Rolle: `profiles` und `factionDefaults` in `whitelist.json`. Das Feld `whitelist` einer Rolle nennt ihr Profil; ein Profil gibt Kategorien pro Gruppe frei (`primary`, `secondary`, `ammo`, `attachments`, `clothing`, `equipment`, `radio`, `tools`), eingegrenzt mit `allow` und `deny`; `"ammo": "derived"` erlaubt die Magazine der erlaubten Waffen. Ohne Profil darf eine Rolle nehmen, was das Arsenal ihrer Fraktion bietet.
+
+[Hinzugefügt] Arsenalkisten verweigern Items, die die Rolle nicht nehmen darf, und nennen sie dem Spieler.
+
+[Hinzugefügt] Inventarwächter: Der Server entfernt neu erzeugte Items, die die Rolle nicht tragen darf, egal woher sie kommen (zum Beispiel von einer Loadout-Editor-Mod wie dem Bacon Loadout Editor), und nennt sie dem Spieler. Aufheben vom Boden, von Toten und aus Fahrzeugen bleibt frei, außer `arsenal.guardPickups` ist an. `arsenal.guard` in `quartermaster.json`: `remove` (Standard), `log` (nur protokollieren, was entfernt würde) oder `off`. Der Game Master und QMs eigene Loadouts sind ausgenommen.
+
+[Hinzugefügt] Arsenalkisten blenden die Items aus, die die Rolle nicht nehmen darf (bei `arsenal.guard` `remove`). Die Regeln jedes Spielers werden einmal nach dem Spawn ausgewertet, dadurch öffnen sich Kisten für eingeschränkte Rollen schneller.
+
+[Hinzugefügt] Sanitätsmaterial außerhalb der Arsenal-Kataloge (zum Beispiel aus Mods) wird als `medical` erkannt: Verbrauchsmaterial mit Heilwirkung und Sanitätstaschen. Die Feldflasche bleibt `misc`.
+
+[Hinzugefügt] Nach jedem Spawn prüft der Server einmal, was der Charakter trägt, und entfernt, was die Rolle nicht haben darf (Vanilla oder gespeicherte Arsenal-Loadouts, Ausrüstung, die andere Mods beim Spawn verteilen). QMs eigene Grundausstattungen und Kisten-Loadouts sind ausgenommen.
+
+[Hinzugefügt] Die Vanilla-Kistenaktion zum Speichern des Loadouts ist ausgeblendet, solange die Fraktion des Spielers QM-Rollen hat: QM ersetzt das gespeicherte Loadout im Einsatzmenü durch seine Rollen, Speichern bewirkte also nichts. Nutze stattdessen die Quartiermeister-Kiste.
+
+[Hinzugefügt] `arsenal.enemyWeapons` und `arsenal.enemyClothing` in `quartermaster.json` (`allow` als Standard, `block`): sperren Waffen samt Munition sowie Uniformen, Westen und Helme einer feindlichen Fraktion für jede Rolle, aus jeder Quelle, auch aufgehobene Beute (auch bei ausgeschaltetem `arsenal.guardPickups`). Ein Item gilt als feindlich, wenn der Katalog der eigenen Fraktion es nicht führt und der einer feindlichen Fraktion schon; ein `allow` im Rollenprofil, das das Prefab nennt, hat Vorrang. Kisten blenden diese Items aus.
+
+[Hinzugefügt] `max` in den Gruppen von `whitelist.json` begrenzt, wie viele Exemplare eines Prefabs eine Rolle tragen darf, zum Beispiel `"max": { "<Splittergranaten-Prefab>": 2 }`. Gezählt wird alles, was der Charakter trägt, auch ein Magazin in der Waffe. Wer mehr aus der Kiste nehmen will, bekommt eine Meldung; ein Item, das auf anderem Weg kommt (andere Mods, Aufheben bei `arsenal.guardPickups`), wird entfernt. Grundausstattungen und Kisten-Loadouts dürfen mehr enthalten; der Game Master hat kein Limit.
+
+[Hinzugefügt] Sanitätsmaterial aufgeteilt in IFAK und Sanitäter: Die Profilkategorie `medical_ifak` gibt die IFAK-Items frei (Verband, Tourniquet, Morphin; mit ACE auch Epinephrin, Chest Seal, NCD-Kit, King LT, Sauerstoffmaske, Riechsalz), `medical_medic` (wie `medical`) gibt alles Sanitätsmaterial frei. `whitelist.json` nimmt die IFAK-Liste aus `medicalIfak` (fehlt sie, gilt eine eingebaute Liste) und eine Gruppe `everyone`, die jedes Profil bekommt, zum Beispiel `{ "categories": ["medical_ifak"] }`.
+
+[Hinzugefügt] `arsenal.medicalKits` in `quartermaster.json` (Standard `true`): `false` nimmt die Sanitätstasche (Medic Bag) für alle Rollen außer dem Game Master aus jedem Arsenal. Verbände, Tourniquets und anderes Sanitätsmaterial bleiben.
+
+[Hinzugefügt] Kategoriefilter in Arsenalkisten: Strg+F (Gamepad: linken Stick drücken) schaltet durch Alle, Gewehre, Maschinengewehre, Scharfschützengewehre, Raketenwerfer, Pistolen, Munition, Granaten, Sanität, Anbauteile, Kleidung und Ausrüstung. Eine Waffengruppe zeigt auch die Munition, die zu ihren Waffen passt; eine Gruppe, deren Waffen alle ausgeblendet sind, wird übersprungen. Gruppen ohne Items in der Kiste werden übersprungen; der Filter setzt sich zurück, wenn das Inventar öffnet. Ist der Spieler Game Master und würden Kisten Items ausblenden, zeigen Kistentitel und Filterknopf „GM: voller QM-Zugriff“; wirst du Game Master oder hörst damit auf, sagt dir ein Popup, was Kisten zeigen.
+
+[Hinzugefügt] Item-Regeln aus anderen Mods: `sources.itemRules` in `quartermaster.json` wählt einen registrierten `QM_ItemRuleProvider` (siehe docs/API.md); QM setzt die Regeln weiterhin in Kisten, bei der Entnahmeprüfung und im Inventarwächter durch. Fehlt die genannte Quelle, entscheidet `sources.itemRuleFallback`: `lockAll` (Standard, jedes Item verweigert), `qm` (whitelist.json) oder `unfiltered`.
+
+[Hinzugefügt] Lose Zweibeine (zum Beispiel das RHS-Harris-Zweibein) gelten als `bipod` statt `attachment`, sodass ein Profil sie einzeln freigeben kann; die Filtergruppe Anbauteile zeigt sie weiterhin.
 
 ## [0.3.0] - 2026-12-03 (M3 Rollen und Spawn-Regeln)
 
-### Neu
-- `roles.json` in `$profile:Quartermaster/`, beim ersten Start mit dem Standardkatalog angelegt (Truppführer, Teamführer, Schütze, MG-Schütze, Grenadier, Sanitäter, Funker, Pionier, Panzerabwehr, Zielfernrohrschütze; Fraktion `*` = jede spielbare Fraktion).
-- QM-Rollen ersetzen die Vanilla-Loadouts einer Fraktion im Einsatzmenü, auch für Spieler in einer Gruppe in Conflict. Bis zu 64 Rollenplätze; die Namen nutzen die Rollentexte des Spiels und erscheinen so in jeder Spielsprache.
-- Grundausstattung beim Spawn: `baseKits` (ein Loadout-String pro Fraktion) pro Rolle in `roles.json`, sonst automatisch: Oberteil, Hose, Schuhe, Funkgerät, Karte und Kompass des gespawnten Charakters; alles andere wird entfernt.
-- Rollenkennzeichen: `vanillaRole` gibt dem Charakter das Spezialistenkennzeichen des Spiels (Sanitäter: `ROLE_MEDIC`, Pionier: `ROLE_SAPPER`), auch nach einem Loadout aus der Kiste.
-- Icons im Einsatzmenü pro Rolle aus dem Charakterkatalog der Fraktion (`iconLabel`).
-- Rollenlimits (`roles.limitScope`: `none`, `group`, `faction`; `limit` pro Rolle in `roles.json`) und Rollensperre nach dem ersten Spawn (`roles.lockAfterFirstChoice`, standardmäßig an, bleibt über Reconnects bis zum Serverneustart). Volle oder gesperrte Rollen verschwinden aus dem Einsatzmenü, das sich jetzt auch im geöffneten Zustand aktualisiert; der Server verweigert sie ebenfalls.
-- Kistenaktion „Als Grundausstattung speichern: <Rolle>“: Admins (`capture.allowed`) speichern ihre aktuelle Ausrüstung als Grundausstattung ihrer Rolle für ihre Fraktion.
-- Spawn-Regeln (`spawn` in `quartermaster.json`): `respawnPoints` und `joinPoints` nennen die Entity-Namen der Vanilla-Spawnpunkte, die Spieler für Respawns und für ihren ersten Spawn seit dem Serverstart nutzen dürfen (`*` am Ende passt auf ein Präfix, etwa `QM_Spawn_North_*`). Einsatzmenü und Karte zeigen nur diese Punkte, der Server verweigert andere (`QM_Spawn_Refused`). Eine Fraktion ohne einen gelisteten Punkt behält alle ihre Punkte. Ohne Listen ändert sich nichts. Das Missionsheader-Feld `m_sQM_RespawnPoints` überschreibt `respawnPoints`.
-- Spawns am Funkrucksack (`spawn.radioBackpack`): `group` (Standard, nur das Funkgerät eines Mitglieds der eigenen Gruppe), `faction` (Vanilla) oder `off`. Aufgestellte Funkgeräte, Spieler-Spawnpunkte und Funkfahrzeuge behalten ihre Vanilla-Regeln.
-- Funk-Neueinstellung (`radio.retuneAfterLoadout`, standardmäßig an): Nach einer Grundausstattung oder einem Kisten-Loadout und nach dem Wechsel in eine andere Gruppe wird das Funkgerät wieder auf die Gruppenfrequenz gestellt (Vanilla stellt nur beim Spawn ein). Funktioniert mit Vanilla-Gruppen und mit Gruppen-Mods, die diese nutzen.
-- Schnellleiste: „Ausrüstung aufnehmen“ und „Als Grundausstattung speichern“ merken sich auch die Items in den Schnellplätzen 5–10 (`quickSlots` in `loadouts.json` und `roles.json`); nach dem Loadout oder dem Spawn mit Grundausstattung liegen sie wieder auf denselben Plätzen. Der Vanilla-Loadout-String speichert die Schnellleiste nicht.
-- Öffentliche API für andere Mods (`QM_Api`, docs/API.md): Rollen- und Ausstattungsquellen können aus einer anderen Mod kommen (`sources.roles`, `sources.kits` in `quartermaster.json`, Standard `qm`); Abfragen für Rolle und Sperre eines Spielers; Ereignisse für Rollen-Spawn, Rollensperre, angewendete Grundausstattung und angewendetes Loadout. Ist eine eingestellte Quelle nicht registriert, wird das protokolliert (`QM_Source_Missing`) und QM nutzt die eigene.
+[Hinzugefügt] `roles.json` in `$profile:Quartermaster/`, beim ersten Start mit dem Standardkatalog angelegt (Truppführer, Teamführer, Schütze, MG-Schütze, Grenadier, Sanitäter, Funker, Pionier, Panzerabwehr, Zielfernrohrschütze; Fraktion `*` = jede spielbare Fraktion).
+
+[Hinzugefügt] QM-Rollen ersetzen die Vanilla-Loadouts einer Fraktion im Einsatzmenü, auch für Spieler in einer Gruppe in Conflict. Bis zu 64 Rollenplätze; die Namen nutzen die Rollentexte des Spiels und erscheinen so in jeder Spielsprache.
+
+[Hinzugefügt] Grundausstattung beim Spawn: `baseKits` (ein Loadout-String pro Fraktion) pro Rolle in `roles.json`, sonst automatisch: Oberteil, Hose, Schuhe, Funkgerät, Karte und Kompass des gespawnten Charakters; alles andere wird entfernt.
+
+[Hinzugefügt] Rollenkennzeichen: `vanillaRole` gibt dem Charakter das Spezialistenkennzeichen des Spiels (Sanitäter: `ROLE_MEDIC`, Pionier: `ROLE_SAPPER`), auch nach einem Loadout aus der Kiste.
+
+[Hinzugefügt] Icons im Einsatzmenü pro Rolle aus dem Charakterkatalog der Fraktion (`iconLabel`).
+
+[Hinzugefügt] Rollenlimits (`roles.limitScope`: `none`, `group`, `faction`; `limit` pro Rolle in `roles.json`) und Rollensperre nach dem ersten Spawn (`roles.lockAfterFirstChoice`, standardmäßig an, bleibt über Reconnects bis zum Serverneustart). Volle oder gesperrte Rollen verschwinden aus dem Einsatzmenü, das sich jetzt auch im geöffneten Zustand aktualisiert; der Server verweigert sie ebenfalls.
+
+[Hinzugefügt] Kistenaktion „Als Grundausstattung speichern: <Rolle>“: Admins (`capture.allowed`) speichern ihre aktuelle Ausrüstung als Grundausstattung ihrer Rolle für ihre Fraktion.
+
+[Hinzugefügt] Spawn-Regeln (`spawn` in `quartermaster.json`): `respawnPoints` und `joinPoints` nennen die Entity-Namen der Vanilla-Spawnpunkte, die Spieler für Respawns und für ihren ersten Spawn seit dem Serverstart nutzen dürfen (`*` am Ende passt auf ein Präfix, etwa `QM_Spawn_North_*`). Einsatzmenü und Karte zeigen nur diese Punkte, der Server verweigert andere (`QM_Spawn_Refused`). Eine Fraktion ohne einen gelisteten Punkt behält alle ihre Punkte. Ohne Listen ändert sich nichts. Das Missionsheader-Feld `m_sQM_RespawnPoints` überschreibt `respawnPoints`.
+
+[Hinzugefügt] Spawns am Funkrucksack (`spawn.radioBackpack`): `group` (Standard, nur das Funkgerät eines Mitglieds der eigenen Gruppe), `faction` (Vanilla) oder `off`. Aufgestellte Funkgeräte, Spieler-Spawnpunkte und Funkfahrzeuge behalten ihre Vanilla-Regeln.
+
+[Hinzugefügt] Funk-Neueinstellung (`radio.retuneAfterLoadout`, standardmäßig an): Nach einer Grundausstattung oder einem Kisten-Loadout und nach dem Wechsel in eine andere Gruppe wird das Funkgerät wieder auf die Gruppenfrequenz gestellt (Vanilla stellt nur beim Spawn ein). Funktioniert mit Vanilla-Gruppen und mit Gruppen-Mods, die diese nutzen.
+
+[Hinzugefügt] Schnellleiste: „Ausrüstung aufnehmen“ und „Als Grundausstattung speichern“ merken sich auch die Items in den Schnellplätzen 5–10 (`quickSlots` in `loadouts.json` und `roles.json`); nach dem Loadout oder dem Spawn mit Grundausstattung liegen sie wieder auf denselben Plätzen. Der Vanilla-Loadout-String speichert die Schnellleiste nicht.
+
+[Hinzugefügt] Öffentliche API für andere Mods (`QM_Api`, docs/API.md): Rollen- und Ausstattungsquellen können aus einer anderen Mod kommen (`sources.roles`, `sources.kits` in `quartermaster.json`, Standard `qm`); Abfragen für Rolle und Sperre eines Spielers; Ereignisse für Rollen-Spawn, Rollensperre, angewendete Grundausstattung und angewendetes Loadout. Ist eine eingestellte Quelle nicht registriert, wird das protokolliert (`QM_Source_Missing`) und QM nutzt die eigene.
 
 ## [0.2.0] - 2026-12-02 (M2 Loadout-Kiste)
 
-### Neu
-- `quartermaster.json` und `loadouts.json` in `$profile:Quartermaster/`, beim ersten Start mit Standardwerten angelegt, eingerückt geschrieben.
-- Kiste mit bis zu 12 Plätzen: „Ausrüstung nehmen: <Name>“ bietet die Loadouts der Fraktion des Spielers an; „Ausrüstung aufnehmen“ speichert die aktuelle Ausrüstung in `loadouts.json` (wer erfassen darf: `capture.allowed`).
-- Abklingzeit pro Spieler (`locker.defaultCooldownSec` oder `cooldownSec` pro Loadout).
-- Kostenmodi Auto und Free: In Conflict zieht Auto die Vanilla-Versorgungskosten vom Vorrat der Basis ab, in der die Kiste steht (die Basis muss der Fraktion des Spielers gehören); außerhalb einer Basis wird das Loadout verweigert.
-- Spielerhinweise als Hints, Texte auf Englisch und Deutsch.
-- Startparameter `-qmSelfTest`: serverseitiger Selbsttest ohne Spieler.
+[Hinzugefügt] `quartermaster.json` und `loadouts.json` in `$profile:Quartermaster/`, beim ersten Start mit Standardwerten angelegt, eingerückt geschrieben.
 
-### Behoben
-- Das Loadout einer anderen Rolle zu nehmen (Grenadier auf einem leichten Panzerabwehrschützen) brach auf halbem Weg ab und ließ den Charakter halb angezogen zurück. QM entfernt jetzt zuerst nicht gelistete Items, bevor neue hinzukommen, nennt den fehlgeschlagenen Platz im Log und stellt die vorherige Ausrüstung wieder her, wenn ein Schritt scheitert.
+[Hinzugefügt] Kiste mit bis zu 12 Plätzen: „Ausrüstung nehmen: <Name>“ bietet die Loadouts der Fraktion des Spielers an; „Ausrüstung aufnehmen“ speichert die aktuelle Ausrüstung in `loadouts.json` (wer erfassen darf: `capture.allowed`).
 
-### Entfernt
-- M1-Testregel, die Maschinengewehre in Arsenalen verweigerte.
+[Hinzugefügt] Abklingzeit pro Spieler (`locker.defaultCooldownSec` oder `cooldownSec` pro Loadout).
+
+[Hinzugefügt] Kostenmodi Auto und Free: In Conflict zieht Auto die Vanilla-Versorgungskosten vom Vorrat der Basis ab, in der die Kiste steht (die Basis muss der Fraktion des Spielers gehören); außerhalb einer Basis wird das Loadout verweigert.
+
+[Hinzugefügt] Spielerhinweise als Hints, Texte auf Englisch und Deutsch.
+
+[Hinzugefügt] Startparameter `-qmSelfTest`: serverseitiger Selbsttest ohne Spieler.
+
+[Behoben] Das Loadout einer anderen Rolle zu nehmen (Grenadier auf einem leichten Panzerabwehrschützen) brach auf halbem Weg ab und ließ den Charakter halb angezogen zurück. QM entfernt jetzt zuerst nicht gelistete Items, bevor neue hinzukommen, nennt den fehlgeschlagenen Platz im Log und stellt die vorherige Ausrüstung wieder her, wenn ein Schritt scheitert.
+
+[Entfernt] M1-Testregel, die Maschinengewehre in Arsenalen verweigerte.
 
 ## [0.1.0] - 2026-12-02 (M1 Prototyp)
 
-### Neu
-- Loadout-Anwendung: erfasst Vanilla-Loadout-Strings und wendet sie auf dem Server über die aktuelle Ausrüstung an, mit Fraktionsprüfung, Prüfung des Charakter-Prefabs, Zurücksetzen des Rollenkennzeichens und einem Soll-Ist-Vergleich.
-- Test-Kiste als Prefab mit „Ausrüstung aufnehmen“ und „Ausrüstung nehmen“ (1 Sekunde halten).
-- Serverseitige Entnahmeprüfung im Arsenal (`RpcAsk_ArsenalRequestItem_`), M1-Testregel: keine Maschinengewehre.
-- Testszenario „QM test (Arland)“ für einen lokalen dedizierten Server.
+[Hinzugefügt] Loadout-Anwendung: erfasst Vanilla-Loadout-Strings und wendet sie auf dem Server über die aktuelle Ausrüstung an, mit Fraktionsprüfung, Prüfung des Charakter-Prefabs, Zurücksetzen des Rollenkennzeichens und einem Soll-Ist-Vergleich.
 
-### Geprüft
-- Gate 1 auf einem lokalen dedizierten Server mit echtem Client bestanden: Ein auf einem Charakter-Prefab erfasstes Loadout lässt sich mit allen Items auf ein anderes anwenden; die Entnahmeprüfung verweigert auf dem Server.
+[Hinzugefügt] Test-Kiste als Prefab mit „Ausrüstung aufnehmen“ und „Ausrüstung nehmen“ (1 Sekunde halten).
 
-### Neu
-- Repository-Grundgerüst: README, Lizenzhinweis, Haftungsausschluss, Änderungsprotokoll, Git-Einstellungen, CLAUDE.md, Übersetzungstabelle.
-- Design 1.1 in docs/DESIGN.md (1.0 eingefroren am 1. Dezember 2026; 1.1 ergänzt Console-first-Bedienung, den API-Abgleich mit den Vanilla-Skripten und den Release-Umfang 9.0.0 = M1 bis M5).
+[Hinzugefügt] Serverseitige Entnahmeprüfung im Arsenal (`RpcAsk_ArsenalRequestItem_`), M1-Testregel: keine Maschinengewehre.
+
+[Hinzugefügt] Testszenario „QM test (Arland)“ für einen lokalen dedizierten Server.
+
+[Geprüft] Gate 1 auf einem lokalen dedizierten Server mit echtem Client bestanden: Ein auf einem Charakter-Prefab erfasstes Loadout lässt sich mit allen Items auf ein anderes anwenden; die Entnahmeprüfung verweigert auf dem Server.
+
+[Hinzugefügt] Repository-Grundgerüst: README, Lizenzhinweis, Haftungsausschluss, Änderungsprotokoll, Git-Einstellungen, CLAUDE.md, Übersetzungstabelle.
+
+[Hinzugefügt] Design 1.1 in docs/DESIGN.md (1.0 eingefroren am 1. Dezember 2026; 1.1 ergänzt Console-first-Bedienung, den API-Abgleich mit den Vanilla-Skripten und den Release-Umfang 9.0.0 = M1 bis M5).
