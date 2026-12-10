@@ -7,7 +7,10 @@
 //! Controls (vanilla menu actions, chimeraInputCommon.conf: MenuUp :1446, MenuDown :1472, MenuLeft :1356,
 //! MenuRight :1393, all with repeat): up/down select, left/right a page, A (DialogConfirm) opens a level or switches
 //! the item, X (MenuRefresh) switches the mod for the faction or the category, Y (MenuFavourite) the target, R3/V
-//! (MenuDelete) back to the whitelist's default, B (MenuBack) one level back or close.
+//! (MenuDelete) back to the whitelist's default, B (MenuBack) one level back or close. X/Menu (MenuFilter,
+//! chimeraInputCommon.conf:3665) opens the search: the vanilla search box (WLib_EditBoxSearch.layout, as the arsenal
+//! search QM_ArsenalSearchBar). A search text in a category filters its items; on the category list it lists the
+//! matching items of the whole mod. R then switches all items found.
 class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 {
 	protected static QM_ArsenalBrowserDialog s_Current;
@@ -33,6 +36,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected static const string BUTTON_ALL = "qm_all";
 	protected static const string BUTTON_TARGET = "qm_target";
 	protected static const string BUTTON_DEFAULT = "qm_default";
+	protected static const string BUTTON_SEARCH = "qm_search";
+	protected static const ResourceName SEARCH_LAYOUT = "{67B4F07635959DC7}UI/layouts/WidgetLibrary/EditBox/WLib_EditBoxSearch.layout";
 
 	//! Faction keys of the mission, playable ones first
 	protected ref array<string> m_aFactions = {};
@@ -77,6 +82,11 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected TextWidget m_wPreviewWhy;
 	protected ResourceName m_sPreviewed;
 	protected ref array<TextWidget> m_aRowWidgets = {};
+	//! Search box and its text in lower case; while typing, the list keys (W, S, R, V ...) do nothing
+	protected SCR_EditBoxComponent m_Search;
+	protected Widget m_wSearch;
+	protected string m_sSearch;
+	protected bool m_bWriting;
 	//! Display names that two items of the open category share
 	protected ref set<string> m_aDuplicateNames = new set<string>();
 
@@ -95,6 +105,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_TARGET, "MenuFavourite", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_DEFAULT, "MenuDelete", EConfigurableDialogUiButtonAlign.LEFT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_SEARCH, "MenuFilter", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_ALL, "MenuRefresh", EConfigurableDialogUiButtonAlign.RIGHT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
 
@@ -153,6 +164,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	//------------------------------------------------------------------------------------------------
 	override void OnMenuClose()
 	{
+		GetGame().GetCallqueue().Remove(EndWriting);
 		InputManager input = GetGame().GetInputManager();
 		input.RemoveActionListener("MenuUp", EActionTrigger.DOWN, OnUp);
 		input.RemoveActionListener("MenuDown", EActionTrigger.DOWN, OnDown);
@@ -222,6 +234,20 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			AlignableSlot.SetHorizontalAlign(m_wHint, LayoutHorizontalAlign.Center);
 			m_wHint.SetOpacity(0.7);
 			LayoutSlot.SetPadding(m_wHint, 0, 0, 0, 8);
+		}
+
+		m_wSearch = workspace.CreateWidgets(SEARCH_LAYOUT, page);
+		if (m_wSearch)
+		{
+			LayoutSlot.SetPadding(m_wSearch, 0, 0, 0, 6);
+			m_Search = SCR_EditBoxComponent.Cast(m_wSearch.FindHandler(SCR_EditBoxComponent));
+			if (m_Search)
+			{
+				m_Search.SetPlaceholderText(QM_Text.Get("QM_Browser_SearchHint"));
+				m_Search.m_OnTextChange.Insert(OnSearchText);
+				m_Search.m_OnWriteModeEnter.Insert(OnSearchWriteEnter);
+				m_Search.m_OnWriteModeLeave.Insert(OnSearchWriteLeave);
+			}
 		}
 
 		m_wPath = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, page));
@@ -656,7 +682,11 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		m_aDuplicateNames.Clear();
 		foreach (ResourceName item : prefabs)
 		{
-			if (QM_ArsenalFilter.GroupOf(item) != m_sGroup)
+			// No group: the search over the whole mod
+			if (!m_sGroup.IsEmpty() && QM_ArsenalFilter.GroupOf(item) != m_sGroup)
+				continue;
+
+			if (!MatchesSearch(item))
 				continue;
 
 			m_aRows.Insert(item);
@@ -764,8 +794,11 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			if (m_iLevel >= LEVEL_GROUPS)
 				path += "  >  " + FactionName(m_sFaction);
 
-			if (m_iLevel == LEVEL_ITEMS)
+			if (m_iLevel == LEVEL_ITEMS && !m_sGroup.IsEmpty())
 				path += "  >  " + QM_Text.Get("QM_Filter_" + m_sGroup);
+
+			if (m_iLevel == LEVEL_ITEMS && !m_sSearch.IsEmpty())
+				path += "  >  " + QM_Text.Get("QM_Browser_SearchPath", m_sSearch);
 
 			if (!m_aRows.IsEmpty())
 				path += string.Format("   (%1/%2)", selected + 1, m_aRows.Count());
@@ -821,6 +854,11 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 		// All on/off and default need a faction: not on the mod list
 		SetButtonVisible(BUTTON_ALL, m_iLevel != LEVEL_MODS);
+		SetButtonVisible(BUTTON_SEARCH, m_iLevel >= LEVEL_GROUPS);
+		SetLabel(BUTTON_SEARCH, "QM_Browser_Search");
+		if (m_wSearch)
+			m_wSearch.SetVisible(m_iLevel >= LEVEL_GROUPS);
+
 		// Default on the item list only for an item with a browser rule: else there is nothing to reset
 		bool canReset = m_iLevel != LEVEL_MODS;
 		if (m_iLevel == LEVEL_ITEMS)
@@ -868,8 +906,79 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	//================================================================================================
 
 	//------------------------------------------------------------------------------------------------
+	//! Name in the game language or file name, both in lower case, contain the search text
+	protected bool MatchesSearch(ResourceName prefab)
+	{
+		if (m_sSearch.IsEmpty())
+			return true;
+
+		if (QM_ArsenalFilter.NameOf(prefab).Contains(m_sSearch))
+			return true;
+
+		string file = FilePath.StripPath(prefab);
+		file.ToLower();
+		return file.Contains(m_sSearch);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! SCR_EditBoxComponent.m_OnTextChange (SCR_EditBoxComponent.c UpdateInteractionState, polled every 50 ms): on
+	//! the category list a text opens the matching items of the whole mod, an empty text in that view goes back
+	protected void OnSearchText(string text)
+	{
+		text.TrimInPlace();
+		text.ToLower();
+		if (text == m_sSearch)
+			return;
+
+		m_sSearch = text;
+		if (!m_sSearch.IsEmpty() && m_iLevel == LEVEL_GROUPS)
+		{
+			m_sGroup = string.Empty;
+			m_iLevel = LEVEL_ITEMS;
+		}
+		else if (m_sSearch.IsEmpty() && m_iLevel == LEVEL_ITEMS && m_sGroup.IsEmpty())
+		{
+			m_iLevel = LEVEL_GROUPS;
+		}
+
+		m_aSelected[LEVEL_ITEMS] = 0;
+		Refresh();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnSearchWriteEnter()
+	{
+		m_bWriting = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Write mode ends with Enter or Esc; the keys of that frame still belong to the box (the end is polled), so the
+	//! list takes keys again one frame later
+	protected void OnSearchWriteLeave(string text)
+	{
+		GetGame().GetCallqueue().CallLater(EndWriting, 100);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void EndWriting()
+	{
+		m_bWriting = m_Search && m_Search.IsInWriteMode();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ClearSearch()
+	{
+		m_sSearch = string.Empty;
+		if (m_Search)
+			m_Search.SetValue(string.Empty);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Move(int step)
 	{
+		if (m_bWriting)
+			return;
+
 		if (m_aRows.IsEmpty())
 			return;
 
@@ -921,6 +1030,9 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	//! A (DialogConfirm): open the mod, faction or category, switch the item. The dialog stays open.
 	override protected void OnConfirm()
 	{
+		if (m_bWriting)
+			return;
+
 		if (!m_aRows.IsIndexValid(m_aSelected[m_iLevel]))
 			return;
 
@@ -980,21 +1092,51 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	//! B (MenuBack): one level back, closes on the mod list
 	override protected void OnCancel()
 	{
+		if (m_bWriting)
+			return;
+
 		if (m_iLevel == LEVEL_MODS)
 		{
 			super.OnCancel();
 			return;
 		}
 
+		// A search ends first; the search over the whole mod goes back to the category list
+		if (!m_sSearch.IsEmpty())
+		{
+			bool wholeMod = m_iLevel == LEVEL_ITEMS && m_sGroup.IsEmpty();
+			ClearSearch();
+			if (wholeMod)
+				m_iLevel = LEVEL_GROUPS;
+
+			Refresh();
+			return;
+		}
+
 		m_iLevel--;
+		// The search belongs to the mod and faction
+		if (m_iLevel < LEVEL_GROUPS)
+			ClearSearch();
+
 		Refresh();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override protected void OnButtonPressed(SCR_InputButtonComponent button)
 	{
+		if (m_bWriting)
+			return;
+
 		super.OnButtonPressed(button);
 		string tag = GetButtonTag(button);
+		if (tag == BUTTON_SEARCH)
+		{
+			if (m_Search && m_iLevel >= LEVEL_GROUPS)
+				m_Search.ActivateWriteMode(true);
+
+			return;
+		}
+
 		if (tag == BUTTON_TARGET)
 		{
 			if (m_aTargets.Count() < 2)
@@ -1036,7 +1178,9 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		}
 		else
 		{
-			ItemsOf(m_sMod, m_sGroup, prefabs);
+			// The list as shown: the category, filtered by the search
+			foreach (string row : m_aRows)
+				prefabs.Insert(row);
 		}
 
 		if (prefabs.IsEmpty())
