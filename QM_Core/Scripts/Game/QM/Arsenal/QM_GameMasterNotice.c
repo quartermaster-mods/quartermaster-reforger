@@ -34,7 +34,7 @@ class QM_GameMasterNotice
 		// The Game Master sees every locker loadout: ask for the new offer whatever the guard mode
 		QM_ClientState.Invalidate();
 
-		if (!QM_ClientRules.IsGuardRemoving())
+		if (!QM_ClientRules.IsGuardRemoving() || !QM_ClientRules.GmSeesAll())
 			return;
 
 		s_bPending = true;

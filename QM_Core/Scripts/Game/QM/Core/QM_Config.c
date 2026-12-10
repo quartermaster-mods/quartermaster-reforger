@@ -91,6 +91,10 @@ class QM_Config
 	//! secondary: pistol (QM_RuleStore.Load adds the group)
 	bool m_bArsenalSidearmForAll;
 
+	//! arsenal.gmSeesAll (Ben, 10 December 2026): a Game Master sees and takes every item; off (default) the Game
+	//! Master's role rules apply as for every player, in crates, other arsenal menus and the inventory guard
+	bool m_bArsenalGmSeesAll;
+
 	//! Items of a hostile faction (only in a hostile faction's arsenal catalog, not in the player's own):
 	//! weapons and their ammo, and uniforms, vests and helmets. ENEMY_ALLOW or ENEMY_BLOCK.
 	string m_sArsenalEnemyWeapons = ENEMY_ALLOW;
@@ -346,6 +350,10 @@ class QM_Config
 			if (context.ReadValue("sidearmForAll", sidearmForAll))
 				m_bArsenalSidearmForAll = sidearmForAll;
 
+			bool gmSeesAll;
+			if (context.ReadValue("gmSeesAll", gmSeesAll))
+				m_bArsenalGmSeesAll = gmSeesAll;
+
 			m_sArsenalEnemyWeapons = ReadEnemySwitch(context, "enemyWeapons", m_sArsenalEnemyWeapons);
 			m_sArsenalEnemyClothing = ReadEnemySwitch(context, "enemyClothing", m_sArsenalEnemyClothing);
 
@@ -388,8 +396,8 @@ class QM_Config
 		summary += string.Format(", gm.rights=%1, ui.playerListRoles=%2", JoinRights(), m_sUiPlayerListRoles);
 		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3, locker.menu=%4", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole, m_bLockerMenu);
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
-		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5",
-			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing);
+		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5, arsenal.gmSeesAll=%6",
+			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing, m_bArsenalGmSeesAll);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
 		return true;
 	}
@@ -461,6 +469,7 @@ class QM_Config
 			case "arsenal.guardPickups": return m_bArsenalGuardPickups;
 			case "arsenal.medicalKits": return m_bArsenalMedicalKits;
 			case "arsenal.sidearmForAll": return m_bArsenalSidearmForAll;
+			case "arsenal.gmSeesAll": return m_bArsenalGmSeesAll;
 			case "deploy.roleOnMap": return m_bDeployRoleOnMap;
 			case "radio.retuneAfterLoadout": return m_bRadioRetuneAfterLoadout;
 		}
@@ -481,6 +490,7 @@ class QM_Config
 			case "arsenal.guardPickups": m_bArsenalGuardPickups = value; return true;
 			case "arsenal.medicalKits": m_bArsenalMedicalKits = value; return true;
 			case "arsenal.sidearmForAll": m_bArsenalSidearmForAll = value; return true;
+			case "arsenal.gmSeesAll": m_bArsenalGmSeesAll = value; return true;
 			case "deploy.roleOnMap": m_bDeployRoleOnMap = value; return true;
 			case "radio.retuneAfterLoadout": m_bRadioRetuneAfterLoadout = value; return true;
 		}
@@ -639,6 +649,7 @@ class QM_Config
 		context.WriteValue("guardPickups", m_bArsenalGuardPickups);
 		context.WriteValue("medicalKits", m_bArsenalMedicalKits);
 		context.WriteValue("sidearmForAll", m_bArsenalSidearmForAll);
+		context.WriteValue("gmSeesAll", m_bArsenalGmSeesAll);
 		context.WriteValue("enemyWeapons", m_sArsenalEnemyWeapons);
 		context.WriteValue("enemyClothing", m_sArsenalEnemyClothing);
 		context.EndObject();

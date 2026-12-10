@@ -10,11 +10,11 @@
 class QM_RuleEngine
 {
 	//------------------------------------------------------------------------------------------------
-	//! Server: may this player carry the prefab? The Game Master always may.
+	//! Server: may this player carry the prefab? A Game Master always may with arsenal.gmSeesAll.
 	//! \param[out] reason why the item is not allowed, for the log and the player's notification
 	static bool IsAllowed(int playerId, notnull IEntity character, ResourceName prefab, out string reason)
 	{
-		if (prefab.IsEmpty() || IsGameMaster(playerId))
+		if (prefab.IsEmpty() || IsArsenalExempt(playerId))
 			return true;
 
 		string factionKey;
@@ -30,7 +30,7 @@ class QM_RuleEngine
 	//! player? The inventory guard asks this for picked up items even with arsenal.guardPickups off.
 	static bool IsEnemyBlocked(int playerId, notnull IEntity character, ResourceName prefab, out string reason)
 	{
-		if (prefab.IsEmpty() || IsGameMaster(playerId))
+		if (prefab.IsEmpty() || IsArsenalExempt(playerId))
 			return false;
 
 		string factionKey;
@@ -174,7 +174,7 @@ class QM_RuleEngine
 	//! \param[out] max the limit, for the player's notification
 	static bool ExceedsMax(int playerId, notnull IEntity character, ResourceName prefab, int adding, out string reason, out int max)
 	{
-		if (prefab.IsEmpty() || IsGameMaster(playerId))
+		if (prefab.IsEmpty() || IsArsenalExempt(playerId))
 			return false;
 
 		string factionKey;
@@ -273,6 +273,14 @@ class QM_RuleEngine
 	static bool IsServerAdmin(int playerId)
 	{
 		return GetGame().GetPlayerManager().HasPlayerRole(playerId, EPlayerRole.ADMINISTRATOR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: do the item rules leave this player out? Only a Game Master, and only with arsenal.gmSeesAll (Ben,
+	//! 10 December 2026; before 1.9.1 every Game Master was left out)
+	static bool IsArsenalExempt(int playerId)
+	{
+		return QM_Config.Get().m_bArsenalGmSeesAll && IsGameMaster(playerId);
 	}
 
 	//------------------------------------------------------------------------------------------------

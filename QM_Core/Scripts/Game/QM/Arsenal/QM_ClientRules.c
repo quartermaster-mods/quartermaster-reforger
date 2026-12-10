@@ -10,6 +10,8 @@ class QM_ClientRules
 	protected ref QM_RuleContext m_Context = new QM_RuleContext();
 	protected string m_sFactionKey;
 	protected string m_sGuard = QM_Config.GUARD_REMOVE;
+	//! arsenal.gmSeesAll: a Game Master sees and takes everything (off: the role's rules as for every player)
+	protected bool m_bGmSeesAll;
 	protected ref set<ResourceName> m_Allowed = new set<ResourceName>();
 	protected ref set<ResourceName> m_Denied = new set<ResourceName>();
 
@@ -68,7 +70,13 @@ class QM_ClientRules
 			}
 		}
 
-		return string.Format("%1;%2;%3;%4;%5;%6;%7;%9~%8", QM_Config.Get().m_sArsenalGuard, unclassifiedAllow, medicalKitsAllow, ifak, enemyWeapons, enemyClothing, factionKey, profileText, noProfileDeny);
+		// Header field 8: arsenal.gmSeesAll (1.9.1); string.Format takes nine values, so it is appended
+		string gmSeesAll = "0";
+		if (QM_Config.Get().m_bArsenalGmSeesAll)
+			gmSeesAll = "1";
+
+		string header = string.Format("%1;%2;%3;%4;%5;%6;%7;%8", QM_Config.Get().m_sArsenalGuard, unclassifiedAllow, medicalKitsAllow, ifak, enemyWeapons, enemyClothing, factionKey, noProfileDeny);
+		return header + ";" + gmSeesAll + "~" + profileText;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -109,6 +117,8 @@ class QM_ClientRules
 			foreach (string offGuid : denied)
 				rules.m_Context.m_NoProfileDeny.Insert(offGuid);
 		}
+
+		rules.m_bGmSeesAll = header.Count() > 8 && header[8] == "1";
 		rules.m_Profile = QM_RuleProfile.Decode(encoded.Substring(split + 1, encoded.Length() - split - 1));
 		rules.Build();
 		s_Local = rules;
@@ -153,7 +163,11 @@ class QM_ClientRules
 		if (!s_Local || s_Local.m_sGuard != QM_Config.GUARD_REMOVE)
 			return false;
 
-		// The local editor manager (SCR_EditorManagerEntity.c:841); unlimited means Game Master (:539)
+		// The local editor manager (SCR_EditorManagerEntity.c:841); unlimited means Game Master (:539). Game Masters
+		// see everything only with arsenal.gmSeesAll (Ben, 10 December 2026: the crate title alone misled)
+		if (!s_Local.m_bGmSeesAll)
+			return true;
+
 		SCR_EditorManagerEntity editor = SCR_EditorManagerEntity.GetInstance();
 		return !editor || editor.IsLimited();
 	}
@@ -166,11 +180,18 @@ class QM_ClientRules
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Owner: arsenal.gmSeesAll: a Game Master is left out of the item rules
+	static bool GmSeesAll()
+	{
+		return s_Local && s_Local.m_bGmSeesAll;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Owner: would crates hide items, but the local player is Game Master and sees everything? Crates say so in
 	//! their title, so an admin testing a role is not misled.
 	static bool IsGameMasterExempt()
 	{
-		if (!IsGuardRemoving())
+		if (!IsGuardRemoving() || !s_Local.m_bGmSeesAll)
 			return false;
 
 		SCR_EditorManagerEntity editor = SCR_EditorManagerEntity.GetInstance();
