@@ -24,6 +24,20 @@ WHAT QM DOES
 - All 13 game languages (German reviewed, corrections welcome).
 
 
+NEW IN 1.9.1: SET UP EVERYTHING IN THE GAME MASTER
+
+- Quartermaster settings and a setup page in the vanilla game settings: costs, locker, rights, role limits, guard and more, live, with "Save to server". The setup page builds roles and whitelist for your factions, camouflage and radio in a few clicks.
+- Role manager: create, copy, change, sort and delete roles in game, each with its own arsenal profile.
+- Arsenal item selection: pick in game what each role may take.
+- Reload the QM files in game, no server restart. Broken files are refused, the old state stays.
+- Locker menu: page through the loadouts with a 3D figure wearing the kit, its items and cost. Choose your face and skin colour there; it stays after a respawn.
+- Loadout management in the locker menu: sort, rename, switch on or off, delete.
+- Quartermaster arsenal: one crate with the locker and the vanilla arsenal, reading QUARTERMASTER / ARSENAL. Without a faction it gives every player their own faction's gear.
+- Search field and category bar in every arsenal crate; other arsenal menus (for example Bacon Loadout Editor) only show what the role may take.
+- Pick your role once, on the map next to the spawn point.
+- QM icon and a "Quartermaster" filter in the Game Master's content browser.
+
+
 ALL ITEMS IN THE ARSENAL: NO MORE ARSENAL COMPAT MODS
 
 QM finds the items of every loaded mod on its own. One line in whitelist.json puts them into any faction's crates, for example "US": ["BWAR"] for the whole Bundeswehr arsenal, or only what you want ("BWAR:rifle", "BWAR:optic"). Weapons bring their matching ammunition. Mods that hand out helper items (for example BON Action Animations) need one allow entry for their parent prefab, which covers every item that inherits from it. The only condition: the mod lists its items in a vanilla arsenal catalog, as almost all do.
@@ -53,16 +67,16 @@ https://github.com/quartermaster-mods/quartermaster-reforger
 Report bugs, suggest features, open pull requests or fix a translation (one CSV file, no Workbench needed). We built Quartermaster to give something back to the Arma Reforger community: less work for admins, more time for playing together.
 
 
-COMING IN 1.9.1
+COMING IN 1.9.2
 
-- Locker menu: page through the loadouts with Q/E or the bumpers, with a 3D figure wearing the kit, its items and cost.
-- Search field and category bar in every arsenal crate.
-- Loadout management for admins in game: sort, rename, switch on or off, delete (planned).
-- Reload the QM files in game without a server restart (planned).
+- Vehicles per faction and role, with limits.
+- Extra items for a single player on top of the role.
+- Coalition Squad Interface: the QM role shows there.
+- Bacon Loadout Editor: a small compat add-on so Bacon follows the QM rules at once.
 
 LATER
 
-A QM settings page with a setup assistant in the Game Master, extra items per player, the Coalition Squad Interface, and QM Muster: squads and roles from a slot list (ORBAT).
+QM Muster: squads and roles from a slot list (ORBAT).
 
 
 VERSIONS
