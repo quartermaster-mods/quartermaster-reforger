@@ -63,7 +63,8 @@ class QM_RuleProfile
 		if (m_bDerivedAmmo)
 			derived = 1;
 
-		string text = string.Format("%1\n%2\n%3", m_sId, derived, JoinSet(m_Deny));
+		// No string.Format for the lists: it cuts its result at about 8000 characters (1361 GUIDs left 482)
+		string text = m_sId + "\n" + derived.ToString() + "\n" + JoinSet(m_Deny);
 		foreach (QM_RuleGroup group : m_aGroups)
 		{
 			string categories;
@@ -75,7 +76,7 @@ class QM_RuleProfile
 				categories += category;
 			}
 
-			text += string.Format("\n%1|%2|%3", group.m_sName, categories, JoinSet(group.m_Allow));
+			text += "\n" + group.m_sName + "|" + categories + "|" + JoinSet(group.m_Allow);
 		}
 
 		return text;
@@ -466,6 +467,17 @@ class QM_RuleStore
 
 		QM_Log.Info("Arsenal", "QM_Whitelist_Loaded", string.Format("%1 profiles:%2; factionDefaults:%3; unclassified=%4; IFAK: %5; everyone: %6; sidearm for all: %8; named but not defined (faction default, else the full arsenal applies):%7",
 			m_mProfiles.Count(), summary, defaults, m_sUnclassified, ifakSource, everyoneText, missing, sidearm != null));
+
+		// Diagnosis: what the default profile allows, before any player spawns
+		QM_RuleProfile surveyed = m_mProfiles.Get(m_mFactionDefaults.Get(ANY_FACTION));
+		if (surveyed)
+		{
+			QM_Log.Info("Arsenal", "QM_Rules_Survey", string.Format("profile %1 (faction BWAR): %2", surveyed.m_sId, QM_ClientRules.Survey(surveyed, GetContext(), "BWAR")));
+			string text = surveyed.Encode();
+			QM_RuleProfile decoded = QM_RuleProfile.Decode(text);
+			QM_Log.Info("Arsenal", "QM_Rules_Survey", string.Format("decoded (%1 characters, deny %2 vs %3, groups %4 vs %5): %6", text.Length(), surveyed.m_Deny.Count(), decoded.m_Deny.Count(), surveyed.m_aGroups.Count(), decoded.m_aGroups.Count(), QM_ClientRules.Survey(decoded, GetContext(), "BWAR")));
+		}
+
 		return true;
 	}
 

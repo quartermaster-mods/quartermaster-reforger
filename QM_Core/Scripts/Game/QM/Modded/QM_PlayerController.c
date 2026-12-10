@@ -9,9 +9,20 @@ modded class SCR_PlayerController
 
 	protected ref QM_SpawnRules m_QM_SpawnRules;
 
-	//! Item rules of this player (QM_ClientRules.EncodeFor), set by the server, evaluated by the owner
-	[RplProp(onRplName: "QM_OnItemRulesChanged")]
+	//! Item rules of this player (QM_ClientRules.EncodeFor), last sent by the server. Sent in parts by owner RPC
+	//! (QM_RpcDo_ItemRulesPart): one replicated string of about 9000 characters or more did not arrive whole, the
+	//! owner then read a profile without groups and hid every item (group server, 10 December 2026: 547 GUIDs
+	//! switched off in the arsenal browser).
 	protected string m_sQM_ItemRules;
+	//! Server: number of the last rules sent, so the owner drops the parts of an older one
+	protected int m_iQM_ItemRulesSerial;
+	//! Owner: parts of the rules being received
+	protected ref array<string> m_aQM_ItemRulesParts;
+	protected int m_iQM_ItemRulesPartsSerial = -1;
+	protected int m_iQM_ItemRulesPartsMissing;
+
+	//! Characters per part; well below the length that failed
+	static const int QM_ITEM_RULES_PART = 2000;
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: replicates new spawn rules to the owner (RplProp, so a late join gets them as well)
@@ -34,22 +45,75 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: replicates new item rules to the owner (RplProp, so a late join gets them as well)
+	//! Server: sends new item rules to the owner in parts of QM_ITEM_RULES_PART characters. Called with every spawn
+	//! (QM_SpawnService.Publish), so a player who joins late gets them as well.
+	//! Sent again even if unchanged (an RPC is not kept for the owner as a replicated value was); Publish runs only
+	//! after login, audit, spawn and a rule change.
 	void QM_SetItemRules_S(string encoded)
 	{
-		if (encoded == m_sQM_ItemRules)
+		if (QM_IsLocalOnAuthority())
+		{
+			if (encoded == m_sQM_ItemRules)
+				return;
+
+			m_sQM_ItemRules = encoded;
+			QM_ClientRules.OnReceived(m_sQM_ItemRules);
 			return;
+		}
 
 		m_sQM_ItemRules = encoded;
-		Replication.BumpMe();
-		if (QM_IsLocalOnAuthority())
-			QM_ClientRules.OnReceived(m_sQM_ItemRules);
+
+		m_iQM_ItemRulesSerial++;
+		int length = encoded.Length();
+		int count = Math.Max(1, (length + QM_ITEM_RULES_PART - 1) / QM_ITEM_RULES_PART);
+		for (int i = 0; i < count; i++)
+		{
+			int start = i * QM_ITEM_RULES_PART;
+			int partLength = Math.Min(QM_ITEM_RULES_PART, length - start);
+			string part;
+			if (partLength > 0)
+				part = encoded.Substring(start, partLength);
+
+			Rpc(QM_RpcDo_ItemRulesPart, m_iQM_ItemRulesSerial, i, count, part);
+		}
+
+		QM_Log.Info("Arsenal", "QM_Rules_Sent", string.Format("player %1: item rules sent, %2 characters in %3 parts (rules %4)", GetPlayerId(), length, count, m_iQM_ItemRulesSerial));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void QM_OnItemRulesChanged()
+	//! Owner: one part of the item rules; evaluates them once all parts of the same rules are there
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void QM_RpcDo_ItemRulesPart(int serial, int index, int count, string part)
 	{
-		QM_ClientRules.OnReceived(m_sQM_ItemRules);
+		if (count < 1 || index < 0 || index >= count)
+			return;
+
+		if (serial != m_iQM_ItemRulesPartsSerial || !m_aQM_ItemRulesParts || m_aQM_ItemRulesParts.Count() != count)
+		{
+			if (m_iQM_ItemRulesPartsMissing > 0 && m_iQM_ItemRulesPartsSerial >= 0)
+				QM_Log.Warn("Arsenal", "QM_Rules_Received", string.Format("item rules %1 dropped with %2 parts missing, newer rules %3 arrive", m_iQM_ItemRulesPartsSerial, m_iQM_ItemRulesPartsMissing, serial));
+
+			m_iQM_ItemRulesPartsSerial = serial;
+			m_aQM_ItemRulesParts = {};
+			m_aQM_ItemRulesParts.Resize(count);
+			m_iQM_ItemRulesPartsMissing = count;
+		}
+
+		if (m_aQM_ItemRulesParts[index].IsEmpty())
+			m_iQM_ItemRulesPartsMissing--;
+
+		m_aQM_ItemRulesParts[index] = part;
+		if (m_iQM_ItemRulesPartsMissing > 0)
+			return;
+
+		string encoded;
+		foreach (string received : m_aQM_ItemRulesParts)
+			encoded += received;
+
+		m_aQM_ItemRulesParts = null;
+		m_iQM_ItemRulesPartsMissing = 0;
+		QM_Log.Info("Arsenal", "QM_Rules_Received", string.Format("item rules %1: %2 characters in %3 parts", serial, encoded.Length(), count));
+		QM_ClientRules.OnReceived(encoded);
 	}
 
 	//------------------------------------------------------------------------------------------------

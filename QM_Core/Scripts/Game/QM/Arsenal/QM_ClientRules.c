@@ -75,23 +75,56 @@ class QM_ClientRules
 		if (QM_Config.Get().m_bArsenalGmSeesAll)
 			gmSeesAll = "1";
 
-		string header = string.Format("%1;%2;%3;%4;%5;%6;%7;%8", QM_Config.Get().m_sArsenalGuard, unclassifiedAllow, medicalKitsAllow, ifak, enemyWeapons, enemyClothing, factionKey, noProfileDeny);
-		return header + ";" + gmSeesAll + "~" + profileText;
+		// No string.Format: it cuts its result at about 8000 characters, and the GUID lists can be longer
+		string header = QM_Config.Get().m_sArsenalGuard + ";" + unclassifiedAllow.ToString() + ";" + medicalKitsAllow.ToString() + ";" + ifak + ";" + enemyWeapons.ToString() + ";" + enemyClothing.ToString() + ";" + factionKey + ";" + noProfileDeny;
+		string encoded = header + ";" + gmSeesAll + "~" + profileText;
+
+		return encoded;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Diagnosis: how many items of the item database the profile allows, and the most frequent reasons for the rest
+	static string Survey(QM_RuleProfile profile, notnull QM_RuleContext context, string factionKey)
+	{
+		array<QM_ItemInfo> items = {};
+		QM_ItemDatabase.Get().GetItems(items);
+		map<string, int> reasons = new map<string, int>();
+		int allowed;
+		foreach (QM_ItemInfo item : items)
+		{
+			string reason;
+			if (QM_RuleEngine.Evaluate(profile, context, item.m_sPrefab, reason, factionKey))
+			{
+				allowed++;
+				continue;
+			}
+
+			reasons.Set(reason, reasons.Get(reason) + 1);
+		}
+
+		string text = string.Format("%1 of %2 allowed;", allowed, items.Count());
+		foreach (string why, int count : reasons)
+			text += string.Format(" %1x %2;", count, why);
+
+		return text;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Owner: new rules arrived; evaluates the whole item database once
 	static void OnReceived(string encoded)
 	{
-		int split = encoded.IndexOf("~");
-		if (split < 0)
+		// Split, not Substring: Substring returned at most about 8000 characters, the profile lost its groups and
+		// every item was hidden (group server, 10 December 2026, from 547 GUIDs switched off in the arsenal browser)
+		array<string> halves = {};
+		encoded.Split("~", halves, false);
+		if (halves.Count() != 2)
 		{
 			s_Local = null;
 			return;
 		}
 
 		array<string> header = {};
-		encoded.Substring(0, split).Split(";", header, false);
+		halves[0].Split(";", header, false);
 		if (header.Count() < 7)
 		{
 			s_Local = null;
@@ -119,7 +152,7 @@ class QM_ClientRules
 		}
 
 		rules.m_bGmSeesAll = header.Count() > 8 && header[8] == "1";
-		rules.m_Profile = QM_RuleProfile.Decode(encoded.Substring(split + 1, encoded.Length() - split - 1));
+		rules.m_Profile = QM_RuleProfile.Decode(halves[1]);
 		rules.Build();
 		s_Local = rules;
 		QM_GameMasterNotice.Watch();
@@ -140,6 +173,17 @@ class QM_ClientRules
 
 		QM_Log.Info("Arsenal", "QM_Arsenal_RulesReady", string.Format("profile %1, arsenal.guard=%2: %3 of %4 items allowed, evaluated in %5 ms",
 			profileId, m_sGuard, m_Allowed.Count(), items.Count(), System.GetTickCount() - start));
+
+		// Diagnosis (hotfix 10 December 2026): the reasons on the owner, to compare with the server's QM_Rules_Survey
+		int denyCount = -1;
+		int groupCount = -1;
+		if (m_Profile)
+		{
+			denyCount = m_Profile.m_Deny.Count();
+			groupCount = m_Profile.m_aGroups.Count();
+		}
+
+		QM_Log.Info("Arsenal", "QM_Rules_Survey", string.Format("owner, faction '%1', deny %2, groups %3, unclassifiedAllow %4: %5", m_sFactionKey, denyCount, groupCount, m_Context.m_bUnclassifiedAllow, Survey(m_Profile, m_Context, m_sFactionKey)));
 	}
 
 	//------------------------------------------------------------------------------------------------
