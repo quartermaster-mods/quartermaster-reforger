@@ -687,8 +687,9 @@ class QM_ArsenalBrowser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The rule that keeps an item off although the browser switched it on: not in the crate, or the reason of the
-	//! rule engine (QM_RuleEngine.Evaluate). A deny that names a parent prefab is shown with its GUID.
+	//! The rule that keeps an item off although the browser switched it on, as "#string key|param|param" for the
+	//! admin's language. The rule engine's reason (QM_RuleEngine.Evaluate, English log text) is sorted by its
+	//! beginning; anything unknown is sent as it is.
 	protected string WhyOff(string factionKey, string target, string guid)
 	{
 		BuildGuidMap();
@@ -697,7 +698,7 @@ class QM_ArsenalBrowser
 			return string.Empty;
 
 		if (!IsInCrate(prefab, factionKey))
-			return "#QM_Browser_NotInCrate";
+			return "#QM_Why_NotInCrate";
 
 		if (target == EVERYONE)
 			return string.Empty;
@@ -707,26 +708,46 @@ class QM_ArsenalBrowser
 		if (QM_RuleEngine.Evaluate(profile, QM_RuleStore.Get().GetContext(), prefab, reason, factionKey))
 			return string.Empty;
 
-		// Deny of a parent prefab: name its file, the admin looks for it in whitelist.json (ancestors walked as
-		// QM_ItemDatabase.LineageOf does)
-		if (!profile || profile.m_Deny.Contains(guid))
-			return reason;
+		if (reason.StartsWith("medical kits"))
+			return "#QM_Why_MedicalKits";
 
-		Resource resource = Resource.Load(prefab);
-		IEntitySource source;
-		if (resource && resource.IsValid())
-			source = SCR_BaseContainerTools.FindEntitySource(resource);
+		if (reason.StartsWith("in no arsenal catalog"))
+			return "#QM_Why_Unclassified";
 
-		if (source)
-			source = source.GetAncestor();
+		if (reason.StartsWith("item of hostile faction"))
+			return "#QM_Why_Hostile";
 
-		while (source)
+		if (reason.Contains("is not allowed by profile"))
 		{
-			ResourceName parent = source.GetResourceName();
-			if (profile.m_Deny.Contains(QM_LoadoutApplier.ToGuid(parent)))
-				return reason + string.Format(" (deny of the parent prefab %1)", FilePath.StripPath(parent));
+			string category = reason.Substring(0, reason.IndexOf(" is not allowed"));
+			return string.Format("#QM_Why_Category|%1|%2", target, category);
+		}
 
-			source = source.GetAncestor();
+		if (reason.StartsWith("denied by profile") && profile)
+		{
+			if (profile.m_Deny.Contains(guid))
+				return string.Format("#QM_Why_Deny|%1", target);
+
+			// Deny of a parent prefab: name its file, the admin looks for it in whitelist.json (ancestors walked as
+			// QM_ItemDatabase.LineageOf does)
+			Resource resource = Resource.Load(prefab);
+			IEntitySource source;
+			if (resource && resource.IsValid())
+				source = SCR_BaseContainerTools.FindEntitySource(resource);
+
+			if (source)
+				source = source.GetAncestor();
+
+			while (source)
+			{
+				ResourceName parent = source.GetResourceName();
+				if (profile.m_Deny.Contains(QM_LoadoutApplier.ToGuid(parent)))
+					return string.Format("#QM_Why_DenyParent|%1|%2", target, FilePath.StripPath(parent));
+
+				source = source.GetAncestor();
+			}
+
+			return string.Format("#QM_Why_Deny|%1", target);
 		}
 
 		return reason;

@@ -14,8 +14,10 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 	protected static const ResourceName BASE_LAYOUT = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
 	protected static const ResourceName TEXT_LAYOUT = "{3FF33FC224E0C76C}UI/layouts/WidgetLibrary/RichTextWidgets/RichText_BodySmall.layout";
-	//! Vanilla preview layout with an ItemPreviewWidget "Preview", as the locker menu uses it
-	protected static const ResourceName PREVIEW_LAYOUT = "{55E4F7C989878CF8}UI/layouts/Menus/RoleSelection/LoadoutPreview.layout";
+	//! The vanilla inventory slot (SCR_InventorySlotUI.c SLOT_LAYOUT_1x1) with its ItemPreviewWidget "item": the
+	//! item looks as in the arsenal. 66 px per cell as in the layout, scaled up by a ScaleWidget.
+	protected static const ResourceName SLOT_LAYOUT = "{F437ACE2BD5F11E2}UI/layouts/Menus/Inventory/InventoryItemSlot.layout";
+	protected static const float SLOT_CELL = 66;
 	protected static const ResourceName PREVIEW_MANAGER = "{9F18C476AB860F3B}Prefabs/World/Game/ItemPreviewManager.et";
 
 	protected static const float WIDTH = 1200;
@@ -69,11 +71,14 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected TextWidget m_wHint;
 	protected Widget m_wPreviewBox;
 	protected SizeLayoutWidget m_wPreviewSize;
+	protected SizeLayoutWidget m_wSlotRoot;
 	protected ItemPreviewWidget m_wPreview;
 	protected TextWidget m_wPreviewName;
 	protected TextWidget m_wPreviewWhy;
 	protected ResourceName m_sPreviewed;
 	protected ref array<TextWidget> m_aRowWidgets = {};
+	//! Display names that two items of the open category share
+	protected ref set<string> m_aDuplicateNames = new set<string>();
 
 	//------------------------------------------------------------------------------------------------
 	//! Opens the browser (client, from QM_ConfigDialog)
@@ -244,15 +249,24 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		m_wPreviewSize.SetWidthOverride(PREVIEW_WIDTH);
 		m_wPreviewSize.EnableHeightOverride(true);
 		m_wPreviewSize.SetHeightOverride(PREVIEW_WIDTH);
-		Widget previewRoot = workspace.CreateWidgets(PREVIEW_LAYOUT, m_wPreviewSize);
-		if (previewRoot)
+		Widget scale = workspace.CreateWidget(WidgetType.ScaleWidgetTypeID, WidgetFlags.VISIBLE, white, 0, m_wPreviewSize);
+		AlignableSlot.SetHorizontalAlign(scale, LayoutHorizontalAlign.Stretch);
+		AlignableSlot.SetVerticalAlign(scale, LayoutVerticalAlign.Stretch);
+		m_wSlotRoot = SizeLayoutWidget.Cast(workspace.CreateWidgets(SLOT_LAYOUT, scale));
+		if (m_wSlotRoot)
 		{
-			AlignableSlot.SetHorizontalAlign(previewRoot, LayoutHorizontalAlign.Stretch);
-			AlignableSlot.SetVerticalAlign(previewRoot, LayoutVerticalAlign.Stretch);
-			m_wPreview = ItemPreviewWidget.Cast(previewRoot.FindAnyWidget("Preview"));
-			// The vanilla layout draws it at 0.393
+			AlignableSlot.SetHorizontalAlign(m_wSlotRoot, LayoutHorizontalAlign.Center);
+			AlignableSlot.SetVerticalAlign(m_wSlotRoot, LayoutVerticalAlign.Center);
+			m_wSlotRoot.EnableMaxDesiredWidth(false);
+			m_wSlotRoot.EnableMaxDesiredHeight(false);
+			m_wPreview = ItemPreviewWidget.Cast(m_wSlotRoot.FindAnyWidget("item"));
 			if (m_wPreview)
-				m_wPreview.SetOpacity(1);
+				m_wPreview.SetVisible(true);
+
+			// The stack count shows "0" until the inventory fills it
+			Widget stack = m_wSlotRoot.FindAnyWidget("stackNumber");
+			if (stack)
+				stack.SetVisible(false);
 		}
 
 		SizeLayoutWidget nameSize = SizeLayoutWidget.Cast(workspace.CreateWidget(WidgetType.SizeLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, m_wPreviewBox));
@@ -299,8 +313,14 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 					Request(QM_ArsenalBrowser.ACTION_WHY, m_sFaction, guid);
 				}
 
+				// "#key|param|param" from the server (QM_ArsenalBrowser.WhyOff)
 				if (why.StartsWith("#"))
-					why = QM_Text.Get(why.Substring(1, why.Length() - 1));
+				{
+					array<string> parts = {};
+					why.Substring(1, why.Length() - 1).Split("|", parts, false);
+					parts.Resize(3);
+					why = QM_Text.Get(parts[0], parts[1], parts[2]);
+				}
 
 				if (!why.IsEmpty())
 					why = QM_Text.Get("QM_Browser_BlockedBy", why);
@@ -316,17 +336,25 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		if (m_wPreviewName)
 			m_wPreviewName.SetText(FilePath.StripExtension(FilePath.StripPath(prefab)));
 
-		// The render attributes of an item are made for its inventory slot: a 2x1 rifle in a square box sits off
-		// centre or cut, so the box takes the slot's proportions (SCR_ItemAttributeCollection.m_Size,
-		// SCR_ItemAttributeCollection.c:4-5; ESlotSize, InventoryConstants.c:1)
-		if (m_wPreviewSize)
+		// The render attributes of an item are made for its inventory slot, so the slot takes the item's size as in
+		// SCR_InventorySlotUI.SetSlotSize (SCR_InventorySlotUI.c:138-149; SCR_ItemAttributeCollection.m_Size :4-5)
+		int columns = 1;
+		int rows = 1;
+		switch (SlotSizeOf(prefab))
 		{
-			float height = PREVIEW_WIDTH;
-			if (SlotSizeOf(prefab) == ESlotSize.SLOT_2x1)
-				height = PREVIEW_WIDTH / 2;
-
-			m_wPreviewSize.SetHeightOverride(height);
+			case ESlotSize.SLOT_2x1: { columns = 2; break; }
+			case ESlotSize.SLOT_2x2: { columns = 2; rows = 2; break; }
+			case ESlotSize.SLOT_3x3: { columns = 3; rows = 3; break; }
 		}
+
+		if (m_wSlotRoot)
+		{
+			m_wSlotRoot.SetWidthOverride(columns * SLOT_CELL);
+			m_wSlotRoot.SetHeightOverride(rows * SLOT_CELL);
+		}
+
+		if (m_wPreviewSize)
+			m_wPreviewSize.SetHeightOverride(PREVIEW_WIDTH * rows / columns);
 
 		if (!m_wPreview)
 			return;
@@ -344,6 +372,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 				return;
 		}
 
+		// Empty first, so a slow render of the previous item never shows under the new name
+		manager.SetPreviewItem(m_wPreview, null);
 		manager.SetPreviewItemFromPrefab(m_wPreview, prefab, null, true);
 	}
 
@@ -622,10 +652,22 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			return;
 		}
 
+		set<string> names = new set<string>();
+		m_aDuplicateNames.Clear();
 		foreach (ResourceName item : prefabs)
 		{
-			if (QM_ArsenalFilter.GroupOf(item) == m_sGroup)
-				m_aRows.Insert(item);
+			if (QM_ArsenalFilter.GroupOf(item) != m_sGroup)
+				continue;
+
+			m_aRows.Insert(item);
+			string itemName = QM_ArsenalFilter.DisplayNameOf(item);
+			if (itemName.StartsWith("#"))
+				itemName = WidgetManager.Translate(itemName);
+
+			if (names.Contains(itemName))
+				m_aDuplicateNames.Insert(itemName);
+			else
+				names.Insert(itemName);
 		}
 	}
 
@@ -674,9 +716,13 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		}
 
 		// A rule of the browser (not the whitelist's default) is marked; blocked: on, but a stronger rule wins
+		// Two items of the same name: the file name tells them apart
+		if (m_aDuplicateNames.Contains(name))
+			name += string.Format("  (%1)", FilePath.StripExtension(FilePath.StripPath(row)));
+
 		string mark;
 		if (state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_OFF)
-			mark = "  *";
+			mark = "  * " + QM_Text.Get("QM_Browser_OwnRule");
 		else if (state == QM_ArsenalBrowser.STATE_BLOCKED)
 			mark = "  * " + QM_Text.Get("QM_Browser_Blocked");
 
@@ -771,7 +817,15 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 		// All on/off and default need a faction: not on the mod list
 		SetButtonVisible(BUTTON_ALL, m_iLevel != LEVEL_MODS);
-		SetButtonVisible(BUTTON_DEFAULT, m_iLevel != LEVEL_MODS);
+		// Default on the item list only for an item with a browser rule: else there is nothing to reset
+		bool canReset = m_iLevel != LEVEL_MODS;
+		if (m_iLevel == LEVEL_ITEMS)
+		{
+			string selectedState = StateOf(SelectedRow());
+			canReset = selectedState == QM_ArsenalBrowser.STATE_ON || selectedState == QM_ArsenalBrowser.STATE_OFF || selectedState == QM_ArsenalBrowser.STATE_BLOCKED;
+		}
+
+		SetButtonVisible(BUTTON_DEFAULT, canReset);
 	}
 
 	//------------------------------------------------------------------------------------------------
