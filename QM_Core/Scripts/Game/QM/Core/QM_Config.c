@@ -411,7 +411,7 @@ class QM_Config
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: writes the current values to quartermaster.json (GM "Save to server"). The previous file is kept as
+	//! Server: writes the current values to quartermaster.json ("Save and close" on the settings page). The previous file is kept as
 	//! quartermaster.json.bak (FileIO.CopyFile, as SCR_FileIOHelper.c:226).
 	bool SaveWithBackup()
 	{
@@ -440,6 +440,7 @@ class QM_Config
 			case "arsenal.enemyWeapons": return m_sArsenalEnemyWeapons;
 			case "arsenal.enemyClothing": return m_sArsenalEnemyClothing;
 			case "ui.playerListRoles": return m_sUiPlayerListRoles;
+			case "spawn.radioBackpack": return QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack);
 		}
 
 		return string.Empty;
@@ -460,6 +461,17 @@ class QM_Config
 			case "arsenal.enemyWeapons": m_sArsenalEnemyWeapons = value; return true;
 			case "arsenal.enemyClothing": m_sArsenalEnemyClothing = value; return true;
 			case "ui.playerListRoles": m_sUiPlayerListRoles = value; return true;
+			case "spawn.radioBackpack":
+			{
+				if (value == "off")
+					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_OFF;
+				else if (value == "faction")
+					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_FACTION;
+				else
+					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_GROUP;
+
+				return true;
+			}
 		}
 
 		return false;
@@ -481,6 +493,9 @@ class QM_Config
 			case "arsenal.gmSeesAll": return m_bArsenalGmSeesAll;
 			case "deploy.roleOnMap": return m_bDeployRoleOnMap;
 			case "radio.retuneAfterLoadout": return m_bRadioRetuneAfterLoadout;
+			case "gm.rights.editLocker": return HasGmRight(GM_EDIT_LOCKER);
+			case "gm.rights.changeRole": return HasGmRight(GM_CHANGE_ROLE);
+			case "gm.rights.settings": return HasGmRight(GM_SETTINGS);
 		}
 
 		return false;
@@ -503,6 +518,9 @@ class QM_Config
 			case "arsenal.gmSeesAll": m_bArsenalGmSeesAll = value; return true;
 			case "deploy.roleOnMap": m_bDeployRoleOnMap = value; return true;
 			case "radio.retuneAfterLoadout": m_bRadioRetuneAfterLoadout = value; return true;
+			case "gm.rights.editLocker": SetGmRight(GM_EDIT_LOCKER, value); return true;
+			case "gm.rights.changeRole": SetGmRight(GM_CHANGE_ROLE, value); return true;
+			case "gm.rights.settings": SetGmRight(GM_SETTINGS, value); return true;
 		}
 
 		return false;
@@ -552,6 +570,30 @@ class QM_Config
 			return false;
 
 		return m_aGmRights.Contains(GM_ALL) || m_aGmRights.Contains(function);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! gm.rights from the settings page: one switch per function; all three on is "all", none on is "none"
+	protected void SetGmRight(string function, bool allowed)
+	{
+		array<string> functions = {GM_EDIT_LOCKER, GM_CHANGE_ROLE, GM_SETTINGS};
+		array<string> rights = {};
+		foreach (string each : functions)
+		{
+			bool has = HasGmRight(each);
+			if (each == function)
+				has = allowed;
+
+			if (has)
+				rights.Insert(each);
+		}
+
+		if (rights.Count() == functions.Count())
+			m_aGmRights = {GM_ALL};
+		else if (rights.IsEmpty())
+			m_aGmRights = {GM_NONE};
+		else
+			m_aGmRights = rights;
 	}
 
 	//------------------------------------------------------------------------------------------------

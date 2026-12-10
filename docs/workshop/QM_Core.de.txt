@@ -21,9 +21,9 @@ WAS QM KANN
 - Alle 13 Spielsprachen.
 
 
-NEU IN 1.9.1: ALLES IM GAME MASTER EINRICHTEN
+NEU IN 1.9.1 UND 1.9.2: ALLES IM GAME MASTER EINRICHTEN
 
-- Quartiermeister-Einstellungen und eine Einrichtungsseite in den Vanilla-Spieleinstellungen, sofort wirksam, mit „Auf Server speichern“. Die Einrichtungsseite baut Rollen und Whitelist für deine Fraktionen, Tarnung und Funkgerät mit wenigen Klicks.
+- Quartiermeister-Einstellungen und eine Einrichtungsseite in den Vanilla-Spieleinstellungen, sofort wirksam; das Vanilla-„Speichern und schließen“ speichert sie auf dem Server (1.9.2). Die Einrichtungsseite baut Rollen und Whitelist für deine Fraktionen, Tarnung und Funkgerät mit wenigen Klicks.
 - Rollenverwaltung und Arsenal-Itemauswahl: Rollen anlegen, kopieren, sortieren, löschen und festlegen, was jede Rolle nehmen darf.
 - QM-Dateien im Spiel neu laden, ohne Neustart. Kaputte Dateien werden abgelehnt.
 - Kisten-Menü mit 3D-Figur in der Ausrüstung, ihren Items und Kosten; dort auch das Gesicht wählen. Ausrüstungen verwalten: sortieren, umbenennen, abschalten, löschen.
@@ -54,7 +54,7 @@ https://github.com/quartermaster-mods/quartermaster-reforger
 Fehler melden, Ideen vorschlagen, Übersetzungen verbessern (eine CSV-Datei). Weniger Arbeit für Admins, mehr Zeit zum gemeinsamen Spielen.
 
 
-KOMMT IN 1.9.2
+KOMMT IN 1.9.3
 
 Fahrzeuge pro Fraktion und Rolle mit Limits, Extra-Items für einzelne Spieler, die QM-Rolle im Coalition Squad Interface.
 

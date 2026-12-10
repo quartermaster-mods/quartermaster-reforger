@@ -175,6 +175,7 @@ class QM_SelfTest
 		RunGmOnlyRoleCase();
 		RunCostModeCase();
 		RunConfigReloadCase();
+		RunSettingsSaveCase();
 		RunLoadoutManageCase();
 		RunArsenalBrowserCase();
 		RunOtherMenuFilterCase();
@@ -1411,6 +1412,51 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_ConfigReload", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "config reload case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Settings page (10 December 2026): gm.rights switches give "all" / a list / "none", spawn.radioBackpack takes
+	//! its text, and a reload without quartermaster.json keeps a live value. Values are put back at the end.
+	protected static void RunSettingsSaveCase()
+	{
+		QM_Config config = QM_Config.Get();
+		bool settings = config.GetSettingBool("gm.rights.settings");
+		bool editLocker = config.GetSettingBool("gm.rights.editLocker");
+		bool changeRole = config.GetSettingBool("gm.rights.changeRole");
+		string radio = config.GetSettingText("spawn.radioBackpack");
+		int cooldown = config.GetSettingInt("locker.defaultCooldownSec");
+
+		config.SetSettingBool("gm.rights.editLocker", true);
+		config.SetSettingBool("gm.rights.changeRole", true);
+		config.SetSettingBool("gm.rights.settings", true);
+		bool allOn = config.HasGmRight(QM_Config.GM_ALL) && config.m_aGmRights.Count() == 1 && config.m_aGmRights[0] == QM_Config.GM_ALL;
+		config.SetSettingBool("gm.rights.settings", false);
+		bool partial = config.HasGmRight(QM_Config.GM_EDIT_LOCKER) && !config.HasGmRight(QM_Config.GM_SETTINGS) && config.m_aGmRights.Count() == 2;
+		config.SetSettingBool("gm.rights.editLocker", false);
+		config.SetSettingBool("gm.rights.changeRole", false);
+		bool none = config.m_aGmRights.Count() == 1 && config.m_aGmRights[0] == QM_Config.GM_NONE;
+
+		config.SetSettingText("spawn.radioBackpack", "faction");
+		bool radioSet = config.GetSettingText("spawn.radioBackpack") == "faction";
+
+		// A live value survives a reload without quartermaster.json (the setup page's reload)
+		config.SetSettingInt("locker.defaultCooldownSec", cooldown + 7);
+		string refused;
+		QM_ConfigReload.ReloadAll_S(0, refused, false);
+		bool kept = QM_Config.Get().GetSettingInt("locker.defaultCooldownSec") == cooldown + 7;
+
+		config = QM_Config.Get();
+		config.SetSettingInt("locker.defaultCooldownSec", cooldown);
+		config.SetSettingText("spawn.radioBackpack", radio);
+		config.SetSettingBool("gm.rights.editLocker", editLocker);
+		config.SetSettingBool("gm.rights.changeRole", changeRole);
+		config.SetSettingBool("gm.rights.settings", settings);
+
+		string result = string.Format("gm.rights all=%1 partial=%2 none=%3, radioBackpack=%4, live value kept by reload without config=%5", allOn, partial, none, radioSet, kept);
+		if (allOn && partial && none && radioSet && kept)
+			QM_Log.Info("Test", "QM_SelfTest_SettingsSave", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "settings save case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

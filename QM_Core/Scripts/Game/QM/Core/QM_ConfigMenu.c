@@ -1,6 +1,6 @@
 //! The Quartermaster button in the Game Master's toolbar (design: Reload the QM files at runtime, how the Game Master
-//! reaches it). It opens a small vanilla configurable dialog with "Reload QM files" and "Save to server"; the setup
-//! assistant follows. The QM settings themselves are on the QM page of the vanilla game settings
+//! reaches it). It opens a small vanilla configurable dialog with "Reload QM files", the arsenal browser and the role
+//! manager; the settings page saves itself with the vanilla "Save and close" (QM_ConfigReload.ScheduleSave_S). The QM settings themselves are on the QM page of the vanilla game settings
 //! (QM_SettingsEditorAttributes). The button is a vanilla toolbar action from QM_ToolbarActions.conf that QM appends
 //! at runtime after the edit mode's tools (EditToolbar.conf), no vanilla toolbar
 //! config is overridden.
@@ -10,7 +10,6 @@ class QM_ConfigMenu
 	static const ResourceName TOOLBAR_CONFIG = "{ADBC7D53F03557E0}Configs/Editor/QM_ToolbarActions.conf";
 
 	static const int ACTION_RELOAD = 1;
-	static const int ACTION_SAVE = 2;
 
 	//------------------------------------------------------------------------------------------------
 	//! \return the toolbar action list, null if the config is missing
@@ -28,7 +27,7 @@ class QM_ConfigMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: a Game Master asked for a reload or a save. gm.settingsAccess decides who may
+	//! Server: a Game Master asked for a reload. gm.settingsAccess decides who may
 	//! (QM_Config.MayUseSettings); the player gets a notice with the result.
 	static void HandleAction_S(int playerId, int action)
 	{
@@ -55,23 +54,6 @@ class QM_ConfigMenu
 			}
 
 			return;
-		}
-
-		if (action == ACTION_SAVE)
-		{
-			bool saved = QM_Config.Get().SaveWithBackup();
-			if (saved)
-				QM_Log.Info("Config", "QM_Config_Saved", string.Format("player %1 (%2) saved the QM settings to quartermaster.json (previous file: quartermaster.json.bak)", playerId, GetGame().GetPlayerManager().GetPlayerName(playerId)));
-			else
-				QM_Log.Error("Config", "QM_Config_Saved", string.Format("player %1 could not save quartermaster.json", playerId));
-
-			if (controller)
-			{
-				if (saved)
-					controller.QM_Notify("QM_Config_SavedNotice");
-				else
-					controller.QM_Notify("QM_Config_SaveFailedNotice");
-			}
 		}
 	}
 }
@@ -111,13 +93,12 @@ class QM_QuartermasterToolbarAction : SCR_EditorToolbarAction
 	}
 }
 
-//! The dialog behind the toolbar button: Close (B / Esc), Reload QM files (A / Enter), Save to server (X / DialogConfirm2),
+//! The dialog behind the toolbar button: Close (B / Esc), Reload QM files (A / Enter),
 //! Arsenal (Y / F, MenuFavourite): the arsenal browser (QM_ArsenalBrowserDialog), Roles (Menu / X, MenuFilter
 //! chimeraInputCommon.conf:3665): the role manager (QM_RoleManagerDialog)
 class QM_ConfigDialog : SCR_ConfigurableDialogUi
 {
 	protected static const ResourceName BASE_LAYOUT = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
-	protected static const string BUTTON_SAVE = "save";
 	protected static const string BUTTON_ARSENAL = "arsenal";
 	protected static const string BUTTON_ROLES = "roles";
 
@@ -133,7 +114,6 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_ROLES, "MenuFilter", EConfigurableDialogUiButtonAlign.RIGHT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_ARSENAL, "MenuFavourite", EConfigurableDialogUiButtonAlign.RIGHT));
-		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_SAVE, "DialogConfirm2", EConfigurableDialogUiButtonAlign.RIGHT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
 		CreateByPreset(preset, new QM_ConfigDialog());
 	}
@@ -142,10 +122,9 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 	override protected void OnMenuOpen(SCR_ConfigurableDialogUiPreset preset)
 	{
 		SetLabel(BUTTON_CANCEL, "QM_ConfigDialog_Close");
-		SetLabel(BUTTON_SAVE, "QM_ConfigDialog_Save");
 		SetLabel(BUTTON_ARSENAL, "QM_ConfigDialog_Arsenal");
 		SetLabel(BUTTON_ROLES, "QM_ConfigDialog_Roles");
-		array<string> keys = {"QM_ConfigDialog_Close", "QM_ConfigDialog_Save", "QM_ConfigDialog_Arsenal", "QM_ConfigDialog_Roles", "QM_ConfigDialog_Reload"};
+		array<string> keys = {"QM_ConfigDialog_Close", "QM_ConfigDialog_Arsenal", "QM_ConfigDialog_Roles", "QM_ConfigDialog_Reload"};
 		array<string> labels = {};
 		foreach (string key : keys)
 			labels.Insert(QM_Text.Get(key));
@@ -208,14 +187,7 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 		{
 			Close();
 			GetGame().GetCallqueue().CallLater(QM_RoleManagerDialog.Open, 300);
-			return;
 		}
-
-		if (m_sLastPressedButtonTag != BUTTON_SAVE)
-			return;
-
-		Request(QM_ConfigMenu.ACTION_SAVE);
-		Close();
 	}
 
 	//------------------------------------------------------------------------------------------------

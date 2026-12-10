@@ -33,7 +33,6 @@ class QM_RoleManager
 	protected static const int MAX_ID_LENGTH = 32;
 	protected static const int COMMIT_DELAY_MS = 1000;
 
-	protected static bool s_bBackupWritten;
 	protected static int s_iPendingChanges;
 	//! Who changed last: gets the list again once the reload is done (hasProfile of a new role)
 	protected static int s_iLastPlayerId;
@@ -186,15 +185,7 @@ class QM_RoleManager
 	//------------------------------------------------------------------------------------------------
 	protected static bool Write(notnull QM_RoleStore store)
 	{
-		if (!s_bBackupWritten && FileIO.FileExists(QM_Paths.ROLES))
-		{
-			string backup = QM_Paths.ROLES + ".bak";
-			FileIO.DeleteFile(backup);
-			FileIO.CopyFile(QM_Paths.ROLES, backup);
-			s_bBackupWritten = true;
-		}
-
-		return store.Save();
+		return store.SaveWithBackup();
 	}
 
 	//================================================================================================

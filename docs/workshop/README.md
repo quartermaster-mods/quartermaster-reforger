@@ -8,6 +8,8 @@
 | `next.png` | Workshop screenshot: coming in 1.9.1 (planned features marked) |
 | `showcase-1-intro.png` … `showcase-5-roadmap.png` | Series of five posts for the official Arma Discord (#enf_showcase), from `src/showcase/` |
 | `release-1.9.1-1-gamemaster.png` … `release-1.9.1-4-next.png` | Workshop screenshots and Discord posts for 1.9.1, from `src/release-1.9.1/` (in-game shots from the dev server, 10 December 2026, in `src/release-1.9.1/shots/`) |
+| `release-1.9.2-1-save.png` | Workshop screenshot and Discord post for 1.9.2: Save and close saves, from `src/release-1.9.2/1-save.html` (in-game shots from the dev server, 10 December 2026, in `src/release-1.9.2/shots/`) |
+| `release-1.9.2-next.png` | Workshop screenshot for 1.9.2: coming in 1.9.3, from `src/release-1.9.2/next.html` |
 | `QM_Core.en.txt`, `QM_Core.de.txt` | summary and description |
 
 The images are built from `src/*.html`: the locker lid in `src/lid.png` and `src/lid_center.png` is cut from an in-game
@@ -26,6 +28,10 @@ for f in 1-gamemaster 2-locker 3-arsenal 4-next; do
   brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1920,1080 \
     --screenshot=../release-1.9.1-$f.png "file://$PWD/release-1.9.1/$f.html"
 done
+brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1920,1080 \
+  --screenshot=../release-1.9.2-next.png "file://$PWD/release-1.9.2/next.html"
+brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1920,1080 \
+  --screenshot=../release-1.9.2-1-save.png "file://$PWD/release-1.9.2/1-save.html"
 for f in 1-intro 2-roles 3-arsenal 4-locker 5-roadmap; do
   brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1920,1080 \
     --screenshot=../showcase-$f.png "file://$PWD/showcase/$f.html"

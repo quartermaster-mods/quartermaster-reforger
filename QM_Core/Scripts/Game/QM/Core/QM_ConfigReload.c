@@ -18,20 +18,21 @@ class QM_ConfigReload
 	//! Server: reloads every QM file. \param byPlayerId the Game Master who asked, 0 for the server itself
 	//! \param outRefused the files that kept their old state, comma separated
 	//! \return true if every file loaded
-	static bool ReloadAll_S(int byPlayerId, out string outRefused)
+	//! \param withConfig false: quartermaster.json is not read again, so values changed live on the settings page stay
+	//! (the setup page writes only roles.json; Ben, 10 December 2026: "Apply setup" dropped the live values)
+	static bool ReloadAll_S(int byPlayerId, out string outRefused, bool withConfig = true)
 	{
 		outRefused = string.Empty;
 		if (!QM_Authority.IsAuthority())
 			return false;
 
 		string loaded;
-		if (QM_Config.ReloadFile())
+		if (withConfig)
 		{
-			loaded = Add(loaded, FILE_CONFIG);
-		}
-		else
-		{
-			outRefused = Add(outRefused, FILE_CONFIG);
+			if (QM_Config.ReloadFile())
+				loaded = Add(loaded, FILE_CONFIG);
+			else
+				outRefused = Add(outRefused, FILE_CONFIG);
 		}
 
 		if (QM_RoleStore.ReloadFile())
@@ -111,6 +112,38 @@ class QM_ConfigReload
 	{
 		GetGame().GetCallqueue().Remove(ApplyAll_S);
 		GetGame().GetCallqueue().CallLater(ApplyAll_S, 200, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: writes quartermaster.json once after a confirmation of the settings page (the dialog writes every changed
+	//! attribute one after the other), keeping the previous file as quartermaster.json.bak
+	static void ScheduleSave_S(int byPlayerId)
+	{
+		s_iSaveBy = byPlayerId;
+		GetGame().GetCallqueue().Remove(Save_S);
+		GetGame().GetCallqueue().CallLater(Save_S, 200, false);
+	}
+
+	protected static int s_iSaveBy;
+
+	//------------------------------------------------------------------------------------------------
+	protected static void Save_S()
+	{
+		int playerId = s_iSaveBy;
+		bool saved = QM_Config.Get().SaveWithBackup();
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (saved)
+			QM_Log.Info("Config", "QM_Config_Saved", string.Format("player %1 (%2) saved the QM settings to quartermaster.json (previous file: quartermaster.json.bak)", playerId, GetGame().GetPlayerManager().GetPlayerName(playerId)));
+		else
+			QM_Log.Error("Config", "QM_Config_Saved", string.Format("player %1 could not save quartermaster.json", playerId));
+
+		if (!controller)
+			return;
+
+		if (saved)
+			controller.QM_Notify("QM_Config_SavedNotice");
+		else
+			controller.QM_Notify("QM_Config_SaveFailedNotice");
 	}
 
 	//------------------------------------------------------------------------------------------------

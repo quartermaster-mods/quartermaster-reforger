@@ -21,9 +21,9 @@ WHAT QM DOES
 - All 13 game languages.
 
 
-NEW IN 1.9.1: SET UP EVERYTHING IN THE GAME MASTER
+NEW IN 1.9.1 AND 1.9.2: SET UP EVERYTHING IN THE GAME MASTER
 
-- Quartermaster settings and a setup page in the vanilla game settings, live, with "Save to server". The setup page builds roles and whitelist for your factions, camouflage and radio in a few clicks.
+- Quartermaster settings and a setup page in the vanilla game settings, live; the vanilla "Save and close" saves them on the server (1.9.2). The setup page builds roles and whitelist for your factions, camouflage and radio in a few clicks.
 - Role manager and arsenal item selection: create, copy, sort and delete roles, pick what each role may take.
 - Reload the QM files in game, no restart. Broken files are refused.
 - Locker menu with a 3D figure wearing the kit, its items and cost; choose your face there. Manage loadouts: sort, rename, switch off, delete.
@@ -54,7 +54,7 @@ https://github.com/quartermaster-mods/quartermaster-reforger
 Report bugs, suggest features or fix a translation (one CSV file). Less work for admins, more time for playing together.
 
 
-COMING IN 1.9.2
+COMING IN 1.9.3
 
 Vehicles per faction and role with limits, extra items for single players, the QM role in the Coalition Squad Interface.
 

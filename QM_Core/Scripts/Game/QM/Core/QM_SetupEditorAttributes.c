@@ -1,6 +1,9 @@
 //! Setup assistant (design: Setup assistant in the Game Master): a second global category "Quartermaster setup" in
-//! the vanilla game settings. Its answers are staged in QM_SetupDraft on the server, so nothing changes while the
-//! admin answers; "Apply setup" writes roles.json (old file as roles.json.bak) and reloads at runtime.
+//! the vanilla game settings. The page opens with the current state (the camouflage set the roles use, the base kit
+//! radio); answers that differ from it are staged in QM_SetupDraft on the server, and the vanilla "Save and close"
+//! writes roles.json (old file as roles.json.bak) and reloads roles, rules and loadouts at runtime, not
+//! quartermaster.json (Ben, 10 December 2026: the former "Apply setup" row was easy to miss and its reload dropped live
+//! settings).
 //! Who sees it: gm.settingsAccess, as the settings page (QM_SettingsEditorAttributes.MayEdit).
 class QM_SetupEditorAttributes
 {
@@ -9,7 +12,6 @@ class QM_SetupEditorAttributes
 
 	static const string KEY_ROLES = "roles";
 	static const string KEY_CAMO = "camo";
-	static const string KEY_APPLY = "apply";
 	static const string KEY_RADIO = "radio";
 
 	//! Radio answer: no radio from the setup, every soldier keeps the one he spawns with
@@ -174,6 +176,64 @@ class QM_SetupEditorAttributes
 
 		outFolders.Sort();
 		return outFolders.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The camouflage set the faction's roles use now: the set folder that holds the soldiers of most of its roles,
+	//! if that is at least half of them; empty if the roles are mixed or use no set (the page then shows Keep)
+	static string CurrentCamo(SCR_Faction faction)
+	{
+		if (!faction)
+			return string.Empty;
+
+		array<string> folders = {};
+		if (GetCamoSets(faction, folders) == 0)
+			return string.Empty;
+
+		string factionKey = faction.GetFactionKey();
+		map<string, int> counts = new map<string, int>();
+		int roles;
+		foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
+		{
+			if (role.m_sFaction != factionKey && role.m_sFaction != QM_RoleStore.ANY_FACTION)
+				continue;
+
+			ResourceName prefab = role.GetCharacterPrefab(factionKey);
+			if (prefab.IsEmpty())
+				continue;
+
+			roles++;
+			string folder = FolderOf(prefab);
+			if (folders.Contains(folder))
+				counts.Set(folder, counts.Get(folder) + 1);
+		}
+
+		string best;
+		int bestCount;
+		foreach (string folder, int count : counts)
+		{
+			if (count > bestCount)
+			{
+				best = folder;
+				bestCount = count;
+			}
+		}
+
+		if (bestCount * 2 < roles)
+			return string.Empty;
+
+		return best;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The radio every role gets now: the base kit radio, RADIO_OWN if there is none
+	static string CurrentRadio()
+	{
+		ResourceName radio = QM_RoleStore.Get().GetBaseKitRadio();
+		if (radio.IsEmpty())
+			return RADIO_OWN;
+
+		return radio;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -401,7 +461,17 @@ class QM_SetupDraft
 class QM_SetupBuilder
 {
 	//------------------------------------------------------------------------------------------------
-	//! Called a moment after the Game Master confirmed the page, so every answer of that confirmation is staged
+	//! Server: one Apply_S shortly after a confirmation of the page (the dialog writes every attribute one after the
+	//! other)
+	static void ScheduleApply_S(int playerId)
+	{
+		GetGame().GetCallqueue().Remove(Apply_S);
+		GetGame().GetCallqueue().CallLater(Apply_S, 300, false, playerId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Called a moment after the Game Master confirmed the page, so every answer of that confirmation is staged.
+	//! Nothing staged (only the settings page changed, or the answers match the current state): nothing happens.
 	static void Apply_S(int playerId)
 	{
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
@@ -410,12 +480,7 @@ class QM_SetupBuilder
 
 		QM_SetupDraft draft = QM_SetupDraft.Get();
 		if (!draft.HasChanges())
-		{
-			if (controller)
-				controller.QM_Notify("QM_Setup_NothingNotice");
-
 			return;
-		}
 
 		QM_RoleStore store;
 		if (draft.m_sRoles == QM_SetupEditorAttributes.ROLES_DEFAULT)
@@ -508,17 +573,17 @@ class QM_SetupBuilder
 
 		QM_SetupDraft.Reset();
 		string refused;
-		QM_ConfigReload.ReloadAll_S(playerId, refused);
+		QM_ConfigReload.ReloadAll_S(playerId, refused, false);
 		if (controller)
 			controller.QM_Notify("QM_Setup_AppliedNotice", recapture.ToString());
 	}
 }
 
-//! One question of the setup page: the role catalog, the camouflage of one faction, or "Apply setup"
+//! One question of the setup page: the role catalog, the camouflage of one faction or the radio
 [BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
 class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 {
-	[Attribute(desc: "roles, camo, radio or apply")]
+	[Attribute(desc: "roles, camo or radio")]
 	protected string m_sQM_Key;
 
 	[Attribute("0", desc: "camo: index of the playable faction")]
@@ -578,16 +643,11 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 				outNames.Copy({"#QM_Setup_roles_keep", "#QM_Setup_roles_default"});
 				break;
 			}
-			case QM_SetupEditorAttributes.KEY_APPLY:
-			{
-				outValues.Copy({"no", "yes"});
-				outNames.Copy({"#QM_Setup_apply_no", "#QM_Setup_apply_yes"});
-				break;
-			}
 			case QM_SetupEditorAttributes.KEY_RADIO:
 			{
-				outValues.Copy({string.Empty, QM_SetupEditorAttributes.RADIO_OWN});
-				outNames.Copy({"#QM_Setup_radio_keep", "#QM_Setup_radio_own"});
+				// No Keep: the page shows the radio that applies now
+				outValues.Copy({QM_SetupEditorAttributes.RADIO_OWN});
+				outNames.Copy({"#QM_Setup_radio_own"});
 				array<ResourceName> radios = {};
 				QM_SetupEditorAttributes.GetRadios(radios);
 				foreach (ResourceName radio : radios)
@@ -630,15 +690,17 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			case QM_SetupEditorAttributes.KEY_ROLES:
 				return SCR_BaseEditorAttributeVar.CreateInt(Math.Max(0, values.Find(draft.m_sRoles)));
 
-			case QM_SetupEditorAttributes.KEY_APPLY:
-				return SCR_BaseEditorAttributeVar.CreateInt(0);
-
 			case QM_SetupEditorAttributes.KEY_RADIO:
 			{
-				if (values.Count() < 3)
+				if (values.Count() < 2)
 					return null;
 
-				return SCR_BaseEditorAttributeVar.CreateInt(Math.Max(0, values.Find(draft.m_sRadio)));
+				// The staged answer, else the radio that applies now
+				string radio = draft.m_sRadio;
+				if (radio.IsEmpty())
+					radio = QM_SetupEditorAttributes.CurrentRadio();
+
+				return SCR_BaseEditorAttributeVar.CreateInt(Math.Max(0, values.Find(radio)));
 			}
 
 			case QM_SetupEditorAttributes.KEY_CAMO:
@@ -649,8 +711,11 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 				if (!faction || !faction.IsPlayable() || values.Count() < 3)
 					return null;
 
+				// The staged answer, else the set the roles use now (Keep if they are mixed)
 				string folder;
-				draft.m_mCamo.Find(faction.GetFactionKey(), folder);
+				if (!draft.m_mCamo.Find(faction.GetFactionKey(), folder))
+					folder = QM_SetupEditorAttributes.CurrentCamo(faction);
+
 				return SCR_BaseEditorAttributeVar.CreateInt(Math.Max(0, values.Find(folder)));
 			}
 		}
@@ -681,6 +746,13 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			}
 			case QM_SetupEditorAttributes.KEY_RADIO:
 			{
+				// The radio that applies now is no change
+				if (values[index] == QM_SetupEditorAttributes.CurrentRadio())
+				{
+					draft.m_sRadio = string.Empty;
+					return;
+				}
+
 				draft.m_sRadio = values[index];
 				break;
 			}
@@ -690,24 +762,25 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 				if (!faction)
 					return;
 
-				if (values[index].IsEmpty())
+				// Keep or the set the roles use now is no change
+				if (values[index].IsEmpty() || values[index] == QM_SetupEditorAttributes.CurrentCamo(faction))
+				{
 					draft.m_mCamo.Remove(faction.GetFactionKey());
-				else
-					draft.m_mCamo.Set(faction.GetFactionKey(), values[index]);
+					return;
+				}
 
+				draft.m_mCamo.Set(faction.GetFactionKey(), values[index]);
 				break;
-			}
-			case QM_SetupEditorAttributes.KEY_APPLY:
-			{
-				// After the other answers of the same confirmation are written
-				if (values[index] == "yes")
-					GetGame().GetCallqueue().CallLater(QM_SetupBuilder.Apply_S, 300, false, playerID);
-
-				return;
 			}
 		}
 
-		QM_Log.Info("Config", "QM_Setup_Staged", string.Format("player %1 (%2) set setup %3 to '%4' (applied with Apply setup)", playerID, GetGame().GetPlayerManager().GetPlayerName(playerID), m_sQM_Key, values[index]));
+		// Keep roles is no change either
+		if (m_sQM_Key == QM_SetupEditorAttributes.KEY_ROLES && values[index] == QM_SetupEditorAttributes.ROLES_KEEP)
+			return;
+
+		QM_Log.Info("Config", "QM_Setup_Staged", string.Format("player %1 (%2) set setup %3 to '%4' (written with Save and close)", playerID, GetGame().GetPlayerManager().GetPlayerName(playerID), m_sQM_Key, values[index]));
+		// After the other answers of the same confirmation are written
+		QM_SetupBuilder.ScheduleApply_S(playerID);
 	}
 
 	//------------------------------------------------------------------------------------------------
