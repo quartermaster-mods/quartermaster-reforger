@@ -369,6 +369,19 @@ class QM_RoleStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return the radio of the base kit for every role, empty if none
+	ResourceName GetBaseKitRadio()
+	{
+		foreach (QM_BaseKitItem item : m_aBaseKitItems)
+		{
+			if (QM_BaseKit.IsRadio(item.m_sPrefab))
+				return item.m_sPrefab;
+		}
+
+		return ResourceName.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Setup page: the radio every role gets. Radios in the top-level baseKitItems are replaced; empty: none
 	void SetBaseKitRadio(ResourceName radio)
 	{

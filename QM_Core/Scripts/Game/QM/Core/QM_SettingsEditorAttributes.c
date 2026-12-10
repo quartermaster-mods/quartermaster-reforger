@@ -2,9 +2,9 @@
 //! The attributes are global attributes: the item is the game mode, as the vanilla game settings
 //! (SCR_LoadoutSupplyCostMultiplierEditorAttribute.c, ReadVariable casts the item to SCR_BaseGameMode). They are
 //! server attributes (SCR_BaseEditorAttribute.c:8, m_bIsServer defaults to 1): the server reads quartermaster.json
-//! values, the client only shows them. A change applies at once (QM_ConfigReload.ScheduleApply_S); the file on the
-//! server changes only with "Save to server" on the Quartermaster toolbar button, so a restart without it restores
-//! the file. QM appends the list at runtime (QM_AppendLockerAttributes in QM_LockerEditorAttributes.c), no vanilla
+//! values, the client only shows them. A change applies at once (QM_ConfigReload.ScheduleApply_S) and the vanilla
+//! "Save and close" writes quartermaster.json with a .bak (QM_ConfigReload.ScheduleSave_S; Ben, 10 December 2026: a
+//! separate "Save to server" button was overlooked). QM appends the list at runtime (QM_AppendLockerAttributes in QM_LockerEditorAttributes.c), no vanilla
 //! config is overridden. gm.rights "settings" decides whether the page shows.
 //! Each attribute names its quartermaster.json key in QM_SettingsAttributes.conf (m_sQM_Key); texts follow the key:
 //! #QM_Setting_<key with _ for .>_Name, _Description and, for choices, _<value>.
@@ -35,7 +35,8 @@ class QM_SettingsEditorAttributes
 		if (!QM_Config.Get().MayUseSettings(playerId))
 			return false;
 
-		if (key == "gm.settingsAccess")
+		// Admins only, so a Game Master cannot widen their own access
+		if (key == "gm.settingsAccess" || key.StartsWith("gm.rights."))
 			return QM_RuleEngine.IsServerAdmin(playerId);
 
 		return true;
@@ -66,13 +67,15 @@ class QM_SettingsEditorAttributes
 			case "arsenal.enemyWeapons": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_BLOCK}); break;
 			case "arsenal.enemyClothing": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_BLOCK}); break;
 			case "ui.playerListRoles": outValues.Copy({QM_Config.PLAYER_LIST_OFF, QM_Config.PLAYER_LIST_FACTION, QM_Config.PLAYER_LIST_ALL}); break;
+			case "spawn.radioBackpack": outValues.Copy({"off", "group", "faction"}); break;
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	static void LogChange(int playerId, string key, string value)
 	{
-		QM_Log.Info("Config", "QM_Config_Changed", string.Format("player %1 (%2) set %3 to %4 (live; Save to server keeps it after a restart)", playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), key, value));
+		QM_Log.Info("Config", "QM_Config_Changed", string.Format("player %1 (%2) set %3 to %4 (live, saved to quartermaster.json with this confirmation)", playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), key, value));
+		QM_ConfigReload.ScheduleSave_S(playerId);
 	}
 
 	//------------------------------------------------------------------------------------------------
