@@ -8,7 +8,7 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [1.9.4] - 2026-12-10
 
-Kisten und Loadout-Editoren zeigen wieder Items, auch wenn in der Arsenal-Auswahl viele Items ausgeschaltet sind. Fahrzeug-Limits, Extra-Items pro Spieler und das Coalition Squad Interface rücken auf 1.9.5.
+Kisten und Loadout-Editoren zeigen wieder Items, auch wenn in der Arsenal-Auswahl viele Items ausgeschaltet sind. Fahrzeug-Limits, Extra-Items pro Spieler und das Coalition Squad Interface kommen im nächsten Feature-Release.
 
 ### Behoben
 - Waren in der Arsenal-Auswahl etwa 480 oder mehr Items ausgeschaltet, sahen Spieler gar keine Items mehr: Kisten blieben leer, und der Bacon Loadout Editor meldete „This Arsenal doesn't seem to have items!“. Die Item-Regeln für jeden Spieler wurden beim Spieler nach 8191 Zeichen abgeschnitten, dem Rollenprofil fehlten so die erlaubten Kategorien. Die Regeln kommen jetzt vollständig an, egal wie viele Items ausgeschaltet sind.

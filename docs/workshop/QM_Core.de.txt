@@ -54,7 +54,7 @@ https://github.com/quartermaster-mods/quartermaster-reforger
 Fehler melden, Ideen vorschlagen, Übersetzungen verbessern (eine CSV-Datei). Weniger Arbeit für Admins, mehr Zeit zum gemeinsamen Spielen.
 
 
-KOMMT IN 1.9.5
+KOMMT IM NÄCHSTEN FEATURE-RELEASE
 
 Fahrzeuge pro Fraktion und Rolle mit Limits, Extra-Items für einzelne Spieler, die QM-Rolle im Coalition Squad Interface.
 
