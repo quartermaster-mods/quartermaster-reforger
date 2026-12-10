@@ -1,0 +1,128 @@
+GenericEntity : "{54986385A6AF77B2}Prefabs/Props/Military/Arsenal/ArsenalBoxes/ArsenalBox_Base.et" {
+ ID "56F2C6D6F7C6DAFA"
+ components {
+  QM_LockerComponent {
+  }
+  ActionsManagerComponent "{56F2C6D1431ADB12}" {
+   additionalActions {
+    QM_LockerMenuAction {
+     ParentContextList {
+      "default"
+     }
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+    }
+    QM_CaptureLoadoutAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 1
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 2
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 3
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 4
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 5
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 6
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 7
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 8
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 9
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 10
+    }
+    QM_LockerSlotAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+     m_iSlot 11
+    }
+    QM_CaptureBaseKitAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+    }
+    QM_OverwriteLoadoutAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 1
+    }
+    QM_DeleteLoadoutAction {
+     ParentContextList {
+      "default"
+     }
+     Duration 2
+    }
+    QM_LockerInfoAction {
+     ParentContextList {
+      "default"
+     }
+    }
+   }
+  }
+ }
+}
