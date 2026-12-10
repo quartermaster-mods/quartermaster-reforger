@@ -122,8 +122,13 @@ The menu shows one loadout at a time: its name, the cost, a 3D figure of the sol
 
 - The server sends the item list and the figure only for the loadout on screen, so the menu works with any number of loadouts and items.
 - Pouches fixed to vests and belts are not listed; their contents are. Hand flares show as one item, magazines in a weapon as ammunition.
+- The right stick or a mouse drag on the figure turns it, also in the role manager.
 - The menu closes when the player dies or moves more than 5 m away from the locker. The server checks the faction, the roles, the cooldown and the cost again on take, as for the action.
-- Face: "Face 3/9" (Menu or X on a controller, X on the keyboard) switches to the next face of the faction's identity (the faces and skin colours the faction's soldiers spawn with). The figure shows it, the server puts it on the player's character at once and after every spawn in that faction. The choice is kept per player and faction in `$profile:Quartermaster/faces.json` (holds Identity IDs, keep it on the server). The button is hidden if the faction has fewer than two faces.
+- Face: "< Face 3/9 >" under the figure (d-pad or arrow keys left/right, or click the arrows) switches to the previous or next face of the faction's identity (the faces and skin colours the faction's soldiers spawn with). The figure shows it, the server puts it on the player's character at once and after every spawn in that faction. The choice is kept per player and faction in `$profile:Quartermaster/faces.json` (holds Identity IDs, keep it on the server). The button is hidden if the faction has fewer than two faces.
+
+### The QM arsenal
+
+"Quartermaster arsenal" in the Game Master's content browser is a vanilla arsenal box with the locker on it: the vanilla arsenal (and menus built on it, such as the Bacon Loadout Editor) and every QM action on one box. Its locker faction and the vanilla arsenal faction are one setting: setting either in the Game Master sets both. Without a faction the vanilla arsenal lists only the general items.
 
 ### Managing loadouts in the menu
 
