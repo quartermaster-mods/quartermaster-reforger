@@ -873,8 +873,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		}
 
 		SetButtonVisible(BUTTON_DEFAULT, canReset);
-		// Above the item list V already resets the whole category or mod
-		SetButtonVisible(BUTTON_DEFAULT_ALL, m_iLevel == LEVEL_ITEMS && !m_aRows.IsEmpty());
+		// Held V: everything on this screen (all categories of the mod, or the items shown)
+		SetButtonVisible(BUTTON_DEFAULT_ALL, m_iLevel >= LEVEL_GROUPS && !m_aRows.IsEmpty());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1157,13 +1157,21 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 		if (tag == BUTTON_DEFAULT_ALL)
 		{
-			// Every row as shown: the category, or the search results
-			if (m_bWaiting || m_iLevel != LEVEL_ITEMS || m_aRows.IsEmpty())
+			// Everything on this screen: on the category list the whole mod, on the item list the items shown (the
+			// category or the search results)
+			if (m_bWaiting || m_iLevel < LEVEL_GROUPS || m_aRows.IsEmpty())
 				return;
 
 			array<ResourceName> shown = {};
-			foreach (string shownRow : m_aRows)
-				shown.Insert(shownRow);
+			if (m_iLevel == LEVEL_GROUPS)
+			{
+				ItemsOf(m_sMod, string.Empty, shown);
+			}
+			else
+			{
+				foreach (string shownRow : m_aRows)
+					shown.Insert(shownRow);
+			}
 
 			SendSet(QM_ArsenalBrowser.SET_DEFAULT, shown, m_sFaction);
 			return;
