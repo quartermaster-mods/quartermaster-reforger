@@ -204,7 +204,7 @@ class QM_ClientState
 		}
 
 		name = line.Substring(0, bar);
-		id = line.Substring(bar + 1, line.Length() - bar - 1);
+		id = QM_Str.Tail(line, bar + 1);
 	}
 
 	//------------------------------------------------------------------------------------------------

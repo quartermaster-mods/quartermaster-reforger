@@ -47,7 +47,7 @@ class QM_QuickSlots
 		bool stored;
 		if (target.StartsWith("loadout:"))
 		{
-			stored = QM_LoadoutStore.Get().SetQuickSlots(target.Substring(8, target.Length() - 8), slots);
+			stored = QM_LoadoutStore.Get().SetQuickSlots(QM_Str.Tail(target, 8), slots);
 		}
 		else if (target.StartsWith("basekit:"))
 		{

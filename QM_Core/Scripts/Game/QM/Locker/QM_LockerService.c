@@ -443,7 +443,11 @@ class QM_LockerService
 			else if (paid > 0)
 				QM_Log.Warn("Cost", "QM_Cost_NotRefunded", string.Format("player %1, loadout %2: %3 supplies kept, the previous gear could not be restored completely", playerId, loadout.m_sId, paid));
 			QM_Api.GetOnLoadoutApplied().Invoke(playerId, loadout.m_sId, false);
-			Notify(playerId, "QM_Locker_ApplyFailed");
+			// The Game Master also gets the reason (Ben, 10 December 2026: "cannot be taken" alone did not help)
+			if (QM_RuleEngine.IsGameMaster(playerId))
+				Notify(playerId, "QM_Locker_ApplyFailedWhy", report);
+			else
+				Notify(playerId, "QM_Locker_ApplyFailed");
 			return;
 		}
 

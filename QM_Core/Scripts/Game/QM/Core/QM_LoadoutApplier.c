@@ -245,7 +245,7 @@ class QM_LoadoutApplier
 		{
 			int start = starts[i];
 			int end = start + lengths[i];
-			result = result.Substring(0, start) + replacements[i] + result.Substring(end, result.Length() - end);
+			result = QM_Str.Slice(result, 0, start) + replacements[i] + QM_Str.Tail(result, end);
 		}
 
 		return result;
