@@ -58,6 +58,11 @@ class QM_ArsenalBrowser
 	//! faction key -> prefabs added to its crates
 	protected ref map<string, ref set<string>> m_mExtra = new map<string, ref set<string>>();
 	protected bool m_bBackupWritten;
+	//! Changes since the last save: saving arsenal.json and sending the rules to every player waits until no change
+	//! came for COMMIT_DELAY_MS, so a row of quick R/V presses costs one save (dev server, 10 December 2026: one save
+	//! and rule push per press gave server frames of 50 to 72 ms)
+	protected static const int COMMIT_DELAY_MS = 1000;
+	protected int m_iPendingChanges;
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: loads arsenal.json on first use
@@ -644,20 +649,35 @@ class QM_ArsenalBrowser
 		if (prefabs.IsEmpty())
 			return;
 
+		int start = System.GetTickCount();
 		SetRules(prefabs, factionKey, target, state);
-		bool saved = Save();
 
-		// Rules again with the browser layer, new extra items to every machine, then every player's rules
+		// Now, because the answer's states need them: the server's rules with the browser layer (folded from memory,
+		// QM_RuleStore.Load) and the crates' extra items
 		QM_RuleStore.ReloadFile();
 		SCR_BaseGameMode gameMode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
 		if (gameMode)
 			gameMode.QM_SetExtraItems_S(QM_ExtraItems.LoadSpec());
 
-		QM_ConfigReload.ScheduleApply_S();
+		// Later, once: the file and every player's rules
+		m_iPendingChanges++;
+		GetGame().GetCallqueue().Remove(Commit_S);
+		GetGame().GetCallqueue().CallLater(Commit_S, COMMIT_DELAY_MS, false);
 
 		string first = FilePath.StripPath(prefabs[0]);
-		QM_Log.Info("Arsenal", "QM_Browser_Changed", string.Format("player %1 (%2) set %3 items (%4 ...) to '%5' for %6 in faction %7; arsenal.json saved: %8",
-			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), prefabs.Count(), first, state, target, factionKey, saved));
+		QM_Log.Info("Arsenal", "QM_Browser_Changed", string.Format("player %1 (%2) set %3 items (%4 ...) to '%5' for %6 in faction %7 (%8 ms); saved after %9 ms without a change",
+			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), prefabs.Count(), first, state, target, factionKey, System.GetTickCount() - start, COMMIT_DELAY_MS));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: saves arsenal.json and sends the new rules to every player (QM_ConfigReload.ScheduleApply_S)
+	protected void Commit_S()
+	{
+		int start = System.GetTickCount();
+		bool saved = Save();
+		QM_ConfigReload.ScheduleApply_S();
+		QM_Log.Info("Arsenal", "QM_Browser_Saved", string.Format("%1 changes: arsenal.json saved: %2 (%3 ms), rules sent to the players", m_iPendingChanges, saved, System.GetTickCount() - start));
+		m_iPendingChanges = 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
