@@ -65,6 +65,65 @@ class QM_ArsenalTiming
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client: removes what the local player's role may not take from a list another arsenal menu asked for
+	//! (SCR_ArsenalComponent.GetFilteredArsenalItems outside GetAvailablePrefabs). One set lookup per item: the rules
+	//! were evaluated when they arrived (QM_ClientRules.Build).
+	static void FilterItems(notnull array<SCR_ArsenalItem> items)
+	{
+		if (!QM_ClientRules.IsHiding())
+			return;
+
+		int hidden;
+		for (int i = items.Count() - 1; i >= 0; i--)
+		{
+			SCR_ArsenalItem item = items[i];
+			if (item && !QM_ClientRules.IsAllowed(item.GetItemResourceName()))
+			{
+				items.Remove(i);
+				hidden++;
+			}
+		}
+
+		if (hidden > 0)
+			QM_Log.Info("Arsenal", "QM_Arsenal_Filtered", string.Format("another arsenal menu asked for the items: %1 listed, %2 hidden", items.Count(), hidden));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: removes from a weapon rack's list what the arsenal browser switched off for everyone
+	static void FilterRack(notnull array<SCR_ArsenalItem> items)
+	{
+		if (!QM_RuleStore.IsLoaded())
+			return;
+
+		RemoveGuids(items, QM_RuleStore.Get().GetContext().m_NoProfileDeny);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Removes the items whose prefab GUID is in the set
+	static void RemoveGuids(notnull array<SCR_ArsenalItem> items, notnull set<string> guids)
+	{
+		if (guids.IsEmpty())
+			return;
+
+		for (int i = items.Count() - 1; i >= 0; i--)
+		{
+			SCR_ArsenalItem item = items[i];
+			if (item && guids.Contains(QM_LoadoutApplier.ToGuid(item.GetItemResourceName())))
+				items.Remove(i);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: did the arsenal browser switch the prefab off for everyone?
+	static bool IsOffForEveryone(ResourceName prefab)
+	{
+		if (!QM_RuleStore.IsLoaded() || prefab.IsEmpty())
+			return false;
+
+		return QM_RuleStore.Get().GetContext().m_NoProfileDeny.Contains(QM_LoadoutApplier.ToGuid(prefab));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void Log(BaseInventoryStorageComponent storage, int items, int ms)
 	{
 		string crate = "?";
@@ -162,15 +221,70 @@ modded class SCR_InventoryOpenedStorageArsenalUI
 }
 
 //------------------------------------------------------------------------------------------------
+//! Other arsenal menus and weapon racks (design: Arsenal whitelist, hiding). Mods with an own arsenal menu (Bacon
+//! Loadout Editor) read GetFilteredArsenalItems directly; every vanilla caller goes through GetAvailablePrefabs
+//! (SCR_ArsenalInventoryStorageManagerComponent.c:129 and :147, SCR_InventoryStorageBaseUI.c:1481,
+//! SCR_InventoryOpenedStorageArsenalUI.c:22). So on a client QM filters GetFilteredArsenalItems except while
+//! GetAvailablePrefabs runs, which keeps its own path (the crate view filters while it builds, the crate's storage
+//! keeps its full list). On the server only weapon racks leave out what the arsenal browser switched off for
+//! everyone.
 modded class SCR_ArsenalComponent
 {
+	//! Depth of GetAvailablePrefabs calls: GetFilteredArsenalItems inside them is not filtered
+	protected static int s_iQM_InAvailable;
+
 	//------------------------------------------------------------------------------------------------
 	//! SCR_ArsenalComponent.c:302; QM only filters while a client arsenal view builds (QM_ArsenalTiming)
 	override bool GetAvailablePrefabs(out notnull array<ResourceName> availablePrefabs)
 	{
+		s_iQM_InAvailable++;
 		bool result = super.GetAvailablePrefabs(availablePrefabs);
+		s_iQM_InAvailable--;
 		QM_ArsenalTiming.Filter(availablePrefabs);
 		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! SCR_ArsenalComponent.c:351. Both vanilla sources return a new array (SCR_EntityCatalogManagerComponent
+	//! GetFilteredArsenalItems, SCR_ArsenalItemListConfig.c:49), so removing from it changes no catalog.
+	override bool GetFilteredArsenalItems(out notnull array<SCR_ArsenalItem> filteredArsenalItems, EArsenalItemDisplayType requiresDisplayType = -1)
+	{
+		bool result = super.GetFilteredArsenalItems(filteredArsenalItems, requiresDisplayType);
+		if (!result || s_iQM_InAvailable > 0)
+			return result;
+
+		if (Replication.IsServer())
+		{
+			if (SCR_ArsenalDisplayComponent.Cast(this))
+				QM_ArsenalTiming.FilterRack(filteredArsenalItems);
+		}
+		else if (!SCR_ArsenalDisplayComponent.Cast(this))
+		{
+			QM_ArsenalTiming.FilterItems(filteredArsenalItems);
+		}
+
+		return !filteredArsenalItems.IsEmpty();
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! Weapon racks on the server: a slot that holds an item switched off for everyone counts as invalid, so the next
+//! refresh (every m_fRefreshDelay s, SCR_ArsenalDisplayComponent.c EOnInit) removes it and spawns an allowed item
+//! (RefreshArsenal: an invalid occupied slot is emptied first)
+modded class SCR_ArsenalDisplayComponent
+{
+	//------------------------------------------------------------------------------------------------
+	override protected bool GetSlotValid(SCR_WeaponRackSlotEntity slotEntity, out bool isEmpty = true)
+	{
+		bool valid = super.GetSlotValid(slotEntity, isEmpty);
+		if (!valid || !Replication.IsServer())
+			return valid;
+
+		IEntity item = slotEntity.GetChildren();
+		if (!item || !item.GetPrefabData())
+			return valid;
+
+		return !QM_ArsenalTiming.IsOffForEveryone(item.GetPrefabData().GetPrefabName());
 	}
 }
 

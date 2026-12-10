@@ -177,6 +177,7 @@ class QM_SelfTest
 		RunConfigReloadCase();
 		RunLoadoutManageCase();
 		RunArsenalBrowserCase();
+		RunOtherMenuFilterCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
@@ -1511,6 +1512,57 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_ArsenalBrowser", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "arsenal browser case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Other arsenal menus (Bacon Loadout Editor) and weapon racks: the list of the US arsenal, filtered as a client
+	//! with a grenades-only profile filters it, keeps the grenade and drops the rifle; the rack filter drops what is
+	//! off for everyone. Also measures the client filter.
+	protected static void RunOtherMenuFilterCase()
+	{
+		SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
+		SCR_Faction us = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey("US"));
+		if (!catalogs || !us)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "other menu filter case: no catalog manager or no US faction");
+			return;
+		}
+
+		array<SCR_ArsenalItem> items = {};
+		catalogs.GetFactionArsenalItems(items, us);
+		int total = items.Count();
+		array<SCR_ArsenalItem> rack = {};
+		rack.Copy(items);
+
+		// The rules a client gets (QM_ClientRules.EncodeFor): guard remove, faction US, the grenades-only profile
+		QM_ClientRules.OnReceived(string.Format("%1;0;1;;0;0;US;~%2", QM_Config.GUARD_REMOVE, NewGrenadeProfile("selftest_menu").Encode()));
+		int start = System.GetTickCount();
+		QM_ArsenalTiming.FilterItems(items);
+		int ms = System.GetTickCount() - start;
+		QM_ClientRules.OnReceived(string.Empty);
+
+		bool grenadeKept;
+		bool rifleGone = true;
+		foreach (SCR_ArsenalItem item : items)
+		{
+			if (item.GetItemResourceName() == US_M67)
+				grenadeKept = true;
+
+			if (item.GetItemResourceName() == US_M16)
+				rifleGone = false;
+		}
+
+		set<string> off = new set<string>();
+		off.Insert(QM_LoadoutApplier.ToGuid(US_M16));
+		QM_ArsenalTiming.RemoveGuids(rack, off);
+		bool rackDropped = rack.Count() == total - 1;
+
+		string result = string.Format("US arsenal %1 items, %2 left for the grenades profile in %3 ms: grenade kept %4, rifle gone %5; rack without the rifle switched off for everyone %6",
+			total, items.Count(), ms, grenadeKept, rifleGone, rackDropped);
+		if (total > 0 && grenadeKept && rifleGone && rackDropped)
+			QM_Log.Info("Test", "QM_SelfTest_OtherMenus", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "other menu filter case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

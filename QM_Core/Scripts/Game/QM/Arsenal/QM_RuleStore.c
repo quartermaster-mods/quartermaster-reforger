@@ -157,6 +157,14 @@ class QM_RuleStore
 
 	//------------------------------------------------------------------------------------------------
 	//! Server only. Loads the file on first use.
+	//! \return true once the rules were loaded; entities that ask during world init must not trigger the load (the
+	//! role catalog it reads may not be ready then)
+	static bool IsLoaded()
+	{
+		return s_Instance != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static QM_RuleStore Get()
 	{
 		if (!s_Instance)
