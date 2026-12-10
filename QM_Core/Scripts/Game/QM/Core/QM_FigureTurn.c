@@ -1,7 +1,8 @@
 //! Turns a 3D figure in an ItemPreviewWidget (locker menu, role manager): right stick (MenuScrollHorizontal,
-//! chimeraInputCommon.conf:4949) or a mouse drag on the figure. Turns the local preview entity itself (its yaw):
-//! turning the inventory preview attributes (SCR_InventoryCharacterWidgetHelper.c:141) showed no effect in the
-//! locker menu (Ben's test, 10 December 2026).
+//! chimeraInputCommon.conf:4949) or a mouse drag on the figure. Done as the inventory does it
+//! (SCR_InventoryCharacterWidgetHelper.c): the mouse handler sits on the workspace and checks the figure's screen
+//! rectangle (a handler on the preview widget got no events, Ben's test 10 December 2026), the turn goes into the
+//! character's preview attributes (RotateItemCamera, :141); without attributes the preview entity's yaw turns.
 class QM_FigureTurn
 {
 	//! Degrees per second at full stick, degrees per pixel of mouse drag
@@ -22,8 +23,10 @@ class QM_FigureTurn
 		if (!figure)
 			return;
 
-		m_Drag = new QM_FigureDrag();
-		figure.AddHandler(m_Drag);
+		m_Drag = new QM_FigureDrag(figure);
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		if (workspace)
+			workspace.AddHandler(m_Drag);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -34,8 +37,6 @@ class QM_FigureTurn
 		m_Attributes = null;
 		if (!entity)
 			return null;
-
-		entity.SetYawPitchRoll(Vector(m_fYaw, 0, 0));
 
 		SCR_CharacterInventoryStorageComponent storage = SCR_CharacterInventoryStorageComponent.Cast(entity.FindComponent(SCR_CharacterInventoryStorageComponent));
 		if (storage && storage.GetAttributes())
@@ -51,7 +52,11 @@ class QM_FigureTurn
 		if (!m_Entity || !m_wFigure)
 			return;
 
-		float turn = GetGame().GetInputManager().GetActionValue("MenuScrollHorizontal") * TURN_STICK * tDelta;
+		InputManager input = GetGame().GetInputManager();
+		float turn;
+		if (!input.IsUsingMouseAndKeyboard())
+			turn = input.GetActionValue("MenuScrollHorizontal") * TURN_STICK * tDelta;
+
 		if (m_Drag)
 			turn += m_Drag.TakeDeltaX() * TURN_MOUSE;
 
@@ -64,8 +69,16 @@ class QM_FigureTurn
 			QM_Log.Info("UI", "QM_Figure_Turn", string.Format("turn input %1 degrees, attributes %2", turn, m_Attributes != null));
 		}
 
-		m_fYaw += turn;
-		m_Entity.SetYawPitchRoll(Vector(m_fYaw, 0, 0));
+		if (m_Attributes)
+		{
+			m_Attributes.RotateItemCamera(Vector(0, turn, 0), Vector(-30, -180, 0), Vector(0, 180, 0));
+		}
+		else
+		{
+			m_fYaw += turn;
+			m_Entity.SetYawPitchRoll(Vector(m_fYaw, 0, 0));
+		}
+
 		ChimeraWorld world = GetGame().GetWorld();
 		ItemPreviewManagerEntity manager = world.GetItemPreviewManager();
 		if (manager)
@@ -73,30 +86,68 @@ class QM_FigureTurn
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Back to facing front (on close and when another soldier is shown)
+	//! Dialog closed: facing front again, the mouse handler leaves the workspace
+	void Close()
+	{
+		Reset();
+		if (m_Drag)
+			m_Drag.Detach();
+
+		m_Drag = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Back to facing front (as SCR_InventoryMenuUI.c:2891 resets the attributes, which belong to the soldier prefab)
 	void Reset()
 	{
-		m_fYaw = 0;
-		if (m_Entity)
+		if (m_Attributes)
+			m_Attributes.RotateItemCamera(vector.Zero, vector.Zero, vector.Zero);
+		else if (m_Entity && m_fYaw != 0)
 			m_Entity.SetYawPitchRoll(vector.Zero);
+
+		m_fYaw = 0;
 	}
 }
 
-//! Mouse drag on a figure: horizontal movement while the left button is held
+//! Mouse drag on a figure: horizontal movement while the left button is held, started inside the figure's rectangle
 class QM_FigureDrag : ScriptedWidgetEventHandler
 {
+	protected Widget m_wFigure;
 	protected bool m_bDragging;
 	protected int m_iLastX;
 
 	//------------------------------------------------------------------------------------------------
+	void QM_FigureDrag(Widget figure)
+	{
+		m_wFigure = figure;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Off the workspace (dialog closed)
+	void Detach()
+	{
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		if (workspace)
+			workspace.RemoveHandler(this);
+
+		m_bDragging = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override bool OnMouseButtonDown(Widget w, int x, int y, int button)
 	{
-		if (button != 0)
+		if (button != 0 || !m_wFigure || !m_wFigure.IsVisible())
+			return false;
+
+		float posX, posY, sizeX, sizeY;
+		m_wFigure.GetScreenPos(posX, posY);
+		m_wFigure.GetScreenSize(sizeX, sizeY);
+		if (x < posX || x > posX + sizeX || y < posY || y > posY + sizeY)
 			return false;
 
 		m_bDragging = true;
 		m_iLastX = x;
-		return true;
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -109,12 +160,6 @@ class QM_FigureDrag : ScriptedWidgetEventHandler
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override bool OnMouseLeave(Widget w, Widget enterW, int x, int y)
-	{
-		m_bDragging = false;
-		return false;
-	}
-
 	//------------------------------------------------------------------------------------------------
 	//! Pixels moved since the last call while dragging
 	int TakeDeltaX()

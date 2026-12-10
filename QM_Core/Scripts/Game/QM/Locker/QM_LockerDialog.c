@@ -1024,9 +1024,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	//------------------------------------------------------------------------------------------------
 	override void OnMenuClose()
 	{
-		// The attributes belong to the soldier prefab: the inventory gets them back facing front (as
-		// SCR_InventoryMenuUI.c:2891 resets them)
-		m_FigureTurn.Reset();
+		m_FigureTurn.Close();
 
 		super.OnMenuClose();
 		if (s_Current == this)

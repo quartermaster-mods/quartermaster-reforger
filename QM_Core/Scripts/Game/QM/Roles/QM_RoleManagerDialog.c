@@ -152,7 +152,7 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 	//------------------------------------------------------------------------------------------------
 	override void OnMenuClose()
 	{
-		m_FigureTurn.Reset();
+		m_FigureTurn.Close();
 		GetGame().GetCallqueue().Remove(EndWriting);
 		InputManager input = GetGame().GetInputManager();
 		input.RemoveActionListener("MenuUp", EActionTrigger.DOWN, OnUp);
