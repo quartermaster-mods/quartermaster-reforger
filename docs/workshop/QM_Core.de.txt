@@ -1,6 +1,6 @@
 SUMMARY (Kurzbeschreibung)
 ----------------------------------------------------------------------
-Rollen, Grundausstattung, Arsenal-Whitelist und eine Ausrüstungskiste für jede Gruppe, Fraktion und jeden Spielmodus. Items aller Mods im Arsenal. Kostenlos.
+Rollen, Grundausstattung, Arsenal-Whitelist und eine Ausrüstungskiste für jede Gruppe, Fraktion und jeden Spielmodus, oder Rollen aus für eine einfache Arsenal-Steuerung. Items aller Mods im Arsenal. Kostenlos.
 
 
 DESCRIPTION (Beschreibung)
@@ -12,6 +12,7 @@ Jede Gruppe baut dasselbe immer wieder: wer welche Rolle spielt, was ein Sani od
 
 WAS QM KANN
 
+- Einfache Arsenal-Steuerung: QM-Rollen abschalten, und der Game Master legt im Spiel fest, was in den Kisten liegt, für alle, ohne Dateien. „Arsenal freigeben“ schaltet alles in einem Schritt wieder an.
 - Rollen im Vanilla-Einsatzmenü, auch in Game-Master-Szenarien, mit Icon, Vorschau, Limits pro Gruppe oder Fraktion und optionaler Rollensperre. Game-Master-Rollen (Kommandant, Pilot) vergibt nur der GM.
 - Grundausstattung beim Spawn, vom Soldaten der Fraktion oder an der Kiste gespeichert.
 - Arsenal-Whitelist pro Rolle: Kisten zeigen nur, was die Rolle nehmen darf, der Server lehnt den Rest ab, und ein Wächter entfernt Items, die anders ankommen.

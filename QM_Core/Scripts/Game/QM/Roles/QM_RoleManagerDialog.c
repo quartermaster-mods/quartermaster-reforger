@@ -462,15 +462,7 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 		if (key == QM_RoleStore.ANY_FACTION)
 			return QM_Text.Get("QM_Roles_AllFactions");
 
-		FactionManager factionManager = GetGame().GetFactionManager();
-		if (!factionManager)
-			return key;
-
-		Faction faction = factionManager.GetFactionByKey(key);
-		if (!faction)
-			return key;
-
-		return faction.GetFactionName();
+		return QM_Text.FactionLabel(key);
 	}
 
 	//------------------------------------------------------------------------------------------------

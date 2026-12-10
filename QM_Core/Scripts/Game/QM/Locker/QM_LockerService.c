@@ -97,7 +97,7 @@ class QM_LockerService
 	//! hiding it would shift the slot numbers whenever another player takes or leaves the role.
 	static bool IsOffered(int playerId, string factionKey, notnull QM_Loadout loadout)
 	{
-		if (loadout.IsOpen() || QM_RuleEngine.IsArsenalExempt(playerId))
+		if (loadout.IsOpen() || QM_RuleEngine.IsArsenalExempt(playerId) || !QM_Config.Get().m_bRolesEnabled)
 			return true;
 
 		string roleId = QM_RoleService.GetRoleId(playerId);
@@ -412,7 +412,7 @@ class QM_LockerService
 		// locker.takeAssignsRole: another role's loadout brings its role; checked before anything is paid
 		QM_RoleSlotLoadout newRole;
 		// A Game Master is exempt only with arsenal.gmSeesAll, as for the arsenal (Ben, 10 December 2026)
-		if (QM_Config.Get().m_bLockerTakeAssignsRole && !QM_RuleEngine.IsArsenalExempt(playerId))
+		if (QM_Config.Get().m_bLockerTakeAssignsRole && QM_Config.Get().m_bRolesEnabled && !QM_RuleEngine.IsArsenalExempt(playerId))
 		{
 			string reason;
 			int pick = QM_RoleService.PickRoleForLoadout(playerId, GetFactionKey(user), loadout, newRole, reason, true);
@@ -443,7 +443,26 @@ class QM_LockerService
 			else if (paid > 0)
 				QM_Log.Warn("Cost", "QM_Cost_NotRefunded", string.Format("player %1, loadout %2: %3 supplies kept, the previous gear could not be restored completely", playerId, loadout.m_sId, paid));
 			QM_Api.GetOnLoadoutApplied().Invoke(playerId, loadout.m_sId, false);
-			Notify(playerId, "QM_Locker_ApplyFailed");
+			// The Game Master also gets the reason (Ben, 10 December 2026: "cannot be taken" alone did not help)
+			if (QM_RuleEngine.IsGameMaster(playerId))
+			{
+				string reasonKey, reasonArg;
+				QM_LoadoutApplier.GetReason(reasonKey, reasonArg);
+				// A missing item by its name from loadouts.json "itemNames" instead of its GUID
+				if (reasonKey == "QM_Apply_ItemMissing")
+				{
+					// Without a stored name a GUID helps nobody (Ben, 10 December 2026): the notice then names no item,
+					// the GUID stays in the server log
+					string itemName = loadout.NameOf(QM_LoadoutApplier.ToGuid(reasonArg));
+					if (!itemName.IsEmpty())
+						reasonArg = itemName;
+					else
+						reasonKey = "QM_Apply_ItemMissingUnnamed";
+				}
+				Notify(playerId, reasonKey, reasonArg, loadout.m_sName);
+			}
+			else
+				Notify(playerId, "QM_Locker_ApplyFailed");
 			return;
 		}
 
@@ -738,6 +757,17 @@ class QM_LockerService
 
 					break;
 				}
+				case QM_LockerDialog.MANAGE_ROLE:
+				{
+					string newRole = NextRole(loadout, factionKey);
+					array<string> roles = {};
+					if (!newRole.IsEmpty())
+						roles.Insert(newRole);
+
+					done = store.SetRoles(id, roles);
+					what = string.Format("now for role '%1'", newRole);
+					break;
+				}
 				case QM_LockerDialog.MANAGE_RENAME:
 				{
 					string newName = CleanName(text);
@@ -767,7 +797,44 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every loadout of the faction, inactive ones included, one per line: "id|1 or 0|name"
+	//! The role after the loadout's current one: open (no role), then every role of roles.json for the faction
+	//! (faction "*" or factionKey), in file order, then open again
+	protected static string NextRole(notnull QM_Loadout loadout, string factionKey)
+	{
+		array<string> order = {string.Empty};
+		foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
+		{
+			if ((role.m_sFaction == QM_RoleStore.ANY_FACTION || role.m_sFaction == factionKey) && !order.Contains(role.m_sId))
+				order.Insert(role.m_sId);
+		}
+
+		string current;
+		if (!loadout.m_aRoles.IsEmpty())
+			current = loadout.m_aRoles[0];
+
+		int index = order.Find(current);
+		return order[(index + 1) % order.Count()];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Display name of a role (string key), empty if the loadout is open or the role is unknown
+	protected static string RoleNameOf(notnull QM_Loadout loadout)
+	{
+		if (loadout.m_aRoles.IsEmpty())
+			return string.Empty;
+
+		string id = loadout.m_aRoles[0];
+		foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
+		{
+			if (role.m_sId == id)
+				return role.m_sName;
+		}
+
+		return id;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every loadout of the faction, inactive ones included, one per line: "id|1 or 0|name|role name"
 	protected static void SendManageList(notnull SCR_PlayerController controller, string factionKey)
 	{
 		array<QM_Loadout> list = {};
@@ -782,7 +849,7 @@ class QM_LockerService
 			if (loadout.m_bActive)
 				active = "1";
 
-			encoded += string.Format("%1|%2|%3", loadout.m_sId, active, loadout.m_sName);
+			encoded += loadout.m_sId + "|" + active + "|" + loadout.m_sName + "|" + RoleNameOf(loadout);
 		}
 
 		controller.QM_SendManageList(encoded);

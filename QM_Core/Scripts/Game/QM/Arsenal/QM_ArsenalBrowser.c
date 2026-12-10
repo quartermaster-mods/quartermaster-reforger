@@ -30,6 +30,12 @@ class QM_ArsenalBrowser
 	static const int ACTION_SET = 3;
 	//! Why a switched-on item is still off (STATE_BLOCKED); arg: the item's GUID
 	static const int ACTION_WHY = 4;
+	//! Release the arsenal (Ben, 10 December 2026): arg = RELEASE_*, factionKey = the chosen faction
+	static const int ACTION_RELEASE = 5;
+
+	static const string RELEASE_ALL = "all";
+	static const string RELEASE_SIDE = "side";
+	static const string RELEASE_FACTION = "faction";
 
 	//! Requested states (ACTION_SET)
 	static const string SET_ON = "1";
@@ -98,7 +104,9 @@ class QM_ArsenalBrowser
 	protected static bool s_bBrokenLogged;
 
 	//------------------------------------------------------------------------------------------------
-	//! The mod an item comes from (the last addon that has or changes the prefab); empty if the engine cannot say
+	//! The mod an item comes from: the first addon that has the prefab (SCR_AddonTool.GetResourceAddons,
+	//! SCR_AddonTools.c:25-56, in load order). The last addon was used until 1.9.6, which put items under mods that
+	//! only change them (Ben, 10 December 2026). Empty if the engine cannot say.
 	static string ModOf(ResourceName prefab)
 	{
 		if (!s_mMods)
@@ -108,9 +116,48 @@ class QM_ArsenalBrowser
 		if (s_mMods.Find(prefab, mod))
 			return mod;
 
-		mod = SCR_AddonTool.GetResourceLastAddon(prefab);
+		// The list holds the addons of the parent prefabs too (a BW magazine: ArmaReforger > BWModReforger) and the
+		// mods that change the prefab (a vanilla box: ArmaReforger > GRSDevFramework > SHSModularFramework). The
+		// item comes from the first addon whose file system has the prefab's file itself.
+		array<string> addons = SCR_AddonTool.GetResourceAddons(prefab);
+		string path = prefab.GetPath();
+		foreach (string addon : addons)
+		{
+			if (!path.IsEmpty() && FileIO.FileExists("$" + addon + ":" + path))
+			{
+				mod = addon;
+				break;
+			}
+		}
+
+		if (mod.IsEmpty() && !addons.IsEmpty())
+			mod = addons[addons.Count() - 1];
+
 		s_mMods.Set(prefab, mod);
 		return mod;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Self-test: items whose first and last addon differ (changed by another mod), with up to three examples
+	static string DescribeOrigins()
+	{
+		array<ResourceName> items = {};
+		GetItems(items);
+		int changed;
+		string examples;
+		foreach (ResourceName prefab : items)
+		{
+			array<string> addons = SCR_AddonTool.GetResourceAddons(prefab);
+			if (addons.Count() < 2)
+				continue;
+
+			changed++;
+			// Examples where the parent's addon comes first, so the file check decides
+			if (ModOf(prefab) != addons[0] && changed <= 2000 && examples.Length() < 600)
+				examples += " " + FilePath.StripPath(prefab) + " [" + SCR_StringHelper.Join(" > ", addons) + " => " + ModOf(prefab) + "]";
+		}
+
+		return string.Format("%1 of %2 items changed by a later mod;", changed, items.Count()) + examples;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -673,6 +720,12 @@ class QM_ArsenalBrowser
 				return;
 			}
 
+			case ACTION_RELEASE:
+			{
+				Get().Release_S(playerId, factionKey, arg);
+				return;
+			}
+
 			case ACTION_SET:
 			{
 				array<string> parts = {};
@@ -686,6 +739,91 @@ class QM_ArsenalBrowser
 				return;
 			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The factions a release covers: every faction, the chosen faction and the factions friendly to it
+	//! (Faction.IsFactionFriendly, generated/Faction/Faction.c:16), or the chosen faction alone
+	static void FactionsOf(string scope, string factionKey, notnull array<string> outKeys)
+	{
+		outKeys.Clear();
+		FactionManager factionManager = GetGame().GetFactionManager();
+		if (!factionManager)
+			return;
+
+		Faction chosen = factionManager.GetFactionByKey(factionKey);
+		array<Faction> factions = {};
+		factionManager.GetFactionsList(factions);
+		foreach (Faction faction : factions)
+		{
+			bool inScope = scope == RELEASE_ALL || faction == chosen;
+			if (!inScope && scope == RELEASE_SIDE && chosen)
+				inScope = chosen.IsFactionFriendly(faction);
+
+			if (inScope)
+				outKeys.Insert(faction.GetFactionKey());
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: releases the arsenal for a scope (Ben, 10 December 2026). Every item in the crates of the scope's
+	//! factions (every catalogued item for RELEASE_ALL) is switched on for everyone and loses the browser's role
+	//! overrides (design: Arsenal rights, cascade). Extra items stay. Roles still follow the categories of
+	//! whitelist.json until the cascade of the next feature release shows them in the browser.
+	protected void Release_S(int playerId, string factionKey, string scope)
+	{
+		if (scope != RELEASE_ALL && scope != RELEASE_SIDE && scope != RELEASE_FACTION)
+			return;
+
+		int start = System.GetTickCount();
+		array<string> keys = {};
+		FactionsOf(scope, factionKey, keys);
+		array<ResourceName> items = {};
+		GetItems(items);
+		int released, cleared;
+		foreach (ResourceName prefab : items)
+		{
+			bool inScope = scope == RELEASE_ALL;
+			foreach (string key : keys)
+			{
+				if (inScope)
+					break;
+
+				inScope = IsInCrate(prefab, key);
+			}
+
+			if (!inScope)
+				continue;
+
+			m_mEveryone.Set(prefab, 1);
+			released++;
+			foreach (string id, map<string, int> rules : m_mProfiles)
+			{
+				if (rules.Contains(prefab))
+				{
+					rules.Remove(prefab);
+					cleared++;
+				}
+			}
+		}
+
+		QM_RuleStore.ReloadFile();
+		SCR_BaseGameMode gameMode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
+		if (gameMode)
+			gameMode.QM_SetExtraItems_S(QM_ExtraItems.LoadSpec());
+
+		// At once, one change: no quiet time needed
+		GetGame().GetCallqueue().Remove(Commit_S);
+		m_iPendingChanges++;
+		Commit_S();
+
+		string factionList = SCR_StringHelper.Join(", ", keys);
+		QM_Log.Info("Arsenal", "QM_Browser_Released", string.Format("player %1 (%2) released the arsenal (%3, factions %4): %5 items on for everyone, %6 role overrides cleared (%7 ms)",
+			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), scope, factionList, released, cleared, System.GetTickCount() - start));
+
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (controller)
+			controller.QM_Notify("QM_Release_Done", released.ToString(), factionList);
 	}
 
 	//------------------------------------------------------------------------------------------------

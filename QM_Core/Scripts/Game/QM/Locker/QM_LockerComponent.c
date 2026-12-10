@@ -262,8 +262,8 @@ class QM_LockerComponent : ScriptComponent
 		if (bar < 0)
 			return false;
 
-		factionKey = state.Substring(0, bar);
-		string joined = state.Substring(bar + 1, state.Length() - bar - 1);
+		factionKey = QM_Str.Slice(state, 0, bar);
+		string joined = QM_Str.Tail(state, bar + 1);
 		if (!joined.IsEmpty())
 			joined.Split(",", outRoles, true);
 

@@ -58,6 +58,11 @@ class QM_Config
 	//! After the first spawn in a role the player keeps it until the server restarts
 	bool m_bRoleLockAfterFirstChoice = true;
 
+	//! roles.enabled (1.9.6, Ben, 10 December 2026): off = no QM roles. The deploy menu shows the scenario's vanilla
+	//! roles, players spawn with vanilla gear and no base kit, the arsenal lets everyone take everything but the
+	//! items switched off for everyone, and the locker offers every loadout of the faction without assigning a role.
+	bool m_bRolesEnabled = true;
+
 	//! Entity names of the spawn points for respawns (entry ending in *: prefix); empty: every vanilla point
 	ref array<string> m_aSpawnRespawnPoints = {};
 
@@ -289,6 +294,10 @@ class QM_Config
 			if (context.ReadValue("lockAfterFirstChoice", flag))
 				m_bRoleLockAfterFirstChoice = flag;
 
+			bool enabled;
+			if (context.ReadValue("enabled", enabled))
+				m_bRolesEnabled = enabled;
+
 			context.EndObject();
 		}
 
@@ -487,6 +496,7 @@ class QM_Config
 			case "locker.rolelessSeeAll": return m_bLockerRolelessSeeAll;
 			case "locker.takeAssignsRole": return m_bLockerTakeAssignsRole;
 			case "roles.lockAfterFirstChoice": return m_bRoleLockAfterFirstChoice;
+			case "roles.enabled": return m_bRolesEnabled;
 			case "arsenal.guardPickups": return m_bArsenalGuardPickups;
 			case "arsenal.medicalKits": return m_bArsenalMedicalKits;
 			case "arsenal.sidearmForAll": return m_bArsenalSidearmForAll;
@@ -512,6 +522,7 @@ class QM_Config
 			case "locker.rolelessSeeAll": m_bLockerRolelessSeeAll = value; return true;
 			case "locker.takeAssignsRole": m_bLockerTakeAssignsRole = value; return true;
 			case "roles.lockAfterFirstChoice": m_bRoleLockAfterFirstChoice = value; return true;
+			case "roles.enabled": m_bRolesEnabled = value; return true;
 			case "arsenal.guardPickups": m_bArsenalGuardPickups = value; return true;
 			case "arsenal.medicalKits": m_bArsenalMedicalKits = value; return true;
 			case "arsenal.sidearmForAll": m_bArsenalSidearmForAll = value; return true;
@@ -668,6 +679,7 @@ class QM_Config
 		context.EndObject();
 
 		context.StartObject("roles");
+		context.WriteValue("enabled", m_bRolesEnabled);
 		context.WriteValue("limitScope", m_sRoleLimitScope);
 		context.WriteValue("lockAfterFirstChoice", m_bRoleLockAfterFirstChoice);
 		context.EndObject();

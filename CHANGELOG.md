@@ -6,6 +6,32 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## [1.9.6] - 2026-12-10
+
+Feature release: QM roles can be switched off. With `roles.enabled` off, Quartermaster is a simple arsenal control: the Game Master decides in the arsenal item selection what is in the crates, for everyone, without roles, profiles or JSON work. Units that want roles keep them as before. Also: long loadouts work again, the Game Master sees why a loadout fails, the arsenal can be released in one step, and the item selection files items under the right mod.
+
+[Fixed] Loadouts of more than about 8,000 characters (for example a full medic loadout) could not be taken: "The loadout could not be equipped", and the server log said "loadout string is not readable". The text was cut at 8191 characters. Loadouts of any length are read whole now.
+
+[Added] When a loadout cannot be taken, the Game Master sees the reason in one sentence: an item that does not exist on this server because its mod is not loaded (with the item's name), an item that does not fit, a loadout made for another kind of soldier or another faction. Players still see the short message; the full report stays in the server log (`QM_Locker_ApplyFailed`).
+
+[Added] loadouts.json remembers the file names of the items in each loadout (`itemNames`), written on capture and when the file is loaded on a server that has the mods. Existing loadouts get them on the first start with 1.9.6.
+
+[Added] Release arsenal: the Quartermaster toolbar dialog has a new button "Release arsenal". It switches every item on for everyone, for every faction, for the chosen faction's side (the factions friendly to it) or for the chosen faction alone, and removes the role settings of the arsenal item selection for those items. A second step names the factions and asks before anything changes; arsenal.json is saved with a backup. Role categories from whitelist.json still apply.
+
+[Added] Loadout manager: "Change role" sets the role a loadout is for, one role of the faction after the other and then every role. The admin view shows each loadout's role.
+
+[Added] Setting `roles.enabled` ("QM roles" on the settings page, default on). Off: no QM roles; the deploy menu shows the scenario's own roles, players spawn without a QM base kit, every player may take every item except those switched off for everyone, and the locker offers every loadout of the faction without giving a role. Switching it on brings the roles back at the next spawn.
+
+[Fixed] The arsenal item selection filed many items under a mod that only changes them (for example vanilla magazines under SHS Modular Framework). An item now sits under the mod that holds its file; items that inherit from vanilla parents stay under their own mod. The switches in arsenal.json are kept.
+
+[Changed] Faction names carry their key, for example "Bundeswehr (BWAR)", in the arsenal item selection, the role manager and the setup page, because a mission can give two factions the same name.
+
+## [1.9.5] - 2026-12-10
+
+1.9.4 published again. After the 1.9.4 upload the Workshop refused Quartermaster to dedicated servers in every version ("Addon has dependencies which are not supported on any platform!"); the content is the same as 1.9.4.
+
+[Fixed] Dedicated servers can download and start Quartermaster again.
+
 ## [1.9.4] - 2026-12-10
 
 Crates and loadout editors list items again when the arsenal browser switches many items off. Vehicle limits, extra items per player and the Coalition Squad Interface move to the next feature release.

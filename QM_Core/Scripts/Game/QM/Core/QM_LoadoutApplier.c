@@ -12,6 +12,17 @@ class QM_LoadoutApplier
 	//! Set by every Apply: false only if a failed apply may have left parts of the new loadout on the character
 	protected static bool s_bLastGearUnchanged;
 
+	//! Readable reason of the last failed Apply for the Game Master: QM string key and argument
+	protected static string s_sReasonKey;
+	protected static string s_sReasonArg;
+
+	//------------------------------------------------------------------------------------------------
+	static void GetReason(out string key, out string arg)
+	{
+		key = s_sReasonKey;
+		arg = s_sReasonArg;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	//! Reading and applying only handle the storage types in ARSENALLOADOUT_COMPONENTS_TO_CHECK,
 	//! which only SCR_ArsenalManagerComponent fills (SCR_ArsenalManagerComponent.c:1694). Fill it when no arsenal manager runs.
@@ -49,18 +60,22 @@ class QM_LoadoutApplier
 	//! \return true if ApplyLoadoutString reported success
 	static bool Apply(notnull IEntity character, string loadout, out string report, int playerId = 0)
 	{
+		s_sReasonKey = "QM_Apply_Technical";
+		s_sReasonArg = string.Empty;
 		// Refusals before QM_LoadoutWriter touches the character leave the gear as it was
 		s_bLastGearUnchanged = true;
 
 		if (!QM_Authority.IsAuthority())
 		{
 			report = "not called on the server";
+			s_sReasonKey = "QM_Apply_Technical";
 			return false;
 		}
 
 		if (loadout.IsEmpty())
 		{
 			report = "no loadout stored";
+			s_sReasonKey = "QM_Apply_Damaged";
 			return false;
 		}
 
@@ -77,6 +92,7 @@ class QM_LoadoutApplier
 		if (remapped.IsEmpty())
 		{
 			report = "character not compatible: " + problem;
+			s_sReasonKey = "QM_Apply_NotCompatible";
 			return false;
 		}
 
@@ -84,6 +100,7 @@ class QM_LoadoutApplier
 		if (!context.LoadFromString(remapped))
 		{
 			report = "loadout string is not readable";
+			s_sReasonKey = "QM_Apply_Damaged";
 			return false;
 		}
 
@@ -92,6 +109,7 @@ class QM_LoadoutApplier
 		if (!context.ReadValue(SCR_PlayerArsenalLoadout.ARSENALLOADOUT_FACTION_KEY, factionKey))
 		{
 			report = "loadout string has no faction";
+			s_sReasonKey = "QM_Apply_Damaged";
 			return false;
 		}
 
@@ -103,6 +121,8 @@ class QM_LoadoutApplier
 		if (!faction || faction.GetFactionKey() != factionKey)
 		{
 			report = string.Format("faction mismatch (loadout %1)", factionKey);
+			s_sReasonKey = "QM_Apply_Faction";
+			s_sReasonArg = factionKey;
 			return false;
 		}
 
@@ -123,6 +143,8 @@ class QM_LoadoutApplier
 
 		string failure;
 		bool applied = QM_LoadoutWriter.Apply(character, context, failure, true);
+		if (!applied)
+			QM_LoadoutWriter.GetReason(s_sReasonKey, s_sReasonArg);
 		bool restored;
 		if (!applied && !snapshot.IsEmpty())
 			restored = Restore(character, snapshot);
@@ -245,7 +267,7 @@ class QM_LoadoutApplier
 		{
 			int start = starts[i];
 			int end = start + lengths[i];
-			result = result.Substring(0, start) + replacements[i] + result.Substring(end, result.Length() - end);
+			result = QM_Str.Slice(result, 0, start) + replacements[i] + QM_Str.Tail(result, end);
 		}
 
 		return result;

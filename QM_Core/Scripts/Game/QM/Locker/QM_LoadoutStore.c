@@ -24,6 +24,48 @@ class QM_Loadout
 	//! "active" in loadouts.json (loadout management, 1.9.1): an inactive loadout is never offered
 	bool m_bActive = true;
 
+	//! "itemNames" (1.9.6): "GUID=file name" per item, written where the items' mods are loaded, so a server
+	//! without one of them can still name the missing item (Ben, 10 December 2026: a GUID helps nobody)
+	ref array<string> m_aItemNames = {};
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the stored file name of the item, empty if unknown
+	string NameOf(string guid)
+	{
+		string prefix = guid + "=";
+		foreach (string entry : m_aItemNames)
+		{
+			if (entry.StartsWith(prefix))
+				return QM_Str.Tail(entry, prefix.Length());
+		}
+
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Adds the names of the loadout's items this machine knows. \return true if a name was added
+	bool FillItemNames()
+	{
+		array<string> guids = {};
+		QM_LoadoutApplier.ExtractPrefabs(m_sData, guids);
+		bool added;
+		foreach (string guid : guids)
+		{
+			if (guid.IsEmpty() || !NameOf(guid).IsEmpty())
+				continue;
+
+			ResourceName prefab = "{" + guid + "}";
+			string path = prefab.GetPath();
+			if (path.IsEmpty())
+				continue;
+
+			m_aItemNames.Insert(guid + "=" + FilePath.StripExtension(FilePath.StripPath(path)));
+			added = true;
+		}
+
+		return added;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	bool IsOpen()
 	{
@@ -109,6 +151,7 @@ class QM_LoadoutStore
 		loadout.m_sFaction = factionKey;
 		loadout.m_sCharacterPrefab = characterPrefab;
 		loadout.m_sData = data;
+		loadout.FillItemNames();
 		if (roles)
 			loadout.m_aRoles.Copy(roles);
 
@@ -149,6 +192,7 @@ class QM_LoadoutStore
 		string oldData = loadout.m_sData;
 		loadout.m_sCharacterPrefab = characterPrefab;
 		loadout.m_sData = data;
+		loadout.FillItemNames();
 		if (Save())
 			return true;
 
@@ -215,6 +259,24 @@ class QM_LoadoutStore
 			return true;
 
 		loadout.m_bActive = old;
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Loadout management: the roles the loadout is for (empty: open to every role). Writes the file.
+	bool SetRoles(string id, notnull array<string> roles)
+	{
+		QM_Loadout loadout = Find(id);
+		if (!loadout)
+			return false;
+
+		array<string> old = {};
+		old.Copy(loadout.m_aRoles);
+		loadout.m_aRoles.Copy(roles);
+		if (Save())
+			return true;
+
+		loadout.m_aRoles.Copy(old);
 		return false;
 	}
 
@@ -321,6 +383,9 @@ class QM_LoadoutStore
 			context.ReadValue("faction", loadout.m_sFaction);
 			context.ReadValue("characterPrefab", loadout.m_sCharacterPrefab);
 			context.ReadValue("data", loadout.m_sData);
+			array<string> itemNames = {};
+			if (context.ReadValue("itemNames", itemNames) && itemNames)
+				loadout.m_aItemNames.Copy(itemNames);
 			ReadQuickSlots(context, loadout.m_aQuickSlots);
 			ReadRoles(context, loadout.m_aRoles);
 
@@ -349,7 +414,18 @@ class QM_LoadoutStore
 		}
 
 		context.EndArray();
-		QM_Log.Info("Locker", "QM_Loadouts_Loaded", string.Format("%1 loadouts", m_aLoadouts.Count()));
+		// Names of the items for loadouts written before 1.9.6 (or on a server that lacked a mod)
+		int named;
+		foreach (QM_Loadout toName : m_aLoadouts)
+		{
+			if (toName.FillItemNames())
+				named++;
+		}
+
+		if (named > 0)
+			Save();
+
+		QM_Log.Info("Locker", "QM_Loadouts_Loaded", string.Format("%1 loadouts (item names added to %2)", m_aLoadouts.Count(), named));
 		return true;
 	}
 
@@ -408,6 +484,9 @@ class QM_LoadoutStore
 			context.WriteValue("data", loadout.m_sData);
 			if (QM_QuickSlots.HasEntries(loadout.m_aQuickSlots))
 				context.WriteValue("quickSlots", loadout.m_aQuickSlots);
+
+			if (!loadout.m_aItemNames.IsEmpty())
+				context.WriteValue("itemNames", loadout.m_aItemNames);
 
 			context.EndObject();
 		}

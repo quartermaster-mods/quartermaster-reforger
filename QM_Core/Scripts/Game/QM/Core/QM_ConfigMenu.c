@@ -101,6 +101,7 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 	protected static const ResourceName BASE_LAYOUT = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
 	protected static const string BUTTON_ARSENAL = "arsenal";
 	protected static const string BUTTON_ROLES = "roles";
+	protected static const string BUTTON_RELEASE = "release";
 
 	//------------------------------------------------------------------------------------------------
 	static void Open()
@@ -113,6 +114,7 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_ROLES, "MenuFilter", EConfigurableDialogUiButtonAlign.RIGHT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_RELEASE, "MenuRefresh", EConfigurableDialogUiButtonAlign.RIGHT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_ARSENAL, "MenuFavourite", EConfigurableDialogUiButtonAlign.RIGHT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
 		CreateByPreset(preset, new QM_ConfigDialog());
@@ -124,7 +126,8 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 		SetLabel(BUTTON_CANCEL, "QM_ConfigDialog_Close");
 		SetLabel(BUTTON_ARSENAL, "QM_ConfigDialog_Arsenal");
 		SetLabel(BUTTON_ROLES, "QM_ConfigDialog_Roles");
-		array<string> keys = {"QM_ConfigDialog_Close", "QM_ConfigDialog_Arsenal", "QM_ConfigDialog_Roles", "QM_ConfigDialog_Reload"};
+		SetLabel(BUTTON_RELEASE, "QM_ConfigDialog_Release");
+		array<string> keys = {"QM_ConfigDialog_Close", "QM_ConfigDialog_Arsenal", "QM_ConfigDialog_Roles", "QM_ConfigDialog_Release", "QM_ConfigDialog_Reload"};
 		array<string> labels = {};
 		foreach (string key : keys)
 			labels.Insert(QM_Text.Get(key));
@@ -187,6 +190,13 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 		{
 			Close();
 			GetGame().GetCallqueue().CallLater(QM_RoleManagerDialog.Open, 300);
+			return;
+		}
+
+		if (m_sLastPressedButtonTag == BUTTON_RELEASE)
+		{
+			Close();
+			GetGame().GetCallqueue().CallLater(QM_ArsenalReleaseDialog.Open, 300);
 		}
 	}
 

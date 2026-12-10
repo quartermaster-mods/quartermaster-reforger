@@ -1,6 +1,6 @@
-# Quartermaster: admin guide (1.9.4)
+# Quartermaster: admin guide (1.9.6)
 
-This guide covers what a server admin needs to run QM Core 1.9.4: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
+This guide covers what a server admin needs to run QM Core 1.9.6: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
 
 ## Install
 
@@ -32,6 +32,7 @@ Every server setting. The values below are the defaults; [examples/quartermaster
 | `gm.rights` | `all` | What a Game Master may do with QM: `all`, `none`, or a list of functions. Functions: `editLocker` (the locker attributes, see [Settings per locker](#settings-per-locker)) and `changeRole` (the "QM role" attribute of a player, see [Roles from the Game Master](#roles-from-the-game-master)). Functions also: `settings` (the QM settings page, with `gm.settingsAccess` `both`). Example: `"rights": ["editLocker"]` |
 | `gm.settingsAccess` | `admin` | Who sees the Quartermaster pages of the game settings and the Quartermaster toolbar button in the editor: `admin` (server admins: `#login`, the admins list of the server config, admins of tools such as Server Admin Tools; admins elected by vote do not count), `both` (admins and Game Masters with the right `settings`), `none` (only this file). Only admins see this choice in game. |
 | `roles.limitScope` | `none` | Where the `limit` of a role counts: `none`, `group` or `faction` |
+| `roles.enabled` | `true` | `false` switches QM roles off: the deploy menu shows the scenario's own roles, players spawn without a QM base kit, every player may take every item except those switched off for everyone, and the locker offers every loadout of the faction without giving a role. Settings page: "QM roles"; applies at the next spawn |
 | `roles.lockAfterFirstChoice` | `true` | After the first spawn a player keeps the role until the server restarts, also across a reconnect |
 | `spawn.respawnPoints` | `[]` | Entity names of the spawn points allowed for respawns; an entry ending in `*` matches a prefix (`QM_Spawn_North_*`). Empty: every point vanilla offers |
 | `spawn.joinPoints` | `[]` | The same for the first spawn after the server start. Empty: the respawn list |
@@ -208,9 +209,11 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Config_Invalid`, `QM_Whitelist_Invalid`, `QM_ExtraItems_Invalid` | A value QM could not use, with the file and the reason; the default applies |
 | `QM_Source_Missing` | A configured provider mod is not loaded; the fallback applies |
 | `QM_Guard_Removed` | The inventory guard removed an item (or would have with `arsenal.guard` set to `log`): player, item, reason |
+| `QM_Browser_Released` | "Release arsenal": who released which factions, how many items were switched on, how many role settings were removed |
+| `QM_Locker_ApplyFailed` | A loadout could not be taken: the full report (the Game Master sees one sentence in the game) |
 | `QM_Rules_Survey` | Server start: how many items the default profile allows and why the rest is hidden. Player log: the same for the player's role; if the two differ, the rules did not arrive whole |
 
-## Known limits of 1.9.4
+## Known limits of 1.9.6
 
 - **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: the QM search field and category bar are missing there. Menus that ask the vanilla arsenal for its items (the Bacon Loadout Editor, for example) list only the items the player's role may take when `arsenal.guard` is `remove`; a menu that reads the catalogs itself may still list hidden items. Taking them is still refused and removed.
 - **Magazine in the weapon after taking a loadout:** a partly used magazine inside the weapon is filled on the server at once, but the player's ammo display shows the old count until the next shot or reload. Magazines in pouches are replaced and show correctly.

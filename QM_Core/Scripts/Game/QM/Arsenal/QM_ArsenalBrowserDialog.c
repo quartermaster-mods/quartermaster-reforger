@@ -566,7 +566,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 				if (whySplit < 0)
 					return;
 
-				m_mWhy.Set(payload.Substring(0, whySplit), payload.Substring(whySplit + 1, payload.Length() - whySplit - 1));
+				m_mWhy.Set(QM_Str.Slice(payload, 0, whySplit), QM_Str.Tail(payload, whySplit + 1));
 				break;
 			}
 		}
@@ -915,15 +915,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	//------------------------------------------------------------------------------------------------
 	protected static string FactionName(string key)
 	{
-		FactionManager factionManager = GetGame().GetFactionManager();
-		if (!factionManager)
-			return key;
-
-		Faction faction = factionManager.GetFactionByKey(key);
-		if (!faction)
-			return key;
-
-		return faction.GetFactionName();
+		return QM_Text.FactionLabel(key);
 	}
 
 	//------------------------------------------------------------------------------------------------

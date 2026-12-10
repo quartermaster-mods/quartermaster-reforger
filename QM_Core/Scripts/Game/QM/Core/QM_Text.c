@@ -19,6 +19,26 @@ class QM_Text
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! "Bundeswehr (BWAR)": the faction's name in the game language with its key, because a mission can give two
+	//! factions the same name (Ben's group server: US renamed to Bundeswehr next to the BWAR faction)
+	static string FactionLabel(string key)
+	{
+		FactionManager factionManager = GetGame().GetFactionManager();
+		if (!factionManager)
+			return key;
+
+		Faction faction = factionManager.GetFactionByKey(key);
+		if (!faction)
+			return key;
+
+		string name = TranslateParam(faction.GetFactionName());
+		if (name.IsEmpty() || name == key)
+			return key;
+
+		return name + " (" + key + ")";
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static string TranslateParam(string param)
 	{
 		if (param.IsEmpty() || param.Get(0) != "#")
