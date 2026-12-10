@@ -238,6 +238,10 @@ class QM_RuleEngine
 	//! \return the player's profile, or null if neither the role nor the faction names one
 	static QM_RuleProfile ProfileOf(int playerId, string factionKey)
 	{
+		// roles.enabled off: no profile, everyone may take everything but the items switched off for everyone
+		if (!QM_Config.Get().m_bRolesEnabled)
+			return null;
+
 		QM_Role role = QM_RoleService.GetRole(playerId);
 		QM_ItemRuleProvider provider = QM_SourceRegistry.GetItemRules();
 		if (provider)

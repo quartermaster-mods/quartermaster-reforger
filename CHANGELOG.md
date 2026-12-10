@@ -20,6 +20,10 @@ Long loadouts work again, the Game Master sees why a loadout fails, and the arse
 
 [Added] Loadout manager: "Change role" sets the role a loadout is for, one role of the faction after the other and then every role. The admin view shows each loadout's role.
 
+[Added] Setting `roles.enabled` ("QM roles" on the settings page, default on). Off: no QM roles; the deploy menu shows the scenario's own roles, players spawn without a QM base kit, every player may take every item except those switched off for everyone, and the locker offers every loadout of the faction without giving a role. Switching it on brings the roles back at the next spawn.
+
+[Fixed] The arsenal item selection filed many items under a mod that only changes them (for example vanilla magazines under SHS Modular Framework). An item now sits under the mod that holds its file; items that inherit from vanilla parents stay under their own mod. The switches in arsenal.json are kept.
+
 [Changed] Faction names carry their key, for example "Bundeswehr (BWAR)", in the arsenal item selection, the role manager and the setup page, because a mission can give two factions the same name.
 
 ## [1.9.5] - 2026-12-10

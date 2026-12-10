@@ -20,6 +20,10 @@ Lange Loadouts funktionieren wieder, der Game Master sieht, warum ein Loadout sc
 
 [Hinzugefügt] Loadout-Verwaltung: „Rolle ändern“ legt fest, für welche Rolle ein Loadout ist, eine Rolle der Fraktion nach der anderen und dann alle Rollen. Die Verwaltungsansicht zeigt die Rolle jedes Loadouts.
 
+[Hinzugefügt] Einstellung `roles.enabled` („QM-Rollen“ auf der Einstellungsseite, Standard an). Aus: keine QM-Rollen; das Einsatzmenü zeigt die Rollen des Szenarios, Spieler spawnen ohne QM-Grundausrüstung, jeder Spieler darf jedes Item nehmen außer den für alle ausgeschalteten, und die Kiste bietet jedes Loadout der Fraktion an, ohne eine Rolle zu vergeben. Wieder angeschaltet, gelten die Rollen ab dem nächsten Spawn.
+
+[Behoben] Die Arsenal-Auswahl hat viele Items unter einer Mod einsortiert, die sie nur verändert (zum Beispiel Vanilla-Magazine unter SHS Modular Framework). Ein Item steht jetzt unter der Mod, in der seine Datei liegt; Items, die von Vanilla-Prefabs erben, bleiben unter ihrer eigenen Mod. Die Schalter in arsenal.json bleiben erhalten.
+
 [Geändert] Fraktionsnamen tragen ihren Schlüssel, zum Beispiel „Bundeswehr (BWAR)“, in der Arsenal-Auswahl, der Rollenverwaltung und der Einrichtungsseite, weil eine Mission zwei Fraktionen denselben Namen geben kann.
 
 ## [1.9.5] - 2026-12-10

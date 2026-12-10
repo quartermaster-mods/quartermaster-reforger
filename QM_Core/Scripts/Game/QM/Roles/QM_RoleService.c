@@ -70,10 +70,13 @@ class QM_RoleService
 		}
 
 		// The catalog comes from the source in charge (sources.roles): roles.json or a registered provider
+		// roles.enabled off: an empty table, so every faction shows its vanilla roles (QM_HasRolesForFaction)
 		array<ref QM_Role> catalog = {};
 		QM_RoleProvider provider = QM_SourceRegistry.GetRoles();
-		if (provider)
+		if (provider && QM_Config.Get().m_bRolesEnabled)
 			provider.GetRoles(catalog);
+		else if (!QM_Config.Get().m_bRolesEnabled)
+			QM_Log.Info("Roles", "QM_Roles_Off", "roles.enabled is off: no QM roles in the deploy menu, the scenario's own roles are used");
 
 		string table;
 		int used;
@@ -346,6 +349,10 @@ class QM_RoleService
 	//! \return the role ID of the player's deploy menu slot, or empty for a vanilla loadout
 	static string GetRoleId(int playerId)
 	{
+		// roles.enabled off: nobody has a QM role, also a player who still sits in a slot from before the switch
+		if (!QM_Config.Get().m_bRolesEnabled)
+			return string.Empty;
+
 		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
 		if (!loadoutManager)
 			return string.Empty;
