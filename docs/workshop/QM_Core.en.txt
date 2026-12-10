@@ -54,7 +54,7 @@ https://github.com/quartermaster-mods/quartermaster-reforger
 Report bugs, suggest features or fix a translation (one CSV file). Less work for admins, more time for playing together.
 
 
-COMING IN 1.9.5
+COMING IN THE NEXT FEATURE RELEASE
 
 Vehicles per faction and role with limits, extra items for single players, the QM role in the Coalition Squad Interface.
 
