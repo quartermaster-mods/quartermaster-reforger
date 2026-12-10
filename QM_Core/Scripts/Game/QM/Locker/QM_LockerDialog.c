@@ -41,6 +41,8 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	static const int MANAGE_RENAME = 4;
 	static const int MANAGE_DELETE = 5;
 	static const int MANAGE_PREVIEW = 6;
+	//! Next role for the loadout: open, then every role of the faction in roles.json order (Ben, 10 December 2026)
+	static const int MANAGE_ROLE = 7;
 	//! Previews of the admin view come back as slot MANAGE_SLOT_BASE + index
 	static const int MANAGE_SLOT_BASE = 10000;
 
@@ -50,6 +52,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	protected static const string BUTTON_ACTIVE = "qm_active";
 	protected static const string BUTTON_RENAME = "qm_rename";
 	protected static const string BUTTON_DELETE = "qm_delete";
+	protected static const string BUTTON_ROLE = "qm_role";
 	//! Seconds the first press of Delete stays armed
 	protected static const float DELETE_ARMED_SEC = 4;
 
@@ -58,6 +61,8 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	protected ref array<string> m_aManageIds = {};
 	protected ref array<string> m_aManageNames = {};
 	protected ref array<bool> m_aManageActive = {};
+	//! Role name of each loadout in the admin view (string key such as #AR-Role_Medic), empty: open to every role
+	protected ref array<string> m_aManageRoles = {};
 	//! The loadout to keep selected when the next list arrives (after a move it has a new index)
 	protected string m_sManageSelectId;
 	protected float m_fDeleteArmed;
@@ -105,6 +110,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			preset.m_aButtons.Insert(NewButton(BUTTON_ACTIVE, "MenuRefresh", EConfigurableDialogUiButtonAlign.LEFT));
 			preset.m_aButtons.Insert(NewButton(BUTTON_RENAME, "MenuFavourite", EConfigurableDialogUiButtonAlign.LEFT));
 			preset.m_aButtons.Insert(NewButton(BUTTON_DELETE, "MenuDelete", EConfigurableDialogUiButtonAlign.LEFT));
+			preset.m_aButtons.Insert(NewButton(BUTTON_ROLE, "MenuFilter", EConfigurableDialogUiButtonAlign.LEFT));
 		}
 
 		QM_LockerDialog dialog = new QM_LockerDialog();
@@ -205,6 +211,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			SetManageButton(BUTTON_ACTIVE, "QM_LockerMenu_Activate", any);
 
 		SetManageButton(BUTTON_RENAME, "QM_LockerMenu_Rename", any);
+		SetManageButton(BUTTON_ROLE, "QM_LockerMenu_Role", any);
 		if (m_fDeleteArmed > 0)
 			SetManageButton(BUTTON_DELETE, "QM_LockerMenu_DeleteConfirm", any);
 		else
@@ -248,6 +255,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			case BUTTON_UP: RequestManage(MANAGE_UP, id); break;
 			case BUTTON_DOWN: RequestManage(MANAGE_DOWN, id); break;
 			case BUTTON_ACTIVE: RequestManage(MANAGE_ACTIVE, id); break;
+			case BUTTON_ROLE: RequestManage(MANAGE_ROLE, id); break;
 			case BUTTON_RENAME: QM_CaptureDialog.OpenRename(m_Locker, id, m_aManageNames[m_iSelected]); break;
 			case BUTTON_DELETE:
 			{
@@ -383,6 +391,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		m_aManageIds.Clear();
 		m_aManageNames.Clear();
 		m_aManageActive.Clear();
+		m_aManageRoles.Clear();
 		array<string> lines = {};
 		list.Split("\n", lines, true);
 		foreach (string line : lines)
@@ -395,6 +404,11 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			m_aManageIds.Insert(parts[0]);
 			m_aManageActive.Insert(parts[1] == "1");
 			m_aManageNames.Insert(parts[2]);
+			string roleName;
+			if (parts.Count() > 3)
+				roleName = parts[3];
+
+			m_aManageRoles.Insert(roleName);
 		}
 
 		int select = m_aManageIds.Find(m_sManageSelectId);
@@ -624,6 +638,14 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 
 			if (m_bManaging && !m_aManageActive[slot])
 				name += "  " + QM_Text.Get("QM_LockerMenu_Inactive");
+
+			if (m_bManaging)
+			{
+				if (m_aManageRoles[slot].IsEmpty())
+					name += "  " + QM_Text.Get("QM_LockerMenu_RoleOpen");
+				else
+					name += "  " + QM_Text.Get("QM_LockerMenu_RoleOf", m_aManageRoles[slot]);
+			}
 
 			m_wName.SetText(name);
 		}

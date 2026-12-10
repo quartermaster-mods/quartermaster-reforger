@@ -753,6 +753,17 @@ class QM_LockerService
 
 					break;
 				}
+				case QM_LockerDialog.MANAGE_ROLE:
+				{
+					string newRole = NextRole(loadout, factionKey);
+					array<string> roles = {};
+					if (!newRole.IsEmpty())
+						roles.Insert(newRole);
+
+					done = store.SetRoles(id, roles);
+					what = string.Format("now for role '%1'", newRole);
+					break;
+				}
 				case QM_LockerDialog.MANAGE_RENAME:
 				{
 					string newName = CleanName(text);
@@ -782,7 +793,44 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every loadout of the faction, inactive ones included, one per line: "id|1 or 0|name"
+	//! The role after the loadout's current one: open (no role), then every role of roles.json for the faction
+	//! (faction "*" or factionKey), in file order, then open again
+	protected static string NextRole(notnull QM_Loadout loadout, string factionKey)
+	{
+		array<string> order = {string.Empty};
+		foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
+		{
+			if ((role.m_sFaction == QM_RoleStore.ANY_FACTION || role.m_sFaction == factionKey) && !order.Contains(role.m_sId))
+				order.Insert(role.m_sId);
+		}
+
+		string current;
+		if (!loadout.m_aRoles.IsEmpty())
+			current = loadout.m_aRoles[0];
+
+		int index = order.Find(current);
+		return order[(index + 1) % order.Count()];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Display name of a role (string key), empty if the loadout is open or the role is unknown
+	protected static string RoleNameOf(notnull QM_Loadout loadout)
+	{
+		if (loadout.m_aRoles.IsEmpty())
+			return string.Empty;
+
+		string id = loadout.m_aRoles[0];
+		foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
+		{
+			if (role.m_sId == id)
+				return role.m_sName;
+		}
+
+		return id;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every loadout of the faction, inactive ones included, one per line: "id|1 or 0|name|role name"
 	protected static void SendManageList(notnull SCR_PlayerController controller, string factionKey)
 	{
 		array<QM_Loadout> list = {};
@@ -797,7 +845,7 @@ class QM_LockerService
 			if (loadout.m_bActive)
 				active = "1";
 
-			encoded += string.Format("%1|%2|%3", loadout.m_sId, active, loadout.m_sName);
+			encoded += loadout.m_sId + "|" + active + "|" + loadout.m_sName + "|" + RoleNameOf(loadout);
 		}
 
 		controller.QM_SendManageList(encoded);

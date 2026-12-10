@@ -176,6 +176,9 @@ QM_LockerMenu_Down,Down,Descendre,Giù,Runter,Bajar,Dolů,W dół,Вниз,下�
 QM_LockerMenu_Activate,Turn on,Activer,Attiva,Einschalten,Activar,Zapnout,Włącz,Включить,有効化,켜기,Ativar,启用,Увімкнути
 QM_LockerMenu_Deactivate,Turn off,Désactiver,Disattiva,Ausschalten,Desactivar,Vypnout,Wyłącz,Выключить,無効化,끄기,Desativar,停用,Вимкнути
 QM_LockerMenu_Rename,Rename,Renommer,Rinomina,Umbenennen,Renombrar,Přejmenovat,Zmień nazwę,Переименовать,名前変更,이름 변경,Renomear,重命名,Перейменувати
+QM_LockerMenu_Role,Change role,Changer de rôle,Cambia ruolo,Rolle ändern,Cambiar rol,Změnit roli,Zmień rolę,Сменить роль,ロール変更,역할 변경,Mudar função,更改角色,Змінити роль
+QM_LockerMenu_RoleOpen,· every role,· tous les rôles,· tutti i ruoli,· alle Rollen,· todos los roles,· všechny role,· wszystkie role,· все роли,· 全ロール,· 모든 역할,· todas as funções,· 所有角色,· усі ролі
+QM_LockerMenu_RoleOf,· role: %1,· rôle : %1,· ruolo: %1,· Rolle: %1,· rol: %1,· role: %1,· rola: %1,· роль: %1,· ロール: %1,· 역할: %1,· função: %1,· 角色：%1,· роль: %1
 QM_LockerMenu_Delete,Delete,Supprimer,Elimina,Löschen,Eliminar,Smazat,Usuń,Удалить,削除,삭제,Excluir,删除,Видалити
 QM_LockerMenu_DeleteConfirm,Delete? Press again,Supprimer ? Appuyez encore,Eliminare? Premi di nuovo,Löschen? Nochmal drücken,¿Eliminar? Pulsa otra vez,Smazat? Stiskni znovu,Usunąć? Naciśnij ponownie,Удалить? Нажмите ещё раз,削除？もう一度押す,삭제? 다시 누르기,Excluir? Pressione de novo,删除?再按一次,Видалити? Натисніть ще раз
 QM_LockerMenu_Inactive,(off),(désactivé),(disattivato),(aus),(desactivado),(vypnuto),(wyłączone),(выкл.),(無効),(꺼짐),(desativado),(已停用),(вимк.)

@@ -263,6 +263,24 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Loadout management: the roles the loadout is for (empty: open to every role). Writes the file.
+	bool SetRoles(string id, notnull array<string> roles)
+	{
+		QM_Loadout loadout = Find(id);
+		if (!loadout)
+			return false;
+
+		array<string> old = {};
+		old.Copy(loadout.m_aRoles);
+		loadout.m_aRoles.Copy(roles);
+		if (Save())
+			return true;
+
+		loadout.m_aRoles.Copy(old);
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Loadout management: new display name, the ID stays (players' last loadout and per-locker choices keep working)
 	bool Rename(string id, string name)
 	{
