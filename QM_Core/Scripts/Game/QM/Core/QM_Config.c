@@ -421,6 +421,8 @@ class QM_Config
 			case "gm.settingsAccess": return m_sGmSettingsAccess;
 			case "roles.limitScope": return m_sRoleLimitScope;
 			case "arsenal.guard": return m_sArsenalGuard;
+			case "arsenal.enemyWeapons": return m_sArsenalEnemyWeapons;
+			case "arsenal.enemyClothing": return m_sArsenalEnemyClothing;
 			case "ui.playerListRoles": return m_sUiPlayerListRoles;
 		}
 
@@ -439,6 +441,8 @@ class QM_Config
 			case "gm.settingsAccess": m_sGmSettingsAccess = value; return true;
 			case "roles.limitScope": m_sRoleLimitScope = value; return true;
 			case "arsenal.guard": m_sArsenalGuard = value; return true;
+			case "arsenal.enemyWeapons": m_sArsenalEnemyWeapons = value; return true;
+			case "arsenal.enemyClothing": m_sArsenalEnemyClothing = value; return true;
 			case "ui.playerListRoles": m_sUiPlayerListRoles = value; return true;
 		}
 

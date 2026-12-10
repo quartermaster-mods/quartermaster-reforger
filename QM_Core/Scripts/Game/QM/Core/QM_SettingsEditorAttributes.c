@@ -63,6 +63,8 @@ class QM_SettingsEditorAttributes
 			case "gm.settingsAccess": outValues.Copy({QM_Config.SETTINGS_ADMIN, QM_Config.SETTINGS_BOTH, QM_Config.SETTINGS_NONE}); break;
 			case "roles.limitScope": outValues.Copy({"none", "group", "faction"}); break;
 			case "arsenal.guard": outValues.Copy({QM_Config.GUARD_REMOVE, QM_Config.GUARD_LOG, QM_Config.GUARD_OFF}); break;
+			case "arsenal.enemyWeapons": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_BLOCK}); break;
+			case "arsenal.enemyClothing": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_BLOCK}); break;
 			case "ui.playerListRoles": outValues.Copy({QM_Config.PLAYER_LIST_OFF, QM_Config.PLAYER_LIST_FACTION, QM_Config.PLAYER_LIST_ALL}); break;
 		}
 	}
