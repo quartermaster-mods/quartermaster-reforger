@@ -6,6 +6,15 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
+## [1.9.3] - 2026-12-10
+
+Das Kisten-Menü öffnet auch ohne Ausrüstungen. Fahrzeug-Limits, Extra-Items pro Spieler und das Coalition Squad Interface rücken auf 1.9.4.
+
+### Behoben
+- Mit `locker.menu` fehlte „Kiste öffnen“ an Kisten ohne gespeicherte Ausrüstung, Spieler kamen so nicht an die Gesichtswahl. Das Menü öffnet jetzt auch dort, sagt, dass noch keine Ausrüstung gespeichert ist, und bietet die Gesichtswahl und, wer speichern darf, die Verwaltung.
+- Der Filter im Inhaltsbrowser und der Attribut-Reiter der Kiste hießen seit 1.9.2 „QM-Hauptkonfiguration“; sie heißen wieder „Quartiermeister“.
+- Die Spieleinstellungen zeigen „QM-Hauptkonfiguration“ vor „QM-Setup (Rollen)“.
+
 ## [1.9.2] - 2026-12-10
 
 Die Game-Master-Seiten speichern sich selbst. Fahrzeuglimits, Extra-Items pro Spieler und das Coalition Squad Interface rutschen auf 1.9.3.
