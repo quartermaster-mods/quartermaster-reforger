@@ -7,6 +7,7 @@
 | `features.png` | Workshop screenshot: what QM does |
 | `next.png` | Workshop screenshot: coming in 1.9.1 (planned features marked) |
 | `showcase-1-intro.png` … `showcase-5-roadmap.png` | Series of five posts for the official Arma Discord (#enf_showcase), from `src/showcase/` |
+| `release-1.9.1-1-gamemaster.png` … `release-1.9.1-4-next.png` | Workshop screenshots and Discord posts for 1.9.1, from `src/release-1.9.1/` (in-game shots from the dev server, 10 December 2026, in `src/release-1.9.1/shots/`) |
 | `QM_Core.en.txt`, `QM_Core.de.txt` | summary and description |
 
 The images are built from `src/*.html`: the locker lid in `src/lid.png` and `src/lid_center.png` is cut from an in-game
@@ -21,6 +22,10 @@ for f in preview features next; do
 done
 brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=512,512 \
   --screenshot=../thumbnail.png "file://$PWD/thumbnail.html"
+for f in 1-gamemaster 2-locker 3-arsenal 4-next; do
+  brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1920,1080 \
+    --screenshot=../release-1.9.1-$f.png "file://$PWD/release-1.9.1/$f.html"
+done
 for f in 1-intro 2-roles 3-arsenal 4-locker 5-roadmap; do
   brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1920,1080 \
     --screenshot=../showcase-$f.png "file://$PWD/showcase/$f.html"

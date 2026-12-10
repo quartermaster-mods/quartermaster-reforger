@@ -24,6 +24,20 @@ WAS QM KANN
 - Alle 13 Spielsprachen (Deutsch geprüft, Korrekturen willkommen).
 
 
+NEU IN 1.9.1: ALLES IM GAME MASTER EINRICHTEN
+
+- Quartiermeister-Einstellungen und eine Einrichtungsseite in den Vanilla-Spieleinstellungen: Kosten, Kiste, Rechte, Rollenlimits, Wächter und mehr, sofort wirksam, mit „Auf Server speichern“. Die Einrichtungsseite baut Rollen und Whitelist für deine Fraktionen, Tarnung und Funkgerät mit wenigen Klicks.
+- Rollenverwaltung: Rollen im Spiel anlegen, kopieren, ändern, sortieren und löschen, jede mit eigenem Arsenal-Profil.
+- Arsenal-Itemauswahl: im Spiel festlegen, was jede Rolle nehmen darf.
+- QM-Dateien im Spiel neu laden, ohne Serverneustart. Kaputte Dateien werden abgelehnt, der alte Stand bleibt.
+- Kisten-Menü: durch die Ausrüstungen blättern, mit 3D-Figur in der Ausrüstung, ihren Items und Kosten. Dort auch Gesicht und Hautfarbe wählen; sie bleiben nach dem Respawn.
+- Ausrüstungsverwaltung im Kisten-Menü: sortieren, umbenennen, an- und abschalten, löschen.
+- Quartiermeister-Arsenal: eine Kiste mit QM-Kiste und Vanilla-Arsenal, Aufschrift QUARTERMASTER / ARSENAL. Ohne Fraktion bekommt jeder Spieler die Ausrüstung seiner eigenen Fraktion.
+- Suchfeld und Kategorienleiste in jeder Arsenal-Kiste; andere Arsenal-Menüs (zum Beispiel Bacon Loadout Editor) zeigen nur, was die Rolle nehmen darf.
+- Rolle nur einmal wählen, auf der Karte neben dem Spawnpunkt.
+- QM-Symbol und ein Filter „Quartiermeister“ im Inhaltsbrowser des Game Masters.
+
+
 ALLE ITEMS IM ARSENAL: SCHLUSS MIT ARSENAL-COMPAT-MODS
 
 QM findet die Items aller geladenen Mods selbst. Eine Zeile in der whitelist.json legt sie in die Kisten jeder Fraktion, zum Beispiel "US": ["BWAR"] für das ganze Bundeswehr-Arsenal oder nur, was du willst ("BWAR:rifle", "BWAR:optic"). Waffen bringen ihre Munition mit. Mods mit Hilfs-Items (zum Beispiel BON Action Animations) brauchen einen allow-Eintrag für ihr Eltern-Prefab, der alle davon erbenden Items abdeckt. Einzige Bedingung: Die Mod führt ihre Items in einem Vanilla-Arsenal-Katalog, wie fast alle.
@@ -53,16 +67,16 @@ https://github.com/quartermaster-mods/quartermaster-reforger
 Fehler melden, Ideen vorschlagen, Übersetzungen verbessern (eine CSV-Datei). Wir haben Quartermaster gebaut, um der Arma-Reforger-Community etwas zurückzugeben: weniger Arbeit für Admins, mehr Zeit zum gemeinsamen Spielen.
 
 
-KOMMT IN 1.9.1
+KOMMT IN 1.9.2
 
-- Kistenmenü: mit Q/E oder den Schultertasten durch die Ausrüstungen blättern, mit 3D-Figur in der Ausrüstung, ihren Items und Kosten.
-- Suchfeld und Kategorienleiste in jeder Arsenal-Kiste.
-- Ausrüstungsverwaltung für Admins im Spiel: sortieren, umbenennen, an- und abschalten, löschen (geplant).
-- QM-Dateien im Spiel neu laden, ohne Serverneustart (geplant).
+- Fahrzeuge pro Fraktion und Rolle, mit Limits.
+- Extra-Items für einzelne Spieler zusätzlich zur Rolle.
+- Coalition Squad Interface: die QM-Rolle wird dort angezeigt.
+- Bacon Loadout Editor: ein kleines Compat-Addon, damit Bacon den QM-Regeln sofort folgt.
 
 SPÄTER
 
-Eine QM-Einstellungsseite mit Einrichtungsassistent im Game Master, Extra-Items pro Spieler, das Coalition Squad Interface und QM Muster: Trupps und Rollen aus einer Slotliste (ORBAT).
+QM Muster: Trupps und Rollen aus einer Slotliste (ORBAT).
 
 
 VERSIONEN

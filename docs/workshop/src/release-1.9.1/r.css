@@ -1,0 +1,6 @@
+@import url(../showcase/sc.css);
+.shot{border:2px solid #4b5643;border-radius:12px;background:#0a0d09 center/contain no-repeat;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.grid{position:absolute;left:1000px;right:100px;top:150px;bottom:130px;display:grid;gap:22px}
+.t{width:830px}
+.g{top:500px;width:830px}
+.g div{font-size:27px;margin-bottom:18px}
