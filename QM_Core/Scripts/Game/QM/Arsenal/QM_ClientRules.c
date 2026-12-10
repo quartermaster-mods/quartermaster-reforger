@@ -79,14 +79,6 @@ class QM_ClientRules
 		string header = QM_Config.Get().m_sArsenalGuard + ";" + unclassifiedAllow.ToString() + ";" + medicalKitsAllow.ToString() + ";" + ifak + ";" + enemyWeapons.ToString() + ";" + enemyClothing.ToString() + ";" + factionKey + ";" + noProfileDeny;
 		string encoded = header + ";" + gmSeesAll + "~" + profileText;
 
-		// Diagnosis: the profile as the server holds it and as the owner will decode it
-		if (profile)
-		{
-			QM_RuleProfile decoded = QM_RuleProfile.Decode(profileText);
-			QM_Log.Info("Arsenal", "QM_Rules_Survey", string.Format("player %1 server profile %2: %3", playerId, profile.m_sId, Survey(profile, context, factionKey)));
-			QM_Log.Info("Arsenal", "QM_Rules_Survey", string.Format("player %1 decoded profile: %2 (profile text %3 characters, deny %4 vs %5, groups %6 vs %7)", playerId, Survey(decoded, context, factionKey), profileText.Length(), profile.m_Deny.Count(), decoded.m_Deny.Count(), profile.m_aGroups.Count(), decoded.m_aGroups.Count()));
-		}
-
 		return encoded;
 	}
 
@@ -121,15 +113,18 @@ class QM_ClientRules
 	//! Owner: new rules arrived; evaluates the whole item database once
 	static void OnReceived(string encoded)
 	{
-		int split = encoded.IndexOf("~");
-		if (split < 0)
+		// Split, not Substring: Substring returned at most about 8000 characters, the profile lost its groups and
+		// every item was hidden (group server, 10 December 2026, from 547 GUIDs switched off in the arsenal browser)
+		array<string> halves = {};
+		encoded.Split("~", halves, false);
+		if (halves.Count() != 2)
 		{
 			s_Local = null;
 			return;
 		}
 
 		array<string> header = {};
-		encoded.Substring(0, split).Split(";", header, false);
+		halves[0].Split(";", header, false);
 		if (header.Count() < 7)
 		{
 			s_Local = null;
@@ -157,7 +152,7 @@ class QM_ClientRules
 		}
 
 		rules.m_bGmSeesAll = header.Count() > 8 && header[8] == "1";
-		rules.m_Profile = QM_RuleProfile.Decode(encoded.Substring(split + 1, encoded.Length() - split - 1));
+		rules.m_Profile = QM_RuleProfile.Decode(halves[1]);
 		rules.Build();
 		s_Local = rules;
 		QM_GameMasterNotice.Watch();
