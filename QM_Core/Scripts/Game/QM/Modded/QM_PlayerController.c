@@ -303,6 +303,40 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Owner: a request of the role manager (QM_RoleManager.Handle_S)
+	void QM_RequestRoles(int action, string arg)
+	{
+		if (QM_Authority.IsAuthority())
+			QM_RpcAsk_Roles(action, arg);
+		else
+			Rpc(QM_RpcAsk_Roles, action, arg);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Roles(int action, string arg)
+	{
+		QM_RoleManager.Handle_S(GetPlayerId(), action, arg);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: an answer for the role manager dialog
+	void QM_SendRoles(int action, string payload)
+	{
+		if (QM_IsLocalOnAuthority())
+			QM_RpcDo_Roles(action, payload);
+		else
+			Rpc(QM_RpcDo_Roles, action, payload);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void QM_RpcDo_Roles(int action, string payload)
+	{
+		QM_RoleManagerDialog.OnAnswer(action, payload);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server: asks the owner for its quick bar after a capture (QM_QuickSlots)
 	void QM_AskQuickSlots()
 	{

@@ -414,6 +414,15 @@ class QM_RuleStore
 			if (hasProfiles)
 				profile = ReadProfile(context, id);
 
+			// A role made as a copy (role manager): its own profile is the base profile read again under its ID
+			string base = QM_ArsenalBrowser.Get().GetBase(id);
+			if (!profile && hasProfiles && !base.IsEmpty())
+			{
+				profile = ReadProfile(context, base);
+				if (profile)
+					profile.m_sId = id;
+			}
+
 			if (profile)
 			{
 				if (everyone)

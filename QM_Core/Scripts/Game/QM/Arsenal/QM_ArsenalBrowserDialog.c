@@ -48,6 +48,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected string m_sFaction;
 	protected ref array<string> m_aTargets = {QM_ArsenalBrowser.EVERYONE};
 	protected int m_iTarget;
+	//! The target to select once the targets arrive (role manager: the role's profile)
+	protected static string s_sFirstTarget;
 
 	//! Every catalogued item, sorted by mod, group and path
 	protected ref array<ResourceName> m_aItems = {};
@@ -94,6 +96,13 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected string m_sNotice;
 	//! Display names that two items of the open category share
 	protected ref set<string> m_aDuplicateNames = new set<string>();
+
+	//------------------------------------------------------------------------------------------------
+	//! The next Open() starts with this profile as target (role manager)
+	static void SetFirstTarget(string profileId)
+	{
+		s_sFirstTarget = profileId;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Opens the browser (client, from QM_ConfigDialog)
@@ -498,6 +507,12 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 				payload.Split("\n", ids, true);
 				foreach (string id : ids)
 					m_aTargets.Insert(id);
+
+				if (!s_sFirstTarget.IsEmpty())
+				{
+					m_iTarget = Math.Max(m_aTargets.Find(s_sFirstTarget), 0);
+					s_sFirstTarget = string.Empty;
+				}
 
 				break;
 			}

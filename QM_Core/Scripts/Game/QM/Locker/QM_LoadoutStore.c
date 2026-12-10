@@ -236,6 +236,39 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Role manager: a role was deleted (Ben, 10 December 2026). Loadouts only for that role become inactive and keep
+	//! their roles, so the locker menu can switch them on again; loadouts for several roles lose the ID. Writes the
+	//! file if anything changed. \return how many loadouts were switched off, -1 if the file could not be written
+	int ForgetRole(string roleId)
+	{
+		int switchedOff;
+		bool changed;
+		foreach (QM_Loadout loadout : m_aLoadouts)
+		{
+			if (!loadout.IsForRole(roleId))
+				continue;
+
+			changed = true;
+			if (loadout.m_aRoles.Count() == 1)
+			{
+				if (loadout.m_bActive)
+					switchedOff++;
+
+				loadout.m_bActive = false;
+			}
+			else
+			{
+				loadout.m_aRoles.RemoveItem(roleId);
+			}
+		}
+
+		if (changed && !Save())
+			return -1;
+
+		return switchedOff;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Reads loadouts.json again (after an admin edited it, or in the self-test)
 	void Reload()
 	{

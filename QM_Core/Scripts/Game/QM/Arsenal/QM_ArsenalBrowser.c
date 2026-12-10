@@ -7,11 +7,14 @@
 //!   its deny, so it overrides the profile's categories.
 //! - off for everyone: deny in every profile, and for players without a profile (QM_RuleContext.m_NoProfileDeny);
 //!   off for a profile: deny in that profile. A profile's own on wins over off for everyone.
+//! - "base" (role manager, 1.9.1): a role made as a copy gets its own profile, which reads the whitelist.json profile
+//!   named by base again under its own ID (QM_RuleStore.Load); whitelist.json stays untouched.
 //! - on in the view of faction F for an item F's catalog does not list: the prefab goes into F's extra items
 //!   (QM_ExtraItems, with its matching ammo), so F's crates show it.
 //!
 //!   { "everyone": { "allow": [prefab], "deny": [prefab] },
-//!     "profiles": [ { "id": "rifleman", "allow": [prefab], "deny": [prefab] } ],
+//!     "profiles": [ { "id": "rifleman", "allow": [prefab], "deny": [prefab] },
+//!                   { "id": "rifleman_2", "base": "rifleman", "allow": [prefab] } ],
 //!     "extraItems": [ { "faction": "BWAR", "items": [prefab] } ] }
 //!
 //! The item list comes from the arsenal catalogs (QM_ItemDatabase, catalogued items); the mod of an item from the
@@ -55,6 +58,8 @@ class QM_ArsenalBrowser
 	protected ref map<string, int> m_mEveryone = new map<string, int>();
 	//! profile ID -> (prefab -> 1 on, -1 off)
 	protected ref map<string, ref map<string, int>> m_mProfiles = new map<string, ref map<string, int>>();
+	//! profile ID -> whitelist.json profile it copies (role manager)
+	protected ref map<string, string> m_mBase = new map<string, string>();
 	//! faction key -> prefabs added to its crates
 	protected ref map<string, ref set<string>> m_mExtra = new map<string, ref set<string>>();
 	protected bool m_bBackupWritten;
@@ -213,12 +218,18 @@ class QM_ArsenalBrowser
 					break;
 
 				string id;
+				string base;
 				context.ReadValue("id", id);
+				context.ReadValue("base", base);
 				map<string, int> rules = new map<string, int>();
 				ReadRules(context, rules);
 				context.EndObject();
-				if (!id.IsEmpty())
-					m_mProfiles.Set(id, rules);
+				if (id.IsEmpty())
+					continue;
+
+				m_mProfiles.Set(id, rules);
+				if (!base.IsEmpty() && base != id)
+					m_mBase.Set(id, base);
 			}
 
 			context.EndArray();
@@ -298,7 +309,7 @@ class QM_ArsenalBrowser
 		array<string> ids = {};
 		foreach (string id, map<string, int> rules : m_mProfiles)
 		{
-			if (!rules.IsEmpty())
+			if (!rules.IsEmpty() || m_mBase.Contains(id))
 				ids.Insert(id);
 		}
 
@@ -309,6 +320,10 @@ class QM_ArsenalBrowser
 		{
 			context.StartObject();
 			context.WriteValue("id", profileId);
+			string baseId = m_mBase.Get(profileId);
+			if (!baseId.IsEmpty())
+				context.WriteValue("base", baseId);
+
 			WriteRules(context, m_mProfiles.Get(profileId));
 			context.EndObject();
 		}
@@ -399,7 +414,7 @@ class QM_ArsenalBrowser
 
 		foreach (string unknown, map<string, int> rules : m_mProfiles)
 		{
-			if (!profiles.Contains(unknown) && !rules.IsEmpty())
+			if (!profiles.Contains(unknown) && !rules.IsEmpty() && !m_mBase.Contains(unknown))
 				QM_Log.Warn("Arsenal", "QM_Browser_Loaded", string.Format("arsenal.json names profile '%1', whitelist.json does not define it; its rules do not apply", unknown));
 		}
 	}
@@ -428,6 +443,50 @@ class QM_ArsenalBrowser
 			if (state < 0)
 				outGuids.Insert(QM_LoadoutApplier.ToGuid(prefab));
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the whitelist.json profile the profile copies (role manager), empty if none
+	string GetBase(string profileId)
+	{
+		return m_mBase.Get(profileId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Role manager: the profile toId becomes an own copy of fromId: it copies fromId's whitelist.json profile (its
+	//! base, if fromId is a copy itself) and fromId's own rules. Writes arsenal.json. \return false if not written
+	bool CopyProfile(string fromId, string toId)
+	{
+		if (fromId.IsEmpty() || toId.IsEmpty() || fromId == toId)
+			return false;
+
+		string base = m_mBase.Get(fromId);
+		if (base.IsEmpty())
+			base = fromId;
+
+		m_mBase.Set(toId, base);
+		map<string, int> copy = new map<string, int>();
+		map<string, int> source = m_mProfiles.Get(fromId);
+		if (source)
+		{
+			foreach (string prefab, int state : source)
+				copy.Set(prefab, state);
+		}
+
+		m_mProfiles.Set(toId, copy);
+		return Save();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Role manager: a deleted role's own profile goes. Writes arsenal.json if it had one. \return false if not written
+	bool RemoveProfile(string profileId)
+	{
+		if (!m_mProfiles.Contains(profileId) && !m_mBase.Contains(profileId))
+			return true;
+
+		m_mProfiles.Remove(profileId);
+		m_mBase.Remove(profileId);
+		return Save();
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -178,6 +178,7 @@ class QM_SelfTest
 		RunLoadoutManageCase();
 		RunArsenalBrowserCase();
 		RunOtherMenuFilterCase();
+		RunRoleManagerCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
@@ -1518,6 +1519,52 @@ class QM_SelfTest
 	//! Other arsenal menus (Bacon Loadout Editor) and weapon racks: the list of the US arsenal, filtered as a client
 	//! with a grenades-only profile filters it, keeps the grenade and drops the rifle; the rack filter drops what is
 	//! off for everyone. Also measures the client filter.
+	protected static void RunRoleManagerCase()
+	{
+		// On the default catalog in memory: no file is written
+		QM_RoleStore store = QM_RoleStore.CreateDefault();
+		array<ref QM_Role> roles = store.GetRoles();
+		if (roles.Count() < 3)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", string.Format("role manager case: default catalog has %1 roles", roles.Count()));
+			return;
+		}
+
+		int start = System.GetTickCount();
+		QM_Role source = roles[1];
+		string error;
+		QM_Role copy = QM_RoleManager.AddCopy(store, source.m_sId, "Selftest | Copy", error);
+		QM_Role second = QM_RoleManager.AddCopy(store, source.m_sId, "Selftest | Copy", error);
+		bool copyOk = copy && second && roles[2] == second && roles[3] == copy && copy.m_sId != second.m_sId && copy.m_sName == "Selftest / Copy";
+		copyOk = copyOk && copy.m_sFaction == source.m_sFaction && copy.m_sIconLabel == source.m_sIconLabel;
+		copyOk = copyOk && (source.m_sWhitelist.IsEmpty() || copy.m_sWhitelist == copy.m_sId);
+
+		string setLimit = QM_RoleManager.SetField(store, copy.m_sId, QM_RoleManager.FIELD_LIMIT, "3");
+		string setBadIcon = QM_RoleManager.SetField(store, copy.m_sId, QM_RoleManager.FIELD_ICON, "NOT_A_LABEL");
+		string setFaction = QM_RoleManager.SetField(store, copy.m_sId, QM_RoleManager.FIELD_FACTION, "US");
+		string setBadSoldier = QM_RoleManager.SetField(store, copy.m_sId, QM_RoleManager.FIELD_SOLDIER, RIFLEMAN + "x");
+		bool setOk = setLimit.IsEmpty() && copy.m_iLimit == 3 && !setBadIcon.IsEmpty() && setFaction.IsEmpty() && !setBadSoldier.IsEmpty();
+
+		QM_RoleManager.Move(store, copy.m_sId, -1);
+		bool moveOk = roles[2] == copy;
+		int count = roles.Count();
+		string deleted = QM_RoleManager.Delete(store, second.m_sId);
+		bool deleteOk = deleted.IsEmpty() && roles.Count() == count - 1 && !store.Find(second.m_sId);
+		string encoded = QM_RoleManager.Encode(store, string.Empty);
+		array<string> lines = {};
+		encoded.Split("\n", lines, false);
+		bool encodeOk = lines.Count() == roles.Count() + 2;
+
+		bool ok = copyOk && setOk && moveOk && deleteOk && encodeOk;
+		string text = string.Format("copy %1 (id %2), fields %3, move %4, delete %5, list %6 lines in %7 ms",
+			copyOk, copy.m_sId, setOk, moveOk, deleteOk, lines.Count(), System.GetTickCount() - start);
+		if (ok)
+			QM_Log.Info("Test", "QM_SelfTest_RoleManager", text);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "role manager case: " + text + " / " + setLimit + setBadIcon + setFaction + setBadSoldier + deleted);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static void RunOtherMenuFilterCase()
 	{
 		SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
