@@ -75,8 +75,46 @@ class QM_ClientRules
 		if (QM_Config.Get().m_bArsenalGmSeesAll)
 			gmSeesAll = "1";
 
-		string header = string.Format("%1;%2;%3;%4;%5;%6;%7;%8", QM_Config.Get().m_sArsenalGuard, unclassifiedAllow, medicalKitsAllow, ifak, enemyWeapons, enemyClothing, factionKey, noProfileDeny);
-		return header + ";" + gmSeesAll + "~" + profileText;
+		// No string.Format: it cuts its result at about 8000 characters, and the GUID lists can be longer
+		string header = QM_Config.Get().m_sArsenalGuard + ";" + unclassifiedAllow.ToString() + ";" + medicalKitsAllow.ToString() + ";" + ifak + ";" + enemyWeapons.ToString() + ";" + enemyClothing.ToString() + ";" + factionKey + ";" + noProfileDeny;
+		string encoded = header + ";" + gmSeesAll + "~" + profileText;
+
+		// Diagnosis: the profile as the server holds it and as the owner will decode it
+		if (profile)
+		{
+			QM_RuleProfile decoded = QM_RuleProfile.Decode(profileText);
+			QM_Log.Info("Arsenal", "QM_Rules_Survey", string.Format("player %1 server profile %2: %3", playerId, profile.m_sId, Survey(profile, context, factionKey)));
+			QM_Log.Info("Arsenal", "QM_Rules_Survey", string.Format("player %1 decoded profile: %2 (profile text %3 characters, deny %4 vs %5, groups %6 vs %7)", playerId, Survey(decoded, context, factionKey), profileText.Length(), profile.m_Deny.Count(), decoded.m_Deny.Count(), profile.m_aGroups.Count(), decoded.m_aGroups.Count()));
+		}
+
+		return encoded;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Diagnosis: how many items of the item database the profile allows, and the most frequent reasons for the rest
+	static string Survey(QM_RuleProfile profile, notnull QM_RuleContext context, string factionKey)
+	{
+		array<QM_ItemInfo> items = {};
+		QM_ItemDatabase.Get().GetItems(items);
+		map<string, int> reasons = new map<string, int>();
+		int allowed;
+		foreach (QM_ItemInfo item : items)
+		{
+			string reason;
+			if (QM_RuleEngine.Evaluate(profile, context, item.m_sPrefab, reason, factionKey))
+			{
+				allowed++;
+				continue;
+			}
+
+			reasons.Set(reason, reasons.Get(reason) + 1);
+		}
+
+		string text = string.Format("%1 of %2 allowed;", allowed, items.Count());
+		foreach (string why, int count : reasons)
+			text += string.Format(" %1x %2;", count, why);
+
+		return text;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -140,6 +178,17 @@ class QM_ClientRules
 
 		QM_Log.Info("Arsenal", "QM_Arsenal_RulesReady", string.Format("profile %1, arsenal.guard=%2: %3 of %4 items allowed, evaluated in %5 ms",
 			profileId, m_sGuard, m_Allowed.Count(), items.Count(), System.GetTickCount() - start));
+
+		// Diagnosis (hotfix 10 December 2026): the reasons on the owner, to compare with the server's QM_Rules_Survey
+		int denyCount = -1;
+		int groupCount = -1;
+		if (m_Profile)
+		{
+			denyCount = m_Profile.m_Deny.Count();
+			groupCount = m_Profile.m_aGroups.Count();
+		}
+
+		QM_Log.Info("Arsenal", "QM_Rules_Survey", string.Format("owner, faction '%1', deny %2, groups %3, unclassifiedAllow %4: %5", m_sFactionKey, denyCount, groupCount, m_Context.m_bUnclassifiedAllow, Survey(m_Profile, m_Context, m_sFactionKey)));
 	}
 
 	//------------------------------------------------------------------------------------------------
