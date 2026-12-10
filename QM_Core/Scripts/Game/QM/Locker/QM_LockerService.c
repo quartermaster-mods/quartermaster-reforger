@@ -445,7 +445,11 @@ class QM_LockerService
 			QM_Api.GetOnLoadoutApplied().Invoke(playerId, loadout.m_sId, false);
 			// The Game Master also gets the reason (Ben, 10 December 2026: "cannot be taken" alone did not help)
 			if (QM_RuleEngine.IsGameMaster(playerId))
-				Notify(playerId, "QM_Locker_ApplyFailedWhy", report);
+			{
+				string reasonKey, reasonArg;
+				QM_LoadoutApplier.GetReason(reasonKey, reasonArg);
+				Notify(playerId, reasonKey, reasonArg, loadout.m_sName);
+			}
 			else
 				Notify(playerId, "QM_Locker_ApplyFailed");
 			return;

@@ -29,15 +29,29 @@ class QM_LoadoutWriter
 	//! For the running Apply: items a weapon slot refused that went into the inventory instead
 	protected static string s_sNotes;
 
+	//! For the running Apply: readable reason of a failure for the Game Master (string key and argument)
+	protected static string s_sReasonKey;
+	protected static string s_sReasonArg;
+
 	//------------------------------------------------------------------------------------------------
 	//! \param[out] failure path and reason of the first failed step, empty on success
 	//! \param refillMagazines a magazine whose prefab already matches stays in place, as in vanilla; true replaces it
 	//! with a full one if it is partly used (a new loadout). Off when the previous gear is put back, so a failed
 	//! apply never refills anything.
+	//! Readable reason of the last failed Apply: a QM string key and its argument
+	static void GetReason(out string key, out string arg)
+	{
+		key = s_sReasonKey;
+		arg = s_sReasonArg;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static bool Apply(notnull IEntity owner, notnull LoadContext context, out string failure, bool refillMagazines = false)
 	{
 		s_bRefillMagazines = refillMagazines;
 		s_sNotes = string.Empty;
+		s_sReasonKey = "QM_Apply_Technical";
+		s_sReasonArg = string.Empty;
 		s_aRefused = {};
 		if (!context.StartObject(SCR_PlayerArsenalLoadout.ARSENALLOADOUT_KEY))
 		{
@@ -200,6 +214,18 @@ class QM_LoadoutWriter
 
 					IEntity stillThere = parentStorage.Get(slotId);
 					failure = string.Format("%1: could not spawn %2 into slot %3 of %4 (slot after delete: %5)", path, prefab, slotId, parentStorage.ClassName(), stillThere);
+					// A prefab the server does not know comes from a mod that is not loaded here
+					Resource resource = Resource.Load(prefab);
+					if (!resource || !resource.IsValid())
+					{
+						s_sReasonKey = "QM_Apply_ItemMissing";
+						s_sReasonArg = prefab;
+					}
+					else
+					{
+						s_sReasonKey = "QM_Apply_ItemNoRoom";
+						s_sReasonArg = FilePath.StripExtension(FilePath.StripPath(prefab.GetPath()));
+					}
 					return false;
 				}
 
