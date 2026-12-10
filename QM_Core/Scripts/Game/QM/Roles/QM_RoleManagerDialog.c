@@ -15,6 +15,12 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 	protected static const ResourceName TEXT_LAYOUT = "{3FF33FC224E0C76C}UI/layouts/WidgetLibrary/RichTextWidgets/RichText_BodySmall.layout";
 	protected static const ResourceName EDIT_LAYOUT = "{0022F0B45ADBC5AC}UI/layouts/WidgetLibrary/EditBox/WLib_EditBox.layout";
 	protected static const ResourceName SEARCH_LAYOUT = "{67B4F07635959DC7}UI/layouts/WidgetLibrary/EditBox/WLib_EditBoxSearch.layout";
+	//! The soldier on the right while a role is open: the vanilla loadout preview of the role selection, as in the
+	//! locker menu (QM_LockerDialog FIGURE_LAYOUT, PREVIEW_MANAGER)
+	protected static const ResourceName FIGURE_LAYOUT = "{55E4F7C989878CF8}UI/layouts/Menus/RoleSelection/LoadoutPreview.layout";
+	protected static const ResourceName PREVIEW_MANAGER = "{9F18C476AB860F3B}Prefabs/World/Game/ItemPreviewManager.et";
+	protected static const float FIGURE_WIDTH = 300;
+	protected static const float FIGURE_HEIGHT = 440;
 
 	protected static const float WIDTH = 1100;
 	protected static const int ROWS = 16;
@@ -60,6 +66,9 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 	protected TextWidget m_wHint;
 	protected TextWidget m_wPath;
 	protected ref array<TextWidget> m_aRowWidgets = {};
+	protected Widget m_wFigureBox;
+	protected ItemPreviewWidget m_wFigure;
+	protected ResourceName m_sFigurePrefab;
 	protected Widget m_wName;
 	protected SCR_EditBoxComponent m_NameBox;
 	protected bool m_bWriting;
@@ -226,12 +235,100 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 		if (m_wPath)
 			LayoutSlot.SetPadding(m_wPath, 0, 0, 0, 6);
 
+		// Body: the rows left, the soldier right (only while a role is open)
+		Color white = Color.FromInt(Color.WHITE);
+		Widget body = workspace.CreateWidget(WidgetType.HorizontalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, page);
+		LayoutSlot.SetHorizontalAlign(body, LayoutHorizontalAlign.Stretch);
+		Widget list = workspace.CreateWidget(WidgetType.VerticalLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, body);
+		LayoutSlot.SetSizeMode(list, LayoutSizeMode.Fill);
+		LayoutSlot.SetVerticalAlign(list, LayoutVerticalAlign.Top);
 		for (int i = 0; i < ROWS; i++)
 		{
-			TextWidget row = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, page));
+			TextWidget row = TextWidget.Cast(workspace.CreateWidgets(TEXT_LAYOUT, list));
 			if (row)
 				m_aRowWidgets.Insert(row);
 		}
+
+		SizeLayoutWidget figureSize = SizeLayoutWidget.Cast(workspace.CreateWidget(WidgetType.SizeLayoutWidgetTypeID, WidgetFlags.VISIBLE, white, 0, body));
+		if (!figureSize)
+			return;
+
+		m_wFigureBox = figureSize;
+		figureSize.EnableWidthOverride(true);
+		figureSize.SetWidthOverride(FIGURE_WIDTH);
+		figureSize.EnableHeightOverride(true);
+		figureSize.SetHeightOverride(FIGURE_HEIGHT);
+		Widget figureRoot = workspace.CreateWidgets(FIGURE_LAYOUT, figureSize);
+		if (figureRoot)
+		{
+			AlignableSlot.SetHorizontalAlign(figureRoot, LayoutHorizontalAlign.Stretch);
+			AlignableSlot.SetVerticalAlign(figureRoot, LayoutVerticalAlign.Stretch);
+			m_wFigure = ItemPreviewWidget.Cast(figureRoot.FindAnyWidget("Preview"));
+			// The vanilla layout draws it at 0.393
+			if (m_wFigure)
+				m_wFigure.SetOpacity(1);
+		}
+
+		figureSize.SetVisible(false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The soldier the role spawns as: its own choice, else the prefab the deploy menu previews for its slot
+	//! (QM_RoleSlotLoadout.QM_GetPreviewPrefab, else the slot's spawn prefab)
+	protected ResourceName FigureOf(notnull array<string> role)
+	{
+		ResourceName prefab = SoldierOf(role);
+		if (!prefab.IsEmpty())
+			return prefab;
+
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		if (!loadoutManager)
+			return ResourceName.Empty;
+
+		QM_RoleSlotLoadout slot = loadoutManager.QM_FindRoleSlot(SoldierFaction(role), role[0]);
+		if (!slot)
+			return ResourceName.Empty;
+
+		prefab = QM_RoleSlotLoadout.QM_GetPreviewPrefab(slot);
+		if (prefab.IsEmpty())
+			prefab = slot.GetLoadoutResource();
+
+		return prefab;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Shows the soldier while a role is open; renders only when the prefab changed
+	protected void UpdateFigure(array<string> role)
+	{
+		if (!m_wFigureBox || !m_wFigure)
+			return;
+
+		ResourceName prefab;
+		if (m_iLevel == LEVEL_EDIT && role)
+			prefab = FigureOf(role);
+
+		m_wFigureBox.SetVisible(!prefab.IsEmpty());
+		if (prefab == m_sFigurePrefab)
+			return;
+
+		m_sFigurePrefab = prefab;
+		if (prefab.IsEmpty())
+			return;
+
+		ChimeraWorld world = GetGame().GetWorld();
+		ItemPreviewManagerEntity manager = world.GetItemPreviewManager();
+		if (!manager)
+		{
+			Resource managerResource = Resource.Load(PREVIEW_MANAGER);
+			if (managerResource.IsValid())
+				GetGame().SpawnEntityPrefabLocal(managerResource, world);
+
+			manager = world.GetItemPreviewManager();
+			if (!manager)
+				return;
+		}
+
+		manager.SetPreviewItemFromPrefab(m_wFigure, prefab, null, true);
 	}
 
 	//================================================================================================
@@ -551,6 +648,8 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 				widget.SetColor(normal);
 			}
 		}
+
+		UpdateFigure(role);
 
 		// Footer
 		bool list = m_iLevel == LEVEL_LIST;
