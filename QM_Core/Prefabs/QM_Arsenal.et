@@ -1,6 +1,9 @@
 GenericEntity : "{54986385A6AF77B2}Prefabs/Props/Military/Arsenal/ArsenalBoxes/ArsenalBox_Base.et" {
  ID "56F2C6D6F7C6DAFA"
  components {
+  MeshObject "{56F2C6D1431AD85A}" {
+   Object "{5172A6E151032216}Assets/Props/Military/AmmoBox/EquipmentBoxStack/EquipmentBoxStack_01_V1.xob"
+  }
   QM_LockerComponent "{6B143373E106BABD}" {
   }
   ActionsManagerComponent "{56F2C6D1431ADB12}" {
