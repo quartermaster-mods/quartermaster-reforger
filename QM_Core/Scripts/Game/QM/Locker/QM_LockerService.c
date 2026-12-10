@@ -448,6 +448,13 @@ class QM_LockerService
 			{
 				string reasonKey, reasonArg;
 				QM_LoadoutApplier.GetReason(reasonKey, reasonArg);
+				// A missing item by its name from loadouts.json "itemNames" instead of its GUID
+				if (reasonKey == "QM_Apply_ItemMissing")
+				{
+					string itemName = loadout.NameOf(QM_LoadoutApplier.ToGuid(reasonArg));
+					if (!itemName.IsEmpty())
+						reasonArg = itemName;
+				}
 				Notify(playerId, reasonKey, reasonArg, loadout.m_sName);
 			}
 			else

@@ -609,7 +609,7 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 
 			// The camouflage question carries the faction's name (Faction.c:20)
 			if (faction)
-				name = faction.GetFactionName();
+				name = QM_Text.FactionLabel(faction.GetFactionKey());
 
 			m_UIInfo = QM_EditorAttributeUIInfo.Create(name, text + "_Description");
 		}

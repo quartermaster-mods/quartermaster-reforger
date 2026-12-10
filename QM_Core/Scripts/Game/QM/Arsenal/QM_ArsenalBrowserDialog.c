@@ -915,15 +915,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	//------------------------------------------------------------------------------------------------
 	protected static string FactionName(string key)
 	{
-		FactionManager factionManager = GetGame().GetFactionManager();
-		if (!factionManager)
-			return key;
-
-		Faction faction = factionManager.GetFactionByKey(key);
-		if (!faction)
-			return key;
-
-		return faction.GetFactionName();
+		return QM_Text.FactionLabel(key);
 	}
 
 	//------------------------------------------------------------------------------------------------
