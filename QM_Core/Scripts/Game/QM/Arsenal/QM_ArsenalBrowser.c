@@ -41,6 +41,9 @@ class QM_ArsenalBrowser
 	//! Switched on by the browser, but still off: a stronger rule wins (deny of a parent prefab in whitelist.json,
 	//! arsenal.medicalKits false) or the crate does not list it yet
 	static const string STATE_BLOCKED = "b";
+	//! Switched on for a profile, but this faction's crates do not have it (profile rules hold for every faction,
+	//! extra items are per faction): switching it on again adds it to this faction's crate
+	static const string STATE_MISSING = "m";
 
 	protected static ref QM_ArsenalBrowser s_Instance;
 	//! prefab -> mod ID, on every machine
@@ -455,6 +458,9 @@ class QM_ArsenalBrowser
 
 			return STATE_ON_DEFAULT;
 		}
+
+		if (rule > 0 && !inCrate)
+			return STATE_MISSING;
 
 		if (rule > 0)
 			return STATE_BLOCKED;

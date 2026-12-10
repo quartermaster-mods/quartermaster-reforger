@@ -713,6 +713,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 				box = "[x]";
 			else if (state == QM_ArsenalBrowser.STATE_BLOCKED)
 				box = "[!]";
+			else if (state == QM_ArsenalBrowser.STATE_MISSING)
+				box = "[+]";
 		}
 
 		// A rule of the browser (not the whitelist's default) is marked; blocked: on, but a stronger rule wins
@@ -725,6 +727,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			mark = "  * " + QM_Text.Get("QM_Browser_OwnRule");
 		else if (state == QM_ArsenalBrowser.STATE_BLOCKED)
 			mark = "  * " + QM_Text.Get("QM_Browser_Blocked");
+		else if (state == QM_ArsenalBrowser.STATE_MISSING)
+			mark = "  * " + QM_Text.Get("QM_Browser_Missing", FactionName(m_sFaction));
 
 		return string.Format("%1  %2%3", box, name, mark);
 	}
@@ -822,7 +826,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		if (m_iLevel == LEVEL_ITEMS)
 		{
 			string selectedState = StateOf(SelectedRow());
-			canReset = selectedState == QM_ArsenalBrowser.STATE_ON || selectedState == QM_ArsenalBrowser.STATE_OFF || selectedState == QM_ArsenalBrowser.STATE_BLOCKED;
+			canReset = selectedState == QM_ArsenalBrowser.STATE_ON || selectedState == QM_ArsenalBrowser.STATE_OFF || selectedState == QM_ArsenalBrowser.STATE_BLOCKED || selectedState == QM_ArsenalBrowser.STATE_MISSING;
 		}
 
 		SetButtonVisible(BUTTON_DEFAULT, canReset);
