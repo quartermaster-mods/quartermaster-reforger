@@ -6,6 +6,15 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## [1.9.3] - 2026-12-10
+
+The locker menu opens without loadouts. Vehicle limits, extra items per player and the Coalition Squad Interface move to 1.9.4.
+
+### Fixed
+- With `locker.menu` on, "Open locker" was missing at lockers without a saved loadout, so players could not reach the face choice. The menu now opens there too, says that no loadouts are saved yet, and offers the face choice and, to those who may capture, the management view.
+- The content browser filter and the locker attribute tab read "QM main config" since 1.9.2; they read "Quartermaster" again.
+- The game settings show "QM main config" before "QM setup (roles)".
+
 ## [1.9.2] - 2026-12-10
 
 The Game Master pages save themselves. Vehicle limits, extra items per player and the Coalition Squad Interface move to 1.9.3.

@@ -1,6 +1,6 @@
-# Quartermaster: admin guide (1.9.2)
+# Quartermaster: admin guide (1.9.3)
 
-This guide covers what a server admin needs to run QM Core 1.9.2: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
+This guide covers what a server admin needs to run QM Core 1.9.3: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
 
 ## Install
 
@@ -117,7 +117,7 @@ Loadout strings (`data`) and `characterPrefab` are written by the game: do not e
 
 ### The locker menu
 
-With `locker.menu` set to `true`, the locker has one action, "Open locker", in place of the "Take loadout" actions. "Save loadout in QM", the base kit and the overwrite and delete actions stay in the action menu.
+With `locker.menu` set to `true`, the locker has one action, "Open locker", in place of the "Take loadout" actions. "Save loadout in QM", the base kit and the overwrite and delete actions stay in the action menu. Since 1.9.3 "Open locker" also shows at a locker without loadouts for the player, when the face choice is on or the player may capture: the menu then says that no loadouts are saved and offers the face choice and the management view.
 
 The menu shows one loadout at a time: its name, the cost, a 3D figure of the soldier wearing it, and its items grouped as in the arsenal filter. Q and E, the bumpers (LB and RB on Xbox, L1 and R1 on PlayStation) or the arrows page through the loadouts the locker offers the player. Enter or A takes the loadout; the button shows the cooldown. Esc or B closes the menu.
 
@@ -209,7 +209,7 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Source_Missing` | A configured provider mod is not loaded; the fallback applies |
 | `QM_Guard_Removed` | The inventory guard removed an item (or would have with `arsenal.guard` set to `log`): player, item, reason |
 
-## Known limits of 1.9.2
+## Known limits of 1.9.3
 
 - **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: the QM search field and category bar are missing there. Menus that ask the vanilla arsenal for its items (the Bacon Loadout Editor, for example) list only the items the player's role may take when `arsenal.guard` is `remove`; a menu that reads the catalogs itself may still list hidden items. Taking them is still refused and removed.
 - **Magazine in the weapon after taking a loadout:** a partly used magazine inside the weapon is filled on the server at once, but the player's ammo display shows the old count until the next shot or reload. Magazines in pouches are replaced and show correctly.

@@ -35,7 +35,7 @@ modded class SCR_EditableEntityCore
 	{
 		if (m_EntityLabels && !QM_HasLabel(EEditableEntityLabel.QM_TRAIT_QUARTERMASTER))
 		{
-			SCR_UIInfo info = SCR_UIInfo.CreateInfo("#QM_Settings_Category", "#QM_Editor_TraitDescription", "{CEB75C83E37697CE}UI/Textures/QM/QM_Icon.edds");
+			SCR_UIInfo info = SCR_UIInfo.CreateInfo("#QM_Toolbar_Name", "#QM_Editor_TraitDescription", "{CEB75C83E37697CE}UI/Textures/QM/QM_Icon.edds");
 			// First in the list: the cards show the label that comes first in its group (QM before Arsenal)
 			m_EntityLabels.InsertAt(SCR_EditableEntityCoreLabelSetting.QM_CreateTrait(EEditableEntityLabel.QM_TRAIT_QUARTERMASTER, info), 0);
 		}

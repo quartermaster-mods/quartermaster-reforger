@@ -72,12 +72,20 @@ class QM_LockerMenuAction : ScriptedUserAction
 	{
 		if (QM_Authority.IsAuthority())
 		{
+			// Also without loadouts: the menu then offers the face choice and, to those who may capture, management
+			QM_Config config = QM_Config.Get();
+			if (!config.m_bLockerMenu)
+				return false;
+
 			array<QM_Loadout> offer = {};
-			return QM_Config.Get().m_bLockerMenu && QM_LockerService.GetOffer(user, offer, GetOwner()) > 0;
+			return QM_LockerService.GetOffer(user, offer, GetOwner()) > 0 || config.m_bLockerFaceChoice || QM_LockerService.CanCaptureAt(user, GetOwner());
 		}
 
 		QM_ClientState.EnsureOffer(GetOwner());
-		return QM_ClientState.IsMenuOn() && QM_ClientState.GetOfferCount(GetOwner()) > 0;
+		if (!QM_ClientState.IsMenuOn())
+			return false;
+
+		return QM_ClientState.GetOfferCount(GetOwner()) > 0 || QM_ClientState.IsFaceChoiceOn() || QM_ClientState.CanCapture(GetOwner());
 	}
 
 	//------------------------------------------------------------------------------------------------

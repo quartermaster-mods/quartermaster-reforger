@@ -167,6 +167,20 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		InitFaces();
 		UpdateManageButtons();
 		Select(0);
+		if (GetCount() == 0)
+			ShowNoLoadouts();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! No loadout at this locker for the player: the menu stays open for the face choice and management, Take is off
+	protected void ShowNoLoadouts()
+	{
+		if (m_wName)
+			m_wName.SetText(string.Empty);
+
+		ShowLines({QM_Text.Get("QM_LockerMenu_NoLoadouts")});
+		UpdateTakeButton();
+		UpdatePageButtons();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -352,6 +366,8 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			// The offer may have changed meanwhile: the server pushed a new one after every change
 			UpdatePageButtons();
 			Select(0);
+			if (GetCount() == 0)
+				ShowNoLoadouts();
 		}
 
 		UpdateManageButtons();
