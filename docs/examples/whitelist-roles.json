@@ -1,0 +1,70 @@
+{
+  "help": [
+    "Baseline profiles for the 10 default roles (Quartermaster 1.9.3). Each role in roles.json names its profile in its whitelist field.",
+    "everyone: what every role may take in addition (clothing, IFAK, grenades, tools, small items, optics and attachments).",
+    "The Game Master sees every item while arsenal.gmSeesAll is on: test the profiles with a player who is not Game Master.",
+    "Change it in the Game Master (Quartermaster > Arsenal item selection) or here, then Quartermaster > Reload QM files."
+  ],
+  "version": 1,
+  "unclassified": "deny",
+  "everyone": {
+    "categories": ["uniform", "vest", "helmet", "backpack", "medical_ifak", "grenade", "tool", "misc", "optic", "attachment"]
+  },
+  "factionDefaults": {
+    "*": "rifleman"
+  },
+  "profiles": {
+    "sl": {
+      "primary": { "categories": ["rifle"] },
+      "secondary": { "categories": ["pistol"] },
+      "ammo": "derived",
+      "radio": { "categories": ["radio"] }
+    },
+    "tl": {
+      "primary": { "categories": ["rifle"] },
+      "secondary": { "categories": ["pistol"] },
+      "ammo": "derived",
+      "radio": { "categories": ["radio"] }
+    },
+    "rifleman": {
+      "primary": { "categories": ["rifle"] },
+      "ammo": "derived"
+    },
+    "mg": {
+      "primary": { "categories": ["mg"] },
+      "secondary": { "categories": ["pistol"] },
+      "ammo": "derived",
+      "attachments": { "categories": ["bipod"] }
+    },
+    "gl": {
+      "primary": { "categories": ["rifle"] },
+      "ammo": "derived"
+    },
+    "medic": {
+      "primary": { "categories": ["rifle"] },
+      "ammo": "derived",
+      "equipment": { "categories": ["medical_medic"] }
+    },
+    "rto": {
+      "primary": { "categories": ["rifle"] },
+      "ammo": "derived",
+      "radio": { "categories": ["radio"] }
+    },
+    "engineer": {
+      "primary": { "categories": ["rifle"] },
+      "ammo": "derived",
+      "equipment": { "categories": ["explosive"] }
+    },
+    "at": {
+      "primary": { "categories": ["rifle"] },
+      "secondary": { "categories": ["launcher"] },
+      "ammo": "derived"
+    },
+    "marksman": {
+      "primary": { "categories": ["sniper", "rifle"] },
+      "ammo": "derived",
+      "attachments": { "categories": ["bipod"] }
+    }
+  },
+  "extraItems": {}
+}
