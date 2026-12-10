@@ -85,7 +85,8 @@ class QM_Config
 
 	//! deploy.roleOnMap (design: Role on the map): the role is picked on the map only; joining a faction gives the
 	//! player its first free role so the first menu can continue
-	bool m_bDeployRoleOnMap;
+	//! On by default since 1.9.1 (Ben, 10 December 2026): one role choice instead of two confuses players less
+	bool m_bDeployRoleOnMap = true;
 
 	//! arsenal.sidearmForAll (Ben, 9 December 2026): every whitelist profile may take pistols, as if each listed
 	//! secondary: pistol (QM_RuleStore.Load adds the group)

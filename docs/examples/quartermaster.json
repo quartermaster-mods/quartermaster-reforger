@@ -40,7 +40,7 @@
     "playerListRoles": "faction"
   },
   "deploy": {
-    "roleOnMap": false
+    "roleOnMap": true
   },
   "arsenal": {
     "guard": "remove",
