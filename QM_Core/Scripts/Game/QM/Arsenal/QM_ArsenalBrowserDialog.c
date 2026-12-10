@@ -37,6 +37,9 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected static const string BUTTON_TARGET = "qm_target";
 	protected static const string BUTTON_DEFAULT = "qm_default";
 	protected static const string BUTTON_SEARCH = "qm_search";
+	//! V held (MenuUnsubscribeAll: V and R3 with InputFilterHoldOnce 750 ms in DialogContext, chimeraInputCommon.conf:4336
+	//! and 10084; MenuDelete is a click filter, :4286, so a long press does not also reset the single item)
+	protected static const string BUTTON_DEFAULT_ALL = "qm_default_all";
 	protected static const ResourceName SEARCH_LAYOUT = "{67B4F07635959DC7}UI/layouts/WidgetLibrary/EditBox/WLib_EditBoxSearch.layout";
 
 	//! Faction keys of the mission, playable ones first
@@ -105,6 +108,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_TARGET, "MenuFavourite", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_DEFAULT, "MenuDelete", EConfigurableDialogUiButtonAlign.LEFT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_DEFAULT_ALL, "MenuUnsubscribeAll", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_SEARCH, "MenuFilter", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_ALL, "MenuRefresh", EConfigurableDialogUiButtonAlign.RIGHT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
@@ -136,6 +140,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			titleSize.SetWidthOverride(WIDTH - 100);
 
 		SetLabel(BUTTON_DEFAULT, "QM_Browser_Default");
+		SetLabel(BUTTON_DEFAULT_ALL, "QM_Browser_DefaultAll");
 		SetLabel(BUTTON_ALL, "QM_Browser_All");
 
 		ReadFactions();
@@ -868,6 +873,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		}
 
 		SetButtonVisible(BUTTON_DEFAULT, canReset);
+		// Above the item list V already resets the whole category or mod
+		SetButtonVisible(BUTTON_DEFAULT_ALL, m_iLevel == LEVEL_ITEMS && !m_aRows.IsEmpty());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1145,6 +1152,20 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			m_iTarget = (m_iTarget + 1) % m_aTargets.Count();
 			RequestOpen();
 			Refresh();
+			return;
+		}
+
+		if (tag == BUTTON_DEFAULT_ALL)
+		{
+			// Every row as shown: the category, or the search results
+			if (m_bWaiting || m_iLevel != LEVEL_ITEMS || m_aRows.IsEmpty())
+				return;
+
+			array<ResourceName> shown = {};
+			foreach (string shownRow : m_aRows)
+				shown.Insert(shownRow);
+
+			SendSet(QM_ArsenalBrowser.SET_DEFAULT, shown, m_sFaction);
 			return;
 		}
 
