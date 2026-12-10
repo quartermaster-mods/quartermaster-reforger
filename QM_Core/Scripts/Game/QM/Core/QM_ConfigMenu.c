@@ -145,7 +145,36 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 		SetLabel(BUTTON_SAVE, "QM_ConfigDialog_Save");
 		SetLabel(BUTTON_ARSENAL, "QM_ConfigDialog_Arsenal");
 		SetLabel(BUTTON_ROLES, "QM_ConfigDialog_Roles");
+		array<string> keys = {"QM_ConfigDialog_Close", "QM_ConfigDialog_Save", "QM_ConfigDialog_Arsenal", "QM_ConfigDialog_Roles", "QM_ConfigDialog_Reload"};
+		array<string> labels = {};
+		foreach (string key : keys)
+			labels.Insert(QM_Text.Get(key));
+
+		FitToButtons(GetRootWidget(), labels, 0);
 		SetLabel(BUTTON_CONFIRM, "QM_ConfigDialog_Reload");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Widens a vanilla configurable dialog so its footer buttons do not overlap (Ben, 10 December 2026: five buttons
+	//! ran into each other). The width follows the label texts in the game language: about 9 units a character, 75
+	//! for the key icon and gap of each button, 100 for the margins; never narrower than minWidth or the vanilla 750.
+	static void FitToButtons(Widget root, notnull array<string> labels, float minWidth)
+	{
+		if (!root)
+			return;
+
+		float width = 100;
+		foreach (string label : labels)
+			width += label.Length() * 9 + 75;
+
+		width = Math.Clamp(width, Math.Max(minWidth, 750), 1800);
+		SizeLayoutWidget sizeBase = SizeLayoutWidget.Cast(root.FindAnyWidget("SizeBase"));
+		if (sizeBase)
+			sizeBase.SetWidthOverride(width);
+
+		SizeLayoutWidget titleSize = SizeLayoutWidget.Cast(root.FindAnyWidget("TitleSize"));
+		if (titleSize)
+			titleSize.SetWidthOverride(width - 100);
 	}
 
 	//------------------------------------------------------------------------------------------------

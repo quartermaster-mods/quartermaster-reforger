@@ -108,6 +108,13 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 		if (titleSize)
 			titleSize.SetWidthOverride(WIDTH - 100);
 
+		array<string> keys = {"QM_LockerMenu_Close", "QM_Roles_New", "QM_Roles_Delete", "QM_Roles_MoveUp", "QM_Roles_MoveDown", "QM_Roles_Toggle", "QM_Roles_Edit"};
+		array<string> labels = {};
+		foreach (string key : keys)
+			labels.Insert(QM_Text.Get(key));
+
+		QM_ConfigDialog.FitToButtons(root, labels, WIDTH);
+
 		ReadFactions();
 		BuildContent(root.FindAnyWidget("ContentLayoutContainer"));
 
