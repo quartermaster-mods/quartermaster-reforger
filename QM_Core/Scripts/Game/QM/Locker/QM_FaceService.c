@@ -126,10 +126,10 @@ class QM_FaceService
 		if (!Apply(character, faction, indices[index]))
 			QM_Log.Warn("Locker", "QM_Face_Refused", string.Format("player %1: the character has no identity to change", playerId));
 
-		string identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
+		string identity = KeyOf(playerId);
 		if (identity.IsEmpty())
 		{
-			QM_Log.Warn("Locker", "QM_Face_Refused", string.Format("player %1: no identity ID, the face is not kept", playerId));
+			QM_Log.Warn("Locker", "QM_Face_Refused", string.Format("player %1: no identity ID or name, the face is not kept", playerId));
 			return;
 		}
 
@@ -148,7 +148,7 @@ class QM_FaceService
 			return;
 
 		Faction faction = SCR_FactionManager.SGetPlayerFaction(playerId);
-		string identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
+		string identity = KeyOf(playerId);
 		if (!faction || identity.IsEmpty())
 			return;
 
@@ -163,6 +163,22 @@ class QM_FaceService
 		int index = heads.Find(head);
 		if (index >= 0)
 			Apply(character, faction, indices[index]);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The player's Identity ID; without one (servers without the online backend, such as a LAN test server)
+	//! "name:" and the player name, so the choice still survives a respawn and a reconnect with the same name
+	protected static string KeyOf(int playerId)
+	{
+		string identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
+		if (!identity.IsEmpty())
+			return identity;
+
+		string name = GetGame().GetPlayerManager().GetPlayerName(playerId);
+		if (name.IsEmpty())
+			return string.Empty;
+
+		return "name:" + name;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 //! Turns a 3D figure in an ItemPreviewWidget (locker menu, role manager): right stick (MenuScrollHorizontal,
-//! chimeraInputCommon.conf:4949) or a mouse drag on the figure. Uses the character's inventory preview attributes
-//! and turns them as the inventory does (SCR_InventoryMenuUI.c:983, SCR_InventoryCharacterWidgetHelper.c:141).
+//! chimeraInputCommon.conf:4949) or a mouse drag on the figure. Turns the local preview entity itself (its yaw):
+//! turning the inventory preview attributes (SCR_InventoryCharacterWidgetHelper.c:141) showed no effect in the
+//! locker menu (Ben's test, 10 December 2026).
 class QM_FigureTurn
 {
 	//! Degrees per second at full stick, degrees per pixel of mouse drag
@@ -11,6 +12,8 @@ class QM_FigureTurn
 	protected IEntity m_Entity;
 	protected PreviewRenderAttributes m_Attributes;
 	protected ref QM_FigureDrag m_Drag;
+	protected float m_fYaw;
+	protected bool m_bLoggedInput;
 
 	//------------------------------------------------------------------------------------------------
 	void Attach(ItemPreviewWidget figure)
@@ -32,6 +35,8 @@ class QM_FigureTurn
 		if (!entity)
 			return null;
 
+		entity.SetYawPitchRoll(Vector(m_fYaw, 0, 0));
+
 		SCR_CharacterInventoryStorageComponent storage = SCR_CharacterInventoryStorageComponent.Cast(entity.FindComponent(SCR_CharacterInventoryStorageComponent));
 		if (storage && storage.GetAttributes())
 			m_Attributes = PreviewRenderAttributes.Cast(storage.GetAttributes().FindAttribute(SCR_CharacterInventoryPreviewAttributes));
@@ -43,7 +48,7 @@ class QM_FigureTurn
 	//! Every frame of the dialog
 	void Update(float tDelta)
 	{
-		if (!m_Entity || !m_Attributes || !m_wFigure)
+		if (!m_Entity || !m_wFigure)
 			return;
 
 		float turn = GetGame().GetInputManager().GetActionValue("MenuScrollHorizontal") * TURN_STICK * tDelta;
@@ -53,7 +58,14 @@ class QM_FigureTurn
 		if (turn == 0)
 			return;
 
-		m_Attributes.RotateItemCamera(Vector(0, turn, 0), Vector(-30, -180, 0), Vector(0, 180, 0));
+		if (!m_bLoggedInput)
+		{
+			m_bLoggedInput = true;
+			QM_Log.Info("UI", "QM_Figure_Turn", string.Format("turn input %1 degrees, attributes %2", turn, m_Attributes != null));
+		}
+
+		m_fYaw += turn;
+		m_Entity.SetYawPitchRoll(Vector(m_fYaw, 0, 0));
 		ChimeraWorld world = GetGame().GetWorld();
 		ItemPreviewManagerEntity manager = world.GetItemPreviewManager();
 		if (manager)
@@ -61,12 +73,12 @@ class QM_FigureTurn
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! On close: the attributes belong to the soldier prefab, the inventory gets them back facing front
-	//! (as SCR_InventoryMenuUI.c:2891 resets them)
+	//! Back to facing front (on close and when another soldier is shown)
 	void Reset()
 	{
-		if (m_Attributes)
-			m_Attributes.RotateItemCamera(vector.Zero, vector.Zero, vector.Zero);
+		m_fYaw = 0;
+		if (m_Entity)
+			m_Entity.SetYawPitchRoll(vector.Zero);
 	}
 }
 
