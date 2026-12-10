@@ -10,11 +10,9 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 Crates and loadout editors list items again when the arsenal browser switches many items off. Vehicle limits, extra items per player and the Coalition Squad Interface move to the next feature release.
 
-### Fixed
-- With about 480 or more items switched off in the arsenal item selection, players saw no items at all: crates stayed empty and the Bacon Loadout Editor said "This Arsenal doesn't seem to have items!". The item rules sent to each player were cut at 8191 characters on the player's side, so the role profile lost its allowed categories. The rules now arrive whole, however many items are switched off.
+[Fixed] With about 480 or more items switched off in the arsenal item selection, players saw no items at all: crates stayed empty and the Bacon Loadout Editor said "This Arsenal doesn't seem to have items!". The item rules sent to each player were cut at 8191 characters on the player's side, so the role profile lost its allowed categories. The rules now arrive whole, however many items are switched off.
 
-### Changed
-- The item rules reach the player in parts. The server log names their length (`QM_Rules_Sent`), the player's log what arrived (`QM_Rules_Received`) and why items are hidden (`QM_Rules_Survey`); the server log shows the same count for the default profile at start, so the two can be compared.
+[Changed] The item rules reach the player in parts. The server log names their length (`QM_Rules_Sent`), the player's log what arrived (`QM_Rules_Received`) and why items are hidden (`QM_Rules_Survey`); the server log shows the same count for the default profile at start, so the two can be compared.
 
 ## [1.9.3] - 2026-12-10
 
