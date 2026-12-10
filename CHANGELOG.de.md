@@ -6,6 +6,28 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
+## [1.9.6] - 2026-12-10
+
+Lange Loadouts funktionieren wieder, der Game Master sieht, warum ein Loadout scheitert, und das Arsenal lässt sich in einem Schritt freigeben.
+
+[Behoben] Loadouts mit mehr als etwa 8.000 Zeichen (zum Beispiel ein volles Sanitäter-Loadout) ließen sich nicht nehmen: „Die Ausrüstung konnte nicht angelegt werden“, im Server-Log stand „loadout string is not readable“. Der Text wurde nach 8191 Zeichen abgeschnitten. Loadouts werden jetzt in jeder Länge vollständig gelesen.
+
+[Hinzugefügt] Lässt sich ein Loadout nicht nehmen, sieht der Game Master den Grund in einem Satz: ein Item, das es auf diesem Server nicht gibt, weil seine Mod nicht geladen ist (mit dem Namen des Items), ein Item, das nicht passt, ein Loadout für eine andere Soldatenart oder eine andere Fraktion. Spieler sehen weiter die kurze Meldung; der vollständige Bericht steht im Server-Log (`QM_Locker_ApplyFailed`).
+
+[Hinzugefügt] loadouts.json merkt sich die Dateinamen der Items jedes Loadouts (`itemNames`), geschrieben beim Speichern und beim Laden auf einem Server, der die Mods hat. Bestehende Loadouts bekommen sie beim ersten Start mit 1.9.6.
+
+[Hinzugefügt] Arsenal freigeben: Der Quartiermeister-Dialog in der Werkzeugleiste hat den neuen Knopf „Arsenal freigeben“. Er schaltet jedes Item für alle an, für alle Fraktionen, für die Seite der gewählten Fraktion (die mit ihr befreundeten Fraktionen) oder nur für die gewählte Fraktion, und entfernt für diese Items die Rolleneinstellungen der Arsenal-Auswahl. Ein zweiter Schritt nennt die Fraktionen und fragt, bevor sich etwas ändert; arsenal.json wird mit Sicherung gespeichert. Die Rollenkategorien aus whitelist.json gelten weiter.
+
+[Hinzugefügt] Loadout-Verwaltung: „Rolle ändern“ legt fest, für welche Rolle ein Loadout ist, eine Rolle der Fraktion nach der anderen und dann alle Rollen. Die Verwaltungsansicht zeigt die Rolle jedes Loadouts.
+
+[Geändert] Fraktionsnamen tragen ihren Schlüssel, zum Beispiel „Bundeswehr (BWAR)“, in der Arsenal-Auswahl, der Rollenverwaltung und der Einrichtungsseite, weil eine Mission zwei Fraktionen denselben Namen geben kann.
+
+## [1.9.5] - 2026-12-10
+
+1.9.4, noch einmal veröffentlicht. Nach dem Upload von 1.9.4 hat der Workshop Quartermaster an dedizierte Server in keiner Version mehr ausgeliefert („Addon has dependencies which are not supported on any platform!“); der Inhalt ist derselbe wie in 1.9.4.
+
+[Behoben] Dedizierte Server können Quartermaster wieder herunterladen und starten.
+
 ## [1.9.4] - 2026-12-10
 
 Kisten und Loadout-Editoren zeigen wieder Items, auch wenn in der Arsenal-Auswahl viele Items ausgeschaltet sind. Fahrzeug-Limits, Extra-Items pro Spieler und das Coalition Squad Interface kommen im nächsten Feature-Release.

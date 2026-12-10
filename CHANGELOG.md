@@ -6,6 +6,28 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## [1.9.6] - 2026-12-10
+
+Long loadouts work again, the Game Master sees why a loadout fails, and the arsenal can be released in one step.
+
+[Fixed] Loadouts of more than about 8,000 characters (for example a full medic loadout) could not be taken: "The loadout could not be equipped", and the server log said "loadout string is not readable". The text was cut at 8191 characters. Loadouts of any length are read whole now.
+
+[Added] When a loadout cannot be taken, the Game Master sees the reason in one sentence: an item that does not exist on this server because its mod is not loaded (with the item's name), an item that does not fit, a loadout made for another kind of soldier or another faction. Players still see the short message; the full report stays in the server log (`QM_Locker_ApplyFailed`).
+
+[Added] loadouts.json remembers the file names of the items in each loadout (`itemNames`), written on capture and when the file is loaded on a server that has the mods. Existing loadouts get them on the first start with 1.9.6.
+
+[Added] Release arsenal: the Quartermaster toolbar dialog has a new button "Release arsenal". It switches every item on for everyone, for every faction, for the chosen faction's side (the factions friendly to it) or for the chosen faction alone, and removes the role settings of the arsenal item selection for those items. A second step names the factions and asks before anything changes; arsenal.json is saved with a backup. Role categories from whitelist.json still apply.
+
+[Added] Loadout manager: "Change role" sets the role a loadout is for, one role of the faction after the other and then every role. The admin view shows each loadout's role.
+
+[Changed] Faction names carry their key, for example "Bundeswehr (BWAR)", in the arsenal item selection, the role manager and the setup page, because a mission can give two factions the same name.
+
+## [1.9.5] - 2026-12-10
+
+1.9.4 published again. After the 1.9.4 upload the Workshop refused Quartermaster to dedicated servers in every version ("Addon has dependencies which are not supported on any platform!"); the content is the same as 1.9.4.
+
+[Fixed] Dedicated servers can download and start Quartermaster again.
+
 ## [1.9.4] - 2026-12-10
 
 Crates and loadout editors list items again when the arsenal browser switches many items off. Vehicle limits, extra items per player and the Coalition Squad Interface move to the next feature release.
