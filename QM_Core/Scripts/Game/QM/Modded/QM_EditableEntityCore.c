@@ -8,6 +8,7 @@ modded enum EEditableEntityLabel
 	QM_TRAIT_QUARTERMASTER = 74210,
 }
 
+[BaseContainerProps(), SCR_BaseContainerCustomTitleEnum(EEditableEntityLabel, "m_LabelType")]
 modded class SCR_EditableEntityCoreLabelSetting
 {
 	//------------------------------------------------------------------------------------------------
@@ -23,16 +24,18 @@ modded class SCR_EditableEntityCoreLabelSetting
 	}
 }
 
+//! The config root attribute is repeated: without it the core config (Configs/Core/EditableEntityCore.conf) no longer
+//! finds the class ("Unknown class 'SCR_EditableEntityCore'", dev server 10 December 2026)
+[BaseContainerProps(configRoot: true)]
 modded class SCR_EditableEntityCore
 {
-	protected static const ResourceName QM_ICON = "{CEB75C83E37697CE}UI/Textures/QM/QM_Icon.edds";
 
 	//------------------------------------------------------------------------------------------------
 	override void Restart()
 	{
 		if (m_EntityLabels && !QM_HasLabel(EEditableEntityLabel.QM_TRAIT_QUARTERMASTER))
 		{
-			SCR_UIInfo info = SCR_UIInfo.CreateInfo("#QM_Settings_Category", "#QM_Editor_TraitDescription", QM_ICON);
+			SCR_UIInfo info = SCR_UIInfo.CreateInfo("#QM_Settings_Category", "#QM_Editor_TraitDescription", "{CEB75C83E37697CE}UI/Textures/QM/QM_Icon.edds");
 			// First in the list: the cards show the label that comes first in its group (QM before Arsenal)
 			m_EntityLabels.InsertAt(SCR_EditableEntityCoreLabelSetting.QM_CreateTrait(EEditableEntityLabel.QM_TRAIT_QUARTERMASTER, info), 0);
 		}
