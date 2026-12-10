@@ -2,7 +2,13 @@ GenericEntity : "{54986385A6AF77B2}Prefabs/Props/Military/Arsenal/ArsenalBoxes/A
  ID "56F2C6D6F7C6DAFA"
  components {
   MeshObject "{56F2C6D1431AD85A}" {
-   Object "{5172A6E151032216}Assets/Props/Military/AmmoBox/EquipmentBoxStack/EquipmentBoxStack_01_V1.xob"
+   Object "{819ED3266EE5113B}Assets/Props/Military/AmmoBox/EquipmentBoxWooden_01/EquipmentBoxWooden_Weapon_01.xob"
+   Materials {
+    MaterialAssignClass {
+     SourceMaterial "EquipmentBoxWooden_decal"
+     AssignedMaterial "{43C9640E21951047}Assets/QM/Locker/Data/QM_Locker_decal.emat"
+    }
+   }
   }
   QM_LockerComponent "{6B143373E106BABD}" {
   }
