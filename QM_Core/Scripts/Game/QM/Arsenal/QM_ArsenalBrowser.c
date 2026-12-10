@@ -30,6 +30,12 @@ class QM_ArsenalBrowser
 	static const int ACTION_SET = 3;
 	//! Why a switched-on item is still off (STATE_BLOCKED); arg: the item's GUID
 	static const int ACTION_WHY = 4;
+	//! Release the arsenal (Ben, 10 December 2026): arg = RELEASE_*, factionKey = the chosen faction
+	static const int ACTION_RELEASE = 5;
+
+	static const string RELEASE_ALL = "all";
+	static const string RELEASE_SIDE = "side";
+	static const string RELEASE_FACTION = "faction";
 
 	//! Requested states (ACTION_SET)
 	static const string SET_ON = "1";
@@ -673,6 +679,12 @@ class QM_ArsenalBrowser
 				return;
 			}
 
+			case ACTION_RELEASE:
+			{
+				Get().Release_S(playerId, factionKey, arg);
+				return;
+			}
+
 			case ACTION_SET:
 			{
 				array<string> parts = {};
@@ -686,6 +698,91 @@ class QM_ArsenalBrowser
 				return;
 			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The factions a release covers: every faction, the chosen faction and the factions friendly to it
+	//! (Faction.IsFactionFriendly, generated/Faction/Faction.c:16), or the chosen faction alone
+	static void FactionsOf(string scope, string factionKey, notnull array<string> outKeys)
+	{
+		outKeys.Clear();
+		FactionManager factionManager = GetGame().GetFactionManager();
+		if (!factionManager)
+			return;
+
+		Faction chosen = factionManager.GetFactionByKey(factionKey);
+		array<Faction> factions = {};
+		factionManager.GetFactionsList(factions);
+		foreach (Faction faction : factions)
+		{
+			bool inScope = scope == RELEASE_ALL || faction == chosen;
+			if (!inScope && scope == RELEASE_SIDE && chosen)
+				inScope = chosen.IsFactionFriendly(faction);
+
+			if (inScope)
+				outKeys.Insert(faction.GetFactionKey());
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: releases the arsenal for a scope (Ben, 10 December 2026). Every item in the crates of the scope's
+	//! factions (every catalogued item for RELEASE_ALL) is switched on for everyone and loses the browser's role
+	//! overrides (design: Arsenal rights, cascade). Extra items stay. Roles still follow the categories of
+	//! whitelist.json until the cascade of the next feature release shows them in the browser.
+	protected void Release_S(int playerId, string factionKey, string scope)
+	{
+		if (scope != RELEASE_ALL && scope != RELEASE_SIDE && scope != RELEASE_FACTION)
+			return;
+
+		int start = System.GetTickCount();
+		array<string> keys = {};
+		FactionsOf(scope, factionKey, keys);
+		array<ResourceName> items = {};
+		GetItems(items);
+		int released, cleared;
+		foreach (ResourceName prefab : items)
+		{
+			bool inScope = scope == RELEASE_ALL;
+			foreach (string key : keys)
+			{
+				if (inScope)
+					break;
+
+				inScope = IsInCrate(prefab, key);
+			}
+
+			if (!inScope)
+				continue;
+
+			m_mEveryone.Set(prefab, 1);
+			released++;
+			foreach (string id, map<string, int> rules : m_mProfiles)
+			{
+				if (rules.Contains(prefab))
+				{
+					rules.Remove(prefab);
+					cleared++;
+				}
+			}
+		}
+
+		QM_RuleStore.ReloadFile();
+		SCR_BaseGameMode gameMode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
+		if (gameMode)
+			gameMode.QM_SetExtraItems_S(QM_ExtraItems.LoadSpec());
+
+		// At once, one change: no quiet time needed
+		GetGame().GetCallqueue().Remove(Commit_S);
+		m_iPendingChanges++;
+		Commit_S();
+
+		string factionList = SCR_StringHelper.Join(", ", keys);
+		QM_Log.Info("Arsenal", "QM_Browser_Released", string.Format("player %1 (%2) released the arsenal (%3, factions %4): %5 items on for everyone, %6 role overrides cleared (%7 ms)",
+			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), scope, factionList, released, cleared, System.GetTickCount() - start));
+
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (controller)
+			controller.QM_Notify("QM_Release_Done", released.ToString(), factionList);
 	}
 
 	//------------------------------------------------------------------------------------------------
