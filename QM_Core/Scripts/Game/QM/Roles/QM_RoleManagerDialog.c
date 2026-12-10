@@ -897,7 +897,6 @@ class QM_RoleManagerDialog : SCR_ConfigurableDialogUi
 		if (!role || text.IsEmpty() || text == Translated(role[1]))
 			return;
 
-		m_bWaiting = false;
 		SendField(QM_RoleManager.FIELD_NAME, text);
 	}
 
