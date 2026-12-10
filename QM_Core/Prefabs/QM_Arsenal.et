@@ -4,8 +4,8 @@ GenericEntity : "{54986385A6AF77B2}Prefabs/Props/Military/Arsenal/ArsenalBoxes/A
   MeshObject "{56F2C6D1431AD85A}" {
    Object "{819ED3266EE5113B}Assets/Props/Military/AmmoBox/EquipmentBoxWooden_01/EquipmentBoxWooden_Weapon_01.xob"
    Materials {
-    MaterialAssignClass {
-     SourceMaterial "EquipmentBoxWooden_decal"
+    MaterialAssignClass "{6B143B66E18CD7EA}" {
+     SourceMaterial "EquipmentBoxWooden_Weapon_01_Decal"
      AssignedMaterial "{43C9640E21951047}Assets/QM/Locker/Data/QM_Locker_decal.emat"
     }
    }
