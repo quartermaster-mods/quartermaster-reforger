@@ -1,6 +1,6 @@
 SUMMARY (short description)
 ----------------------------------------------------------------------
-Roles, base kits, arsenal whitelist and a loadout locker for any group, faction and game mode. Every loaded mod's items in the arsenal. Free, no dependencies.
+Roles, base kits, arsenal whitelist and a loadout locker for any group, faction and game mode, or roles off for simple arsenal control. Every loaded mod's items in the arsenal. Free, no dependencies.
 
 
 DESCRIPTION
@@ -12,6 +12,7 @@ Every group builds the same things again: who plays which role, what a medic or 
 
 WHAT QM DOES
 
+- Simple arsenal control: switch QM roles off and the Game Master picks in game what lands in the crates, for everyone, without files. "Release arsenal" switches everything back on in one step.
 - Roles in the vanilla deploy menu, also in Game Master scenarios, with icon, preview, limits per group or faction and an optional role lock. Game Master roles (commander, pilot) only the GM hands out.
 - Base kit on spawn, from the faction's soldier or saved at the locker.
 - Arsenal whitelist per role: crates only show what the role may take, the server refuses the rest, and a guard removes items that arrive another way.
