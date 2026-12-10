@@ -179,6 +179,7 @@ class QM_SelfTest
 		RunArsenalBrowserCase();
 		RunOtherMenuFilterCase();
 		RunRoleManagerCase();
+		RunRoleManagerFileCase();
 
 		IEntity source = Spawn(RIFLEMAN, Vector(1175, 2, 3275));
 		IEntity target = Spawn(MACHINE_GUNNER, Vector(1178, 2, 3275));
@@ -1562,6 +1563,103 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_RoleManager", text);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "role manager case: " + text + " / " + setLimit + setBadIcon + setFaction + setBadSoldier + deleted);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The role manager's files: a copied role gets its own profile read from the source's whitelist.json profile
+	//! (arsenal.json "base"), a deleted role switches off loadouts only for it. roles.json and arsenal.json are restored.
+	protected static void RunRoleManagerFileCase()
+	{
+		string rolesAside = QM_Paths.ROLES + ".selftest";
+		string arsenalAside = QM_Paths.ARSENAL + ".selftest";
+		string whitelistAside = QM_Paths.WHITELIST + ".selftest";
+		bool hadArsenal = FileIO.FileExists(QM_Paths.ARSENAL);
+		FileIO.DeleteFile(rolesAside);
+		FileIO.DeleteFile(arsenalAside);
+		FileIO.DeleteFile(whitelistAside);
+		if (!FileIO.CopyFile(QM_Paths.ROLES, rolesAside) || !FileIO.CopyFile(QM_Paths.WHITELIST, whitelistAside) || (hadArsenal && !FileIO.CopyFile(QM_Paths.ARSENAL, arsenalAside)))
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "role manager file case: could not copy roles.json, whitelist.json or arsenal.json aside");
+			return;
+		}
+
+		// A whitelist.json profile for the rifleman of the default catalog
+		DumpToFile(QM_Paths.WHITELIST, "{ \"version\": 1, \"profiles\": { \"rifleman\": { \"primary\": { \"categories\": [\"rifle\"] } } } }");
+		QM_RuleStore.ReloadFile();
+
+		QM_RoleStore store = QM_RoleStore.LoadCopy();
+		QM_Role source;
+		if (store)
+		{
+			foreach (QM_Role role : store.GetRoles())
+			{
+				if (!source && !role.m_sWhitelist.IsEmpty() && QM_RuleStore.Get().FindProfile(role.m_sWhitelist))
+					source = role;
+			}
+		}
+
+		if (!source)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "role manager file case: no role uses the test profile 'rifleman'");
+			FileIO.DeleteFile(QM_Paths.WHITELIST);
+			FileIO.CopyFile(whitelistAside, QM_Paths.WHITELIST);
+			FileIO.DeleteFile(rolesAside);
+			FileIO.DeleteFile(arsenalAside);
+			FileIO.DeleteFile(whitelistAside);
+			QM_RuleStore.ReloadFile();
+			return;
+		}
+
+		string error;
+		QM_Role made = QM_RoleManager.AddCopy(store, source.m_sId, "Selftest Copy", error);
+		bool written = made && store.Save() && QM_ArsenalBrowser.Get().CopyProfile(source.m_sWhitelist, made.m_sId);
+		QM_RoleStore.ReloadFile();
+		QM_ArsenalBrowser.ReloadFile();
+		QM_RuleStore.ReloadFile();
+		bool profileOk = written && QM_RuleStore.Get().FindProfile(made.m_sId) != null && QM_ArsenalBrowser.Get().GetBase(made.m_sId) == source.m_sWhitelist;
+
+		// Loadouts: one only for the new role (switched off, roles kept), one shared (loses the ID)
+		bool forgetOk;
+		if (made)
+		{
+			QM_LoadoutStore loadouts = QM_LoadoutStore.Get();
+			QM_Loadout only = loadouts.Add("SelfTest Role Only", "US", RIFLEMAN, "selftest", {made.m_sId});
+			QM_Loadout shared = loadouts.Add("SelfTest Role Shared", "US", RIFLEMAN, "selftest", {made.m_sId, source.m_sId});
+			if (only && shared)
+			{
+				string onlyId = only.m_sId;
+				string sharedId = shared.m_sId;
+				int switchedOff = loadouts.ForgetRole(made.m_sId);
+				loadouts.Reload();
+				QM_Loadout onlyAfter = loadouts.Find(onlyId);
+				QM_Loadout sharedAfter = loadouts.Find(sharedId);
+				forgetOk = switchedOff == 1 && onlyAfter && !onlyAfter.m_bActive && onlyAfter.IsForRole(made.m_sId);
+				forgetOk = forgetOk && sharedAfter && sharedAfter.m_bActive && !sharedAfter.IsForRole(made.m_sId) && sharedAfter.IsForRole(source.m_sId);
+				loadouts.Remove(onlyId);
+				loadouts.Remove(sharedId);
+			}
+		}
+
+		FileIO.DeleteFile(QM_Paths.ROLES);
+		bool restored = FileIO.CopyFile(rolesAside, QM_Paths.ROLES);
+		FileIO.DeleteFile(QM_Paths.ARSENAL);
+		if (hadArsenal)
+			restored = FileIO.CopyFile(arsenalAside, QM_Paths.ARSENAL) && restored;
+
+		FileIO.DeleteFile(QM_Paths.WHITELIST);
+		restored = FileIO.CopyFile(whitelistAside, QM_Paths.WHITELIST) && restored;
+		FileIO.DeleteFile(rolesAside);
+		FileIO.DeleteFile(arsenalAside);
+		FileIO.DeleteFile(whitelistAside);
+		string refused;
+		QM_ConfigReload.ReloadAll_S(0, refused);
+		bool gone = made && !QM_RuleStore.Get().FindProfile(made.m_sId);
+
+		string result = string.Format("copy of %1 has its own profile %2 (written %3), loadouts forgotten %4, files restored %5, profile gone after restore %6", source.m_sId, profileOk, written, forgetOk, restored, gone);
+		if (profileOk && forgetOk && restored && gone)
+			QM_Log.Info("Test", "QM_SelfTest_RoleManager", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "role manager file case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------
