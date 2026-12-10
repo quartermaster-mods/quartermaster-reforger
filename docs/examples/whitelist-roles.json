@@ -2,68 +2,235 @@
   "help": [
     "Baseline profiles for the 10 default roles (Quartermaster 1.9.3). Each role in roles.json names its profile in its whitelist field.",
     "everyone: what every role may take in addition (clothing, IFAK, grenades, tools, small items, optics and attachments).",
+    "tools: map, compass and GRS MPU5 for every role (the base kit items in roles.json), so the inventory guard keeps them.",
     "The Game Master sees every item while arsenal.gmSeesAll is on: test the profiles with a player who is not Game Master.",
     "Change it in the Game Master (Quartermaster > Arsenal item selection) or here, then Quartermaster > Reload QM files."
   ],
   "version": 1,
   "unclassified": "deny",
   "everyone": {
-    "categories": ["uniform", "vest", "helmet", "backpack", "medical_ifak", "grenade", "tool", "misc", "optic", "attachment"]
+    "categories": [
+      "uniform",
+      "vest",
+      "helmet",
+      "backpack",
+      "medical_ifak",
+      "grenade",
+      "tool",
+      "misc",
+      "optic",
+      "attachment"
+    ]
   },
   "factionDefaults": {
     "*": "rifleman"
   },
   "profiles": {
     "sl": {
-      "primary": { "categories": ["rifle"] },
-      "secondary": { "categories": ["pistol"] },
+      "primary": {
+        "categories": [
+          "rifle"
+        ]
+      },
+      "secondary": {
+        "categories": [
+          "pistol"
+        ]
+      },
       "ammo": "derived",
-      "radio": { "categories": ["radio"] }
+      "radio": {
+        "categories": [
+          "radio"
+        ]
+      },
+      "tools": {
+        "allow": [
+          "{133810B5D3B81E16}Prefabs/Accessories/GRS_Radio_MPU5.et",
+          "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et",
+          "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+        ]
+      }
     },
     "tl": {
-      "primary": { "categories": ["rifle"] },
-      "secondary": { "categories": ["pistol"] },
+      "primary": {
+        "categories": [
+          "rifle"
+        ]
+      },
+      "secondary": {
+        "categories": [
+          "pistol"
+        ]
+      },
       "ammo": "derived",
-      "radio": { "categories": ["radio"] }
+      "radio": {
+        "categories": [
+          "radio"
+        ]
+      },
+      "tools": {
+        "allow": [
+          "{133810B5D3B81E16}Prefabs/Accessories/GRS_Radio_MPU5.et",
+          "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et",
+          "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+        ]
+      }
     },
     "rifleman": {
-      "primary": { "categories": ["rifle"] },
-      "ammo": "derived"
+      "primary": {
+        "categories": [
+          "rifle"
+        ]
+      },
+      "ammo": "derived",
+      "tools": {
+        "allow": [
+          "{133810B5D3B81E16}Prefabs/Accessories/GRS_Radio_MPU5.et",
+          "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et",
+          "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+        ]
+      }
     },
     "mg": {
-      "primary": { "categories": ["mg"] },
-      "secondary": { "categories": ["pistol"] },
+      "primary": {
+        "categories": [
+          "mg"
+        ]
+      },
+      "secondary": {
+        "categories": [
+          "pistol"
+        ]
+      },
       "ammo": "derived",
-      "attachments": { "categories": ["bipod"] }
+      "attachments": {
+        "categories": [
+          "bipod"
+        ]
+      },
+      "tools": {
+        "allow": [
+          "{133810B5D3B81E16}Prefabs/Accessories/GRS_Radio_MPU5.et",
+          "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et",
+          "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+        ]
+      }
     },
     "gl": {
-      "primary": { "categories": ["rifle"] },
-      "ammo": "derived"
+      "primary": {
+        "categories": [
+          "rifle"
+        ]
+      },
+      "ammo": "derived",
+      "tools": {
+        "allow": [
+          "{133810B5D3B81E16}Prefabs/Accessories/GRS_Radio_MPU5.et",
+          "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et",
+          "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+        ]
+      }
     },
     "medic": {
-      "primary": { "categories": ["rifle"] },
+      "primary": {
+        "categories": [
+          "rifle"
+        ]
+      },
       "ammo": "derived",
-      "equipment": { "categories": ["medical_medic"] }
+      "equipment": {
+        "categories": [
+          "medical_medic"
+        ]
+      },
+      "tools": {
+        "allow": [
+          "{133810B5D3B81E16}Prefabs/Accessories/GRS_Radio_MPU5.et",
+          "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et",
+          "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+        ]
+      }
     },
     "rto": {
-      "primary": { "categories": ["rifle"] },
+      "primary": {
+        "categories": [
+          "rifle"
+        ]
+      },
       "ammo": "derived",
-      "radio": { "categories": ["radio"] }
+      "radio": {
+        "categories": [
+          "radio"
+        ]
+      },
+      "tools": {
+        "allow": [
+          "{133810B5D3B81E16}Prefabs/Accessories/GRS_Radio_MPU5.et",
+          "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et",
+          "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+        ]
+      }
     },
     "engineer": {
-      "primary": { "categories": ["rifle"] },
+      "primary": {
+        "categories": [
+          "rifle"
+        ]
+      },
       "ammo": "derived",
-      "equipment": { "categories": ["explosive"] }
+      "equipment": {
+        "categories": [
+          "explosive"
+        ]
+      },
+      "tools": {
+        "allow": [
+          "{133810B5D3B81E16}Prefabs/Accessories/GRS_Radio_MPU5.et",
+          "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et",
+          "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+        ]
+      }
     },
     "at": {
-      "primary": { "categories": ["rifle"] },
-      "secondary": { "categories": ["launcher"] },
-      "ammo": "derived"
+      "primary": {
+        "categories": [
+          "rifle"
+        ]
+      },
+      "secondary": {
+        "categories": [
+          "launcher"
+        ]
+      },
+      "ammo": "derived",
+      "tools": {
+        "allow": [
+          "{133810B5D3B81E16}Prefabs/Accessories/GRS_Radio_MPU5.et",
+          "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et",
+          "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+        ]
+      }
     },
     "marksman": {
-      "primary": { "categories": ["sniper", "rifle"] },
+      "primary": {
+        "categories": [
+          "sniper",
+          "rifle"
+        ]
+      },
       "ammo": "derived",
-      "attachments": { "categories": ["bipod"] }
+      "attachments": {
+        "categories": [
+          "bipod"
+        ]
+      },
+      "tools": {
+        "allow": [
+          "{133810B5D3B81E16}Prefabs/Accessories/GRS_Radio_MPU5.et",
+          "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et",
+          "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+        ]
+      }
     }
   },
   "extraItems": {}
