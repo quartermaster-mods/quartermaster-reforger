@@ -6,7 +6,7 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
-## [Unveröffentlicht: 1.9.1]
+## [1.9.1] - 2026-12-10
 
 Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
 

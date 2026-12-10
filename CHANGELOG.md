@@ -6,7 +6,7 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
-## [Unreleased: 1.9.1]
+## [1.9.1] - 2026-12-10
 
 Work for the release after 1.9.0, on the `m6` branch.
 
