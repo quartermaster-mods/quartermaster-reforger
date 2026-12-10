@@ -8,7 +8,7 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [1.9.1] - 2026-12-10
 
-Arbeit für die Version nach 1.9.0, auf dem Branch `m6`.
+Einrichtung im Game Master, das Kisten-Menü und das Quartiermeister-Arsenal.
 
 ### Neu
 - Textsuche in Arsenalkisten: Ein Suchfeld über der Itemliste blendet jedes Item aus, dessen Name den Text nicht enthält, in der Sprache des Spiels; sie lässt sich mit dem Kategoriefilter kombinieren. Die Kiste baut sich neu auf, sobald man beim Tippen kurz innehält; Enter übernimmt die Suche sofort und gibt die Maus zum Nehmen frei.

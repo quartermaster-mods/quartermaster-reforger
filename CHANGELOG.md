@@ -8,7 +8,7 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [1.9.1] - 2026-12-10
 
-Work for the release after 1.9.0, on the `m6` branch.
+Configuration in the Game Master, the locker menu and the Quartermaster arsenal.
 
 ### Added
 - Text search in arsenal crates: a search field above the item list hides every item whose name does not contain the text, in the game language; it combines with the category filter. The crate rebuilds once you pause typing; Enter applies the search at once and frees the mouse for taking.
