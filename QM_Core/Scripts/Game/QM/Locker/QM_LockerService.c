@@ -451,9 +451,13 @@ class QM_LockerService
 				// A missing item by its name from loadouts.json "itemNames" instead of its GUID
 				if (reasonKey == "QM_Apply_ItemMissing")
 				{
+					// Without a stored name a GUID helps nobody (Ben, 10 December 2026): the notice then names no item,
+					// the GUID stays in the server log
 					string itemName = loadout.NameOf(QM_LoadoutApplier.ToGuid(reasonArg));
 					if (!itemName.IsEmpty())
 						reasonArg = itemName;
+					else
+						reasonKey = "QM_Apply_ItemMissingUnnamed";
 				}
 				Notify(playerId, reasonKey, reasonArg, loadout.m_sName);
 			}
