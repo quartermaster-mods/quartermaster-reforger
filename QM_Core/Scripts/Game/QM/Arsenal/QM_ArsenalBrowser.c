@@ -104,7 +104,9 @@ class QM_ArsenalBrowser
 	protected static bool s_bBrokenLogged;
 
 	//------------------------------------------------------------------------------------------------
-	//! The mod an item comes from (the last addon that has or changes the prefab); empty if the engine cannot say
+	//! The mod an item comes from: the first addon that has the prefab (SCR_AddonTool.GetResourceAddons,
+	//! SCR_AddonTools.c:25-56, in load order). The last addon was used until 1.9.6, which put items under mods that
+	//! only change them (Ben, 10 December 2026). Empty if the engine cannot say.
 	static string ModOf(ResourceName prefab)
 	{
 		if (!s_mMods)
@@ -114,9 +116,48 @@ class QM_ArsenalBrowser
 		if (s_mMods.Find(prefab, mod))
 			return mod;
 
-		mod = SCR_AddonTool.GetResourceLastAddon(prefab);
+		// The list holds the addons of the parent prefabs too (a BW magazine: ArmaReforger > BWModReforger) and the
+		// mods that change the prefab (a vanilla box: ArmaReforger > GRSDevFramework > SHSModularFramework). The
+		// item comes from the first addon whose file system has the prefab's file itself.
+		array<string> addons = SCR_AddonTool.GetResourceAddons(prefab);
+		string path = prefab.GetPath();
+		foreach (string addon : addons)
+		{
+			if (!path.IsEmpty() && FileIO.FileExists("$" + addon + ":" + path))
+			{
+				mod = addon;
+				break;
+			}
+		}
+
+		if (mod.IsEmpty() && !addons.IsEmpty())
+			mod = addons[addons.Count() - 1];
+
 		s_mMods.Set(prefab, mod);
 		return mod;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Self-test: items whose first and last addon differ (changed by another mod), with up to three examples
+	static string DescribeOrigins()
+	{
+		array<ResourceName> items = {};
+		GetItems(items);
+		int changed;
+		string examples;
+		foreach (ResourceName prefab : items)
+		{
+			array<string> addons = SCR_AddonTool.GetResourceAddons(prefab);
+			if (addons.Count() < 2)
+				continue;
+
+			changed++;
+			// Examples where the parent's addon comes first, so the file check decides
+			if (ModOf(prefab) != addons[0] && changed <= 2000 && examples.Length() < 600)
+				examples += " " + FilePath.StripPath(prefab) + " [" + SCR_StringHelper.Join(" > ", addons) + " => " + ModOf(prefab) + "]";
+		}
+
+		return string.Format("%1 of %2 items changed by a later mod;", changed, items.Count()) + examples;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -165,6 +165,7 @@ class QM_SelfTest
 		RunInheritedAllowCase();
 		RunCaptureNameCase();
 		RunLongStringCase();
+		QM_Log.Info("Test", "QM_SelfTest_ItemOrigin", QM_ArsenalBrowser.DescribeOrigins());
 		RunRoleCase();
 		RunBaseKitCase();
 		RunBaseKitItemsCase();
