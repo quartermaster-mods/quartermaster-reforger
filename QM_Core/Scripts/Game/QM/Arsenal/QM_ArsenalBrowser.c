@@ -85,6 +85,9 @@ class QM_ArsenalBrowser
 	//================================================================================================
 
 	//------------------------------------------------------------------------------------------------
+	protected static bool s_bBrokenLogged;
+
+	//------------------------------------------------------------------------------------------------
 	//! The mod an item comes from (the last addon that has or changes the prefab); empty if the engine cannot say
 	static string ModOf(ResourceName prefab)
 	{
@@ -123,7 +126,9 @@ class QM_ArsenalBrowser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every catalogued item, sorted by mod, crate group and prefab path
+	//! Every catalogued item, sorted by mod, crate group and prefab path. Catalogue entries whose prefab does not load
+	//! (a mod's catalog points to a file it does not ship) are left out: the engine names no addon for them, because
+	//! BaseContainerTools.LoadContainer fails in SCR_AddonTool.GetResourceAddons (SCR_AddonTools.c:25-56).
 	static void GetItems(notnull array<ResourceName> outPrefabs)
 	{
 		outPrefabs.Clear();
@@ -131,12 +136,20 @@ class QM_ArsenalBrowser
 		QM_ItemDatabase.Get().GetItems(items);
 		array<string> keys = {};
 		map<string, ResourceName> byKey = new map<string, ResourceName>();
+		array<string> broken = {};
 		foreach (QM_ItemInfo info : items)
 		{
 			if (!info.m_bCatalogued)
 				continue;
 
-			string key = string.Format("%1|%2|%3", ModOf(info.m_sPrefab), QM_ArsenalFilter.GroupOf(info.m_sPrefab), info.m_sPrefab);
+			string mod = ModOf(info.m_sPrefab);
+			if (mod.IsEmpty())
+			{
+				broken.Insert(FilePath.StripPath(info.m_sPrefab));
+				continue;
+			}
+
+			string key = string.Format("%1|%2|%3", mod, QM_ArsenalFilter.GroupOf(info.m_sPrefab), info.m_sPrefab);
 			keys.Insert(key);
 			byKey.Set(key, info.m_sPrefab);
 		}
@@ -144,6 +157,12 @@ class QM_ArsenalBrowser
 		keys.Sort();
 		foreach (string key : keys)
 			outPrefabs.Insert(byKey.Get(key));
+
+		if (!broken.IsEmpty() && !s_bBrokenLogged)
+		{
+			s_bBrokenLogged = true;
+			QM_Log.Info("Arsenal", "QM_Browser_Broken", string.Format("%1 catalogue entries left out, their prefab does not load (a mod's catalog points to a missing file): %2", broken.Count(), SCR_StringHelper.Join(", ", broken)));
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
