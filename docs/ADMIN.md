@@ -132,6 +132,39 @@ The menu shows one loadout at a time: its name, the cost, a 3D figure of the sol
 
 "Quartermaster arsenal" in the Game Master's content browser is a vanilla arsenal box with the locker on it: the vanilla arsenal (and menus built on it, such as the Bacon Loadout Editor) and every QM action on one box. Its locker faction and the vanilla arsenal faction are one setting: setting either in the Game Master sets both. Without a faction the vanilla arsenal lists only the general items.
 
+#### For mission makers: the QM arsenal in the World Editor
+
+| Use | Prefab |
+| --- | --- |
+| Placed in the World Editor | `{3035B041058D8E97}Prefabs/QM_Arsenal.et` |
+| Placed by the Game Master (content browser) | `{DF7324709DEBABD3}PrefabsEditable/QM/E_QM_Arsenal.et` |
+| Locker only, without the arsenal | `{5CB9B2942AEB610F}Prefabs/QM_Locker.et` |
+
+`QM_Arsenal.et` inherits the vanilla `ArsenalBox_Base.et` and adds the locker. QM filters it like every other arsenal; nothing else to set up for the rules.
+
+**Set the faction.** The box has none out of the box (`ArsenalBox_Base.et` leaves `SCR_FactionAffiliationComponent` empty), and an arsenal shows the item list of **its own** faction, not the player's. Set the same faction key in both places:
+
+- `SCR_FactionAffiliationComponent` → **faction affiliation**: the vanilla arsenal's item list (as the vanilla `ArsenalBox_US.et` does).
+- `QM_LockerComponent` → `m_sQM_Faction`: the locker's faction. On the server QM also sets the arsenal's faction from it at start.
+
+```
+GenericEntity : "{3035B041058D8E97}Prefabs/QM_Arsenal.et" {
+ components {
+  SCR_FactionAffiliationComponent "{5A50E7655452A21D}" {
+   "faction affiliation" "US"
+  }
+  QM_LockerComponent "{6B143373E106BABD}" {
+   m_sQM_Faction "US"
+  }
+ }
+ coords …
+}
+```
+
+Use the faction **key**, not the name the scenario shows. A scenario can rename a vanilla faction and keep its key: a "Bundeswehr" built on the vanilla US faction is `US`. The key must match the one in the QM files (`extraItems` in arsenal.json, `faction` in loadouts.json and roles.json), or the box shows another faction's list and the locker offers nothing. To find the key, open the scenario's faction manager in the World Editor: each faction entry names its config (`Configs/Factions/US.conf` → `US`), and the config's `Faction Key` field holds the key.
+
+For several boxes, make a child prefab of `QM_Arsenal.et` in your scenario mod, set the faction there once and place that.
+
 ### Managing loadouts in the menu
 
 Whoever may save loadouts at this locker (`capture.allowed`) sees "Manage" in the locker menu (View button on a controller, Tab on the keyboard). It switches to every loadout of your faction, switched-off ones included, and shows the actions for the one on screen:
