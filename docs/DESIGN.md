@@ -632,6 +632,22 @@ The hotfix (clothing by area type, start check for missing items, guard sweep fi
 5. **Faction picker for styles.** QM lists every faction of the modset, also those not in the mission, so a playable faction can take another faction's uniform set (for example the BWAR Tropentarn set on the US side).
 6. **Locker offer by ID.** The action menu take checks the loadout ID like the menu does.
 
+### Built, 11 December 2026
+
+Points 1 to 5 are built and pass the self-test (48 cases); point 6 waits for Ben's decision. Init cost after the build: 74 files, 185 classes, 939 K static memory, 240 of 4,557 functions and types (stage 1: 232).
+
+| Point | How it is built |
+| --- | --- |
+| Loadout format v2 | `QM_LoadoutModel` (node: prefab, slot, clothing area; storage: class, index, nodes). loadouts.json and `baseKits` in roles.json hold a `gear` object; `data` (the vanilla string) is converted on load and kept for one release, so a server can go back to 1.9.6. Capture still runs through vanilla `ReadLoadoutString` and converts. Cost sums the catalog supply cost per item as `SCR_PlayerArsenalLoadout.ComputeSuppliesCost` does (`SCR_PlayerArsenalLoadout.c:594-620`); the self-test checks it equals vanilla. Locker preview and figure read the model. |
+| Lenient apply | Default (Ben, 11 December 2026): an item that cannot be put on (prefab not loaded, no room) is skipped with its subtree, named in `QM_Locker_Applied` ("skipped N") and counted in a player notice (`QM_Locker_Skipped`). `locker.strictApply` ("Strict loadouts", default off) restores all or nothing with the old gear back. Base kits follow the same setting. The target/actual check leaves skipped items out. |
+| One rule resolution | `QM_RuleEngine.ResolveLineage`: the first prefab in the lineage named by an allow or deny decides, allow wins on the same level. Profiles, players without a profile ("on for everyone" now reaches them, `m_NoProfileAllow`), browser state, crate filter, derived ammunition and the guard use it; "Why is this off?" names the deciding parent. |
+| Base kit toggles | `kits.map`, `kits.compass`, `kits.radio` (default on), one vanilla multi-select button box on the settings page (as `SCR_ArsenalEnabledTypesEditorAttribute`, flags 1, 2, 4). Off: the automatic kit drops the item; radio off also drops radios from `baseKitItems`. Switching on writes every catalogued map or compass (`SCR_MapGadgetComponent`, `SCR_CompassComponent`) or the setup radio as on for everyone into arsenal.json. |
+| Base kit without roles | `kits.withoutRoles` (default on), a class of its own so `roles.enabled` greys it out (`SetAttributeEnabled` matches the exact class, `SCR_AttributesManagerEditorComponent.c:744`). Hook: `QM_BaseGameMode.OnPlayerSpawnFinalize_S`; skipped for QM role slots and possessed characters (as `SCR_BaseGameMode.c:1479`). |
+| Faction picker for styles | The camouflage question lists the faction's own sets, then the sets of every mission faction and every faction of the editor faction manager (sorted keys), as "KEY: set"; values "KEY |
+| Locker offer by ID | Open: the action menu take runs in `ScriptedUserAction.PerformAction` on the server with the slot index only; checking the ID needs an extra RPC. Risk stays low because `PushOffers` resends the offer on every change. |
+
+Open question: `kits.withoutRoles` defaults to on, so a server that runs with roles off gets the base kit instead of the scenario's gear after the update.
+
 After this release: "Repair loadout" on top of the model, then the options page redesign (settings descriptors, dialog split).
 
 ## QM Muster
