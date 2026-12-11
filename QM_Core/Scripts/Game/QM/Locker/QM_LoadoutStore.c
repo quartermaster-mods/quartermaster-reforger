@@ -67,6 +67,34 @@ class QM_Loadout
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Items of the loadout this machine does not know, so a mod that brings them is not loaded: applying the
+	//! loadout fails on them. Named from "itemNames", else by GUID. \return how many were found
+	int FindMissingItems(notnull array<string> outNames)
+	{
+		array<string> guids = {};
+		QM_LoadoutApplier.ExtractPrefabs(m_sData, guids);
+		set<string> seen = new set<string>();
+		foreach (string guid : guids)
+		{
+			if (guid.IsEmpty() || seen.Contains(guid))
+				continue;
+
+			seen.Insert(guid);
+			ResourceName prefab = "{" + guid + "}";
+			if (!prefab.GetPath().IsEmpty())
+				continue;
+
+			string name = NameOf(guid);
+			if (name.IsEmpty())
+				name = guid;
+
+			outNames.Insert(name);
+		}
+
+		return outNames.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool IsOpen()
 	{
 		return m_aRoles.IsEmpty();
@@ -425,7 +453,10 @@ class QM_LoadoutStore
 		if (named > 0)
 			Save();
 
-		QM_Log.Info("Locker", "QM_Loadouts_Loaded", string.Format("%1 loadouts (item names added to %2)", m_aLoadouts.Count(), named));
+		// Tell the admin at the start which loadouts will fail, before a player finds out at the locker
+		int broken = CheckLoadouts();
+
+		QM_Log.Info("Locker", "QM_Loadouts_Loaded", string.Format("%1 loadouts (item names added to %2, %3 with items this server does not load)", m_aLoadouts.Count(), named, broken));
 		return true;
 	}
 
@@ -449,6 +480,31 @@ class QM_LoadoutStore
 			return string.Format("'%1' has no data", loadout.m_sId);
 
 		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Logs every loadout with items no loaded mod provides. \return how many loadouts are affected
+	protected int CheckLoadouts()
+	{
+		int broken;
+		foreach (QM_Loadout loadout : m_aLoadouts)
+		{
+			array<string> missing = {};
+			if (loadout.FindMissingItems(missing) == 0)
+				continue;
+
+			broken++;
+			// Joined with +, not Format: the list grows with the loadout (CLAUDE.md rule 11)
+			string list;
+			foreach (string name : missing)
+			{
+				list += " " + name;
+			}
+
+			QM_Log.Warn("Locker", "QM_Loadout_ItemsMissing", "loadout " + loadout.m_sId + " (" + loadout.m_sName + ", " + loadout.m_sFaction + ") cannot be applied, " + missing.Count() + " items are not loaded on this server:" + list);
+		}
+
+		return broken;
 	}
 
 	//------------------------------------------------------------------------------------------------

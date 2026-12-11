@@ -249,6 +249,7 @@ class QM_SelfTest
 
 		RunCrossPrefabCase(CAMPAIGN_GRENADIER, CAMPAIGN_ANTI_TANK, Vector(1175, 2, 3280));
 		RunSlotRemapCase(CAMPAIGN_GRENADIER, Vector(1185, 2, 3280));
+		RunMissingItemsCase();
 
 		// Conflict bases get their factions a few seconds after the start
 		if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
@@ -1533,6 +1534,21 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_SlotRemap", "clothing saved in slot 40 went back to slot " + savedKey + " (" + report + ")");
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "slot remap: applied=" + applied.ToString() + ", moved=" + moved.ToString() + ", expected slot " + savedKey + " (" + report + ")");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The start check names items no loaded mod provides: one unknown GUID (with a stored name) among known items
+	protected static void RunMissingItemsCase()
+	{
+		QM_Loadout loadout = new QM_Loadout();
+		loadout.m_sData = "{\"prefab\":\"3E18CC9634468249\",\"slots\":{\"0\":{\"prefab\":\"0000000000000BAD\"},\"1\":{\"prefab\":\"0000000000000BAD\"}}}";
+		loadout.m_aItemNames.Insert("0000000000000BAD=QM_SelfTest_Missing");
+		array<string> missing = {};
+		int count = loadout.FindMissingItems(missing);
+		if (count == 1 && missing[0] == "QM_SelfTest_Missing")
+			QM_Log.Info("Test", "QM_SelfTest_MissingItems", "the start check names the one missing item by its stored name");
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "missing items: " + count + " found, expected 1 named QM_SelfTest_Missing");
 	}
 
 	//------------------------------------------------------------------------------------------------
