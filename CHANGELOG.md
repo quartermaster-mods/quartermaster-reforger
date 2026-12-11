@@ -6,9 +6,9 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
-## [Unreleased]
+## [1.9.7] - 2026-12-11
 
-Loadouts with mod clothing, and item rules that follow prefab inheritance.
+Loadouts that survive mod clothing and missing mods, item rules that follow prefab inheritance, and uniforms of any faction for every spawn.
 
 [Fixed] Loadouts with clothing from mods that add their own character slots (GRS, SHS, FORTEX and others) could not be taken on another kind of soldier or after the mod order changed: "… does not fit where it was saved". These slots are numbered by soldier and mod order, so the saved number pointed at a slot of another kind. Clothing now goes to a free slot of its kind; the server log lists each item it moved (`QM_Locker_Applied`, "moved: …").
 

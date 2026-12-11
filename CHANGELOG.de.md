@@ -6,9 +6,9 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
-## [Unveröffentlicht]
+## [1.9.7] - 2026-12-11
 
-Loadouts mit Mod-Kleidung und Item-Regeln, die der Prefab-Vererbung folgen.
+Loadouts, die Mod-Kleidung und fehlende Mods überstehen, Item-Regeln, die der Prefab-Vererbung folgen, und Uniformen jeder Fraktion für jeden Spawn.
 
 [Behoben] Loadouts mit Kleidung aus Mods, die eigene Plätze am Soldaten anlegen (GRS, SHS, FORTEX und andere), ließen sich an einer anderen Soldatenart oder nach geänderter Mod-Reihenfolge nicht nehmen: „… passt nicht an die gespeicherte Stelle“. Diese Plätze werden je Soldat und Mod-Reihenfolge durchnummeriert, die gespeicherte Nummer zeigte deshalb auf einen Platz anderer Art. Kleidung kommt jetzt in einen freien Platz ihrer Art; das Server-Log nennt jedes umgesetzte Item (`QM_Locker_Applied`, „moved: …“).
 
@@ -18,11 +18,11 @@ Loadouts mit Mod-Kleidung und Item-Regeln, die der Prefab-Vererbung folgen.
 
 [Hinzugefügt] Mit ausgeschalteten Rollen und `kits.withoutRoles` an zeigt die Vorschau im Deployment-Menü den Soldaten mit der Grundausstattung, mit der er spawnt: ohne Gewehr, Helm, Weste und Rucksack. Mit Rollen an zeigt sie wie bisher den Soldaten der Rolle.
 
-[Geändert] Der Reiter der Setup-Seite heißt jetzt „QM-Setup“ und die Funkgerät-Zeile „Funkgerät für alle Spieler“: Uniformen und Funkgerät gelten auch für Spawns ohne Rolle. „Save and close“ zählt keine neu aufzunehmenden Loadouts und Grundausstattungen mehr: Ein Loadout sitzt auch auf dem Soldaten eines anderen Sets oder einer anderen Fraktion vollständig, wie der Self-Test jetzt prüft (US-Loadout auf einem USSR-Soldaten).
+[Geändert] Der Reiter der Setup-Seite heißt jetzt „QM-Setup“ und die Funkgerät-Zeile „Funkgerät für alle Spieler“: Uniformen und Funkgerät gelten auch für Spawns ohne Rolle. „Speichern und schließen“ zählt keine neu aufzunehmenden Loadouts und Grundausstattungen mehr: Ein Loadout sitzt auch auf dem Soldaten eines anderen Sets oder einer anderen Fraktion vollständig, wie der Self-Test jetzt prüft (US-Loadout auf einem USSR-Soldaten).
 
 [Behoben] Nach dem Nehmen eines Loadouts mit übersprungenem Item bekamen Spieler zusätzlich „Einige Teile der Ausrüstung konnten nicht angelegt werden.“: Eine Weste oder ein Rucksack hatte die eigene Standardtasche dorthin gelegt, wo das übersprungene Item gespeichert war. Bis zu so viele zusätzliche Items, wie übersprungen wurden, gelten jetzt als erwartet; das Server-Log nennt sie (`QM_Locker_Applied`, „in place of … skipped item(s)“).
 
-[Geändert] „Save and close“ auf der Setup-Seite ist schneller: Wenn sich nur Uniformen geändert haben, lädt Quartermaster roles.json, whitelist.json und loadouts.json nicht mehr neu (auf einem Server mit 100 Loadouts kostete das etwa 100 ms in einem Frame) und schickt die Extra-Items des Arsenals nicht mehr erneut an alle Spieler. Das Server-Log nennt die Dauer jedes Neuladens und Anwendens (`QM_Config_Reloaded`, `QM_Config_Applied`).
+[Geändert] „Speichern und schließen“ auf der Setup-Seite ist schneller: Wenn sich nur Uniformen geändert haben, lädt Quartermaster roles.json, whitelist.json und loadouts.json nicht mehr neu (auf einem Server mit 100 Loadouts kostete das etwa 100 ms in einem Frame) und schickt die Extra-Items des Arsenals nicht mehr erneut an alle Spieler. Das Server-Log nennt die Dauer jedes Neuladens und Anwendens (`QM_Config_Reloaded`, `QM_Config_Applied`).
 
 [Hinzugefügt] Beim Serverstart schreibt Quartermaster jedes Loadout ins Log, das Items enthält, die keine geladene Mod mitbringt (`QM_Loadout_ItemsMissing`, mit den Namen der Items). So erfährt es der Admin vor dem ersten Spieler an der Kiste. Die Loadouts werden weiter angeboten.
 
