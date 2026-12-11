@@ -4,6 +4,8 @@
 //! Use it with a test profile only: it adds a loadout "SelfTest Rifleman" to that profile's loadouts.json.
 class QM_SelfTest
 {
+	//! A readable vanilla loadout without items (stage 2 drops loadouts whose gear cannot be read)
+	protected static const string MINIMAL_LOADOUT = "{\"faction\":\"US\",\"arsenalLoadout\":{\"prefab\":\"26A9756790131354\"}}";
 	protected static const ResourceName RIFLEMAN = "{26A9756790131354}Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et";
 	protected static const ResourceName MACHINE_GUNNER = "{1623EA3AEFACA0E4}Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_MG.et";
 
@@ -232,6 +234,13 @@ class QM_SelfTest
 			return;
 		}
 
+		// "gear" (stage 2) went through the file as an object and must come back unchanged
+		if (!reloaded.m_Gear || !added.GetGear() || reloaded.m_Gear.ToJson() != added.GetGear().ToJson())
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", string.Format("loadout gear changed in the file round trip (read back: %1)", reloaded.m_Gear != null));
+			return;
+		}
+
 		if (!reloaded.IsForRole("rifleman") || reloaded.m_aRoles.Count() != 1)
 		{
 			QM_Log.Error("Test", "QM_SelfTest_Failed", string.Format("loadout %1 lost its roles in the file round trip (%2 entries)", reloaded.m_sId, reloaded.m_aRoles.Count()));
@@ -244,12 +253,13 @@ class QM_SelfTest
 		QM_Log.Info("Test", "QM_SelfTest_Cost", string.Format("vanilla supply cost of the loadout: %1", QM_CostService.ComputeCost(reloaded.m_sData, us)));
 
 		string report;
-		bool applied = QM_LoadoutApplier.Apply(target, reloaded.m_sData, report);
+		bool applied = QM_LoadoutApplier.ApplyModel(target, reloaded.GetGear(), reloaded.m_sFaction, report);
 		QM_Log.Info("Test", "QM_SelfTest_Apply", string.Format("applied to the MG gunner: %1 (%2); the target/actual check follows", applied, report));
 
 		RunCrossPrefabCase(CAMPAIGN_GRENADIER, CAMPAIGN_ANTI_TANK, Vector(1175, 2, 3280));
 		RunSlotRemapCase(CAMPAIGN_GRENADIER, Vector(1185, 2, 3280));
 		RunMissingItemsCase();
+		RunLenientCase(RIFLEMAN, Vector(1190, 2, 3280));
 
 		// Conflict bases get their factions a few seconds after the start
 		if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
@@ -776,7 +786,9 @@ class QM_SelfTest
 	//! item (magazines) and survives encode and decode
 	protected static void RunLoadoutItemsCase(string data)
 	{
-		string encoded = QM_LoadoutItems.Encode(data);
+		string factionKey;
+		QM_LoadoutModel gear = QM_LoadoutModel.FromVanilla(data, factionKey);
+		string encoded = QM_LoadoutItems.Encode(gear);
 		array<ResourceName> prefabs = {};
 		array<int> counts = {};
 		QM_LoadoutItems.Decode(encoded, prefabs, counts);
@@ -806,7 +818,7 @@ class QM_SelfTest
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "hand flare is not equipment");
 
 		// Appearance for the menu's figure: the character, clothing slots and the rifle
-		string appearance = QM_LoadoutItems.EncodeAppearance(data);
+		string appearance = QM_LoadoutItems.EncodeAppearance(gear);
 		array<string> lines = {};
 		appearance.Split("\n", lines, true);
 		int characters, clothes, weapons, attachments;
@@ -1468,7 +1480,13 @@ class QM_SelfTest
 			return;
 		}
 
-		int cost = QM_CostService.ComputeCost(QM_LoadoutApplier.Capture(soldier), SCR_Faction.Cast(us));
+		// The model's cost (stage 2) must equal what vanilla computes from its own text
+		string soldierText;
+		QM_LoadoutModel soldierGear = QM_LoadoutModel.Capture(soldier, soldierText);
+		int cost = QM_CostService.ComputeModelCost(soldierGear, SCR_Faction.Cast(us));
+		int vanillaCost = QM_CostService.ComputeCost(soldierText, SCR_Faction.Cast(us));
+		if (cost != vanillaCost)
+			QM_Log.Error("Test", "QM_SelfTest_Failed", string.Format("Conflict cost case: model cost %1, vanilla cost %2", cost, vanillaCost));
 		float before = base.GetSupplies();
 		int needed;
 		int available;
@@ -1582,7 +1600,19 @@ class QM_SelfTest
 	protected static void RunMissingItemsCase()
 	{
 		QM_Loadout loadout = new QM_Loadout();
-		loadout.m_sData = "{\"prefab\":\"3E18CC9634468249\",\"slots\":{\"0\":{\"prefab\":\"0000000000000BAD\"},\"1\":{\"prefab\":\"0000000000000BAD\"}}}";
+		loadout.m_Gear = new QM_LoadoutModel();
+		loadout.m_Gear.m_Root.m_sPrefab = RIFLEMAN;
+		QM_LoadoutStorage storage = new QM_LoadoutStorage();
+		storage.m_sClass = "SCR_CharacterInventoryStorageComponent";
+		loadout.m_Gear.m_Root.m_aStorages.Insert(storage);
+		for (int slot = 0; slot < 2; slot++)
+		{
+			QM_LoadoutNode node = new QM_LoadoutNode();
+			node.m_iSlot = slot;
+			node.m_sPrefab = "{0000000000000BAD}";
+			storage.m_aNodes.Insert(node);
+		}
+
 		loadout.m_aItemNames.Insert("0000000000000BAD=QM_SelfTest_Missing");
 		array<string> missing = {};
 		int count = loadout.FindMissingItems(missing);
@@ -1590,6 +1620,66 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_MissingItems", "the start check names the one missing item by its stored name");
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "missing items: " + count + " found, expected 1 named QM_SelfTest_Missing");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Lenient and strict apply (stage 2, Ben 11 December 2026): an item no loaded mod provides is added to the jacket.
+	//! Lenient: the loadout goes on, the one item is skipped and named, the target/actual check expects it missing.
+	//! Strict: the apply fails and the previous gear is back.
+	protected static void RunLenientCase(ResourceName prefab, vector position)
+	{
+		IEntity source = Spawn(prefab, position);
+		IEntity target = Spawn(prefab, position + Vector(3, 0, 0));
+		if (!source || !target)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "lenient case: could not spawn the characters");
+			return;
+		}
+
+		string sourceText;
+		QM_LoadoutModel gear = QM_LoadoutModel.Capture(source, sourceText);
+		QM_LoadoutNode jacket;
+		foreach (QM_LoadoutStorage storage : gear.m_Root.m_aStorages)
+		{
+			if (storage.m_sClass != "SCR_CharacterInventoryStorageComponent")
+				continue;
+
+			foreach (QM_LoadoutNode node : storage.m_aNodes)
+			{
+				if (!node.m_aStorages.IsEmpty() && node.m_sArea.Contains("Jacket"))
+					jacket = node;
+			}
+		}
+
+		if (!jacket)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "lenient case: the captured soldier has no jacket with a storage");
+			return;
+		}
+
+		QM_LoadoutNode missing = new QM_LoadoutNode();
+		missing.m_iSlot = 90;
+		missing.m_sPrefab = "{0000000000000BAD}";
+		jacket.m_aStorages[0].m_aNodes.Insert(missing);
+
+		string report;
+		bool lenientApplied = QM_LoadoutApplier.ApplyModel(target, gear, string.Empty, report, 0, true);
+		int skipped = QM_LoadoutApplier.GetSkippedCount();
+		bool lenientOk = lenientApplied && skipped == 1 && report.Contains("skipped 1");
+
+		string before;
+		QM_LoadoutModel beforeStrict = QM_LoadoutModel.Capture(target, before);
+		string strictReport;
+		bool strictApplied = QM_LoadoutApplier.ApplyModel(target, gear, string.Empty, strictReport, 0, false);
+		string after;
+		QM_LoadoutModel afterStrict = QM_LoadoutModel.Capture(target, after);
+		bool strictOk = !strictApplied && QM_LoadoutApplier.WasGearUnchanged() && beforeStrict && afterStrict && beforeStrict.ToJson() == afterStrict.ToJson();
+
+		string result = "lenient applied " + lenientApplied.ToString() + ", skipped " + skipped.ToString() + " (" + report + "); strict refused and unchanged " + strictOk.ToString() + " (" + strictReport + ")";
+		if (lenientOk && strictOk)
+			QM_Log.Info("Test", "QM_SelfTest_Lenient", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "lenient case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1677,8 +1767,8 @@ class QM_SelfTest
 	protected static void RunLoadoutManageCase()
 	{
 		QM_LoadoutStore store = QM_LoadoutStore.Get();
-		QM_Loadout first = store.Add("SelfTest Manage A", "US", RIFLEMAN, "selftest");
-		QM_Loadout second = store.Add("SelfTest Manage B", "US", RIFLEMAN, "selftest");
+		QM_Loadout first = store.Add("SelfTest Manage A", "US", RIFLEMAN, MINIMAL_LOADOUT);
+		QM_Loadout second = store.Add("SelfTest Manage B", "US", RIFLEMAN, MINIMAL_LOADOUT);
 		if (!first || !second)
 		{
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout management case: could not add the test loadouts");
@@ -1881,8 +1971,8 @@ class QM_SelfTest
 		if (made)
 		{
 			QM_LoadoutStore loadouts = QM_LoadoutStore.Get();
-			QM_Loadout only = loadouts.Add("SelfTest Role Only", "US", RIFLEMAN, "selftest", {made.m_sId});
-			QM_Loadout shared = loadouts.Add("SelfTest Role Shared", "US", RIFLEMAN, "selftest", {made.m_sId, source.m_sId});
+			QM_Loadout only = loadouts.Add("SelfTest Role Only", "US", RIFLEMAN, MINIMAL_LOADOUT, {made.m_sId});
+			QM_Loadout shared = loadouts.Add("SelfTest Role Shared", "US", RIFLEMAN, MINIMAL_LOADOUT, {made.m_sId, source.m_sId});
 			if (only && shared)
 			{
 				string onlyId = only.m_sId;

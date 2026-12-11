@@ -32,6 +32,10 @@ class QM_Config
 	//! a respawn (faces.json stays, so switching it on again brings them back)
 	bool m_bLockerFaceChoice = true;
 
+	//! Strict apply (stage 2, Ben 11 December 2026): a loadout goes on completely or not at all, as before. Off (the
+	//! default): what cannot be put on (mod not loaded, no room) is skipped and named, the rest is applied.
+	bool m_bLockerStrictApply = false;
+
 	//! Who may capture loadouts: admin, gm, both, or everyone (test servers only)
 	string m_sCaptureAllowed = "both";
 
@@ -238,6 +242,9 @@ class QM_Config
 			if (context.ReadValue("faceChoice", lockerFlag))
 				m_bLockerFaceChoice = lockerFlag;
 
+			if (context.ReadValue("strictApply", lockerFlag))
+				m_bLockerStrictApply = lockerFlag;
+
 			context.EndObject();
 		}
 
@@ -411,7 +418,7 @@ class QM_Config
 
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
 		summary += string.Format(", gm.rights=%1, ui.playerListRoles=%2", JoinRights(), m_sUiPlayerListRoles);
-		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3, locker.menu=%4, locker.faceChoice=%5", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole, m_bLockerMenu, m_bLockerFaceChoice);
+		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3, locker.menu=%4, locker.faceChoice=%5, locker.strictApply=%6", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole, m_bLockerMenu, m_bLockerFaceChoice, m_bLockerStrictApply);
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
 		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5, arsenal.gmSeesAll=%6",
 			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing, m_bArsenalGmSeesAll);
@@ -493,6 +500,7 @@ class QM_Config
 		{
 			case "locker.menu": return m_bLockerMenu;
 			case "locker.faceChoice": return m_bLockerFaceChoice;
+			case "locker.strictApply": return m_bLockerStrictApply;
 			case "locker.rolelessSeeAll": return m_bLockerRolelessSeeAll;
 			case "locker.takeAssignsRole": return m_bLockerTakeAssignsRole;
 			case "roles.lockAfterFirstChoice": return m_bRoleLockAfterFirstChoice;
@@ -519,6 +527,7 @@ class QM_Config
 		{
 			case "locker.menu": m_bLockerMenu = value; return true;
 			case "locker.faceChoice": m_bLockerFaceChoice = value; return true;
+			case "locker.strictApply": m_bLockerStrictApply = value; return true;
 			case "locker.rolelessSeeAll": m_bLockerRolelessSeeAll = value; return true;
 			case "locker.takeAssignsRole": m_bLockerTakeAssignsRole = value; return true;
 			case "roles.lockAfterFirstChoice": m_bRoleLockAfterFirstChoice = value; return true;
@@ -664,6 +673,7 @@ class QM_Config
 		context.WriteValue("takeAssignsRole", m_bLockerTakeAssignsRole);
 		context.WriteValue("menu", m_bLockerMenu);
 		context.WriteValue("faceChoice", m_bLockerFaceChoice);
+		context.WriteValue("strictApply", m_bLockerStrictApply);
 		context.EndObject();
 
 		context.StartObject("capture");

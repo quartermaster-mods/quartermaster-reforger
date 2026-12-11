@@ -1,24 +1,23 @@
 //! Item list of a stored loadout for the locker menu preview (M6, design: Loadout locker, optional menu).
-//! Server side: walks the loadout string the way vanilla walks it for the supply cost
-//! (SCR_PlayerArsenalLoadout.ComputeSuppliesCost, SCR_PlayerArsenalLoadout.c:594): each entity has a "prefab",
-//! its "storages" each an "id" and a "slots" map of child entities. The character itself (depth 0) is left out.
-//! The result goes to the client as one string, a line per distinct prefab: "<prefab>\t<count>", in loadout order.
+//! Server side: walks the loadout model (QM_LoadoutModel) the way vanilla walks a loadout for the supply cost
+//! (SCR_PlayerArsenalLoadout.ComputeSuppliesCost, SCR_PlayerArsenalLoadout.c:594). The character itself is left out.
+//! The result goes to the client as one string, a line per distinct prefab: "{GUID}\t<count>", in loadout order
+//! (GUIDs only, so the answer stays small).
 class QM_LoadoutItems
 {
 	//! Lines beyond this are dropped, so the answer stays a small RPC even for huge modded loadouts
 	static const int MAX_LINES = 150;
 
 	//------------------------------------------------------------------------------------------------
-	//! \return the encoded item list, empty if the loadout string cannot be read
-	static string Encode(string loadoutData)
+	//! \return the encoded item list, empty without a model
+	static string Encode(QM_LoadoutModel model)
 	{
-		JsonLoadContext context = new JsonLoadContext(false);
-		if (!context.LoadFromString(loadoutData) || !context.StartObject(SCR_PlayerArsenalLoadout.ARSENALLOADOUT_KEY))
+		if (!model)
 			return string.Empty;
 
 		array<ResourceName> order = {};
 		map<ResourceName, int> counts = new map<ResourceName, int>();
-		Walk(context, order, counts, 0, true);
+		Walk(model.m_Root, order, counts, 0, true);
 
 		string encoded;
 		foreach (int i, ResourceName prefab : order)
@@ -26,7 +25,7 @@ class QM_LoadoutItems
 			if (i >= MAX_LINES)
 				break;
 
-			encoded += string.Format("%1\t%2\n", prefab, counts.Get(prefab));
+			encoded += Short(prefab) + "\t" + counts.Get(prefab).ToString() + "\n";
 		}
 
 		return encoded;
@@ -36,130 +35,52 @@ class QM_LoadoutItems
 	//! What the locker menu's figure wears and holds (QM_LockerFigure), as lines:
 	//! "P\t<character>", "C\t<slot>\t<prefab>" for the clothing slots of the character's loadout storage,
 	//! "W\t<slot>\t<prefab>" for the weapon slots, "A\t<weapon slot>\t<slot>\t<prefab>" for weapon attachments.
-	//! Storages are told apart by the class name in their "id" (as written by the vanilla arsenal save):
 	//! SCR_CharacterInventoryStorageComponent is an EquipedLoadoutStorageComponent (API: CharacterInventoryStorageComponent).
-	static string EncodeAppearance(string loadoutData)
+	static string EncodeAppearance(QM_LoadoutModel model)
 	{
-		JsonLoadContext context = new JsonLoadContext(false);
-		if (!context.LoadFromString(loadoutData) || !context.StartObject(SCR_PlayerArsenalLoadout.ARSENALLOADOUT_KEY))
+		if (!model || model.IsEmpty())
 			return string.Empty;
 
-		// Read takes the key from the variable name (as SCR_PlayerArsenalLoadout.c:594 reads "prefab")
-		ResourceName prefab;
-		if (!context.Read(prefab) || prefab.IsEmpty())
-			return string.Empty;
-
-		string encoded = string.Format("P\t%1\n", prefab);
-		int storageCount;
-		context.StartArray("storages", storageCount);
-		if (storageCount == 0)
-			return encoded;
-
-		for (int nStorage = 0; nStorage < storageCount; ++nStorage)
+		string encoded = "P\t" + Short(model.m_Root.m_sPrefab) + "\n";
+		foreach (QM_LoadoutStorage storage : model.m_Root.m_aStorages)
 		{
-			if (!context.StartObject())
-				break;
-
-			string id;
-			context.Read(id);
-			string kind = StorageClass(id);
-			bool clothing = kind == "SCR_CharacterInventoryStorageComponent";
-			bool weapons = kind == "EquipedWeaponStorageComponent";
-
-			int slotCount;
-			context.StartMap("slots", slotCount);
-			for (int i = 0; i < slotCount; ++i)
+			bool clothing = storage.m_sClass == "SCR_CharacterInventoryStorageComponent";
+			bool weapons = storage.m_sClass == "EquipedWeaponStorageComponent";
+			foreach (QM_LoadoutNode node : storage.m_aNodes)
 			{
-				string slotKey;
-				if (!context.ReadMapKey(i, slotKey))
-					break;
+				if (node.m_sPrefab.IsEmpty())
+					continue;
 
-				context.StartObject(slotKey);
-				prefab = string.Empty;
-				context.Read(prefab);
-				if (clothing && !prefab.IsEmpty())
-					encoded += string.Format("C\t%1\t%2\n", slotKey, prefab);
+				string slotKey = node.m_iSlot.ToString();
+				if (clothing)
+					encoded += "C\t" + slotKey + "\t" + Short(node.m_sPrefab) + "\n";
 
-				if (weapons && !prefab.IsEmpty())
+				if (!weapons)
+					continue;
+
+				encoded += "W\t" + slotKey + "\t" + Short(node.m_sPrefab) + "\n";
+				foreach (QM_LoadoutStorage weaponStorage : node.m_aStorages)
 				{
-					encoded += string.Format("W\t%1\t%2\n", slotKey, prefab);
-					encoded += ReadAttachments(context, slotKey);
+					if (weaponStorage.m_sClass != "SCR_WeaponAttachmentsStorageComponent")
+						continue;
+
+					foreach (QM_LoadoutNode part : weaponStorage.m_aNodes)
+					{
+						if (!part.m_sPrefab.IsEmpty())
+							encoded += "A\t" + slotKey + "\t" + part.m_iSlot.ToString() + "\t" + Short(part.m_sPrefab) + "\n";
+					}
 				}
-
-				context.EndObject();
 			}
-
-			context.EndMap();
-			context.EndObject();
 		}
 
-		context.EndArray();
 		return encoded;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "EquipedWeaponStorageComponent:520EA1D2DB118C70" -> "EquipedWeaponStorageComponent"
-	protected static ResourceName Braced(string prefab)
+	//! "{GUID}path" -> "{GUID}": the client resolves the GUID
+	protected static string Short(ResourceName prefab)
 	{
-		if (prefab.IsEmpty() || prefab.StartsWith("{"))
-			return prefab;
-
-		return "{" + prefab + "}";
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static string StorageClass(string id)
-	{
-		int colon = id.IndexOf(":");
-		if (colon < 0)
-			return id;
-
-		return id.Substring(0, colon);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The attachment lines of the weapon whose object the context is in
-	protected static string ReadAttachments(notnull LoadContext context, string weaponSlot)
-	{
-		string encoded;
-		int storageCount;
-		context.StartArray("storages", storageCount);
-		// No "storages" (a pistol without attachments): no array was opened, so none must be closed
-		if (storageCount == 0)
-			return encoded;
-
-		for (int nStorage = 0; nStorage < storageCount; ++nStorage)
-		{
-			if (!context.StartObject())
-				break;
-
-			string id;
-			context.Read(id);
-			bool attachments = StorageClass(id) == "SCR_WeaponAttachmentsStorageComponent";
-
-			int slotCount;
-			context.StartMap("slots", slotCount);
-			for (int i = 0; i < slotCount; ++i)
-			{
-				string slotKey;
-				if (!context.ReadMapKey(i, slotKey))
-					break;
-
-				context.StartObject(slotKey);
-				ResourceName prefab;
-				context.Read(prefab);
-				if (attachments && !prefab.IsEmpty())
-					encoded += string.Format("A\t%1\t%2\t%3\n", weaponSlot, slotKey, prefab);
-
-				context.EndObject();
-			}
-
-			context.EndMap();
-			context.EndObject();
-		}
-
-		context.EndArray();
-		return encoded;
+		return "{" + QM_LoadoutApplier.ToGuid(prefab) + "}";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -183,12 +104,9 @@ class QM_LoadoutItems
 	//------------------------------------------------------------------------------------------------
 	//! listed: false for the parts of an item that are not separate items (the round inside a hand flare), with
 	//! everything inside them. counted: false for this item only, its contents still count (pouches on a vest)
-	protected static void Walk(notnull LoadContext context, notnull array<ResourceName> order, notnull map<ResourceName, int> counts, int depth, bool listed, bool counted = true)
+	protected static void Walk(notnull QM_LoadoutNode node, notnull array<ResourceName> order, notnull map<ResourceName, int> counts, int depth, bool listed, bool counted = true)
 	{
-		ResourceName prefab;
-		if (!context.Read(prefab))
-			return;
-
+		ResourceName prefab = node.m_sPrefab;
 		if (listed && counted && depth > 0 && !prefab.IsEmpty())
 		{
 			int count;
@@ -203,46 +121,18 @@ class QM_LoadoutItems
 			}
 		}
 
-		int storageCount;
-		context.StartArray("storages", storageCount);
-		if (storageCount == 0)
-			return;
-
-		for (int nStorage = 0; nStorage < storageCount; ++nStorage)
+		foreach (QM_LoadoutStorage storage : node.m_aStorages)
 		{
-			if (!context.StartObject())
-				return;
-
-			string id;
-			if (!context.Read(id))
-				return;
-
 			// A hand flare is a weapon (WT_HANDGUN) whose round sits in its attachment storage; QM lists hand flares as
 			// misc items (QM_ItemDatabase.IsHandFlare), so their round is not listed again as ammunition
 			bool childrenListed = listed;
-			if (depth > 0 && StorageClass(id) == "SCR_WeaponAttachmentsStorageComponent" && QM_ItemDatabase.IsHandFlare(Braced(prefab)))
+			if (depth > 0 && storage.m_sClass == "SCR_WeaponAttachmentsStorageComponent" && QM_ItemDatabase.IsHandFlare(prefab))
 				childrenListed = false;
 
 			// Pouches and holders fixed to a vest or belt (cloth nodes) come with it; their contents count
-			bool childrenCounted = StorageClass(id) != "ClothNodeStorageComponent";
-
-			int slotCount;
-			context.StartMap("slots", slotCount);
-			for (int i = 0; i < slotCount; ++i)
-			{
-				string slotKey;
-				if (!context.ReadMapKey(i, slotKey))
-					return;
-
-				context.StartObject(slotKey);
-				Walk(context, order, counts, depth + 1, childrenListed, childrenCounted);
-				context.EndObject();
-			}
-
-			context.EndMap();
-			context.EndObject();
+			bool childrenCounted = storage.m_sClass != "ClothNodeStorageComponent";
+			foreach (QM_LoadoutNode child : storage.m_aNodes)
+				Walk(child, order, counts, depth + 1, childrenListed, childrenCounted);
 		}
-
-		context.EndArray();
 	}
 }

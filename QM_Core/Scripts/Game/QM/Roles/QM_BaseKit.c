@@ -105,7 +105,9 @@ class QM_BaseKit
 			return ApplyAutomatic(character, keepRadio, report);
 
 		string applyReport;
-		if (QM_LoadoutApplier.Apply(character, entry.m_sData, applyReport, playerId))
+		// Lenient unless locker.strictApply, as at the locker; the kit's faction was chosen by the provider already
+		bool lenient = !QM_Config.Get().m_bLockerStrictApply;
+		if (QM_LoadoutApplier.ApplyModel(character, entry.GetGear(), string.Empty, applyReport, playerId, lenient))
 		{
 			report = string.Format("base kit for %1 from %2: %3", entry.m_sFaction, QM_SourceRegistry.GetSourceId(QM_SourceRegistry.SUBSYSTEM_KITS), applyReport);
 			QM_QuickSlots.SendAfterApply(playerId, entry.m_aQuickSlots);

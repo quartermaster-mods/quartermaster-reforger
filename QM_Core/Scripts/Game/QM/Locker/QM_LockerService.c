@@ -287,7 +287,7 @@ class QM_LockerService
 			cost = QM_CostService.GetCost(loadout, faction);
 		}
 
-		controller.QM_SendPreview(slot, loadout.m_sName, cost, QM_LoadoutItems.Encode(loadout.m_sData), QM_LoadoutItems.EncodeAppearance(loadout.m_sData));
+		controller.QM_SendPreview(slot, loadout.m_sName, cost, QM_LoadoutItems.Encode(loadout.GetGear()), QM_LoadoutItems.EncodeAppearance(loadout.GetGear()));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -433,7 +433,9 @@ class QM_LockerService
 			return;
 
 		string report;
-		bool applied = QM_LoadoutApplier.Apply(user, loadout.m_sData, report, playerId);
+		// Lenient unless locker.strictApply (Ben, 11 December 2026): what cannot be put on is skipped and named
+		bool lenient = !QM_Config.Get().m_bLockerStrictApply;
+		bool applied = QM_LoadoutApplier.ApplyModel(user, loadout.GetGear(), loadout.m_sFaction, report, playerId, lenient);
 		if (!applied)
 		{
 			QM_Log.Warn("Locker", "QM_Locker_ApplyFailed", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
@@ -467,6 +469,10 @@ class QM_LockerService
 		}
 
 		QM_Log.Info("Locker", "QM_Locker_Applied", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
+		int skipped = QM_LoadoutApplier.GetSkippedCount();
+		if (skipped > 0)
+			Notify(playerId, "QM_Locker_Skipped", skipped.ToString());
+
 		QM_QuickSlots.SendAfterApply(playerId, loadout.m_aQuickSlots);
 		RememberLoadout(playerId, loadout.m_sId);
 		QM_Api.GetOnLoadoutApplied().Invoke(playerId, loadout.m_sId, true);
@@ -723,7 +729,7 @@ class QM_LockerService
 			store.GetForFaction(factionKey, int.MAX, list, true);
 			int index = text.ToInt();
 			if (index >= 0 && index < list.Count() && list[index].m_sId == id)
-				controller.QM_SendPreview(QM_LockerDialog.MANAGE_SLOT_BASE + index, list[index].m_sName, -1, QM_LoadoutItems.Encode(list[index].m_sData), QM_LoadoutItems.EncodeAppearance(list[index].m_sData));
+				controller.QM_SendPreview(QM_LockerDialog.MANAGE_SLOT_BASE + index, list[index].m_sName, -1, QM_LoadoutItems.Encode(list[index].GetGear()), QM_LoadoutItems.EncodeAppearance(list[index].GetGear()));
 			else
 				controller.QM_SendPreview(QM_LockerDialog.MANAGE_SLOT_BASE + index, string.Empty, -1, string.Empty, string.Empty);
 

@@ -12,8 +12,40 @@ class QM_Loadout
 	//! Only used in the Fixed cost mode (M6)
 	int m_iCost;
 
-	//! Vanilla loadout string (SCR_PlayerArsenalLoadout format, see QM_LoadoutApplier)
+	//! The gear: "gear" in loadouts.json (stage 2, QM_LoadoutModel); converted from "data" when a file has none
+	ref QM_LoadoutModel m_Gear;
+
+	//! "data": the vanilla loadout string (SCR_PlayerArsenalLoadout format) of loadouts written before stage 2 and of
+	//! every capture. Kept for one release, so a server that goes back to 1.9.6 still reads its loadouts; QM itself
+	//! uses m_Gear.
 	string m_sData;
+
+	//------------------------------------------------------------------------------------------------
+	//! The gear, converted from "data" on first use if the file had no "gear"
+	QM_LoadoutModel GetGear()
+	{
+		if (!m_Gear && !m_sData.IsEmpty())
+		{
+			string factionKey;
+			m_Gear = QM_LoadoutModel.FromVanilla(m_sData, factionKey);
+		}
+
+		return m_Gear;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! GUIDs of the loadout's items, the character first
+	void GetGuids(notnull array<string> outGuids)
+	{
+		QM_LoadoutModel gear = GetGear();
+		if (!gear)
+			return;
+
+		array<ResourceName> prefabs = {};
+		gear.GetPrefabs(prefabs);
+		foreach (ResourceName prefab : prefabs)
+			outGuids.Insert(QM_LoadoutApplier.ToGuid(prefab));
+	}
 
 	//! Prefab per quick slot (index = slot - 1, empty: no item), reported by the capturing player (QM_QuickSlots)
 	ref array<string> m_aQuickSlots = {};
@@ -47,7 +79,7 @@ class QM_Loadout
 	bool FillItemNames()
 	{
 		array<string> guids = {};
-		QM_LoadoutApplier.ExtractPrefabs(m_sData, guids);
+		GetGuids(guids);
 		bool added;
 		foreach (string guid : guids)
 		{
@@ -72,7 +104,7 @@ class QM_Loadout
 	int FindMissingItems(notnull array<string> outNames)
 	{
 		array<string> guids = {};
-		QM_LoadoutApplier.ExtractPrefabs(m_sData, guids);
+		GetGuids(guids);
 		set<string> seen = new set<string>();
 		foreach (string guid : guids)
 		{
@@ -179,6 +211,7 @@ class QM_LoadoutStore
 		loadout.m_sFaction = factionKey;
 		loadout.m_sCharacterPrefab = characterPrefab;
 		loadout.m_sData = data;
+		loadout.GetGear();
 		loadout.FillItemNames();
 		if (roles)
 			loadout.m_aRoles.Copy(roles);
@@ -218,14 +251,18 @@ class QM_LoadoutStore
 
 		string oldPrefab = loadout.m_sCharacterPrefab;
 		string oldData = loadout.m_sData;
+		QM_LoadoutModel oldGear = loadout.m_Gear;
 		loadout.m_sCharacterPrefab = characterPrefab;
 		loadout.m_sData = data;
+		loadout.m_Gear = null;
+		loadout.GetGear();
 		loadout.FillItemNames();
 		if (Save())
 			return true;
 
 		loadout.m_sCharacterPrefab = oldPrefab;
 		loadout.m_sData = oldData;
+		loadout.m_Gear = oldGear;
 		return false;
 	}
 
@@ -400,6 +437,7 @@ class QM_LoadoutStore
 		}
 
 		set<string> ids = new set<string>();
+		int hadNoGear;
 		for (int i = 0; i < count; i++)
 		{
 			if (!context.StartObject())
@@ -411,6 +449,20 @@ class QM_LoadoutStore
 			context.ReadValue("faction", loadout.m_sFaction);
 			context.ReadValue("characterPrefab", loadout.m_sCharacterPrefab);
 			context.ReadValue("data", loadout.m_sData);
+			// "gear" (stage 2): an object, so DoesObjectExist before StartObject (JsonLoadContext skips missing
+			// objects and would read on in the wrong place)
+			if (context.DoesObjectExist("gear") && context.StartObject("gear"))
+			{
+				loadout.m_Gear = QM_LoadoutModel.Read(context);
+				context.EndObject();
+				if (!loadout.m_Gear)
+					QM_Log.Warn("Locker", "QM_Config_Invalid", string.Format("loadouts.json entry %1: 'gear' is not readable, 'data' is used if present", i + 1));
+			}
+			else
+			{
+				hadNoGear++;
+			}
+
 			array<string> itemNames = {};
 			if (context.ReadValue("itemNames", itemNames) && itemNames)
 				loadout.m_aItemNames.Copy(itemNames);
@@ -450,7 +502,11 @@ class QM_LoadoutStore
 				named++;
 		}
 
-		if (named > 0)
+		// Loadouts read from "data" only get their "gear" written (stage 2); "data" stays
+		if (hadNoGear > 0)
+			QM_Log.Info("Locker", "QM_Loadouts_Converted", string.Format("%1 loadouts had no 'gear' and got it from 'data' (loadout format 2); 'data' stays for older QM versions", hadNoGear));
+
+		if (named > 0 || hadNoGear > 0)
 			Save();
 
 		// Tell the admin at the start which loadouts will fail, before a player finds out at the locker
@@ -476,8 +532,8 @@ class QM_LoadoutStore
 		if (loadout.m_sFaction.IsEmpty())
 			return string.Format("'%1' has no faction", loadout.m_sId);
 
-		if (loadout.m_sData.IsEmpty())
-			return string.Format("'%1' has no data", loadout.m_sId);
+		if (!loadout.GetGear())
+			return string.Format("'%1' has no readable gear (neither 'gear' nor 'data')", loadout.m_sId);
 
 		return string.Empty;
 	}
@@ -537,7 +593,17 @@ class QM_LoadoutStore
 			if (!loadout.IsOpen())
 				context.WriteValue("roles", loadout.m_aRoles);
 
-			context.WriteValue("data", loadout.m_sData);
+			QM_LoadoutModel gear = loadout.GetGear();
+			if (gear)
+			{
+				context.StartObject("gear");
+				gear.Write(context);
+				context.EndObject();
+			}
+
+			if (!loadout.m_sData.IsEmpty())
+				context.WriteValue("data", loadout.m_sData);
+
 			if (QM_QuickSlots.HasEntries(loadout.m_aQuickSlots))
 				context.WriteValue("quickSlots", loadout.m_aQuickSlots);
 

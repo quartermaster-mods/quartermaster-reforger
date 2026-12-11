@@ -63,11 +63,43 @@ class QM_CostService
 		if (mode == MODE_FIXED)
 			return Math.Max(0, loadout.m_iCost);
 
-		return ComputeCost(loadout.m_sData, faction);
+		return ComputeModelCost(loadout.GetGear(), faction);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Vanilla supply cost of a loadout string, computed before it is applied
+	//! Vanilla supply cost of a loadout model: each item but the character costs what its arsenal entry in the general
+	//! or the faction catalog says, as SCR_PlayerArsenalLoadout.ComputeSuppliesCost adds it (SCR_PlayerArsenalLoadout.c:594-620:
+	//! SCR_EntityCatalogManagerComponent.GetEntryWithPrefabFromGeneralOrFactionCatalog, SCR_EntityCatalogManagerComponent.c:210;
+	//! SCR_ArsenalItem.GetSupplyCost, SCR_ArsenalItem.c:111)
+	static int ComputeModelCost(QM_LoadoutModel model, SCR_Faction faction)
+	{
+		SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
+		if (!faction || !model || !catalogs)
+			return MINIMUM_COST;
+
+		array<ResourceName> prefabs = {};
+		model.GetPrefabs(prefabs);
+		float cost;
+		foreach (int i, ResourceName prefab : prefabs)
+		{
+			// Index 0 is the character, which vanilla does not charge (depth 0)
+			if (i == 0)
+				continue;
+
+			SCR_EntityCatalogEntry entry = catalogs.GetEntryWithPrefabFromGeneralOrFactionCatalog(EEntityCatalogType.ITEM, prefab, faction);
+			if (!entry)
+				continue;
+
+			SCR_ArsenalItem data = SCR_ArsenalItem.Cast(entry.GetEntityDataOfType(SCR_ArsenalItem));
+			if (data)
+				cost += data.GetSupplyCost(SCR_EArsenalSupplyCostType.DEFAULT);
+		}
+
+		return Math.Max(MINIMUM_COST, Math.Ceil(cost));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Vanilla supply cost of a vanilla loadout string, computed by vanilla (the self-test compares ComputeModelCost to it)
 	//! (same steps as SCR_ArsenalManagerComponent.ComputeSuppliesCost, SCR_ArsenalManagerComponent.c:1585)
 	static int ComputeCost(string loadout, SCR_Faction faction)
 	{

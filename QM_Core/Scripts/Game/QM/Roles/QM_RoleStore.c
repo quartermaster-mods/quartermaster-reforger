@@ -17,7 +17,24 @@ class QM_BaseKitEntry
 	//! Character prefab the kit was captured on (information for the admin; the applier checks compatibility)
 	ResourceName m_sCharacterPrefab;
 
+	//! The gear: "gear" in roles.json (stage 2, QM_LoadoutModel); converted from "data" when the file has none
+	ref QM_LoadoutModel m_Gear;
+
+	//! "data": the vanilla loadout string, kept for one release so older QM versions still read the kit
 	string m_sData;
+
+	//------------------------------------------------------------------------------------------------
+	//! The gear, converted from "data" on first use if the file had no "gear"
+	QM_LoadoutModel GetGear()
+	{
+		if (!m_Gear && !m_sData.IsEmpty())
+		{
+			string factionKey;
+			m_Gear = QM_LoadoutModel.FromVanilla(m_sData, factionKey);
+		}
+
+		return m_Gear;
+	}
 
 	//! Prefab per quick slot, reported by the admin who saved the kit (QM_QuickSlots)
 	ref array<string> m_aQuickSlots = {};
@@ -116,6 +133,8 @@ class QM_Role
 
 		target.m_sCharacterPrefab = characterPrefab;
 		target.m_sData = data;
+		target.m_Gear = null;
+		target.GetGear();
 		target.m_aQuickSlots.Clear();
 	}
 }
@@ -472,12 +491,19 @@ class QM_RoleStore
 			context.ReadValue("faction", entry.m_sFaction);
 			context.ReadValue("characterPrefab", entry.m_sCharacterPrefab);
 			context.ReadValue("data", entry.m_sData);
+			// "gear" (stage 2): DoesObjectExist first, as in QM_LoadoutStore.Load
+			if (context.DoesObjectExist("gear") && context.StartObject("gear"))
+			{
+				entry.m_Gear = QM_LoadoutModel.Read(context);
+				context.EndObject();
+			}
+
 			QM_LoadoutStore.ReadQuickSlots(context, entry.m_aQuickSlots);
 			context.EndObject();
 
-			if (entry.m_sFaction.IsEmpty() || entry.m_sData.IsEmpty())
+			if (entry.m_sFaction.IsEmpty() || !entry.GetGear())
 			{
-				QM_Log.Warn("Roles", "QM_Config_Invalid", string.Format("role %1: base kit %2 skipped, it needs faction and data", role.m_sId, i + 1));
+				QM_Log.Warn("Roles", "QM_Config_Invalid", string.Format("role %1: base kit %2 skipped, it needs a faction and readable gear ('gear' or 'data')", role.m_sId, i + 1));
 				continue;
 			}
 
@@ -603,7 +629,17 @@ class QM_RoleStore
 				context.WriteValue("faction", entry.m_sFaction);
 				string kitPrefab = entry.m_sCharacterPrefab;
 				context.WriteValue("characterPrefab", kitPrefab);
-				context.WriteValue("data", entry.m_sData);
+				QM_LoadoutModel gear = entry.GetGear();
+				if (gear)
+				{
+					context.StartObject("gear");
+					gear.Write(context);
+					context.EndObject();
+				}
+
+				if (!entry.m_sData.IsEmpty())
+					context.WriteValue("data", entry.m_sData);
+
 				if (QM_QuickSlots.HasEntries(entry.m_aQuickSlots))
 					context.WriteValue("quickSlots", entry.m_aQuickSlots);
 

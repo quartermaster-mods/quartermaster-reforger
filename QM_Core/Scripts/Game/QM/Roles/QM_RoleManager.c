@@ -342,6 +342,8 @@ class QM_RoleManager
 			kitCopy.m_sFaction = kit.m_sFaction;
 			kitCopy.m_sCharacterPrefab = kit.m_sCharacterPrefab;
 			kitCopy.m_sData = kit.m_sData;
+			if (kit.GetGear())
+				kitCopy.m_Gear = kit.GetGear().Copy();
 			kitCopy.m_aQuickSlots.Copy(kit.m_aQuickSlots);
 			role.m_aBaseKits.Insert(kitCopy);
 		}
