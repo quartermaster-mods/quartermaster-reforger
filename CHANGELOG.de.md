@@ -18,7 +18,7 @@ Loadouts mit Mod-Kleidung und Item-Regeln, die der Prefab-Vererbung folgen.
 
 [Hinzugefügt] Mit ausgeschalteten Rollen und `kits.withoutRoles` an zeigt die Vorschau im Deployment-Menü den Soldaten mit der Grundausstattung, mit der er spawnt: ohne Gewehr, Helm, Weste und Rucksack. Mit Rollen an zeigt sie wie bisher den Soldaten der Rolle.
 
-[Geändert] Der Reiter der Setup-Seite heißt jetzt „QM-Setup“ und die Funkgerät-Zeile „Funkgerät für alle Soldaten“: Uniformen und Funkgerät gelten auch für Spawns ohne Rolle. „Save and close“ zählt keine neu aufzunehmenden Loadouts und Grundausstattungen mehr: Ein Loadout sitzt auch auf dem Soldaten eines anderen Sets oder einer anderen Fraktion vollständig, wie der Self-Test jetzt prüft (US-Loadout auf einem USSR-Soldaten).
+[Geändert] Der Reiter der Setup-Seite heißt jetzt „QM-Setup“ und die Funkgerät-Zeile „Funkgerät für alle Spieler“: Uniformen und Funkgerät gelten auch für Spawns ohne Rolle. „Save and close“ zählt keine neu aufzunehmenden Loadouts und Grundausstattungen mehr: Ein Loadout sitzt auch auf dem Soldaten eines anderen Sets oder einer anderen Fraktion vollständig, wie der Self-Test jetzt prüft (US-Loadout auf einem USSR-Soldaten).
 
 [Hinzugefügt] Beim Serverstart schreibt Quartermaster jedes Loadout ins Log, das Items enthält, die keine geladene Mod mitbringt (`QM_Loadout_ItemsMissing`, mit den Namen der Items). So erfährt es der Admin vor dem ersten Spieler an der Kiste. Die Loadouts werden weiter angeboten.
 

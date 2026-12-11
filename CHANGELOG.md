@@ -18,7 +18,7 @@ Loadouts with mod clothing, and item rules that follow prefab inheritance.
 
 [Added] With roles off and `kits.withoutRoles` on, the deploy menu previews the soldier with the base kit he spawns with: no rifle, helmet, vest or backpack. With roles on it shows the role's soldier as before.
 
-[Changed] The setup page tab is now "QM setup" and its radio row "Radio for every soldier": uniforms and radio also apply to spawns without a role. "Save and close" no longer counts loadouts and base kits to capture again: a loadout goes on the soldier of another set or faction completely, as the self-test now checks (US loadout on a USSR soldier).
+[Changed] The setup page tab is now "QM setup" and its radio row "Radio for every player": uniforms and radio also apply to spawns without a role. "Save and close" no longer counts loadouts and base kits to capture again: a loadout goes on the soldier of another set or faction completely, as the self-test now checks (US loadout on a USSR soldier).
 
 [Added] At server start, Quartermaster logs every loadout with items that no loaded mod provides (`QM_Loadout_ItemsMissing`, with the item names), so the admin finds out before a player does at the locker. The loadouts stay offered.
 
