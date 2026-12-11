@@ -182,6 +182,10 @@ class QM_InventoryGuard
 		SCR_InventoryStorageManagerComponent manager = SCR_InventoryStorageManagerComponent.Cast(character.FindComponent(SCR_InventoryStorageManagerComponent));
 		foreach (int i, IEntity item : items)
 		{
+			// Gone already: it was inside a vest or backpack removed earlier in this loop (11 December 2026, Fsch)
+			if (!item)
+				continue;
+
 			ResourceName prefab = PrefabOf(item);
 			QM_Log.Info("Arsenal", "QM_Guard_Removed", string.Format("player %1: %2 %3 [%4], carried at spawn: %5", playerId, verb, FilePath.StripPath(prefab), CategoryOf(prefab), reasons[i]));
 			if (remove)
