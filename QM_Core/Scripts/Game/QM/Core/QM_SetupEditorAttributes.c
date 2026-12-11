@@ -747,8 +747,19 @@ class QM_SetupBuilder
 			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), draft.m_sRoles, camoSummary, radioSummary));
 
 		QM_SetupDraft.Reset();
-		string refused;
-		QM_ConfigReload.ReloadAll_S(playerId, refused, false);
+
+		// Only roles.json changed on disk, and only if roles or radio changed. Uniforms live in the config in memory:
+		// applying is enough, and no reload resends the extra items to every client (QM_SetExtraItems_S).
+		if (rolesChanged)
+		{
+			string refused;
+			QM_ConfigReload.ReloadAll_S(playerId, refused, false);
+		}
+		else
+		{
+			QM_ConfigReload.ApplyAll_S();
+		}
+
 		if (controller)
 			controller.QM_Notify("QM_Setup_AppliedNotice");
 	}

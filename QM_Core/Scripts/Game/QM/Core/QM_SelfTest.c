@@ -181,6 +181,7 @@ class QM_SelfTest
 		RunCapturedBaseKitCase();
 		RunLockerRoleFilterCase();
 		RunOfferOrderCase();
+		RunTakeCheckCase();
 		RunLockerSettingsCase();
 		RunGmOnlyRoleCase();
 		RunCostModeCase();
@@ -269,6 +270,8 @@ class QM_SelfTest
 		RunKitWithoutRoleCase(Vector(1195, 2, 3280));
 		RunCamoChoicesCase();
 		RunCamoOverrideCase();
+		RunSetupTimingCase();
+		RunApplyTimingCase();
 
 		// Conflict bases get their factions a few seconds after the start
 		if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
@@ -597,6 +600,164 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_OfferOrder", text);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "offer order: " + text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Locker menu and "Take loadout" actions: a take is only done when the slot still holds the loadout the player saw
+	protected static void RunTakeCheckCase()
+	{
+		array<ref QM_Loadout> keep = {};
+		array<QM_Loadout> offer = {};
+		array<string> names = {"GrpFhr", "Schuetze"};
+		foreach (int i, string name : names)
+		{
+			QM_Loadout loadout = new QM_Loadout();
+			loadout.m_sId = "take_" + i;
+			loadout.m_sName = name;
+			keep.Insert(loadout);
+			offer.Insert(loadout);
+		}
+
+		bool same = QM_LockerService.OfferMatches(offer, 1, "Schuetze", "take_1");
+		bool noId = QM_LockerService.OfferMatches(offer, 1, "Schuetze", string.Empty);
+		bool otherName = QM_LockerService.OfferMatches(offer, 1, "GrpFhr", "take_1");
+		bool otherId = QM_LockerService.OfferMatches(offer, 1, "Schuetze", "take_0");
+		bool outside = QM_LockerService.OfferMatches(offer, 2, "Schuetze", string.Empty);
+
+		string text = string.Format("same %1, without ID %2, other name %3, other ID %4, slot outside %5 (expected true true false false false)", same, noId, otherName, otherId, outside);
+		if (same && noId && !otherName && !otherId && !outside)
+			QM_Log.Info("Test", "QM_SelfTest_TakeCheck", text);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "take check: " + text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Measures what the QM setup page and "Save and close" cost on the server, step by step (Fsch, 11 December 2026:
+	//! frames of about 290 ms when the page opened and when it was saved). Information only, no pass or fail.
+	protected static void RunSetupTimingCase()
+	{
+		array<Faction> factions = {};
+		QM_LockerEditorAttributes.GetFactions(factions);
+		int count = Math.Min(factions.Count(), 6);
+
+		string passes;
+		for (int pass = 0; pass < 2; pass++)
+		{
+			int start = System.GetTickCount();
+			int sets;
+			for (int i = 0; i < count; i++)
+			{
+				SCR_Faction faction = SCR_Faction.Cast(factions[i]);
+				if (!faction)
+					continue;
+
+				array<string> sources = {};
+				QM_SetupEditorAttributes.GetCamoSources(faction, sources);
+				array<string> values = {};
+				array<string> names = {};
+				foreach (string source : sources)
+					sets += QM_SetupEditorAttributes.GetCamoSets(faction.GetFactionKey(), source, values, names);
+			}
+
+			passes += string.Format(" page pass %1: %2 ms (%3 factions, %4 sets);", pass + 1, System.GetTickCount() - start, count, sets);
+		}
+
+		int t = System.GetTickCount();
+		string refused;
+		QM_ConfigReload.ReloadAll_S(0, refused, false);
+		int reload = System.GetTickCount() - t;
+
+		t = System.GetTickCount();
+		QM_SourceRegistry.ClearResolved();
+		QM_SpawnService.Reload();
+		int spawn = System.GetTickCount() - t;
+
+		t = System.GetTickCount();
+		QM_Radio.Init();
+		int radio = System.GetTickCount() - t;
+
+		t = System.GetTickCount();
+		QM_RuleStore.Get().ResetContext();
+		int rules = System.GetTickCount() - t;
+
+		t = System.GetTickCount();
+		QM_RoleService.PublishRoles();
+		int roles = System.GetTickCount() - t;
+
+		QM_Log.Info("Test", "QM_SelfTest_SetupTiming", string.Format("%1 reload files %2 ms, spawn %3 ms, radio %4 ms, rules %5 ms, roles %6 ms", passes, reload, spawn, radio, rules, roles));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Measures the biggest US loadout of the profile on a rifleman: apply, capture and the faction's offer.
+	//! Information only (Fsch, 11 December 2026: a frame of 114 ms when GrpFhr with 137 items was taken).
+	protected static void RunApplyTimingCase()
+	{
+		QM_LoadoutStore store = QM_LoadoutStore.Get();
+		array<QM_Loadout> loadouts = {};
+		int t = System.GetTickCount();
+		if (store)
+			store.GetForFaction("US", 100, loadouts, true);
+
+		int offer = System.GetTickCount() - t;
+		QM_Loadout biggest;
+		int biggestItems;
+		foreach (QM_Loadout loadout : loadouts)
+		{
+			QM_LoadoutModel gear = loadout.GetGear();
+			if (gear && gear.m_Root && gear.m_Root.CountItems() > biggestItems)
+			{
+				biggest = loadout;
+				biggestItems = gear.m_Root.CountItems();
+			}
+		}
+
+		if (!biggest)
+		{
+			QM_Log.Info("Test", "QM_SelfTest_ApplyTiming", string.Format("no US loadout in this profile (offer of %1 loadouts: %2 ms)", loadouts.Count(), offer));
+			return;
+		}
+
+		IEntity character = Spawn(RIFLEMAN, Vector(1200, 2, 3280));
+		if (!character)
+			return;
+
+		t = System.GetTickCount();
+		string report;
+		bool applied = QM_LoadoutApplier.ApplyModel(character, biggest.GetGear(), biggest.m_sFaction, report, 0, true);
+		int apply = System.GetTickCount() - t;
+
+		t = System.GetTickCount();
+		string captured = QM_LoadoutApplier.Capture(character);
+		int capture = System.GetTickCount() - t;
+
+		// Second QM apply on a fresh rifleman: the prefabs are loaded now
+		int again = -1;
+		IEntity second = Spawn(RIFLEMAN, Vector(1203, 2, 3280));
+		if (second)
+		{
+			t = System.GetTickCount();
+			QM_LoadoutApplier.ApplyModel(second, biggest.GetGear(), biggest.m_sFaction, report, 0, true);
+			again = System.GetTickCount() - t;
+		}
+
+		// The same gear with vanilla's own apply (SCR_PlayerArsenalLoadout.c:141-145, :383), captured on a rifleman
+		int vanillaMs = -1;
+		bool vanillaApplied;
+		IEntity third = Spawn(RIFLEMAN, Vector(1206, 2, 3280));
+		if (third)
+		{
+			JsonLoadContext context = new JsonLoadContext();
+			if (context.LoadFromString(captured))
+			{
+				t = System.GetTickCount();
+				vanillaApplied = SCR_PlayerArsenalLoadout.ApplyLoadoutString(third, context);
+				vanillaMs = System.GetTickCount() - t;
+			}
+		}
+
+		string text = string.Format("'%1' (%2 items): QM apply %3 ms (applied %4), again %5 ms; vanilla apply %6 ms (applied %7)", biggest.m_sName, biggestItems, apply, applied, again, vanillaMs, vanillaApplied);
+		text += string.Format("; capture %1 ms, offer of %2 loadouts %3 ms", capture, loadouts.Count(), offer);
+		QM_Log.Info("Test", "QM_SelfTest_ApplyTiming", text);
 	}
 
 	//------------------------------------------------------------------------------------------------

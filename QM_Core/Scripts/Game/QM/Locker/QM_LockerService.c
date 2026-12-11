@@ -315,7 +315,7 @@ class QM_LockerService
 
 		array<QM_Loadout> offer = {};
 		GetOffer(user, offer, locker);
-		if (slot < 0 || slot >= offer.Count() || offer[slot].m_sName != name || (!id.IsEmpty() && offer[slot].m_sId != id))
+		if (!OfferMatches(offer, slot, name, id))
 		{
 			QM_Log.Info("Locker", "QM_Locker_OfferChanged", string.Format("player %1: slot %2 no longer holds '%3' (%4), take refused, offer sent again", playerId, slot, name, id));
 			Notify(playerId, "QM_Locker_NotFound");
@@ -324,6 +324,16 @@ class QM_LockerService
 		}
 
 		Take(user, locker, slot);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! true if slot still holds the loadout the player saw: same name, and the same ID when the player got one
+	static bool OfferMatches(notnull array<QM_Loadout> offer, int slot, string name, string id)
+	{
+		if (slot < 0 || slot >= offer.Count() || !offer[slot])
+			return false;
+
+		return offer[slot].m_sName == name && (id.IsEmpty() || offer[slot].m_sId == id);
 	}
 
 	//------------------------------------------------------------------------------------------------

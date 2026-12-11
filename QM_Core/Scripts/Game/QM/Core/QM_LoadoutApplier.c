@@ -315,6 +315,19 @@ class QM_LoadoutApplier
 			return;
 		}
 
+		// A skipped item leaves its place empty, and the container's own default content can sit there instead (Fsch,
+		// 11 December 2026: GRS_Chest_Admin_Pouch_1_Coyote in the vest of PrSchütze where Kagwerks was saved). Up to as
+		// many extras as items were skipped are expected: logged, no notice to the player.
+		if (missing.IsEmpty() && !skipped.IsEmpty() && actual.Count() <= skipped.Count())
+		{
+			string extras;
+			foreach (string extra : actual)
+				extras += " " + QM_LoadoutModel.NameOf(QM_LoadoutModel.FullName(extra));
+
+			QM_Log.Info(AREA, "QM_Locker_Applied", string.Format("target and actual state match (%1 items); in place of %2 skipped item(s) the character carries:%3", target.Count(), skipped.Count(), extras));
+			return;
+		}
+
 		QM_Log.Warn(AREA, "QM_Locker_ApplyMismatch", string.Format("player %1: %2 missing, %3 extra", playerId, missing.Count(), actual.Count()));
 		if (playerId > 0)
 			QM_LockerService.Notify(playerId, "QM_Locker_ApplyMismatch");

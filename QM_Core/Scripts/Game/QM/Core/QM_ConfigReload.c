@@ -26,6 +26,9 @@ class QM_ConfigReload
 		if (!QM_Authority.IsAuthority())
 			return false;
 
+		// System.GetTickCount as in SCR_FloatersFinderPlugin.c:116-118
+		int start = System.GetTickCount();
+
 		string loaded;
 		if (withConfig)
 		{
@@ -73,11 +76,11 @@ class QM_ConfigReload
 
 		if (outRefused.IsEmpty())
 		{
-			QM_Log.Info("Config", "QM_Config_Reloaded", string.Format("%1 reloaded %2", by, loaded));
+			QM_Log.Info("Config", "QM_Config_Reloaded", string.Format("%1 reloaded %2 in %3 ms", by, loaded, System.GetTickCount() - start));
 			return true;
 		}
 
-		QM_Log.Warn("Config", "QM_Config_Reloaded", string.Format("%1 reloaded %2; kept the previous state of %3 (see QM_Config_Invalid above)", by, loaded, outRefused));
+		QM_Log.Warn("Config", "QM_Config_Reloaded", string.Format("%1 reloaded %2 in %3 ms; kept the previous state of %4 (see QM_Config_Invalid above)", by, loaded, System.GetTickCount() - start, outRefused));
 		return false;
 	}
 
@@ -90,6 +93,7 @@ class QM_ConfigReload
 		if (!QM_Authority.IsAuthority())
 			return;
 
+		int start = System.GetTickCount();
 		QM_SourceRegistry.ClearResolved();
 		QM_SpawnService.Reload();
 		QM_Radio.Init();
@@ -103,6 +107,8 @@ class QM_ConfigReload
 			QM_SpawnService.Publish(playerId);
 			QM_LockerService.SendOfferToPlayer(playerId);
 		}
+
+		QM_Log.Info("Config", "QM_Config_Applied", string.Format("applied the current state in %1 ms (%2 players)", System.GetTickCount() - start, players.Count()));
 	}
 
 	//------------------------------------------------------------------------------------------------
