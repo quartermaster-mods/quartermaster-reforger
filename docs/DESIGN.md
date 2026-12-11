@@ -650,6 +650,8 @@ Open question: `kits.withoutRoles` defaults to on, so a server that runs with ro
 
 After this release: "Repair loadout" on top of the model, then the options page redesign (settings descriptors, dialog split).
 
+Also after 1.9.7 (Ben, 11 December 2026): check the server log error "'SCR_BaseResupplySupportStationComponent' needs a entity catalog manager!" (2 per start on Conflict Arland). It comes and goes between runs, also with FORTEX Framework alone and without QM, and is not linked to the SCR_EntityCatalog attribute fix. Find out whether it is a start-order race in vanilla or caused by a mod, and whether QM plays a part.
+
 ## QM Muster
 
 QM Muster reads a slot list from an admin-defined HTTPS URL and assigns squad, role and spawn point by Game Identity ID. It registers as provider `muster`; the admin points `sources.roles`, and if wanted `sources.groups` and `sources.spawn`, to it. The list is treated purely as data and is never executed.
