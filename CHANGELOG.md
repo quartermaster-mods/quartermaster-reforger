@@ -10,9 +10,13 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 Loadouts with mod clothing, and item rules that follow prefab inheritance.
 
-[Fixed] Loadouts with clothing from mods that add their own character slots (GRS, SHS, FORTEX and others) could not be taken on another kind of soldier or after the mod order changed: "… does not fit where it was saved". These slots are numbered by soldier and mod order, so the saved number pointed at a slot of another kind. Clothing now goes to a free slot of its kind; the server log lists each item it moved (`QM_Locker_Applied`, "moved: …"). loadouts.json is not changed.
+[Fixed] Loadouts with clothing from mods that add their own character slots (GRS, SHS, FORTEX and others) could not be taken on another kind of soldier or after the mod order changed: "… does not fit where it was saved". These slots are numbered by soldier and mod order, so the saved number pointed at a slot of another kind. Clothing now goes to a free slot of its kind; the server log lists each item it moved (`QM_Locker_Applied`, "moved: …").
 
 [Added] At server start, Quartermaster logs every loadout with items that no loaded mod provides (`QM_Loadout_ItemsMissing`, with the item names), so the admin finds out before a player does at the locker. The loadouts stay offered.
+
+[Changed] A loadout with items that cannot be equipped (their mod is not loaded, or there is no room) is now taken anyway: everything else goes on, the player gets a note with the number of skipped items, and the server log names them (`QM_Locker_Applied`, "skipped …"). The same applies to base kits. The new setting `locker.strictApply` ("Strict loadouts", default off) brings back the old way: the loadout goes on completely or not at all.
+
+[Changed] loadouts.json and roles.json keep each loadout and base kit as a readable `gear` object (the items, their slots and storages) instead of only the game's loadout string. Existing files are converted on the first start; the old `data` string stays next to it for one release, so a server can still go back to 1.9.6. The supply cost and the locker menu's item list are read from `gear`.
 
 [Changed] Item rules follow prefab inheritance: the nearest rule wins. Switching an item on releases it even when a parent prefab is denied or switched off (for example a GRS_Stranddhogg_Coyote under a denied GRS_Stranddhogg_Base), and switching it off blocks it even when a parent is allowed. The arsenal selection, crates, weapon racks, other arsenal menus and the inventory guard all show and enforce the same result. "Why is this off?" names the parent prefab whose rule decided.
 

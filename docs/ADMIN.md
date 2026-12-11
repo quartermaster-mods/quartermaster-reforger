@@ -27,6 +27,7 @@ Every server setting. The values below are the defaults; [examples/quartermaster
 | `locker.showLoadouts` | `role` | Which loadouts the locker offers: `role` (the player's own role and open loadouts) or `all` (every loadout of the faction). See [loadouts.json and the locker](#loadoutsjson-and-the-locker) |
 | `locker.rolelessSeeAll` | `true` | Players without a QM role (for example in a faction without QM roles) see every loadout of their faction |
 | `locker.faceChoice` | `true` | Players choose their face in the locker menu ("< Face x/y >"); kept after a respawn and a reconnect (`faces.json`). Off: the row is hidden and stored faces are not applied, the file stays |
+| `locker.strictApply` | `false` | "Strict loadouts". On: a loadout (or base kit) goes on completely or not at all; if one item fails, the player keeps their gear. Off: items that cannot be equipped (mod not loaded, no room) are skipped, the player gets a note with their number, the rest goes on |
 | `locker.takeAssignsRole` | `false` | Taking another role's loadout also gives the player that role, as if chosen in the deploy menu: role limits and `roles.lockAfterFirstChoice` apply |
 | `capture.allowed` | `both` | Who may capture loadouts and base kits: `admin` (logged-in server admins), `gm` (players with Game Master rights), `both`, or `everyone` (test servers only) |
 | `gm.rights` | `all` | What a Game Master may do with QM: `all`, `none`, or a list of functions. Functions: `editLocker` (the locker attributes, see [Settings per locker](#settings-per-locker)) and `changeRole` (the "QM role" attribute of a player, see [Roles from the Game Master](#roles-from-the-game-master)). Functions also: `settings` (the QM settings page, with `gm.settingsAccess` `both`). Example: `"rights": ["editLocker"]` |
@@ -114,7 +115,9 @@ To add a loadout: dress at the arsenal, go to a locker, choose "Save loadout in 
 
 To change or remove a loadout in game: take it at a locker, then use "Overwrite loadout: <name> (<id>)" (your current gear replaces it; name, roles and cooldown stay, so you can adjust it at the arsenal first) or "Delete loadout: <name> (<id>)". Both act on the loadout you last took or captured and are shown to whoever may capture. Every player's locker updates right away.
 
-Loadout strings (`data`) and `characterPrefab` are written by the game: do not edit them by hand.
+Each loadout's gear is stored as `gear`: an object with the soldier's `prefab`, its `storages` (each a `class`, an `index` and the items in its `slots`, every item again with `prefab` and its own `storages`), the clothing `area` of each worn item, `labels` and `activeWeapon`. QM writes it on capture; it is readable, but edit it only to remove an item, and keep a backup. Files from 1.9.6 and older hold only the game's loadout string `data`; QM converts it to `gear` on the first start and keeps `data` next to it for one release, so you can still go back to 1.9.6. `characterPrefab` is written by the game as well.
+
+When a loadout holds items that cannot be equipped (their mod is not loaded, or there is no room), QM equips the rest and names what it skipped; with `locker.strictApply` on, the loadout goes on completely or not at all.
 
 ### The locker menu
 
@@ -245,7 +248,8 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Browser_Released` | "Release arsenal": who released which factions, how many items were switched on, how many role settings were removed |
 | `QM_Locker_ApplyFailed` | A loadout could not be taken: the full report (the Game Master sees one sentence in the game) |
 | `QM_Loadout_ItemsMissing` | Server start: a loadout holds items no loaded mod provides (named), so taking it will fail. Load the mod or recapture the loadout |
-| `QM_Locker_Applied` | A loadout was taken; "moved: …" lists mod clothing that went to another slot of its kind than the one saved |
+| `QM_Locker_Applied` | A loadout was taken; "moved: …" lists mod clothing that went to another slot of its kind than the one saved, "skipped N (M items): …" the items that could not be equipped, each with its place and reason |
+| `QM_Loadouts_Converted` | Server start: loadouts that had only `data` got their `gear` (first start after the update) |
 | `QM_Rules_Survey` | Server start: how many items the default profile allows and why the rest is hidden. Player log: the same for the player's role; if the two differ, the rules did not arrive whole |
 
 ## Known limits of 1.9.6
