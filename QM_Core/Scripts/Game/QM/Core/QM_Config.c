@@ -89,6 +89,14 @@ class QM_Config
 	bool m_bKitsCompass = true;
 	bool m_bKitsRadio = true;
 
+	//! Uniform override (Ben, 11 December 2026): on, every spawn of a faction with a chosen set, with or without a QM
+	//! role, comes as that set's soldier (QM_Camo). Off: the scenario's and the roles' own soldiers.
+	bool m_bCamoOverride;
+
+	//! Chosen sets, one "FACTION=value" each; value as in QM_SetupEditorAttributes.GetCamoChoices ("folder" of the
+	//! faction itself, "OTHER|folder" of another faction). Kept while the override is off.
+	ref array<string> m_aCamoSets = {};
+
 	//! Flags of the settings page button box (QM_KitItemsEditorAttribute)
 	static const int KIT_MAP = 1;
 	static const int KIT_COMPASS = 2;
@@ -417,6 +425,16 @@ class QM_Config
 			context.EndObject();
 		}
 
+		if (context.DoesObjectExist("camo") && context.StartObject("camo"))
+		{
+			bool camoOverride;
+			if (context.ReadValue("override", camoOverride))
+				m_bCamoOverride = camoOverride;
+
+			ReadNames(context, "sets", m_aCamoSets);
+			context.EndObject();
+		}
+
 		if (context.DoesObjectExist("radio") && context.StartObject("radio"))
 		{
 			bool retune;
@@ -453,11 +471,41 @@ class QM_Config
 		summary += string.Format(", gm.rights=%1, ui.playerListRoles=%2", JoinRights(), m_sUiPlayerListRoles);
 		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3, locker.menu=%4, locker.faceChoice=%5, locker.strictApply=%6", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole, m_bLockerMenu, m_bLockerFaceChoice, m_bLockerStrictApply);
 		summary += string.Format(", kits.withoutRoles=%1, kits.map=%2, kits.compass=%3, kits.radio=%4", m_bKitsWithoutRoles, m_bKitsMap, m_bKitsCompass, m_bKitsRadio);
+		summary += ", camo.override=" + m_bCamoOverride.ToString() + ", camo.sets=" + m_aCamoSets.Count().ToString();
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
 		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5, arsenal.gmSeesAll=%6",
 			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing, m_bArsenalGmSeesAll);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the chosen uniform set of the faction (camo.sets), also while the override is off; empty: none
+	string GetCamoSet(string factionKey)
+	{
+		string prefix = factionKey + "=";
+		foreach (string line : m_aCamoSets)
+		{
+			if (line.StartsWith(prefix))
+				return line.Substring(prefix.Length(), line.Length() - prefix.Length());
+		}
+
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Sets or (empty value) clears the faction's uniform set
+	void SetCamoSet(string factionKey, string value)
+	{
+		string prefix = factionKey + "=";
+		for (int i = m_aCamoSets.Count() - 1; i >= 0; i--)
+		{
+			if (m_aCamoSets[i].StartsWith(prefix))
+				m_aCamoSets.Remove(i);
+		}
+
+		if (!value.IsEmpty())
+			m_aCamoSets.Insert(prefix + value);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -779,6 +827,11 @@ class QM_Config
 		context.WriteValue("map", m_bKitsMap);
 		context.WriteValue("compass", m_bKitsCompass);
 		context.WriteValue("radio", m_bKitsRadio);
+		context.EndObject();
+
+		context.StartObject("camo");
+		context.WriteValue("override", m_bCamoOverride);
+		context.WriteValue("sets", m_aCamoSets);
 		context.EndObject();
 
 		context.StartObject("radio");

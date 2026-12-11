@@ -265,6 +265,7 @@ class QM_SelfTest
 		RunLenientCase(RIFLEMAN, Vector(1190, 2, 3280));
 		RunKitWithoutRoleCase(Vector(1195, 2, 3280));
 		RunCamoChoicesCase();
+		RunCamoOverrideCase();
 
 		// Conflict bases get their factions a few seconds after the start
 		if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
@@ -1722,6 +1723,80 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_KitWithoutRole", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "kit without role case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Uniform override (Ben, 11 December 2026): with camo.override on and a USSR set for US, the scenario's US loadout
+	//! (no QM role) and the US role slots give soldiers of that set; off gives the scenario's soldier again
+	protected static void RunCamoOverrideCase()
+	{
+		QM_Config config = QM_Config.Get();
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		bool overrideBefore = config.m_bCamoOverride;
+		array<string> setsBefore = {};
+		setsBefore.Copy(config.m_aCamoSets);
+
+		// The first USSR set with a rifleman (not every set has every role)
+		array<string> values = {};
+		array<string> names = {};
+		QM_SetupEditorAttributes.GetCamoSets("US", "USSR", values, names);
+		string value, folder, sourceKey;
+		foreach (string candidate : values)
+		{
+			QM_SetupEditorAttributes.ParseSet(candidate, "US", sourceKey, folder);
+			if (!QM_SetupEditorAttributes.FindSoldier(sourceKey, folder, "ROLE_RIFLEMAN").IsEmpty())
+			{
+				value = candidate;
+				break;
+			}
+		}
+
+		SCR_FactionPlayerLoadout scenario;
+		foreach (SCR_BasePlayerLoadout loadout : loadoutManager.GetPlayerLoadouts())
+		{
+			SCR_FactionPlayerLoadout factionLoadout = SCR_FactionPlayerLoadout.Cast(loadout);
+			if (factionLoadout && !QM_RoleSlotLoadout.Cast(loadout) && !SCR_PlayerArsenalLoadout.Cast(loadout) && factionLoadout.GetFactionKey() == "US")
+			{
+				scenario = factionLoadout;
+				break;
+			}
+		}
+
+		if (value.IsEmpty() || !scenario)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "camouflage override case: no USSR set with a rifleman or no US scenario loadout");
+			return;
+		}
+
+		config.m_bCamoOverride = true;
+		config.SetCamoSet("US", value);
+		QM_RoleService.PublishRoles();
+		ResourceName mapped = scenario.GetLoadoutResource();
+		int slots, slotsMapped;
+		foreach (SCR_BasePlayerLoadout each : loadoutManager.GetPlayerLoadouts())
+		{
+			QM_RoleSlotLoadout slot = QM_RoleSlotLoadout.Cast(each);
+			if (!slot || slot.GetFactionKey() != "US")
+				continue;
+
+			slots++;
+			if (QM_SetupEditorAttributes.FolderOf(slot.GetLoadoutResource()) == folder)
+				slotsMapped++;
+		}
+
+		config.m_bCamoOverride = false;
+		QM_Camo.Publish_S();
+		ResourceName kept = scenario.GetLoadoutResource();
+
+		config.m_bCamoOverride = overrideBefore;
+		config.m_aCamoSets.Copy(setsBefore);
+		QM_RoleService.PublishRoles();
+
+		string result = "set " + value + ": no role " + FilePath.StripPath(mapped) + ", off " + FilePath.StripPath(kept) + ", US role slots " + slotsMapped.ToString() + "/" + slots.ToString();
+		if (QM_SetupEditorAttributes.FolderOf(mapped) == folder && QM_SetupEditorAttributes.FolderOf(kept) != folder && slotsMapped == slots)
+			QM_Log.Info("Test", "QM_SelfTest_CamoOverride", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "camouflage override case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

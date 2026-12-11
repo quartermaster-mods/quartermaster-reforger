@@ -32,6 +32,11 @@ modded class SCR_LoadoutManager
 	[RplProp()]
 	protected bool m_bQM_RoleOnMap;
 
+	//! Uniform override (QM_Camo): first line "1" or "0" (camo.override), then one "FACTION=value" per chosen set.
+	//! The sets travel also while the override is off: the setup page lists the sets of the saved faction.
+	[RplProp(onRplName: "QM_OnCamoTableChanged")]
+	protected string m_sQM_CamoTable;
+
 	static const int QM_PLAYER_LIST_OFF = 0;
 	static const int QM_PLAYER_LIST_FACTION = 1;
 	static const int QM_PLAYER_LIST_ALL = 2;
@@ -82,6 +87,30 @@ modded class SCR_LoadoutManager
 		QM_EnsureRoleSlots();
 		QM_ApplyRoleSlotTable();
 		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: sets the uniform table and replicates it
+	void QM_SetCamoTable_S(string table)
+	{
+		if (table == m_sQM_CamoTable)
+			return;
+
+		m_sQM_CamoTable = table;
+		QM_Camo.Invalidate();
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string QM_GetCamoTable()
+	{
+		return m_sQM_CamoTable;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void QM_OnCamoTableChanged()
+	{
+		QM_Camo.Invalidate();
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -12,6 +12,8 @@ class QM_SetupEditorAttributes
 
 	static const string KEY_ROLES = "roles";
 	static const string KEY_CAMO = "camo";
+	static const string KEY_CAMO_FACTION = "camoFaction";
+	static const string KEY_CAMO_OVERRIDE = "camoOverride";
 	static const string KEY_RADIO = "radio";
 
 	//! Radio answer: no radio from the setup, every soldier keeps the one he spawns with
@@ -101,6 +103,93 @@ class QM_SetupEditorAttributes
 		}
 
 		return outValues.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The factions whose uniforms a faction may wear (two-step uniform choice, Ben, 11 December 2026): itself first,
+	//! then every other faction of the modset with at least one set, in the order of GetCamoChoices
+	static int GetCamoSources(SCR_Faction faction, notnull array<string> outKeys)
+	{
+		outKeys.Clear();
+		array<string> values = {};
+		array<string> names = {};
+		GetCamoChoices(faction, values, names);
+		string ownKey = faction.GetFactionKey();
+		foreach (string value : values)
+		{
+			string sourceKey, folder;
+			ParseSet(value, ownKey, sourceKey, folder);
+			if (!outKeys.Contains(sourceKey))
+				outKeys.Insert(sourceKey);
+		}
+
+		return outKeys.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The sets of one source faction as camo.sets values for the faction (own: "folder", other: "KEY|folder"), with
+	//! their names
+	static int GetCamoSets(string factionKey, string sourceKey, notnull array<string> outValues, notnull array<string> outNames)
+	{
+		outValues.Clear();
+		outNames.Clear();
+		array<string> folders = {};
+		GetSetsOf(sourceKey, folders);
+		foreach (string folder : folders)
+		{
+			if (sourceKey == factionKey)
+				outValues.Insert(folder);
+			else
+				outValues.Insert(sourceKey + SET_SEPARATOR + folder);
+
+			outNames.Insert(SetName(folder, folders));
+		}
+
+		return outValues.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the first set of the source faction for the faction, else empty
+	static string FirstSetValue(string factionKey, string sourceKey)
+	{
+		array<string> values = {};
+		array<string> names = {};
+		if (GetCamoSets(factionKey, sourceKey, values, names) == 0)
+			return string.Empty;
+
+		return values[0];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The saved set of the faction: quartermaster.json on the server, the replicated table on clients
+	static string SavedCamo(string factionKey)
+	{
+		if (QM_Authority.IsAuthority())
+			return QM_Config.Get().GetCamoSet(factionKey);
+
+		return QM_Camo.GetSet(factionKey);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool SavedCamoOverride()
+	{
+		if (QM_Authority.IsAuthority())
+			return QM_Config.Get().m_bCamoOverride;
+
+		return QM_Camo.IsOverride();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the faction whose uniforms the faction wears now (the source of its saved set), else the faction itself
+	static string SavedCamoSource(string factionKey)
+	{
+		string value = SavedCamo(factionKey);
+		if (value.IsEmpty())
+			return factionKey;
+
+		string sourceKey, folder;
+		ParseSet(value, factionKey, sourceKey, folder);
+		return sourceKey;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -514,8 +603,14 @@ class QM_SetupDraft
 
 	string m_sRoles = QM_SetupEditorAttributes.ROLES_KEEP;
 
-	//! Faction key -> folder of the chosen camouflage set; a faction without entry keeps its soldiers
+	//! Faction key -> chosen set value (camo.sets format, empty: none); only changed rows
 	ref map<string, string> m_mCamo = new map<string, string>();
+
+	//! Faction key -> key of the faction whose uniforms it gets now; its first set is saved (QM_SetupBuilder.Apply_S)
+	ref map<string, string> m_mCamoFaction = new map<string, string>();
+
+	//! camo.override: -1 unchanged, 0 off, 1 on
+	int m_iCamoOverride = -1;
 
 	//! Empty: keep the current baseKitItems radio; RADIO_OWN: none; otherwise the radio prefab for every role
 	string m_sRadio;
@@ -538,7 +633,7 @@ class QM_SetupDraft
 	//------------------------------------------------------------------------------------------------
 	bool HasChanges()
 	{
-		return m_sRoles != QM_SetupEditorAttributes.ROLES_KEEP || !m_mCamo.IsEmpty() || !m_sRadio.IsEmpty();
+		return m_sRoles != QM_SetupEditorAttributes.ROLES_KEEP || !m_mCamo.IsEmpty() || !m_mCamoFaction.IsEmpty() || m_iCamoOverride >= 0 || !m_sRadio.IsEmpty();
 	}
 }
 
@@ -582,45 +677,51 @@ class QM_SetupBuilder
 			return;
 		}
 
+		// Uniforms (Ben, 11 December 2026): camo.* in quartermaster.json, applied at spawn (QM_Camo); roles.json keeps
+		// the roles' own soldiers, so switching the override off brings them back
+		QM_Config config = QM_Config.Get();
 		string camoSummary;
 		int recapture;
-		foreach (string factionKey, string camoValue : draft.m_mCamo)
+		bool camoChanged;
+		if (draft.m_iCamoOverride >= 0)
 		{
-			string sourceKey, folder;
-			QM_SetupEditorAttributes.ParseSet(camoValue, factionKey, sourceKey, folder);
-			SCR_Faction faction = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey(factionKey));
-			if (!faction)
+			config.m_bCamoOverride = draft.m_iCamoOverride == 1;
+			camoSummary += " override=" + config.m_bCamoOverride.ToString();
+			camoChanged = true;
+		}
+
+		array<string> camoKeys = {};
+		foreach (string changedKey, string changedSource : draft.m_mCamoFaction)
+			camoKeys.Insert(changedKey);
+
+		foreach (string setKey, string setValue : draft.m_mCamo)
+		{
+			if (!camoKeys.Contains(setKey))
+				camoKeys.Insert(setKey);
+		}
+
+		foreach (string factionKey : camoKeys)
+		{
+			// A new uniform faction starts with its first set: the set row lists that faction's sets once the page
+			// opens again (the presets are built when the page opens, SCR_BasePresetsEditorAttribute.c:31-34)
+			string camoValue;
+			string sourceKey;
+			if (draft.m_mCamoFaction.Find(factionKey, sourceKey))
+				camoValue = QM_SetupEditorAttributes.FirstSetValue(factionKey, sourceKey);
+			else
+				camoValue = draft.m_mCamo.Get(factionKey);
+
+			config.SetCamoSet(factionKey, camoValue);
+			camoChanged = true;
+			camoSummary += " " + factionKey + "=" + camoValue;
+			if (camoValue.IsEmpty())
 				continue;
 
-			int changed;
-			string missing;
-			set<string> newPrefabs = new set<string>();
+			// Captured on another soldier: the storage IDs do not fit the set's soldier
 			foreach (QM_Role role : store.GetRoles())
 			{
-				if (role.m_sFaction != factionKey && role.m_sFaction != QM_RoleStore.ANY_FACTION)
-					continue;
-
-				ResourceName soldier = QM_SetupEditorAttributes.FindCounterpart(sourceKey, folder, role.GetCharacterPrefab(factionKey));
-				if (soldier.IsEmpty())
-					soldier = QM_SetupEditorAttributes.FindSoldier(sourceKey, folder, role.m_sIconLabel);
-
-				if (soldier.IsEmpty())
-				{
-					missing += " " + role.m_sId;
-					continue;
-				}
-
-				if (role.m_sFaction == factionKey)
-					role.m_sCharacterPrefab = soldier;
-				else
-					role.m_mFactionPrefabs.Set(factionKey, soldier);
-
-				newPrefabs.Insert(soldier);
-				changed++;
-
-				// A base kit was captured on another soldier: its storage IDs do not fit the new one
 				QM_BaseKitEntry kit = role.FindBaseKit(factionKey);
-				if (kit && kit.m_sFaction == factionKey && kit.m_sCharacterPrefab != soldier)
+				if (kit && kit.m_sFaction == factionKey && !kit.m_sCharacterPrefab.IsEmpty() && QM_Camo.MapWith(camoValue, factionKey, kit.m_sCharacterPrefab) != kit.m_sCharacterPrefab)
 					recapture++;
 			}
 
@@ -628,11 +729,18 @@ class QM_SetupBuilder
 			QM_LoadoutStore.Get().GetForFaction(factionKey, int.MAX, loadouts, true);
 			foreach (QM_Loadout loadout : loadouts)
 			{
-				if (!loadout.m_sCharacterPrefab.IsEmpty() && !newPrefabs.Contains(loadout.m_sCharacterPrefab))
+				if (!loadout.m_sCharacterPrefab.IsEmpty() && QM_Camo.MapWith(camoValue, factionKey, loadout.m_sCharacterPrefab) != loadout.m_sCharacterPrefab)
 					recapture++;
 			}
+		}
 
-			camoSummary += string.Format(" %1=%2 (%3 roles, without soldier:%4)", factionKey, camoValue, changed, missing);
+		if (camoChanged && !config.SaveWithBackup())
+		{
+			QM_Log.Error("Config", "QM_Setup_Failed", string.Format("player %1 applied the setup, but quartermaster.json could not be written", playerId));
+			if (controller)
+				controller.QM_Notify("QM_Setup_FailedNotice");
+
+			return;
 		}
 
 		string radioSummary = "kept";
@@ -646,7 +754,8 @@ class QM_SetupBuilder
 			radioSummary = draft.m_sRadio;
 		}
 
-		if (!store.SaveWithBackup())
+		bool rolesChanged = draft.m_sRoles != QM_SetupEditorAttributes.ROLES_KEEP || !draft.m_sRadio.IsEmpty();
+		if (rolesChanged && !store.SaveWithBackup())
 		{
 			QM_Log.Error("Config", "QM_Setup_Failed", string.Format("player %1 applied the setup, but roles.json could not be written", playerId));
 			if (controller)
@@ -655,7 +764,7 @@ class QM_SetupBuilder
 			return;
 		}
 
-		QM_Log.Info("Config", "QM_Setup_Applied", string.Format("player %1 (%2) applied the setup: roles=%3, camouflage:%4, radio %5; loadouts and base kits to capture again: %6 (previous file: roles.json.bak)",
+		QM_Log.Info("Config", "QM_Setup_Applied", string.Format("player %1 (%2) applied the setup: roles=%3, uniforms:%4, radio %5; loadouts and base kits to capture again: %6 (previous files: roles.json.bak, quartermaster.json.bak)",
 			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), draft.m_sRoles, camoSummary, radioSummary, recapture));
 
 		QM_SetupDraft.Reset();
@@ -670,11 +779,15 @@ class QM_SetupBuilder
 [BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
 class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 {
-	[Attribute(desc: "roles, camo or radio")]
+	[Attribute(desc: "roles, camoOverride, camoFaction, camo or radio")]
 	protected string m_sQM_Key;
 
-	[Attribute("0", desc: "camo: index of the playable faction")]
+	[Attribute("0", desc: "camoFaction, camo: index of the faction (GetCamoFactions)")]
 	protected int m_iQM_Faction;
+
+	//! Client: the row's value when the page opened (camoFaction: a change greys out the set row until saved)
+	protected int m_iQM_OpenIndex = -1;
+	protected int m_iQM_CurrentIndex = -1;
 
 	//------------------------------------------------------------------------------------------------
 	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107)
@@ -691,12 +804,12 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			string text = "#QM_Setup_" + m_sQM_Key;
 			LocalizedString name = text + "_Name";
 			SCR_Faction faction;
-			if (m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO)
+			if (IsCamoRow())
 				faction = QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction);
 
-			// The camouflage question carries the faction's name (Faction.c:20)
+			// "Uniform faction (US)", "Uniform set (US)"
 			if (faction)
-				name = QM_Text.FactionLabel(faction.GetFactionKey());
+				name = QM_Text.Get("QM_Setup_" + m_sQM_Key + "_Name", faction.GetFactionKey());
 
 			m_UIInfo = QM_EditorAttributeUIInfo.Create(name, text + "_Description");
 		}
@@ -704,7 +817,8 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 		if (m_CategoryConfig.IsEmpty())
 			m_CategoryConfig = QM_SetupEditorAttributes.CATEGORY;
 
-		if (m_Layout.IsEmpty() && m_sQM_Key == QM_SetupEditorAttributes.KEY_RADIO)
+		// Dropdowns: a long list of sets overflowed as buttons (Ben, 11 December 2026)
+		if (m_Layout.IsEmpty() && (m_sQM_Key == QM_SetupEditorAttributes.KEY_RADIO || IsCamoRow()))
 			m_Layout = QM_SetupEditorAttributes.LAYOUT_DROPDOWN;
 		else if (m_Layout.IsEmpty())
 			m_Layout = QM_LockerEditorAttributes.LAYOUT_SELECTION;
@@ -745,20 +859,44 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 
 				break;
 			}
+			case QM_SetupEditorAttributes.KEY_CAMO_OVERRIDE:
+			{
+				outValues.Copy({"0", "1"});
+				outNames.Copy({"#QM_Setup_camoOverride_off", "#QM_Setup_camoOverride_on"});
+				break;
+			}
+			case QM_SetupEditorAttributes.KEY_CAMO_FACTION:
+			{
+				// Itself first, then every faction with uniform sets
+				SCR_Faction target = QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction);
+				if (!target)
+					break;
+
+				QM_SetupEditorAttributes.GetCamoSources(target, outValues);
+				foreach (string sourceKey : outValues)
+					outNames.Insert(QM_Text.FactionLabel(sourceKey));
+
+				break;
+			}
 			case QM_SetupEditorAttributes.KEY_CAMO:
 			{
-				outValues.Insert(string.Empty);
-				outNames.Insert("#QM_Setup_camo_keep");
+				// Keep, then the sets of the faction saved in the row above (the list is built when the page opens)
+				SCR_Faction owner = QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction);
+				if (!owner)
+					break;
+
+				string ownerKey = owner.GetFactionKey();
 				array<string> setValues = {};
 				array<string> setNames = {};
-				QM_SetupEditorAttributes.GetCamoChoices(QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction), setValues, setNames);
+				QM_SetupEditorAttributes.GetCamoSets(ownerKey, QM_SetupEditorAttributes.SavedCamoSource(ownerKey), setValues, setNames);
+				outValues.Insert(string.Empty);
+				outNames.Insert("#QM_Setup_camo_keep");
 				foreach (int i, string setValue : setValues)
 				{
 					outValues.Insert(setValue);
 					outNames.Insert(setNames[i]);
 				}
 
-				break;
 			}
 		}
 	}
@@ -791,20 +929,37 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 				return SCR_BaseEditorAttributeVar.CreateInt(Math.Max(0, values.Find(radio)));
 			}
 
+			case QM_SetupEditorAttributes.KEY_CAMO_OVERRIDE:
+			{
+				int overrideIndex = QM_SetupEditorAttributes.SavedCamoOverride();
+				if (draft.m_iCamoOverride >= 0)
+					overrideIndex = draft.m_iCamoOverride;
+
+				return SCR_BaseEditorAttributeVar.CreateInt(overrideIndex);
+			}
+
+			case QM_SetupEditorAttributes.KEY_CAMO_FACTION:
 			case QM_SetupEditorAttributes.KEY_CAMO:
 			{
 				// Shown once the faction is playable (SCR_Faction.c:342): the server reads the attributes each time
-				// the page opens, so a faction a Game Master makes playable gets its row then
+				// the page opens, so a faction a Game Master makes playable gets its rows then
 				SCR_Faction faction = QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction);
-				if (!faction || !faction.IsPlayable() || values.Count() < 3)
+				if (!faction || !faction.IsPlayable() || values.Count() < 2)
 					return null;
 
-				// The staged answer, else the set the roles use now (Keep if they are mixed)
-				string folder;
-				if (!draft.m_mCamo.Find(faction.GetFactionKey(), folder))
-					folder = QM_SetupEditorAttributes.CurrentCamo(faction);
+				string factionKey = faction.GetFactionKey();
+				string current;
+				if (m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO_FACTION)
+				{
+					if (!draft.m_mCamoFaction.Find(factionKey, current))
+						current = QM_SetupEditorAttributes.SavedCamoSource(factionKey);
+				}
+				else if (!draft.m_mCamo.Find(factionKey, current))
+				{
+					current = QM_SetupEditorAttributes.SavedCamo(factionKey);
+				}
 
-				return SCR_BaseEditorAttributeVar.CreateInt(Math.Max(0, values.Find(folder)));
+				return SCR_BaseEditorAttributeVar.CreateInt(Math.Max(0, values.Find(current)));
 			}
 		}
 
@@ -844,14 +999,41 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 				draft.m_sRadio = values[index];
 				break;
 			}
+			case QM_SetupEditorAttributes.KEY_CAMO_OVERRIDE:
+			{
+				if ((index == 1) == QM_SetupEditorAttributes.SavedCamoOverride())
+				{
+					draft.m_iCamoOverride = -1;
+					return;
+				}
+
+				draft.m_iCamoOverride = index;
+				break;
+			}
+			case QM_SetupEditorAttributes.KEY_CAMO_FACTION:
+			{
+				SCR_Faction sourceOwner = QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction);
+				if (!sourceOwner)
+					return;
+
+				// The faction it wears now is no change
+				if (values[index] == QM_SetupEditorAttributes.SavedCamoSource(sourceOwner.GetFactionKey()))
+				{
+					draft.m_mCamoFaction.Remove(sourceOwner.GetFactionKey());
+					return;
+				}
+
+				draft.m_mCamoFaction.Set(sourceOwner.GetFactionKey(), values[index]);
+				break;
+			}
 			case QM_SetupEditorAttributes.KEY_CAMO:
 			{
 				SCR_Faction faction = QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction);
 				if (!faction)
 					return;
 
-				// Keep or the set the roles use now is no change
-				if (values[index].IsEmpty() || values[index] == QM_SetupEditorAttributes.CurrentCamo(faction))
+				// The saved set is no change
+				if (values[index] == QM_SetupEditorAttributes.SavedCamo(faction.GetFactionKey()))
 				{
 					draft.m_mCamo.Remove(faction.GetFactionKey());
 					return;
@@ -859,8 +1041,7 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 
 				draft.m_mCamo.Set(faction.GetFactionKey(), values[index]);
 				break;
-			}
-		}
+			}		}
 
 		// Keep roles is no change either
 		if (m_sQM_Key == QM_SetupEditorAttributes.KEY_ROLES && values[index] == QM_SetupEditorAttributes.ROLES_KEEP)
@@ -869,6 +1050,59 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 		QM_Log.Info("Config", "QM_Setup_Staged", string.Format("player %1 (%2) set setup %3 to '%4' (written with Save and close)", playerID, GetGame().GetPlayerManager().GetPlayerName(playerID), m_sQM_Key, values[index]));
 		// After the other answers of the same confirmation are written
 		QM_SetupBuilder.ScheduleApply_S(playerID);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool IsCamoRow()
+	{
+		return m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO || m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO_FACTION;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "Override faction uniforms" off greys out the uniform rows; a changed uniform faction greys out its set row
+	//! until the page is saved and opened again, because the set list is built when the page opens
+	//! (SCR_BasePresetsEditorAttribute.c:31-34, SCR_DropdownEditorAttributeUIComponent.c:11-61)
+	override void UpdateInterlinkedVariables(SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, bool isInit = false)
+	{
+		super.UpdateInterlinkedVariables(var, manager, isInit);
+		if (!manager || !var || (m_sQM_Key != QM_SetupEditorAttributes.KEY_CAMO_OVERRIDE && m_sQM_Key != QM_SetupEditorAttributes.KEY_CAMO_FACTION))
+			return;
+
+		if (isInit || m_iQM_OpenIndex < 0)
+			m_iQM_OpenIndex = var.GetInt();
+
+		m_iQM_CurrentIndex = var.GetInt();
+
+		array<SCR_BaseEditorAttribute> rows = {};
+		manager.GetActiveAttributesOfType(QM_SetupChoiceEditorAttribute, rows);
+		bool overrideOn = true;
+		foreach (SCR_BaseEditorAttribute row : rows)
+		{
+			QM_SetupChoiceEditorAttribute choice = QM_SetupChoiceEditorAttribute.Cast(row);
+			if (choice && choice.m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO_OVERRIDE && choice.m_iQM_CurrentIndex >= 0)
+				overrideOn = choice.m_iQM_CurrentIndex == 1;
+		}
+
+		foreach (SCR_BaseEditorAttribute each : rows)
+		{
+			QM_SetupChoiceEditorAttribute camoRow = QM_SetupChoiceEditorAttribute.Cast(each);
+			if (!camoRow || !camoRow.IsCamoRow())
+				continue;
+
+			bool enabled = overrideOn;
+			if (camoRow.m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO)
+			{
+				foreach (SCR_BaseEditorAttribute other : rows)
+				{
+					QM_SetupChoiceEditorAttribute factionRow = QM_SetupChoiceEditorAttribute.Cast(other);
+					if (factionRow && factionRow.m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO_FACTION && factionRow.m_iQM_Faction == camoRow.m_iQM_Faction && factionRow.m_iQM_CurrentIndex != factionRow.m_iQM_OpenIndex)
+						enabled = false;
+				}
+			}
+
+			// SCR_BaseEditorAttribute.c:172; SetAttributeEnabled only finds the first row of a class
+			camoRow.Enable(enabled);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -40,6 +40,9 @@ class QM_RoleService
 			return;
 		}
 
+		// Before the roles: their soldiers follow the uniform table
+		QM_Camo.Publish_S();
+
 		array<Faction> listed = {};
 		factionManager.GetFactionsList(listed);
 		WatchFactions(listed);
@@ -90,7 +93,8 @@ class QM_RoleService
 				if (!role.m_bActive || !AppliesTo(role, faction, s_aPublishedFactions.Contains(faction.GetFactionKey())))
 					continue;
 
-				ResourceName prefab = ResolvePrefab(role, faction, loadoutManager);
+				// camo.override: the matching soldier of the faction's chosen set (QM_Camo)
+				ResourceName prefab = QM_Camo.Map(faction.GetFactionKey(), ResolvePrefab(role, faction, loadoutManager));
 				if (prefab.IsEmpty())
 				{
 					QM_Log.Warn("Roles", "QM_Roles_NoPrefab", string.Format("role %1 skipped for faction %2: no characterPrefab and no vanilla loadout of that faction", role.m_sId, faction.GetFactionKey()));
