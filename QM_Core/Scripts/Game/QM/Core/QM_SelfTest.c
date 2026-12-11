@@ -1518,6 +1518,15 @@ class QM_SelfTest
 		string savedKey = QM_Str.Slice(data, keyStart, keyEnd - keyStart);
 		string shifted = QM_Str.Slice(data, 0, keyStart) + "40" + QM_Str.Tail(data, keyEnd);
 
+		// Server-captured loadouts hold bare GUIDs: write the moved item's prefab that way
+		int prefabAt = shifted.IndexOfFrom(keyStart, "\"prefab\":\"{");
+		if (prefabAt >= 0)
+		{
+			int guidStart = prefabAt + 11;
+			int valueEnd = shifted.IndexOfFrom(guidStart, "\"");
+			shifted = QM_Str.Slice(shifted, 0, guidStart - 1) + QM_Str.Slice(shifted, guidStart, 16) + QM_Str.Tail(shifted, valueEnd);
+		}
+
 		applied = QM_LoadoutApplier.Apply(target, shifted, report);
 		moved = report.Contains("from slot 40 to " + savedKey + ";");
 		if (applied && moved)

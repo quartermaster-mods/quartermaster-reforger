@@ -478,10 +478,25 @@ class QM_LoadoutWriter
 
 				taken.Insert(id);
 				outTargets[i] = id;
-				s_sNotes += string.Format(" %1 from slot %2 to %3;", FilePath.StripExtension(FilePath.StripPath(prefabs[i])), slotKey, id);
+				s_sNotes += string.Format(" %1 from slot %2 to %3;", ItemName(prefabs[i]), slotKey, id);
 				break;
 			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! File name of a prefab for the log, also for a bare GUID
+	protected static string ItemName(ResourceName prefab)
+	{
+		ResourceName braced = prefab;
+		if (!prefab.StartsWith("{"))
+			braced = "{" + prefab + "}";
+
+		string path = braced.GetPath();
+		if (path.IsEmpty())
+			return prefab;
+
+		return FilePath.StripExtension(FilePath.StripPath(path));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -516,7 +531,13 @@ class QM_LoadoutWriter
 		if (s_mAreas.Find(prefab, area))
 			return area;
 
-		Resource resource = Resource.Load(prefab);
+		// Loadouts captured on a server hold bare GUIDs ("9A5161184FEEEDBF"); load them braced, as
+		// QM_LoadoutItems.Braced does for the hand flare check
+		ResourceName braced = prefab;
+		if (!prefab.StartsWith("{"))
+			braced = "{" + prefab + "}";
+
+		Resource resource = Resource.Load(braced);
 		if (resource && resource.IsValid())
 		{
 			IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
