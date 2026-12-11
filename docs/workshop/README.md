@@ -11,6 +11,7 @@
 | `release-1.9.2-1-save.png` | Workshop screenshot and Discord post for 1.9.2: Save and close saves, from `src/release-1.9.2/1-save.html` (in-game shots from the dev server, 10 December 2026, in `src/release-1.9.2/shots/`) |
 | `release-1.9.2-next.png` | Workshop screenshot for 1.9.2: coming in 1.9.3, from `src/release-1.9.2/next.html` |
 | `release-1.9.6-1-roles-off.png`, `release-1.9.6-2-gm-tools.png`, `release-1.9.6-next.png` | Workshop screenshots and Discord post for 1.9.6 (QM roles optional, GM tools, next feature release), from `src/release-1.9.6/` (in-game shots from the dev server, 10 December 2026, in `src/release-1.9.6/shots/`) |
+| `release-1.9.7-1-uniforms.png`, `release-1.9.7-2-base-kit.png`, `release-1.9.7-3-loadouts.png`, `release-1.9.7-next.png` | Workshop screenshots and Discord post for 1.9.7 (uniforms of any faction, base kit without roles, loadouts, next feature release), from `src/release-1.9.7/` (in-game shots from the group test server, 11 December 2026, in `src/release-1.9.7/shots/`) |
 | `QM_Core.en.txt`, `QM_Core.de.txt` | summary and description |
 
 The images are built from `src/*.html`: the locker lid in `src/lid.png` and `src/lid_center.png` is cut from an in-game
@@ -36,6 +37,10 @@ brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-s
 for f in 1-roles-off 2-gm-tools next; do
   brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1920,1080 \
     --screenshot="$PWD/../release-1.9.6-$f.png" "file://$PWD/release-1.9.6/$f.html"
+done
+for f in 1-uniforms 2-base-kit 3-loadouts next; do
+  brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1920,1080 \
+    --screenshot="$PWD/../release-1.9.7-$f.png" "file://$PWD/release-1.9.7/$f.html"
 done
 for f in 1-intro 2-roles 3-arsenal 4-locker 5-roadmap; do
   brave --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1920,1080 \
