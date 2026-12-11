@@ -12,6 +12,8 @@ Loadouts with mod clothing, and item rules that follow prefab inheritance.
 
 [Fixed] Loadouts with clothing from mods that add their own character slots (GRS, SHS, FORTEX and others) could not be taken on another kind of soldier or after the mod order changed: "… does not fit where it was saved". These slots are numbered by soldier and mod order, so the saved number pointed at a slot of another kind. Clothing now goes to a free slot of its kind; the server log lists each item it moved (`QM_Locker_Applied`, "moved: …").
 
+[Fixed] Since 1.9.0, Quartermaster kept some of the game's own catalogs from loading ("Unknown class 'SCR_EntityCatalog'" in the server log, 7 times): the supply containers you can carry in the inventory and the static weapons on tripods of US, USSR and FIA. The inventory looks up carried supply containers in the first of them. Mods with the same fix, such as FORTEX Framework, hid it when they were loaded after Quartermaster. All catalogs load again; the rest of the game's catalogs is unchanged.
+
 [Added] At server start, Quartermaster logs every loadout with items that no loaded mod provides (`QM_Loadout_ItemsMissing`, with the item names), so the admin finds out before a player does at the locker. The loadouts stay offered.
 
 [Changed] A loadout with items that cannot be equipped (their mod is not loaded, or there is no room) is now taken anyway: everything else goes on, the player gets a note with the number of skipped items, and the server log names them (`QM_Locker_Applied`, "skipped …"). The same applies to base kits. The new setting `locker.strictApply` ("Strict loadouts", default off) brings back the old way: the loadout goes on completely or not at all.

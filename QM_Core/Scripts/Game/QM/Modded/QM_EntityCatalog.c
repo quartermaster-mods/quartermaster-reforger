@@ -6,6 +6,11 @@
 //! (SCR_EntityCatalogEntry.c:278), so vanilla still treats it as another faction's item where it compares parents
 //! (refund multiplier, SCR_ArsenalManagerComponent.c:226). GetCatalogEntry(index) lookups are only used for group
 //! and spawner catalogs, never for item catalogs.
+//! The attribute line repeats vanilla SCR_EntityCatalog.c:180 word for word and must follow it after every Reforger
+//! update: without it plain SCR_EntityCatalog configs fail to load ("Unknown class 'SCR_EntityCatalog'": the
+//! WEAPONS_TRIPOD and SUPPLY_CONTAINER_ITEM catalogs of US, USSR, FIA and the game mode, 1.9.0 to 1.9.6). The
+//! last-compiled modded class decides the attribute, so FORTEX (same line) only hid this when loaded after QM.
+[BaseContainerProps(configRoot: true), SCR_BaseContainerCustomEntityCatalogCatalog(EEntityCatalogType, "m_eEntityCatalogType", "m_aEntityEntryList", "m_aMultiLists")]
 modded class SCR_EntityCatalog
 {
 	//------------------------------------------------------------------------------------------------
