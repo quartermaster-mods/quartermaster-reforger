@@ -10,7 +10,7 @@
 //! checks every action again (QM_LockerService.Manage).
 class QM_LockerDialog : SCR_ConfigurableDialogUi
 {
-	//! The server refuses a take from further away (QM_LockerService.TakeFromMenu); the menu closes there as well
+	//! The server refuses a take from further away (QM_LockerService.TakeChecked); the menu closes there as well
 	static const float REACH_M = 5;
 
 	protected static const ResourceName BASE_LAYOUT = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
@@ -1055,7 +1055,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "Take loadout" (Enter, gamepad A): the server checks everything again (QM_LockerService.TakeFromMenu)
+	//! "Take loadout" (Enter, gamepad A): the server checks everything again (QM_LockerService.TakeChecked)
 	override protected void OnConfirm()
 	{
 		if (m_bManaging || m_iSelected < 0 || QM_ClientState.GetCooldownLeftSec() > 0)
@@ -1063,7 +1063,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (controller)
-			controller.QM_RequestTake(m_Locker, m_iSelected, QM_ClientState.GetOfferName(m_Locker, m_iSelected));
+			controller.QM_RequestTake(m_Locker, m_iSelected, QM_ClientState.GetOfferName(m_Locker, m_iSelected), QM_ClientState.GetOfferId(m_Locker, m_iSelected));
 
 		m_OnConfirm.Invoke(this);
 		Close();

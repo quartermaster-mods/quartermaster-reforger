@@ -280,24 +280,25 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	//! Client (locker menu): takes the loadout in this slot; name: the loadout the player saw, so a changed offer
 	//! never gives another one
-	void QM_RequestTake(IEntity locker, int slot, string name)
+	//! \param name the loadout name the player saw in the slot; \param id its ID if the player gets IDs, else empty
+	void QM_RequestTake(IEntity locker, int slot, string name, string id = string.Empty)
 	{
 		RplId lockerId = SCR_EntityHelper.EntityToRplId(locker);
 		if (QM_Authority.IsAuthority())
-			QM_RpcAsk_Take(lockerId, slot, name);
+			QM_RpcAsk_Take(lockerId, slot, name, id);
 		else
-			Rpc(QM_RpcAsk_Take, lockerId, slot, name);
+			Rpc(QM_RpcAsk_Take, lockerId, slot, name, id);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void QM_RpcAsk_Take(RplId lockerId, int slot, string name)
+	protected void QM_RpcAsk_Take(RplId lockerId, int slot, string name, string id)
 	{
 		IEntity locker;
 		if (lockerId.IsValid())
 			locker = SCR_EntityHelper.RplIdToEntity(lockerId);
 
-		QM_LockerService.TakeFromMenu(this, locker, slot, name);
+		QM_LockerService.TakeChecked(this, locker, slot, name, id);
 	}
 
 	//------------------------------------------------------------------------------------------------

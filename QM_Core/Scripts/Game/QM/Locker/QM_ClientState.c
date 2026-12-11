@@ -253,12 +253,21 @@ class QM_ClientState
 		}
 
 		// The server state changed (new loadout, cooldown started); ask again before the next display
-		if (key == "QM_Locker_Applied" || key == "QM_Locker_AppliedRole" || key == "QM_Capture_Saved" || key == "QM_BaseKit_Saved" || key == "QM_Loadout_Overwritten" || key == "QM_Loadout_Deleted" || key == "QM_Locker_Cooldown" || key == "QM_Locker_NotFound")
+		if (key == "QM_Locker_Applied" || key == "QM_Locker_AppliedRole" || key == "QM_Locker_AppliedSkipped" || key == "QM_Capture_Saved" || key == "QM_BaseKit_Saved" || key == "QM_Loadout_Overwritten" || key == "QM_Loadout_Deleted" || key == "QM_Locker_Cooldown" || key == "QM_Locker_NotFound")
 			Invalidate();
 
 		string text;
-		if (key == "QM_Locker_AppliedRole")
-			text = QM_Text.Get("QM_Locker_Applied", p1) + "\n" + QM_Text.Get("QM_Locker_RoleNow", p2);
+		if (key == "QM_Locker_AppliedRole" || key == "QM_Locker_AppliedSkipped")
+		{
+			// p2: "<role>|<count>|<names>" (QM_LockerService.SkippedNotice), role and skipped part each optional
+			array<string> parts = {};
+			p2.Split("|", parts, false);
+			text = QM_Text.Get("QM_Locker_Applied", p1);
+			if (key == "QM_Locker_AppliedRole" && !parts.IsEmpty())
+				text += "\n" + QM_Text.Get("QM_Locker_RoleNow", parts[0]);
+			if (parts.Count() >= 3)
+				text += "\n" + QM_Text.Get("QM_Locker_Skipped", parts[1], parts[2]);
+		}
 		else
 			text = QM_Text.Get(key, p1, p2);
 

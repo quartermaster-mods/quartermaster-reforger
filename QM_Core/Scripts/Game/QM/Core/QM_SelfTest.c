@@ -13,6 +13,8 @@ class QM_SelfTest
 	protected static const ResourceName CAMPAIGN_GRENADIER = "{3E18CC9634468249}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_GL.et";
 	protected static const ResourceName CANTEEN = "{630FB4AD4A735264}Prefabs/Items/Equipment/Canteens/Canteen_US_01.et";
 	protected static const ResourceName BANDAGE = "{A81F501D3EF6F38E}Prefabs/Items/Medicine/FieldDressing_01/FieldDressing_US_01.et";
+	protected static const ResourceName MAP_US = "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et";
+	protected static const ResourceName COMPASS_SY183 = "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et";
 	protected static const ResourceName MEDICAL_KIT = "{AE578EEA4244D41F}Prefabs/Items/Equipment/Kits/MedicalKit_01/MedicalKit_01_US.et";
 	//! Vanilla arsenal catalogs: InventoryItems_EntityCatalog_USSR.conf:52/327/1504, _US.conf:115/1036
 	protected static const ResourceName USSR_AK74 = "{FA5C25BF66A53DCF}Prefabs/Weapons/Rifles/AK74/Rifle_AK74.et";
@@ -172,6 +174,7 @@ class QM_SelfTest
 		RunRoleCase();
 		RunBaseKitCase();
 		RunBaseKitItemsCase();
+		RunKitTogglesCase();
 		RunBaseKitRadioCase();
 		RunCapturedBaseKitCase();
 		RunLockerRoleFilterCase();
@@ -1254,6 +1257,61 @@ class QM_SelfTest
 		}
 
 		QM_Log.Info("Test", "QM_SelfTest_BaseKit", string.Format("%1: applied=%2, %3 -> %4 items (%5); left:%6; labels:%7", FilePath.StripPath(prefab), applied, before, items.Count(), report, names, labelNames));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Map, compass and radio follow kits.* alone (Ben, 11 December 2026): a map and a compass in baseKitItems (the Fsch
+	//! roles.json) give exactly one of each, and map off leaves no map although baseKitItems lists one
+	protected static void RunKitTogglesCase()
+	{
+		QM_Role medic = QM_RoleStore.Get().Find("medic");
+		Faction us = GetGame().GetFactionManager().GetFactionByKey("US");
+		if (!medic || !us)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "kit toggles case: no medic role or no US faction");
+			return;
+		}
+
+		QM_Config config = QM_Config.Get();
+		int flagsBefore = config.GetKitItemFlags();
+		array<ref QM_BaseKitItem> saved = medic.m_aBaseKitItems;
+		medic.m_aBaseKitItems = {};
+		foreach (ResourceName gadget : {MAP_US, COMPASS_SY183})
+		{
+			QM_BaseKitItem item = new QM_BaseKitItem();
+			item.m_sPrefab = gadget;
+			medic.m_aBaseKitItems.Insert(item);
+		}
+
+		ResourceName prefab = QM_RoleService.ResolvePrefab(medic, us, GetGame().GetLoadoutManager());
+		IEntity allOn = Spawn(prefab, Vector(1178, 2, 3290));
+		IEntity mapOff = Spawn(prefab, Vector(1181, 2, 3290));
+		string reportOn, reportOff;
+		if (allOn && mapOff)
+		{
+			config.SetKitItemFlags(QM_BaseKit.KIT_ALL);
+			QM_BaseKit.Apply(allOn, medic, 0, reportOn);
+			config.SetKitItemFlags(QM_Config.KIT_COMPASS | QM_Config.KIT_RADIO);
+			QM_BaseKit.Apply(mapOff, medic, 0, reportOff);
+		}
+
+		config.SetKitItemFlags(flagsBefore);
+		medic.m_aBaseKitItems = saved;
+		if (!allOn || !mapOff)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "kit toggles case: could not spawn " + prefab);
+			return;
+		}
+
+		int mapsOn = CountWith(allOn, SCR_MapGadgetComponent);
+		int compassesOn = CountWith(allOn, SCR_CompassComponent);
+		int mapsOff = CountWith(mapOff, SCR_MapGadgetComponent);
+		int compassesOff = CountWith(mapOff, SCR_CompassComponent);
+		string result = "all on: maps " + mapsOn.ToString() + ", compasses " + compassesOn.ToString() + "; map off: maps " + mapsOff.ToString() + ", compasses " + compassesOff.ToString() + "; report: " + reportOff;
+		if (mapsOn == 1 && compassesOn == 1 && mapsOff == 0 && compassesOff == 1)
+			QM_Log.Info("Test", "QM_SelfTest_KitToggles", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "kit toggles case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

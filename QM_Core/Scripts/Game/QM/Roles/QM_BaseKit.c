@@ -9,29 +9,189 @@ class QM_BaseKit
 	//! \param[out] report short description of the result for the log
 	static bool Apply(notnull IEntity character, QM_Role role, int playerId, out string report)
 	{
-		array<ref QM_BaseKitItem> items = {};
-		QM_RoleStore.Get().GetBaseKitItems(role, QM_LockerService.GetFactionKey(character), items);
-		// kits.radio off: no radio at all, also none from baseKitItems (the setup page's radio lives there)
-		bool radioOn = QM_Config.Get().m_bKitsRadio;
-		bool itemRadio;
-		for (int i = items.Count() - 1; i >= 0; i--)
-		{
-			if (!IsRadio(items[i].m_sPrefab))
-				continue;
+		array<ref QM_BaseKitItem> listed = {};
+		QM_RoleStore.Get().GetBaseKitItems(role, QM_LockerService.GetFactionKey(character), listed);
 
-			if (radioOn)
-				itemRadio = true;
-			else
-				items.Remove(i);
+		// Map, compass and radio follow kits.map, kits.compass and kits.radio alone (Ben, 11 December 2026): off gives
+		// none, on gives exactly one. One of them in baseKitItems is the admin's choice and replaces the soldier's own
+		// (the setup page keeps its radio there); further ones and those switched off are left out.
+		int onKinds = QM_Config.Get().GetKitItemFlags();
+		int chosen;
+		array<ref QM_BaseKitItem> items = {};
+		string leftOut;
+		foreach (QM_BaseKitItem item : listed)
+		{
+			int kind = KindOfPrefab(item.m_sPrefab);
+			if (kind != 0 && ((onKinds & kind) == 0 || (chosen & kind) != 0))
+			{
+				leftOut += " " + FilePath.StripExtension(FilePath.StripPath(item.m_sPrefab));
+				continue;
+			}
+
+			chosen |= kind;
+			items.Insert(item);
 		}
 
-		// A radio in baseKitItems replaces the one the soldier spawned with (automatic kit)
-		bool applied = ApplyKit(character, role, playerId, radioOn && !itemRadio, report);
+		bool applied = ApplyKit(character, role, playerId, onKinds & ~chosen, report);
+		// A saved kit may bring kinds that are switched off
+		report += RemoveKinds(character, KIT_ALL & ~onKinds);
 		report += AddItems(character, items);
-		if (itemRadio)
+		if (!leftOut.IsEmpty())
+			report += "; left out by kits.map/compass/radio:" + leftOut;
+
+		// Switched on but neither chosen nor carried: the first of the faction's arsenal catalog
+		int missing = onKinds & ~KindsCarried(character);
+		if (missing != 0)
+			report += AddFromCatalog(character, missing);
+
+		if (((chosen | missing) & QM_Config.KIT_RADIO) != 0)
 			QM_Radio.RetuneAfterLoadout(character, playerId);
 
 		return applied;
+	}
+
+	//! QM_Config.KIT_MAP | KIT_COMPASS | KIT_RADIO
+	static const int KIT_ALL = 7;
+
+	//! Catalog choice per "faction:kind" (QM_Config.KIT_*), filled on first use (not a static table, rule 3)
+	protected static ref map<string, ResourceName> s_mCatalogGadgets;
+
+	//------------------------------------------------------------------------------------------------
+	//! \return QM_Config.KIT_MAP, KIT_COMPASS or KIT_RADIO for a map, compass or hand radio prefab, else 0
+	static int KindOfPrefab(ResourceName prefab)
+	{
+		Resource resource = Resource.Load(prefab);
+		if (!resource || !resource.IsValid())
+			return 0;
+
+		IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
+		if (!source)
+			return 0;
+
+		if (SCR_BaseContainerTools.FindComponentSource(source, SCR_MapGadgetComponent))
+			return QM_Config.KIT_MAP;
+		if (SCR_BaseContainerTools.FindComponentSource(source, SCR_CompassComponent))
+			return QM_Config.KIT_COMPASS;
+		// Hand radio only: a radio backpack is clothing
+		if (SCR_BaseContainerTools.FindComponentSource(source, SCR_RadioComponent) && !SCR_BaseContainerTools.FindComponentSource(source, BaseLoadoutClothComponent))
+			return QM_Config.KIT_RADIO;
+
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int KindOfEntity(IEntity item)
+	{
+		if (!item || item.FindComponent(BaseLoadoutClothComponent))
+			return 0;
+		if (item.FindComponent(SCR_MapGadgetComponent))
+			return QM_Config.KIT_MAP;
+		if (item.FindComponent(SCR_CompassComponent))
+			return QM_Config.KIT_COMPASS;
+		if (item.FindComponent(SCR_RadioComponent))
+			return QM_Config.KIT_RADIO;
+
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the kinds (QM_Config.KIT_*) the character carries
+	protected static int KindsCarried(notnull IEntity character)
+	{
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+			return 0;
+
+		array<IEntity> items = {};
+		manager.GetItems(items);
+		int kinds;
+		foreach (IEntity item : items)
+		{
+			kinds |= KindOfEntity(item);
+		}
+
+		return kinds;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Deletes every carried item of the given kinds. \return the part of the log report
+	protected static string RemoveKinds(notnull IEntity character, int kinds)
+	{
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (kinds == 0 || !manager)
+			return string.Empty;
+
+		array<IEntity> items = {};
+		manager.GetItems(items);
+		string removed;
+		foreach (IEntity item : items)
+		{
+			if (item && (KindOfEntity(item) & kinds) != 0 && manager.TryDeleteItem(item))
+				removed += " " + FilePath.StripExtension(FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(item)));
+		}
+
+		if (removed.IsEmpty())
+			return string.Empty;
+
+		return "; switched off:" + removed;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Adds the first map, compass or hand radio of the faction's item catalog for each kind given
+	protected static string AddFromCatalog(notnull IEntity character, int kinds)
+	{
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+			return string.Empty;
+
+		string factionKey = QM_LockerService.GetFactionKey(character);
+		string result;
+		foreach (int kind : {QM_Config.KIT_MAP, QM_Config.KIT_COMPASS, QM_Config.KIT_RADIO})
+		{
+			if ((kinds & kind) == 0)
+				continue;
+
+			ResourceName prefab = CatalogGadget(factionKey, kind);
+			string name = FilePath.StripExtension(FilePath.StripPath(prefab));
+			if (prefab.IsEmpty())
+				result += string.Format(" none for kind %1 in the %2 catalog", kind, factionKey);
+			else if (manager.TrySpawnPrefabToStorage(prefab))
+				result += " " + name;
+			else
+				result += " " + name + "(no room)";
+		}
+
+		return "; from the faction catalog:" + result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static ResourceName CatalogGadget(string factionKey, int kind)
+	{
+		if (!s_mCatalogGadgets)
+			s_mCatalogGadgets = new map<string, ResourceName>();
+
+		string key = factionKey + ":" + kind.ToString();
+		ResourceName found;
+		if (s_mCatalogGadgets.Find(key, found))
+			return found;
+
+		SCR_EntityCatalog catalog = QM_FactionCatalogs.GetItemCatalog(factionKey);
+		if (catalog)
+		{
+			array<SCR_EntityCatalogEntry> entries = {};
+			catalog.GetEntityList(entries);
+			foreach (SCR_EntityCatalogEntry entry : entries)
+			{
+				if (KindOfPrefab(entry.GetPrefab()) == kind)
+				{
+					found = entry.GetPrefab();
+					break;
+				}
+			}
+		}
+
+		s_mCatalogGadgets.Set(key, found);
+		return found;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -135,20 +295,6 @@ class QM_BaseKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool HasRadio(notnull InventoryStorageManagerComponent manager)
-	{
-		array<IEntity> items = {};
-		manager.GetItems(items);
-		foreach (IEntity item : items)
-		{
-			if (item && item.FindComponent(SCR_RadioComponent) && !item.FindComponent(BaseLoadoutClothComponent))
-				return true;
-		}
-
-		return false;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! baseKitItems from roles.json (QM_RoleStore.GetBaseKitItems), spawned into the storage the inventory picks
 	//! (TrySpawnPrefabToStorage, as AddGadget). \return the part of the log report, empty without items
 	protected static string AddItems(notnull IEntity character, notnull array<ref QM_BaseKitItem> items)
@@ -160,14 +306,14 @@ class QM_BaseKit
 		if (!manager)
 			return "; base kit items: no inventory";
 
-		// A saved base kit that brings a hand radio keeps it; the list adds no second one
-		bool hasRadio = HasRadio(manager);
+		// A saved base kit that brings a map, compass or hand radio keeps it; the list adds no second one
+		int carried = KindsCarried(character);
 		string result;
 		foreach (QM_BaseKitItem item : items)
 		{
-			if (hasRadio && IsRadio(item.m_sPrefab))
+			if ((KindOfPrefab(item.m_sPrefab) & carried) != 0)
 			{
-				result += string.Format(" %1 (kit has a radio)", FilePath.StripExtension(FilePath.StripPath(item.m_sPrefab)));
+				result += string.Format(" %1 (kit has one)", FilePath.StripExtension(FilePath.StripPath(item.m_sPrefab)));
 				continue;
 			}
 
@@ -190,7 +336,7 @@ class QM_BaseKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool ApplyKit(notnull IEntity character, QM_Role role, int playerId, bool keepRadio, out string report)
+	protected static bool ApplyKit(notnull IEntity character, QM_Role role, int playerId, int keepKinds, out string report)
 	{
 		// The base kit is exempt from the inventory guard (the character may already be controlled at this point)
 		QM_InventoryGuard.Suspend(playerId);
@@ -201,7 +347,7 @@ class QM_BaseKit
 			entry = kits.GetBaseKit(role, QM_LockerService.GetFactionKey(character));
 
 		if (!entry)
-			return ApplyAutomatic(character, keepRadio, report);
+			return ApplyAutomatic(character, keepKinds, report);
 
 		string applyReport;
 		// Lenient unless locker.strictApply, as at the locker; the kit's faction was chosen by the provider already
@@ -215,13 +361,14 @@ class QM_BaseKit
 
 		// A kit that does not fit (other character prefab, broken string) must not leave the player with full gear
 		string automaticReport;
-		bool applied = ApplyAutomatic(character, keepRadio, automaticReport);
+		bool applied = ApplyAutomatic(character, keepKinds, automaticReport);
 		report = string.Format("base kit for %1 from %2 failed (%3), %4", entry.m_sFaction, QM_SourceRegistry.GetSourceId(QM_SourceRegistry.SUBSYSTEM_KITS), applyReport, automaticReport);
 		return applied;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool ApplyAutomatic(notnull IEntity character, bool keepRadio, out string report)
+	//! \param keepKinds the soldier's own map, compass and radio to keep (QM_Config.KIT_*); the others go
+	protected static bool ApplyAutomatic(notnull IEntity character, int keepKinds, out string report)
 	{
 		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
 		if (!manager)
@@ -240,12 +387,13 @@ class QM_BaseKit
 				items.Insert(listedItem);
 		}
 
-		// Gadgets to keep: the first radio, map and compass, as far as kits.radio, kits.map and kits.compass allow.
+		// Gadgets to keep: the first radio, map and compass of the kinds given (Apply: switched on and not chosen in
+		// baseKitItems).
 		// They stay where they are if their container stays (vanilla characters carry them in the trousers); otherwise
 		// they are spawned again by prefab.
-		QM_Config config = QM_Config.Get();
-		bool keepMap = config.m_bKitsMap;
-		bool keepCompass = config.m_bKitsCompass;
+		bool keepRadio = (keepKinds & QM_Config.KIT_RADIO) != 0;
+		bool keepMap = (keepKinds & QM_Config.KIT_MAP) != 0;
+		bool keepCompass = (keepKinds & QM_Config.KIT_COMPASS) != 0;
 		IEntity radio;
 		IEntity mapItem;
 		IEntity compass;

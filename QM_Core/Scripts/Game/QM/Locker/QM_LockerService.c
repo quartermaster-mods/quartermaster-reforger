@@ -293,11 +293,13 @@ class QM_LockerService
 	//------------------------------------------------------------------------------------------------
 	//! Answer to QM_RequestTake (locker menu). The action menu gets reach and the controlled character from the engine;
 	//! a message does not, so both are checked here. name: the loadout the player chose; a changed offer refuses.
-	static void TakeFromMenu(notnull SCR_PlayerController controller, IEntity locker, int slot, string name)
+	//! Locker menu and "Take loadout" actions: the slot is taken only if it still holds the loadout the player saw
+	//! (name, and ID if the player gets IDs); otherwise the player is told and gets the new offer
+	static void TakeChecked(notnull SCR_PlayerController controller, IEntity locker, int slot, string name, string id)
 	{
 		int playerId = controller.GetPlayerId();
 		SCR_ChimeraCharacter user = SCR_ChimeraCharacter.Cast(controller.GetControlledEntity());
-		if (!QM_Config.Get().m_bLockerMenu || !user || !locker || !QM_LockerComponent.Find(locker))
+		if (!user || !locker || !QM_LockerComponent.Find(locker))
 			return;
 
 		// GetCharacterController().IsDead() as in SCR_SpawnArea.c:200
@@ -313,9 +315,11 @@ class QM_LockerService
 
 		array<QM_Loadout> offer = {};
 		GetOffer(user, offer, locker);
-		if (slot < 0 || slot >= offer.Count() || offer[slot].m_sName != name)
+		if (slot < 0 || slot >= offer.Count() || offer[slot].m_sName != name || (!id.IsEmpty() && offer[slot].m_sId != id))
 		{
+			QM_Log.Info("Locker", "QM_Locker_OfferChanged", string.Format("player %1: slot %2 no longer holds '%3' (%4), take refused, offer sent again", playerId, slot, name, id));
 			Notify(playerId, "QM_Locker_NotFound");
+			SendOffer(controller, user, locker);
 			return;
 		}
 
@@ -382,6 +386,19 @@ class QM_LockerService
 			s_mLastLoadout = new map<int, string>();
 
 		s_mLastLoadout.Set(playerId, id);
+	}
+
+	//! Skipped item names in a player notice; the rest is counted with "…" (the server log has all)
+	static const int MAX_SKIPPED_NAMES = 3;
+
+	//------------------------------------------------------------------------------------------------
+	//! Second notice argument "<role>|<count>|<names>"; QM_ClientState.OnNotify splits it (item names hold no "|")
+	protected static string SkippedNotice(string roleName, int count, string names)
+	{
+		if (count == 0)
+			return roleName;
+
+		return roleName + "|" + count.ToString() + "|" + names;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -468,10 +485,32 @@ class QM_LockerService
 			return;
 		}
 
-		QM_Log.Info("Locker", "QM_Locker_Applied", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
-		int skipped = QM_LoadoutApplier.GetSkippedCount();
-		if (skipped > 0)
-			Notify(playerId, "QM_Locker_Skipped", skipped.ToString());
+		// Skipped items by their name from loadouts.json "itemNames": the applier only knows the GUID of an item no
+		// loaded mod provides (Ben, 11 December 2026). Joined with +, the list grows with the loadout (rule 11)
+		array<ResourceName> skippedItems = {};
+		QM_LoadoutWriter.GetSkippedItems(skippedItems);
+		string skippedNames;
+		foreach (int i, ResourceName skippedItem : skippedItems)
+		{
+			string guid = QM_LoadoutApplier.ToGuid(skippedItem);
+			string itemName = loadout.NameOf(guid);
+			if (itemName.IsEmpty())
+				itemName = QM_LoadoutModel.NameOf(skippedItem);
+			else
+				report.Replace("{" + guid + "}", itemName + " {" + guid + "}");
+
+			if (i < MAX_SKIPPED_NAMES)
+			{
+				if (!skippedNames.IsEmpty())
+					skippedNames += ", ";
+				skippedNames += itemName;
+			}
+		}
+
+		if (skippedItems.Count() > MAX_SKIPPED_NAMES)
+			skippedNames += ", ...";
+
+		QM_Log.Info("Locker", "QM_Locker_Applied", "player " + playerId.ToString() + ", loadout " + loadout.m_sId + ": " + report);
 
 		QM_QuickSlots.SendAfterApply(playerId, loadout.m_aQuickSlots);
 		RememberLoadout(playerId, loadout.m_sId);
@@ -492,12 +531,16 @@ class QM_LockerService
 		// After the kit, so a failed apply never changes the role
 		if (newRole && QM_RoleService.AssignRole_S(playerId, user, newRole))
 		{
-			// The client shows QM_Locker_Applied and QM_Locker_RoleNow on two lines
-			Notify(playerId, "QM_Locker_AppliedRole", loadout.m_sName, newRole.GetLoadoutName());
+			// The client shows QM_Locker_Applied, QM_Locker_RoleNow and the skipped items on separate lines
+			Notify(playerId, "QM_Locker_AppliedRole", loadout.m_sName, SkippedNotice(newRole.GetLoadoutName(), skippedItems.Count(), skippedNames));
 			return;
 		}
 
-		Notify(playerId, "QM_Locker_Applied", loadout.m_sName);
+		// One notice: a second one right after would replace the first on the player's screen (test 11 December 2026)
+		if (skippedItems.IsEmpty())
+			Notify(playerId, "QM_Locker_Applied", loadout.m_sName);
+		else
+			Notify(playerId, "QM_Locker_AppliedSkipped", loadout.m_sName, SkippedNotice(string.Empty, skippedItems.Count(), skippedNames));
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -268,13 +268,31 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 
 	//------------------------------------------------------------------------------------------------
 	//! roles.enabled greys out kits.withoutRoles (it only acts with roles off), as vanilla
-	//! SCR_RespawnEnabledEditorAttribute.c:21 greys out the respawn time
+	//! SCR_RespawnEnabledEditorAttribute.c:21 greys out the respawn time. Base kit items act with roles on or with
+	//! kits.withoutRoles, so both switches decide whether they are greyed out (Ben, 11 December 2026); the page reports
+	//! each switch at opening (isInit) and on every change, so the two remembered states are those shown on the page.
 	override void UpdateInterlinkedVariables(SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, bool isInit = false)
 	{
 		super.UpdateInterlinkedVariables(var, manager, isInit);
-		if (m_sQM_Key == "roles.enabled" && manager)
-			manager.SetAttributeEnabled(QM_KitsWithoutRolesEditorAttribute, var && !var.GetBool());
+		if (!manager)
+			return;
+
+		if (m_sQM_Key == "roles.enabled")
+		{
+			s_bQM_PageRolesOn = var && var.GetBool();
+			manager.SetAttributeEnabled(QM_KitsWithoutRolesEditorAttribute, !s_bQM_PageRolesOn);
+		}
+		else if (m_sQM_Key == "kits.withoutRoles")
+			s_bQM_PageKitsWithoutRoles = var && var.GetBool();
+		else
+			return;
+
+		manager.SetAttributeEnabled(QM_KitItemsEditorAttribute, s_bQM_PageRolesOn || s_bQM_PageKitsWithoutRoles);
 	}
+
+	//! roles.enabled and kits.withoutRoles as the open settings page shows them
+	protected static bool s_bQM_PageRolesOn;
+	protected static bool s_bQM_PageKitsWithoutRoles;
 }
 
 //! kits.withoutRoles: a switch of its own class, so roles.enabled can grey it out alone

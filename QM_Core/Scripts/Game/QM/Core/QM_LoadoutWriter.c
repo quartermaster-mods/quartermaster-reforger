@@ -40,6 +40,8 @@ class QM_LoadoutWriter
 	//! For the running Apply: names of the skipped items (lenient) and how many items they held in total
 	protected static ref array<string> s_aSkipped;
 	protected static ref array<ResourceName> s_aSkippedPrefabs;
+	//! For the running Apply: the prefab of each skipped item itself (not what it held), in skip order
+	protected static ref array<ResourceName> s_aSkippedItems;
 
 	//! For the running Apply: readable reason of a failure for the Game Master (string key and argument)
 	protected static string s_sReasonKey;
@@ -59,6 +61,7 @@ class QM_LoadoutWriter
 		s_sNotes = string.Empty;
 		s_aSkipped = {};
 		s_aSkippedPrefabs = {};
+		s_aSkippedItems = {};
 		s_sReasonKey = "QM_Apply_Technical";
 		s_sReasonArg = string.Empty;
 		s_aRefused = {};
@@ -111,6 +114,14 @@ class QM_LoadoutWriter
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The prefab of each item the last lenient Apply skipped, without what it held
+	static void GetSkippedItems(notnull array<ResourceName> outPrefabs)
+	{
+		if (s_aSkippedItems)
+			outPrefabs.Copy(s_aSkippedItems);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! A step failed. Lenient: the node and what it holds are skipped and the apply goes on (true). Strict: the reason is
 	//! kept and the apply stops (false).
 	protected static bool Fail(QM_LoadoutNode node, string message, string reasonKey, string reasonArg, out string failure)
@@ -118,6 +129,7 @@ class QM_LoadoutWriter
 		if (s_bLenient && node)
 		{
 			s_aSkipped.Insert(string.Format("%1 (%2)", QM_LoadoutModel.NameOf(node.m_sPrefab), message));
+			s_aSkippedItems.Insert(node.m_sPrefab);
 			node.CollectPrefabs(s_aSkippedPrefabs);
 			return true;
 		}

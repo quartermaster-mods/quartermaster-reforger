@@ -47,12 +47,24 @@ class QM_LockerSlotAction : ScriptedUserAction
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Runs on the player's machine and asks the server with the loadout the player saw in this slot (name, and ID
+	//! for players who get IDs): the server refuses if the offer changed in between (QM_LockerService.TakeChecked),
+	//! instead of applying whatever lies in the slot now (Ben, 11 December 2026, package E)
 	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
 	{
-		if (!QM_Authority.IsAuthority() || !pUserEntity)
+		if (!pUserEntity || pUserEntity != SCR_PlayerController.GetLocalControlledEntity())
 			return;
 
-		QM_LockerService.Take(pUserEntity, pOwnerEntity, m_iSlot);
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (controller)
+			controller.QM_RequestTake(pOwnerEntity, m_iSlot, QM_ClientState.GetOfferName(pOwnerEntity, m_iSlot), QM_ClientState.GetOfferId(pOwnerEntity, m_iSlot));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The take goes to the server by QM_RequestTake, as from the locker menu (SCR_FactionCommanderOpenMapUserAction.c:120)
+	override bool HasLocalEffectOnlyScript()
+	{
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
