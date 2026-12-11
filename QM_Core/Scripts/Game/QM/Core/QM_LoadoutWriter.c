@@ -29,6 +29,9 @@ class QM_LoadoutWriter
 	//! For the running Apply: items a weapon slot refused that went into the inventory instead
 	protected static string s_sNotes;
 
+	//! Area type class name of clothing prefabs (empty: not clothing), filled at runtime as loadouts are applied
+	protected static ref map<ResourceName, string> s_mAreas;
+
 	//! For the running Apply: readable reason of a failure for the Game Master (string key and argument)
 	protected static string s_sReasonKey;
 	protected static string s_sReasonArg;
@@ -345,10 +348,27 @@ class QM_LoadoutWriter
 				slotKeys.Insert(slotKey);
 			}
 
-			set<int> listedSlots = new set<int>();
-			foreach (string listedKey : slotKeys)
+			// Target slot per key. Slots added by mods (GRS, SHS, FORTEX ...) are numbered by character prefab and
+			// mod load order, so on the character's own clothing slots the saved number can point at a slot of
+			// another kind. Clothing then goes to a free slot of its area type.
+			array<int> targetSlots = {};
+			EquipedLoadoutStorageComponent equipped = EquipedLoadoutStorageComponent.Cast(storage);
+			if (equipped)
 			{
-				listedSlots.Insert(listedKey.ToInt());
+				MapClothSlots(equipped, context, slotKeys, targetSlots);
+			}
+			else
+			{
+				foreach (string savedKey : slotKeys)
+				{
+					targetSlots.Insert(savedKey.ToInt());
+				}
+			}
+
+			set<int> listedSlots = new set<int>();
+			foreach (int listedSlot : targetSlots)
+			{
+				listedSlots.Insert(listedSlot);
 			}
 
 			array<int> leftoverSlots = {};
@@ -369,9 +389,9 @@ class QM_LoadoutWriter
 				}
 			}
 
-			foreach (string slotKey : slotKeys)
+			foreach (int nKey, string slotKey : slotKeys)
 			{
-				int childSlotId = slotKey.ToInt();
+				int childSlotId = targetSlots[nKey];
 				IEntity existing;
 				slottedItems.Take(childSlotId, existing);
 
@@ -406,6 +426,114 @@ class QM_LoadoutWriter
 		}
 
 		return context.EndArray();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Target slot for each saved slot key of the character's clothing storage. A key keeps its number when the slot
+	//! there takes the item's area type, or when the item is no clothing. Otherwise the item goes to the first slot of
+	//! its area type that no other key uses (EquipedLoadoutStorageComponent.GetSlotsFromArea,
+	//! generated/InventorySystem/EquipedLoadoutStorageComponent.c:27). Without one it keeps its number and fails there
+	//! as before, with the usual reason.
+	protected static void MapClothSlots(notnull EquipedLoadoutStorageComponent storage, notnull LoadContext context, notnull array<string> slotKeys, notnull array<int> outTargets)
+	{
+		array<string> areas = {};
+		array<ResourceName> prefabs = {};
+		array<bool> fits = {};
+		set<int> taken = new set<int>();
+		foreach (string slotKey : slotKeys)
+		{
+			int saved = slotKey.ToInt();
+			outTargets.Insert(saved);
+
+			// Read the prefab ahead; ApplyStorages opens the same object again afterwards. Opening a map entry of a
+			// JsonLoadContext twice works (QM_SelfTest.RunSlotRemapCase, 11 December 2026).
+			ResourceName prefab;
+			if (context.StartObject(slotKey))
+			{
+				context.Read(prefab);
+				context.EndObject();
+			}
+
+			string area = AreaOf(prefab);
+			bool fit = area.IsEmpty() || SlotTakes(storage, saved, area.ToType());
+			areas.Insert(area);
+			prefabs.Insert(prefab);
+			fits.Insert(fit);
+			if (fit)
+				taken.Insert(saved);
+		}
+
+		foreach (int i, string slotKey : slotKeys)
+		{
+			if (fits[i])
+				continue;
+
+			array<ref LoadoutSlotInfo> candidates = {};
+			storage.GetSlotsFromArea(areas[i].ToType(), candidates);
+			foreach (LoadoutSlotInfo candidate : candidates)
+			{
+				int id = candidate.GetID();
+				if (taken.Contains(id))
+					continue;
+
+				taken.Insert(id);
+				outTargets[i] = id;
+				s_sNotes += string.Format(" %1 from slot %2 to %3;", FilePath.StripExtension(FilePath.StripPath(prefabs[i])), slotKey, id);
+				break;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does the character slot take items of this area type? GetSlotFromArea's rule: the item's area type inherits the
+	//! slot's (EquipedLoadoutStorageComponent.c:18-19; LoadoutSlotInfo.GetAreaType, LoadoutSlotInfo.c:14)
+	protected static bool SlotTakes(notnull EquipedLoadoutStorageComponent storage, int slotId, typename area)
+	{
+		// Slot IDs of the character storage run from 0 to GetSlotsCount() - 1 (BaseInventoryStorageComponent.c:43,49)
+		if (!area || slotId < 0 || slotId >= storage.GetSlotsCount())
+			return false;
+
+		LoadoutSlotInfo slot = LoadoutSlotInfo.Cast(storage.GetSlot(slotId));
+		if (!slot)
+			return false;
+
+		LoadoutAreaType slotArea = slot.GetAreaType();
+		return slotArea && area.IsInherited(slotArea.Type());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Area type class name of a clothing prefab, from its BaseLoadoutClothComponent source (object "AreaType",
+	//! Prefabs/Characters/Core/Headgear_Base.et:58-59, Vest_Base.et:28-29); empty if the prefab is no clothing
+	protected static string AreaOf(ResourceName prefab)
+	{
+		if (prefab.IsEmpty())
+			return string.Empty;
+
+		if (!s_mAreas)
+			s_mAreas = new map<ResourceName, string>();
+
+		string area;
+		if (s_mAreas.Find(prefab, area))
+			return area;
+
+		Resource resource = Resource.Load(prefab);
+		if (resource && resource.IsValid())
+		{
+			IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
+			IEntityComponentSource cloth;
+			if (source)
+				cloth = SCR_BaseContainerTools.FindComponentSource(source, BaseLoadoutClothComponent);
+
+			BaseContainer areaType;
+			if (cloth)
+				areaType = cloth.GetObject("AreaType");
+
+			if (areaType && areaType.GetClassName().ToType())
+				area = areaType.GetClassName();
+		}
+
+		s_mAreas.Insert(prefab, area);
+		return area;
 	}
 
 	//------------------------------------------------------------------------------------------------

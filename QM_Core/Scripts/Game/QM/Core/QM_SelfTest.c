@@ -248,6 +248,7 @@ class QM_SelfTest
 		QM_Log.Info("Test", "QM_SelfTest_Apply", string.Format("applied to the MG gunner: %1 (%2); the target/actual check follows", applied, report));
 
 		RunCrossPrefabCase(CAMPAIGN_GRENADIER, CAMPAIGN_ANTI_TANK, Vector(1175, 2, 3280));
+		RunSlotRemapCase(CAMPAIGN_GRENADIER, Vector(1185, 2, 3280));
 
 		// Conflict bases get their factions a few seconds after the start
 		if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
@@ -1477,6 +1478,52 @@ class QM_SelfTest
 		string report;
 		bool applied = QM_LoadoutApplier.Apply(target, data, report);
 		QM_Log.Info("Test", "QM_SelfTest_Apply", string.Format("cross-prefab apply: %1 (%2); the target/actual check follows", applied, report));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Clothing whose saved character slot number does not fit (mods number their slots by character prefab and load
+	//! order): the first clothing key of the character storage is moved to slot 40, which no soldier has. The item
+	//! must land in the slot of its area type again; an unchanged loadout must not be moved at all.
+	protected static void RunSlotRemapCase(ResourceName prefab, vector position)
+	{
+		IEntity source = Spawn(prefab, position);
+		IEntity target = Spawn(prefab, position + Vector(3, 0, 0));
+		if (!source || !target)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "could not spawn the slot remap characters");
+			return;
+		}
+
+		string data = QM_LoadoutApplier.Capture(source);
+		string report;
+		bool applied = QM_LoadoutApplier.Apply(target, data, report);
+		bool moved = report.Contains("from slot");
+		if (!applied || moved)
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "slot remap: unchanged loadout applied=" + applied.ToString() + ", moved=" + moved.ToString() + " (" + report + ")");
+
+		// The character storage's first slot key: "slots":{"<n>": after the character inventory storage id
+		int storageAt = data.IndexOf("\"id\":\"SCR_CharacterInventoryStorageComponent");
+		int slotsAt = -1;
+		if (storageAt >= 0)
+			slotsAt = data.IndexOfFrom(storageAt, "\"slots\":{\"");
+
+		if (slotsAt < 0)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "slot remap: no character storage slots in the loadout");
+			return;
+		}
+
+		int keyStart = slotsAt + 10;
+		int keyEnd = data.IndexOfFrom(keyStart, "\"");
+		string savedKey = QM_Str.Slice(data, keyStart, keyEnd - keyStart);
+		string shifted = QM_Str.Slice(data, 0, keyStart) + "40" + QM_Str.Tail(data, keyEnd);
+
+		applied = QM_LoadoutApplier.Apply(target, shifted, report);
+		moved = report.Contains("from slot 40 to " + savedKey + ";");
+		if (applied && moved)
+			QM_Log.Info("Test", "QM_SelfTest_SlotRemap", "clothing saved in slot 40 went back to slot " + savedKey + " (" + report + ")");
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "slot remap: applied=" + applied.ToString() + ", moved=" + moved.ToString() + ", expected slot " + savedKey + " (" + report + ")");
 	}
 
 	//------------------------------------------------------------------------------------------------
