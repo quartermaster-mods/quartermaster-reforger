@@ -650,7 +650,31 @@ Open question: `kits.withoutRoles` defaults to on, so a server that runs with ro
 
 After this release: "Repair loadout" on top of the model, then the options page redesign (settings descriptors, dialog split).
 
-Also after 1.9.7 (Ben, 11 December 2026): check the server log error "'SCR_BaseResupplySupportStationComponent' needs a entity catalog manager!" (2 per start on Conflict Arland). It comes and goes between runs, also with FORTEX Framework alone and without QM, and is not linked to the SCR_EntityCatalog attribute fix. Find out whether it is a start-order race in vanilla or caused by a mod, and whether QM plays a part.
+Also after 1.9.7 (Ben, 11 December 2026): check the server log error "'SCR\_BaseResupplySupportStationComponent' needs a entity catalog manager!" (2 per start on Conflict Arland). It comes and goes between runs, also with FORTEX Framework alone and without QM, and is not linked to the SCR\_EntityCatalog attribute fix. Find out whether it is a start-order race in vanilla or caused by a mod, and whether QM plays a part.
+
+### As built for 1.9.7 (11 December 2026)
+
+Stage 1 and stage 2 ship together in 1.9.7. The self-test passes all cases; Ben tested every point below on the Fsch server.
+
+| Area | As built | Evidence |
+| --- | --- | --- |
+| Loadout format | `gear` object in loadouts.json and roles.json, `data` string kept for one release; lenient apply skips missing items, `locker.strictApply` restores all-or-nothing | self-test model round trip; US loadout on a USSR soldier 63/63 items |
+| Mod clothing slots | clothing goes to a free slot of its area type when the saved number does not fit | `QM_Locker_Applied` "moved: …" |
+| Rule resolution | nearest rule along the prefab lineage wins; browser, crates, racks, guard share it | self-test inherited allow |
+| Check after apply | up to as many extra items as were skipped count as expected (a container's default content in their place) | Fsch PrSchütze, GRS admin pouch |
+| Take actions | the action sends name and ID of the loadout the player saw; `QM_LockerService.OfferMatches` refuses a changed slot | self-test `QM_SelfTest_TakeCheck` |
+| Base kit | `kits.withoutRoles`, `kits.map`, `kits.compass`, `kits.radio` | self-test kit toggles |
+| Uniforms | `camo.override` + `camo.sets` in quartermaster.json, replicated as one line on the loadout manager; `QM_Camo.Map` applied in `SCR_FactionPlayerLoadout.GetLoadoutResource` (no role) and in the role slot table (roles); roles.json is no longer rewritten | self-test camo override; Ben 11 December |
+| Setup page | two dropdowns per faction (uniform faction, set); the set list refills live through a modded `SCR_DropdownEditorAttributeUIComponent`; the override row greys the camo rows | Ben 11 December |
+| Deploy preview | with roles off and `kits.withoutRoles` on, the preview strips the soldier to base clothing (`QM_BaseKit.StripPreview`) | Ben 11 December |
+
+**Performance, measured with the Fsch modset (self-test `QM_SelfTest_SetupTiming`, `QM_SelfTest_ApplyTiming`):**
+
+- Setup page data for 6 factions: 14 ms. Reloading the QM files: 50 ms with 17 loadouts, 106 ms with 100; it grows with the number of loadouts. "Save and close" therefore reloads files only when roles or radio changed; a uniform change applies in memory and does not resend the extra items to the clients.
+- Applying the biggest loadout (191 items): 54 ms the first time (prefabs load), 32 ms after that; vanilla's `SCR_PlayerArsenalLoadout.ApplyLoadoutString` takes 39 ms for the same gear. The cost is the engine spawning the items, not QM.
+- `QM_Config_Reloaded` and `QM_Config_Applied` log their time in ms.
+
+**Outside QM, found while testing:** Russian Armed Forces Core lists three soldiers in its USSR character catalog that do not exist (`Character_MA-VMF`, `Character_Sailor_Armed`, `Character_Sailor_Unarmed`), which throws in the Game Master content browser; the author gives no contact. The GRS catalog files plate carriers such as GRS\_Stranddhogg as `VEST_AND_WAIST`, so Bacon lists them under vests.
 
 ## QM Muster
 
