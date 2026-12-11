@@ -1,7 +1,7 @@
-//! Captures and applies loadout strings on the server (design: Loadout locker, "Applying a loadout").
-//! Uses the vanilla format of SCR_PlayerArsenalLoadout: a JSON object with the faction key and "arsenalLoadout".
-//! ApplyLoadoutString works slot by slot over the current gear (same prefab stays, different is replaced,
-//! unlisted slots are cleared), so there is no naked step.
+//! Captures and applies loadouts on the server (design: Loadout locker, "Applying a loadout"). Applies QM loadout
+//! models (QM_LoadoutModel) through QM_LoadoutWriter, which works slot by slot over the current gear (same prefab
+//! stays, different is replaced, unlisted slots are cleared), so there is no naked step. Capture still writes the
+//! vanilla text of SCR_PlayerArsenalLoadout, which QM_LoadoutModel converts.
 class QM_LoadoutApplier
 {
 	protected static const string AREA = "Locker";
@@ -15,6 +15,9 @@ class QM_LoadoutApplier
 	//! Readable reason of the last failed Apply for the Game Master: QM string key and argument
 	protected static string s_sReasonKey;
 	protected static string s_sReasonArg;
+
+	//! Items the last lenient apply skipped
+	protected static int s_iSkipped;
 
 	//------------------------------------------------------------------------------------------------
 	static void GetReason(out string key, out string arg)
@@ -54,24 +57,11 @@ class QM_LoadoutApplier
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Applies a loadout string to a character. Server only.
-	//! \param[out] report short description of the result for the log
-	//! \param[in] playerId if set, the player is notified when the actual gear differs from the loadout
-	//! \return true if ApplyLoadoutString reported success
+	//! Applies a vanilla loadout string (version 1). Converts it to the model first (QM_LoadoutModel.FromVanilla) and
+	//! checks its faction as vanilla does in SCR_PlayerArsenalLoadout.OnLoadoutSpawned. Strict, as before.
 	static bool Apply(notnull IEntity character, string loadout, out string report, int playerId = 0)
 	{
-		s_sReasonKey = "QM_Apply_Technical";
-		s_sReasonArg = string.Empty;
-		// Refusals before QM_LoadoutWriter touches the character leave the gear as it was
-		s_bLastGearUnchanged = true;
-
-		if (!QM_Authority.IsAuthority())
-		{
-			report = "not called on the server";
-			s_sReasonKey = "QM_Apply_Technical";
-			return false;
-		}
-
+		ResetResult();
 		if (loadout.IsEmpty())
 		{
 			report = "no loadout stored";
@@ -79,94 +69,137 @@ class QM_LoadoutApplier
 			return false;
 		}
 
-		// QM's own loadouts are exempt from the inventory guard while they are applied (they were checked when saved)
-		QM_InventoryGuard.Suspend(GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(character));
-
-		EnsureStorageTypes();
-
-		// Character prefabs of the same faction can define the same storage in different prefabs, which changes
-		// the storage ID vanilla matches by. Map the IDs to this character first; if a storage class is missing,
-		// refuse before ApplyLoadoutString touches anything (it would stop halfway and leave the character half dressed).
-		string problem;
-		string remapped = RemapCharacterStorages(loadout, character, problem);
-		if (remapped.IsEmpty())
-		{
-			report = "character not compatible: " + problem;
-			s_sReasonKey = "QM_Apply_NotCompatible";
-			return false;
-		}
-
-		JsonLoadContext context = new JsonLoadContext();
-		if (!context.LoadFromString(remapped))
+		string factionKey;
+		QM_LoadoutModel model = QM_LoadoutModel.FromVanilla(loadout, factionKey);
+		if (!model)
 		{
 			report = "loadout string is not readable";
 			s_sReasonKey = "QM_Apply_Damaged";
 			return false;
 		}
 
-		// Faction check, as vanilla does in SCR_PlayerArsenalLoadout.OnLoadoutSpawned
-		string factionKey;
-		if (!context.ReadValue(SCR_PlayerArsenalLoadout.ARSENALLOADOUT_FACTION_KEY, factionKey))
+		return ApplyModel(character, model, factionKey, report, playerId, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Applies a loadout model to a character. Server only.
+	//! \param factionKey the loadout's faction; the character must belong to it (empty: not checked)
+	//! \param[out] report short description of the result for the log
+	//! \param[in] playerId if set, the player is notified about skipped items and when the actual gear differs
+	//! \param lenient skip items that cannot be put on (missing mod, no room) instead of failing; locker.strictApply
+	//! \return true if the loadout was applied (lenient: perhaps with skipped items, GetSkippedCount)
+	static bool ApplyModel(notnull IEntity character, QM_LoadoutModel model, string factionKey, out string report, int playerId = 0, bool lenient = false)
+	{
+		ResetResult();
+		if (!QM_Authority.IsAuthority())
 		{
-			report = "loadout string has no faction";
+			report = "not called on the server";
+			return false;
+		}
+
+		if (!model || model.IsEmpty())
+		{
+			report = "no loadout stored";
 			s_sReasonKey = "QM_Apply_Damaged";
 			return false;
 		}
 
-		SCR_ChimeraCharacter chimera = SCR_ChimeraCharacter.Cast(character);
-		Faction faction;
-		if (chimera)
-			faction = chimera.GetFaction();
-
-		if (!faction || faction.GetFactionKey() != factionKey)
+		// Faction check, as vanilla does in SCR_PlayerArsenalLoadout.OnLoadoutSpawned (SCR_PlayerArsenalLoadout.c:124)
+		if (!factionKey.IsEmpty())
 		{
-			report = string.Format("faction mismatch (loadout %1)", factionKey);
-			s_sReasonKey = "QM_Apply_Faction";
-			s_sReasonArg = factionKey;
-			return false;
+			SCR_ChimeraCharacter chimera = SCR_ChimeraCharacter.Cast(character);
+			Faction faction;
+			if (chimera)
+				faction = chimera.GetFaction();
+
+			if (!faction || faction.GetFactionKey() != factionKey)
+			{
+				report = string.Format("faction mismatch (loadout %1)", factionKey);
+				s_sReasonKey = "QM_Apply_Faction";
+				s_sReasonArg = factionKey;
+				return false;
+			}
 		}
 
-		// Character prefab check: storages are matched by class name plus the GUID of the prefab that
-		// defines them. M1 only reports a mismatch, so Gate 1 can test loadouts across character prefabs.
-		array<string> target = {};
-		ExtractPrefabs(loadout, target);
-		string capturedOn;
-		if (!target.IsEmpty())
-			capturedOn = target[0];
+		// QM's own loadouts are exempt from the inventory guard while they are applied (they were checked when saved)
+		QM_InventoryGuard.Suspend(GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(character));
+		EnsureStorageTypes();
 
-		// The loadout string stores prefabs as bare GUIDs; compare GUID to GUID
-		string currentPrefab = SCR_ResourceNameUtils.GetPrefabName(character);
+		ResourceName capturedOn = model.m_Root.m_sPrefab;
+		ResourceName currentPrefab = SCR_ResourceNameUtils.GetPrefabName(character);
 		bool samePrefab = ToGuid(capturedOn) == ToGuid(currentPrefab);
+		int itemCount = model.m_Root.CountItems() - 1;
 
-		// Snapshot of the current gear: if the loadout fails halfway, the old gear is put back
-		string snapshot = Capture(character);
+		// Snapshot of the current gear: if a strict apply fails halfway, the old gear is put back
+		QM_LoadoutModel snapshot;
+		if (!lenient)
+		{
+			string vanillaText;
+			snapshot = QM_LoadoutModel.Capture(character, vanillaText);
+		}
 
 		string failure;
-		bool applied = QM_LoadoutWriter.Apply(character, context, failure, true);
+		bool applied = QM_LoadoutWriter.Apply(character, model, failure, true, lenient);
 		if (!applied)
 			QM_LoadoutWriter.GetReason(s_sReasonKey, s_sReasonArg);
+
 		bool restored;
-		if (!applied && !snapshot.IsEmpty())
+		if (!applied && snapshot)
 			restored = Restore(character, snapshot);
 
 		s_bLastGearUnchanged = !applied && restored;
 
-		// The string carries the labels of the captured character (ROLE_MEDIC etc.). Reset the instance labels,
+		array<string> skippedNames = {};
+		array<ResourceName> skippedPrefabs = {};
+		QM_LoadoutWriter.GetSkipped(skippedNames, skippedPrefabs);
+		s_iSkipped = skippedNames.Count();
+
+		// The model carries the labels of the captured character (ROLE_MEDIC etc.). Reset the instance labels,
 		// so only the labels of the character prefab remain. From M3 on, the role sets them.
 		ResetRoleLabels(character, playerId);
 
-		report = string.Format("applied=%1, same character prefab=%2, items in loadout=%3", applied, samePrefab, target.Count() - 1);
+		report = string.Format("applied=%1, same character prefab=%2, items in loadout=%3", applied, samePrefab, itemCount);
 		if (applied && !QM_LoadoutWriter.GetNotes().IsEmpty())
 			report += ", moved:" + QM_LoadoutWriter.GetNotes();
+		if (applied && s_iSkipped > 0)
+		{
+			report += string.Format(", skipped %1 (%2 items):", s_iSkipped, skippedPrefabs.Count());
+			foreach (string skipped : skippedNames)
+				report += " " + skipped + ";";
+		}
 		if (!applied)
 			report += string.Format(", failed at %1, previous gear restored=%2", failure, restored);
 		if (!samePrefab)
-			report += string.Format(", captured on %1, applied on %2", capturedOn, currentPrefab);
+			report += string.Format(", captured on %1, applied on %2", QM_LoadoutModel.NameOf(capturedOn), QM_LoadoutModel.NameOf(currentPrefab));
 
 		if (applied)
-			GetGame().GetCallqueue().CallLater(VerifyResult, VERIFY_DELAY_MS, false, character, loadout, playerId);
+		{
+			// Passed as text: the call queue keeps plain values, the caller's model may be gone in a second
+			string skippedGuids;
+			foreach (ResourceName skippedPrefab : skippedPrefabs)
+				skippedGuids += ToGuid(skippedPrefab) + ",";
+
+			GetGame().GetCallqueue().CallLater(VerifyResult, VERIFY_DELAY_MS, false, character, model.ToJson(), skippedGuids, playerId);
+		}
 
 		return applied;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ResetResult()
+	{
+		s_sReasonKey = "QM_Apply_Technical";
+		s_sReasonArg = string.Empty;
+		s_iSkipped = 0;
+		// Refusals before QM_LoadoutWriter touches the character leave the gear as it was
+		s_bLastGearUnchanged = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return how many items (with what they hold) the last lenient apply skipped
+	static int GetSkippedCount()
+	{
+		return s_iSkipped;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -178,160 +211,25 @@ class QM_LoadoutApplier
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Puts a snapshot taken by Capture back on the same character
-	protected static bool Restore(notnull IEntity character, string snapshot)
+	//! Puts a snapshot taken by Capture back on the same character; lenient, so as much as possible comes back
+	protected static bool Restore(notnull IEntity character, notnull QM_LoadoutModel snapshot)
 	{
-		JsonLoadContext context = new JsonLoadContext();
-		if (!context.LoadFromString(snapshot))
-			return false;
-
-		string factionKey;
-		context.ReadValue(SCR_PlayerArsenalLoadout.ARSENALLOADOUT_FACTION_KEY, factionKey);
-
 		string failure;
-		bool restored = QM_LoadoutWriter.Apply(character, context, failure);
-		if (!restored)
-			QM_Log.Error(AREA, "QM_Locker_ApplyFailed", "could not restore the previous gear: " + failure);
-
-		return restored;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Storage ID as vanilla builds it: class name plus the GUID of the prefab that defines the component
-	//! (SCR_PlayerArsenalLoadout.GetComponentIdentifier, SCR_PlayerArsenalLoadout.c:375)
-	static string GetStorageId(notnull IEntity owner, notnull BaseInventoryStorageComponent storage)
-	{
-		BaseContainer source = storage.GetComponentSource(owner);
-		if (!source)
-			return storage.ClassName();
-
-		return storage.ClassName() + ":" + SCR_ResourceNameUtils.GetPrefabGUID(source.GetResourceName());
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Rewrites the character-level storage IDs of a loadout string to the IDs of the target character,
-	//! matched by class name (in order when a class occurs more than once).
-	//! \param[out] problem the reason when the loadout does not fit
-	//! \return the rewritten string, or empty if a storage class of the loadout is missing on the target
-	static string RemapCharacterStorages(string loadout, notnull IEntity target, out string problem)
-	{
-		// Target storages that loadouts read and write (same filter as SCR_PlayerArsenalLoadout.ShouldSaveStorage)
-		set<BaseInventoryStorageComponent> candidates = new set<BaseInventoryStorageComponent>();
-		SCR_PlayerArsenalLoadout.FindStorageComponents(target, candidates);
-
-		array<string> targetIds = {};
-		foreach (BaseInventoryStorageComponent candidate : candidates)
+		bool restored = QM_LoadoutWriter.Apply(character, snapshot, failure, false, true);
+		array<string> skipped = {};
+		array<ResourceName> skippedPrefabs = {};
+		QM_LoadoutWriter.GetSkipped(skipped, skippedPrefabs);
+		if (!restored || !skipped.IsEmpty())
 		{
-			foreach (typename storageType : SCR_PlayerArsenalLoadout.ARSENALLOADOUT_COMPONENTS_TO_CHECK)
-			{
-				if (candidate.Type() == storageType)
-				{
-					targetIds.Insert(GetStorageId(target, candidate));
-					break;
-				}
-			}
+			string missing;
+			foreach (string name : skipped)
+				missing += " " + name + ";";
+
+			QM_Log.Error(AREA, "QM_Locker_ApplyFailed", "could not restore the previous gear completely: " + failure + missing);
+			return false;
 		}
 
-		array<int> starts = {};
-		array<int> lengths = {};
-		FindCharacterStorageIds(loadout, starts, lengths);
-
-		array<string> replacements = {};
-		foreach (int i, int start : starts)
-		{
-			string id = loadout.Substring(start, lengths[i]);
-			string className = ClassOfId(id);
-			string match;
-			foreach (int t, string targetId : targetIds)
-			{
-				if (ClassOfId(targetId) == className)
-				{
-					match = targetId;
-					targetIds.Remove(t);
-					break;
-				}
-			}
-
-			if (match.IsEmpty())
-			{
-				problem = string.Format("the character has no storage of class %1", className);
-				return string.Empty;
-			}
-
-			replacements.Insert(match);
-		}
-
-		// Replace from the end, so earlier positions stay valid
-		string result = loadout;
-		for (int i = starts.Count() - 1; i >= 0; i--)
-		{
-			int start = starts[i];
-			int end = start + lengths[i];
-			result = QM_Str.Slice(result, 0, start) + replacements[i] + QM_Str.Tail(result, end);
-		}
-
-		return result;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static string ClassOfId(string id)
-	{
-		int colon = id.IndexOf(":");
-		if (colon < 0)
-			return id;
-
-		return id.Substring(0, colon);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Finds the values of the "id" keys of the character's own storages: objects at brace depth 3
-	//! (root {, "arsenalLoadout" {, "storages" [ { ). Item storages sit deeper (slots { "n" { storages [ { ).
-	protected static void FindCharacterStorageIds(string loadout, notnull array<int> starts, notnull array<int> lengths)
-	{
-		const string KEY = "\"id\":\"";
-		int depth = 0;
-		bool inString = false;
-		bool escaped = false;
-		int count = loadout.Length();
-		for (int i = 0; i < count; i++)
-		{
-			string c = loadout.Get(i);
-			if (inString)
-			{
-				if (escaped)
-					escaped = false;
-				else if (c == "\\")
-					escaped = true;
-				else if (c == "\"")
-					inString = false;
-
-				continue;
-			}
-
-			if (c == "\"")
-			{
-				if (depth == 3 && i + KEY.Length() <= count && loadout.Substring(i, KEY.Length()) == KEY)
-				{
-					int valueStart = i + KEY.Length();
-					int valueEnd = loadout.IndexOfFrom(valueStart, "\"");
-					if (valueEnd > valueStart)
-					{
-						starts.Insert(valueStart);
-						lengths.Insert(valueEnd - valueStart);
-					}
-				}
-
-				inString = true;
-			}
-			else if (c == "{")
-			{
-				depth++;
-			}
-			else if (c == "}")
-			{
-				depth--;
-			}
-		}
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -357,26 +255,48 @@ class QM_LoadoutApplier
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Compares the item prefabs of the loadout with the gear the character actually carries and logs the difference.
-	protected static void VerifyResult(IEntity character, string loadout, int playerId)
+	//! Compares the item prefabs of the loadout with the gear the character actually carries and logs the difference
+	//! (rule 9). Items a lenient apply skipped are not expected.
+	protected static void VerifyResult(IEntity character, string modelJson, string skippedGuids, int playerId)
 	{
-		if (!character)
+		QM_LoadoutModel model = QM_LoadoutModel.FromJson(modelJson);
+		if (!character || !model)
 			return;
 
 		// The loadout may have brought a new radio; by now its gadget is registered
 		QM_Radio.RetuneAfterLoadout(character, playerId);
 
+		array<ResourceName> targetPrefabs = {};
+		model.GetPrefabs(targetPrefabs);
+		string vanillaText;
+		QM_LoadoutModel now = QM_LoadoutModel.Capture(character, vanillaText);
+		array<ResourceName> actualPrefabs = {};
+		if (now)
+			now.GetPrefabs(actualPrefabs);
+
+		// GUIDs; index 0 is the character itself
 		array<string> target = {};
 		array<string> actual = {};
-		ExtractPrefabs(loadout, target);
-		ExtractPrefabs(Capture(character), actual);
+		foreach (int t, ResourceName targetPrefab : targetPrefabs)
+		{
+			if (t > 0)
+				target.Insert(ToGuid(targetPrefab));
+		}
 
-		// Index 0 is the character itself
-		if (!target.IsEmpty())
-			target.Remove(0);
+		foreach (int n, ResourceName actualPrefab : actualPrefabs)
+		{
+			if (n > 0)
+				actual.Insert(ToGuid(actualPrefab));
+		}
 
-		if (!actual.IsEmpty())
-			actual.Remove(0);
+		array<string> skipped = {};
+		skippedGuids.Split(",", skipped, true);
+		foreach (string skippedGuid : skipped)
+		{
+			int at = target.Find(skippedGuid);
+			if (at != -1)
+				target.Remove(at);
+		}
 
 		array<string> missing = {};
 		foreach (string prefab : target)
@@ -401,12 +321,12 @@ class QM_LoadoutApplier
 
 		foreach (string prefab : missing)
 		{
-			QM_Log.Warn(AREA, "QM_Locker_ApplyMismatch", "missing " + prefab);
+			QM_Log.Warn(AREA, "QM_Locker_ApplyMismatch", "missing " + QM_LoadoutModel.NameOf(QM_LoadoutModel.FullName(prefab)));
 		}
 
 		foreach (string prefab : actual)
 		{
-			QM_Log.Warn(AREA, "QM_Locker_ApplyMismatch", "extra " + prefab);
+			QM_Log.Warn(AREA, "QM_Locker_ApplyMismatch", "extra " + QM_LoadoutModel.NameOf(QM_LoadoutModel.FullName(prefab)));
 		}
 	}
 

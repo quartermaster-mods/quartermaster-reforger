@@ -1082,10 +1082,9 @@ class QM_SelfTest
 				// An extra key the reader ignores, so the real content sits behind the 8191st character
 				string padded = QM_Str.Slice(data, 0, open + 1) + "\"qmPad\":\"" + longText + "\"," + QM_Str.Tail(data, open + 1);
 				paddedLength = padded.Length();
-				string problem;
-				string remapped = QM_LoadoutApplier.RemapCharacterStorages(padded, target, problem);
-				JsonLoadContext context = new JsonLoadContext();
-				bool readable = !remapped.IsEmpty() && context.LoadFromString(remapped);
+				string factionKey;
+				QM_LoadoutModel model = QM_LoadoutModel.FromVanilla(padded, factionKey);
+				bool readable = model && !model.IsEmpty() && factionKey == "US";
 				bool applied = QM_LoadoutApplier.Apply(target, padded, report);
 				loadoutOk = readable && applied;
 			}
@@ -1501,9 +1500,22 @@ class QM_SelfTest
 		string data = QM_LoadoutApplier.Capture(source);
 		DumpToFile("$profile:Quartermaster/selftest_source.json", data);
 		DumpToFile("$profile:Quartermaster/selftest_target_before.json", QM_LoadoutApplier.Capture(target));
-		string problem;
-		string remapped = QM_LoadoutApplier.RemapCharacterStorages(data, target, problem);
-		QM_Log.Info("Test", "QM_SelfTest_Remap", string.Format("%1 -> %2: remap %3 %4", FilePath.StripPath(sourcePrefab), FilePath.StripPath(targetPrefab), !remapped.IsEmpty(), problem));
+		// The model of version 2 (QM_LoadoutModel): converted from the vanilla text, written and read again as "gear"
+		string factionKey;
+		QM_LoadoutModel model = QM_LoadoutModel.FromVanilla(data, factionKey);
+		string json;
+		QM_LoadoutModel reread;
+		if (model)
+		{
+			json = model.ToJson();
+			reread = QM_LoadoutModel.FromJson(json);
+		}
+
+		DumpToFile("$profile:Quartermaster/selftest_source_v2.json", json);
+		bool sameAgain = reread && reread.ToJson() == json;
+		QM_Log.Info("Test", "QM_SelfTest_Remap", string.Format("%1 -> %2: model %3, %4 items, written and read again unchanged %5", FilePath.StripPath(sourcePrefab), FilePath.StripPath(targetPrefab), model != null, model.m_Root.CountItems(), sameAgain));
+		if (!sameAgain)
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout model: written and read again differs (see selftest_source_v2.json)");
 
 		string report;
 		bool applied = QM_LoadoutApplier.Apply(target, data, report);
