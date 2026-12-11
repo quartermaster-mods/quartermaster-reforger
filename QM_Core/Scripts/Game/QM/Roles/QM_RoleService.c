@@ -4,7 +4,7 @@
 class QM_RoleService
 {
 	//! Delay of the base kit for the player who hosts the game (see OnRoleSpawned)
-	protected static const int HOST_BASE_KIT_DELAY_MS = 1000;
+	static const int HOST_BASE_KIT_DELAY_MS = 1000;
 
 	//! Locked role per identity ID (playerId as fallback); lives until the server restarts
 	protected static ref map<string, string> s_mLockedRoles;

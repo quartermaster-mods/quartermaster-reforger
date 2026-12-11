@@ -90,6 +90,14 @@ modded class SCR_BaseGameMode
 		{
 			QM_SpawnService.OnPlayerSpawned(requestComponent.GetPlayerId());
 			QM_FaceService.ApplyAfterSpawn_S(requestComponent.GetPlayerId(), entity);
+
+			// kits.withoutRoles: the loadout as vanilla reads it at SCR_BaseGameMode.c:1478
+			SCR_PlayerLoadoutComponent loadoutComp = SCR_PlayerLoadoutComponent.Cast(requestComponent.GetPlayerController().FindComponent(SCR_PlayerLoadoutComponent));
+			SCR_BasePlayerLoadout loadout;
+			if (loadoutComp)
+				loadout = loadoutComp.GetLoadout();
+
+			QM_BaseKit.ApplyWithoutRole(entity, requestComponent.GetPlayerId(), data, loadout);
 			// The locker offer depends on the role: send the new one, the client would keep the old one up to 30 s.
 			// Sent a moment later: right here the new character may not count as the player's controlled entity yet,
 			// and an offer built then came out empty and stayed on the client until the next refresh.

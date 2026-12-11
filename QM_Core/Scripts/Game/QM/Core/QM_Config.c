@@ -79,6 +79,21 @@ class QM_Config
 	//! After an applied base kit or loadout and after a group change, tune the radio to the group frequencies again
 	bool m_bRadioRetuneAfterLoadout = true;
 
+	//! Base kit without roles (next feature release, design: "Base kit without roles"): with roles.enabled off, a spawn
+	//! gets the automatic base kit and the all-roles baseKitItems. No effect while roles are on.
+	bool m_bKitsWithoutRoles = true;
+
+	//! What the automatic base kit keeps besides the clothing: the map, the compass and the radio the soldier spawned
+	//! with (a radio from baseKitItems replaces the spawned one). Off: removed like the rest.
+	bool m_bKitsMap = true;
+	bool m_bKitsCompass = true;
+	bool m_bKitsRadio = true;
+
+	//! Flags of the settings page button box (QM_KitItemsEditorAttribute)
+	static const int KIT_MAP = 1;
+	static const int KIT_COMPASS = 2;
+	static const int KIT_RADIO = 4;
+
 	//! ui.playerListRoles: role icons in the player list for the own faction (faction), everyone (all) or off
 	string m_sUiPlayerListRoles = PLAYER_LIST_FACTION;
 
@@ -384,6 +399,24 @@ class QM_Config
 			context.EndObject();
 		}
 
+		if (context.DoesObjectExist("kits") && context.StartObject("kits"))
+		{
+			bool kitFlag;
+			if (context.ReadValue("withoutRoles", kitFlag))
+				m_bKitsWithoutRoles = kitFlag;
+
+			if (context.ReadValue("map", kitFlag))
+				m_bKitsMap = kitFlag;
+
+			if (context.ReadValue("compass", kitFlag))
+				m_bKitsCompass = kitFlag;
+
+			if (context.ReadValue("radio", kitFlag))
+				m_bKitsRadio = kitFlag;
+
+			context.EndObject();
+		}
+
 		if (context.DoesObjectExist("radio") && context.StartObject("radio"))
 		{
 			bool retune;
@@ -419,6 +452,7 @@ class QM_Config
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
 		summary += string.Format(", gm.rights=%1, ui.playerListRoles=%2", JoinRights(), m_sUiPlayerListRoles);
 		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3, locker.menu=%4, locker.faceChoice=%5, locker.strictApply=%6", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole, m_bLockerMenu, m_bLockerFaceChoice, m_bLockerStrictApply);
+		summary += string.Format(", kits.withoutRoles=%1, kits.map=%2, kits.compass=%3, kits.radio=%4", m_bKitsWithoutRoles, m_bKitsMap, m_bKitsCompass, m_bKitsRadio);
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
 		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5, arsenal.gmSeesAll=%6",
 			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing, m_bArsenalGmSeesAll);
@@ -511,12 +545,41 @@ class QM_Config
 			case "arsenal.gmSeesAll": return m_bArsenalGmSeesAll;
 			case "deploy.roleOnMap": return m_bDeployRoleOnMap;
 			case "radio.retuneAfterLoadout": return m_bRadioRetuneAfterLoadout;
+			case "kits.withoutRoles": return m_bKitsWithoutRoles;
+			case "kits.map": return m_bKitsMap;
+			case "kits.compass": return m_bKitsCompass;
+			case "kits.radio": return m_bKitsRadio;
 			case "gm.rights.editLocker": return HasGmRight(GM_EDIT_LOCKER);
 			case "gm.rights.changeRole": return HasGmRight(GM_CHANGE_ROLE);
 			case "gm.rights.settings": return HasGmRight(GM_SETTINGS);
 		}
 
 		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! kits.map, kits.compass and kits.radio as flags (KIT_MAP, KIT_COMPASS, KIT_RADIO)
+	int GetKitItemFlags()
+	{
+		int flags;
+		if (m_bKitsMap)
+			flags |= KIT_MAP;
+
+		if (m_bKitsCompass)
+			flags |= KIT_COMPASS;
+
+		if (m_bKitsRadio)
+			flags |= KIT_RADIO;
+
+		return flags;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetKitItemFlags(int flags)
+	{
+		m_bKitsMap = (flags & KIT_MAP) != 0;
+		m_bKitsCompass = (flags & KIT_COMPASS) != 0;
+		m_bKitsRadio = (flags & KIT_RADIO) != 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -538,6 +601,10 @@ class QM_Config
 			case "arsenal.gmSeesAll": m_bArsenalGmSeesAll = value; return true;
 			case "deploy.roleOnMap": m_bDeployRoleOnMap = value; return true;
 			case "radio.retuneAfterLoadout": m_bRadioRetuneAfterLoadout = value; return true;
+			case "kits.withoutRoles": m_bKitsWithoutRoles = value; return true;
+			case "kits.map": m_bKitsMap = value; return true;
+			case "kits.compass": m_bKitsCompass = value; return true;
+			case "kits.radio": m_bKitsRadio = value; return true;
 			case "gm.rights.editLocker": SetGmRight(GM_EDIT_LOCKER, value); return true;
 			case "gm.rights.changeRole": SetGmRight(GM_CHANGE_ROLE, value); return true;
 			case "gm.rights.settings": SetGmRight(GM_SETTINGS, value); return true;
@@ -705,6 +772,13 @@ class QM_Config
 		context.WriteValue("kits", m_sSourceKits);
 		context.WriteValue("itemRules", m_sSourceItemRules);
 		context.WriteValue("itemRuleFallback", m_sItemRuleFallback);
+		context.EndObject();
+
+		context.StartObject("kits");
+		context.WriteValue("withoutRoles", m_bKitsWithoutRoles);
+		context.WriteValue("map", m_bKitsMap);
+		context.WriteValue("compass", m_bKitsCompass);
+		context.WriteValue("radio", m_bKitsRadio);
 		context.EndObject();
 
 		context.StartObject("radio");

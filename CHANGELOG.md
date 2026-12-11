@@ -18,6 +18,10 @@ Loadouts with mod clothing, and item rules that follow prefab inheritance.
 
 [Changed] loadouts.json and roles.json keep each loadout and base kit as a readable `gear` object (the items, their slots and storages) instead of only the game's loadout string. Existing files are converted on the first start; the old `data` string stays next to it for one release, so a server can still go back to 1.9.6. The supply cost and the locker menu's item list are read from `gear`.
 
+[Added] Base kit without roles: with QM roles off, players can still get the QM base kit instead of the scenario's full gear (setting `kits.withoutRoles`, "Base kit without roles", on by default; greyed out while roles are on). They spawn with their clothing, the items chosen below and the all-roles `baseKitItems`.
+
+[Added] Base kit items: three buttons on the settings page, Map, Compass and Radio (`kits.map`, `kits.compass`, `kits.radio`, all on by default), decide what the automatic base kit keeps besides the clothing. Switching one on also switches the item on for everyone in the arsenal, even if a rule elsewhere denies it.
+
 [Changed] Item rules follow prefab inheritance: the nearest rule wins. Switching an item on releases it even when a parent prefab is denied or switched off (for example a GRS_Stranddhogg_Coyote under a denied GRS_Stranddhogg_Base), and switching it off blocks it even when a parent is allowed. The arsenal selection, crates, weapon racks, other arsenal menus and the inventory guard all show and enforce the same result. "Why is this off?" names the parent prefab whose rule decided.
 
 [Changed] Items switched on for everyone in the arsenal selection now also win over an off on their parent prefab for players without a profile (roles off, or no whitelist profile).

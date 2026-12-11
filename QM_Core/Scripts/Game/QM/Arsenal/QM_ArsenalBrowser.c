@@ -876,6 +876,49 @@ class QM_ArsenalBrowser
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: switches the prefabs on for everyone, as "On for everyone" in the selection: in the crates of each
+	//! faction whose catalog lists the item, over a deny on a parent prefab (nearest rule wins). Used by the base kit
+	//! toggles (kits.map, kits.compass, kits.radio). Items already on are left alone. \return how many were switched on
+	int AllowForEveryone_S(notnull array<ResourceName> prefabs, int playerId, string reason)
+	{
+		int switched;
+		QM_ItemDatabase database = QM_ItemDatabase.Get();
+		foreach (ResourceName prefab : prefabs)
+		{
+			if (prefab.IsEmpty() || m_mEveryone.Get(prefab) == 1)
+				continue;
+
+			array<ResourceName> one = {prefab};
+			QM_ItemInfo info = database.FindOrClassify(prefab);
+			if (info && !info.m_aFactions.IsEmpty())
+			{
+				foreach (string factionKey : info.m_aFactions)
+					SetRules(one, factionKey, EVERYONE, SET_ON);
+			}
+			else
+			{
+				m_mEveryone.Set(prefab, 1);
+			}
+
+			switched++;
+		}
+
+		if (switched == 0)
+			return 0;
+
+		QM_RuleStore.ReloadFile();
+		SCR_BaseGameMode gameMode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
+		if (gameMode)
+			gameMode.QM_SetExtraItems_S(QM_ExtraItems.LoadSpec());
+
+		m_iPendingChanges++;
+		GetGame().GetCallqueue().Remove(Commit_S);
+		GetGame().GetCallqueue().CallLater(Commit_S, COMMIT_DELAY_MS, false);
+		QM_Log.Info("Arsenal", "QM_Browser_Changed", string.Format("player %1: %2 items switched on for everyone (%3)", playerId, switched, reason));
+		return switched;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server: saves arsenal.json and sends the new rules to every player (QM_ConfigReload.ScheduleApply_S)
 	protected void Commit_S()
 	{

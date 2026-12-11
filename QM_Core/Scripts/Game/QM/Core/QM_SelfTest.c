@@ -260,6 +260,7 @@ class QM_SelfTest
 		RunSlotRemapCase(CAMPAIGN_GRENADIER, Vector(1185, 2, 3280));
 		RunMissingItemsCase();
 		RunLenientCase(RIFLEMAN, Vector(1190, 2, 3280));
+		RunKitWithoutRoleCase(Vector(1195, 2, 3280));
 
 		// Conflict bases get their factions a few seconds after the start
 		if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
@@ -1620,6 +1621,67 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_MissingItems", "the start check names the one missing item by its stored name");
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "missing items: " + count + " found, expected 1 named QM_SelfTest_Missing");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! kits.withoutRoles and the base kit toggles: with roles off, a spawn without a QM role gets the automatic base
+	//! kit; kits.map off removes the map, kits.compass on keeps the compass. With roles on nothing happens.
+	protected static void RunKitWithoutRoleCase(vector position)
+	{
+		QM_Config config = QM_Config.Get();
+		bool rolesBefore = config.m_bRolesEnabled;
+		bool withoutBefore = config.m_bKitsWithoutRoles;
+		int flagsBefore = config.GetKitItemFlags();
+
+		IEntity untouched = Spawn(RIFLEMAN, position);
+		IEntity character = Spawn(RIFLEMAN, position + Vector(3, 0, 0));
+		if (!untouched || !character)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "kit without role case: could not spawn the characters");
+			return;
+		}
+
+		int itemsBefore = CountItems(untouched);
+		config.m_bRolesEnabled = true;
+		config.m_bKitsWithoutRoles = true;
+		QM_BaseKit.ApplyWithoutRole(untouched, 0, null, null);
+		bool rolesOnKeeps = CountItems(untouched) == itemsBefore;
+
+		config.m_bRolesEnabled = false;
+		config.SetKitItemFlags(QM_Config.KIT_COMPASS | QM_Config.KIT_RADIO);
+		QM_BaseKit.ApplyWithoutRole(character, 0, null, null);
+		int maps = CountWith(character, SCR_MapGadgetComponent);
+		int compasses = CountWith(character, SCR_CompassComponent);
+		int itemsAfter = CountItems(character);
+
+		config.m_bRolesEnabled = rolesBefore;
+		config.m_bKitsWithoutRoles = withoutBefore;
+		config.SetKitItemFlags(flagsBefore);
+
+		string result = "roles on leaves the gear " + rolesOnKeeps.ToString() + ", items " + itemsBefore.ToString() + " -> " + itemsAfter.ToString() + ", maps " + maps.ToString() + ", compasses " + compasses.ToString();
+		if (rolesOnKeeps && itemsAfter < itemsBefore && maps == 0 && compasses >= 1)
+			QM_Log.Info("Test", "QM_SelfTest_KitWithoutRole", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "kit without role case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int CountWith(notnull IEntity character, typename componentType)
+	{
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+			return 0;
+
+		array<IEntity> items = {};
+		manager.GetItems(items);
+		set<IEntity> found = new set<IEntity>();
+		foreach (IEntity item : items)
+		{
+			if (item && item.FindComponent(componentType))
+				found.Insert(item);
+		}
+
+		return found.Count();
 	}
 
 	//------------------------------------------------------------------------------------------------

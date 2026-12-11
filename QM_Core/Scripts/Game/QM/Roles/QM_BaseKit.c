@@ -11,20 +11,119 @@ class QM_BaseKit
 	{
 		array<ref QM_BaseKitItem> items = {};
 		QM_RoleStore.Get().GetBaseKitItems(role, QM_LockerService.GetFactionKey(character), items);
+		// kits.radio off: no radio at all, also none from baseKitItems (the setup page's radio lives there)
+		bool radioOn = QM_Config.Get().m_bKitsRadio;
 		bool itemRadio;
-		foreach (QM_BaseKitItem item : items)
+		for (int i = items.Count() - 1; i >= 0; i--)
 		{
-			if (IsRadio(item.m_sPrefab))
+			if (!IsRadio(items[i].m_sPrefab))
+				continue;
+
+			if (radioOn)
 				itemRadio = true;
+			else
+				items.Remove(i);
 		}
 
 		// A radio in baseKitItems replaces the one the soldier spawned with (automatic kit)
-		bool applied = ApplyKit(character, role, playerId, !itemRadio, report);
+		bool applied = ApplyKit(character, role, playerId, radioOn && !itemRadio, report);
 		report += AddItems(character, items);
 		if (itemRadio)
 			QM_Radio.RetuneAfterLoadout(character, playerId);
 
 		return applied;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: kits.withoutRoles with roles.enabled off: a player spawned without a QM role gets the automatic base
+	//! kit and the all-roles baseKitItems, as a role without its own kit (Apply with role null). Called from
+	//! QM_BaseGameMode.OnPlayerSpawnFinalize_S for every spawn; does nothing while roles are on, for a QM role slot
+	//! (QM_RoleSlotLoadout applies its kit itself) and for a Game Master possessing a character.
+	static void ApplyWithoutRole(IEntity character, int playerId, SCR_SpawnData data, SCR_BasePlayerLoadout loadout)
+	{
+		QM_Config config = QM_Config.Get();
+		if (!character || config.m_bRolesEnabled || !config.m_bKitsWithoutRoles)
+			return;
+
+		// As vanilla SCR_BaseGameMode.c:1479: a possessed character keeps its gear
+		if (SCR_PossessSpawnData.Cast(data) || QM_RoleSlotLoadout.Cast(loadout))
+			return;
+
+		// The host's own character is still drawing its weapon right after the spawn (see QM_RoleService.OnRoleSpawned)
+		PlayerController localController = GetGame().GetPlayerController();
+		if (localController && localController.GetPlayerId() == playerId)
+		{
+			GetGame().GetCallqueue().CallLater(ApplyWithoutRoleNow, QM_RoleService.HOST_BASE_KIT_DELAY_MS, false, character, playerId);
+			return;
+		}
+
+		ApplyWithoutRoleNow(character, playerId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ApplyWithoutRoleNow(IEntity character, int playerId)
+	{
+		if (!character)
+			return;
+
+		string report;
+		bool applied = Apply(character, null, playerId, report);
+		if (applied)
+			QM_Log.Info("Roles", "QM_BaseKit_WithoutRole", string.Format("player %1 spawned without a QM role (%2): %3", playerId, FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(character)), report));
+		else
+			QM_Log.Warn("Roles", "QM_BaseKit_WithoutRoleFailed", string.Format("player %1 spawned without a QM role (%2): %3", playerId, FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(character)), report));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server, settings page: the base kit items switched on (flags QM_Config.KIT_*) are also switched on for everyone
+	//! in arsenal.json, so a deny elsewhere does not take them from the crates (design: "Base kit toggles"). Map and
+	//! compass: every catalogued item with SCR_MapGadgetComponent or SCR_CompassComponent; radio: the radio of
+	//! baseKitItems (setup page). \return how many items were switched on
+	static int AllowKitItems(int flags, int playerId)
+	{
+		array<ResourceName> prefabs = {};
+		if (flags & (QM_Config.KIT_MAP | QM_Config.KIT_COMPASS))
+		{
+			array<QM_ItemInfo> items = {};
+			QM_ItemDatabase.Get().GetItems(items);
+			foreach (QM_ItemInfo info : items)
+			{
+				if (!IsGadgetCategory(info.m_sCategory))
+					continue;
+
+				Resource resource = Resource.Load(info.m_sPrefab);
+				if (!resource || !resource.IsValid())
+					continue;
+
+				IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
+				if (!source)
+					continue;
+
+				if ((flags & QM_Config.KIT_MAP) && SCR_BaseContainerTools.FindComponentSource(source, SCR_MapGadgetComponent))
+					prefabs.Insert(info.m_sPrefab);
+				else if ((flags & QM_Config.KIT_COMPASS) && SCR_BaseContainerTools.FindComponentSource(source, SCR_CompassComponent))
+					prefabs.Insert(info.m_sPrefab);
+			}
+		}
+
+		if (flags & QM_Config.KIT_RADIO)
+		{
+			ResourceName radio = QM_RoleStore.Get().GetBaseKitRadio();
+			if (!radio.IsEmpty())
+				prefabs.Insert(radio);
+		}
+
+		if (prefabs.IsEmpty())
+			return 0;
+
+		return QM_ArsenalBrowser.Get().AllowForEveryone_S(prefabs, playerId, "base kit toggles");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Categories a map or compass can have: not weapons, ammunition, clothing or weapon parts
+	protected static bool IsGadgetCategory(string category)
+	{
+		return category == QM_ItemCategory.MISC || category == QM_ItemCategory.TOOL || category == QM_ItemCategory.RADIO;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -141,8 +240,12 @@ class QM_BaseKit
 				items.Insert(listedItem);
 		}
 
-		// Gadgets to keep: the first radio, map and compass. They stay where they are if their container stays
-		// (vanilla characters carry them in the trousers); otherwise they are spawned again by prefab.
+		// Gadgets to keep: the first radio, map and compass, as far as kits.radio, kits.map and kits.compass allow.
+		// They stay where they are if their container stays (vanilla characters carry them in the trousers); otherwise
+		// they are spawned again by prefab.
+		QM_Config config = QM_Config.Get();
+		bool keepMap = config.m_bKitsMap;
+		bool keepCompass = config.m_bKitsCompass;
 		IEntity radio;
 		IEntity mapItem;
 		IEntity compass;
@@ -153,9 +256,9 @@ class QM_BaseKit
 
 			if (keepRadio && !radio && item.FindComponent(SCR_RadioComponent))
 				radio = item;
-			else if (!mapItem && item.FindComponent(SCR_MapGadgetComponent))
+			else if (keepMap && !mapItem && item.FindComponent(SCR_MapGadgetComponent))
 				mapItem = item;
-			else if (!compass && item.FindComponent(SCR_CompassComponent))
+			else if (keepCompass && !compass && item.FindComponent(SCR_CompassComponent))
 				compass = item;
 		}
 

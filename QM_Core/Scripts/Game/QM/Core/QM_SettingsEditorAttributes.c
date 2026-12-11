@@ -18,6 +18,8 @@ class QM_SettingsEditorAttributes
 	//! Layouts of the vanilla game settings (Edit.conf: checkbox :252, slider :260) and button boxes
 	static const ResourceName LAYOUT_CHECKBOX = "{D0F3CE0C63A5AEBB}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_Checkbox.layout";
 	static const ResourceName LAYOUT_SLIDER = "{680E4985E42137FB}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_Slider.layout";
+	//! Button box with several buttons on at once (Edit.conf, SCR_ArsenalEnabledTypesEditorAttribute)
+	static const ResourceName LAYOUT_MULTI = "{6E34D64D72CAB7DC}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_ButtonBox_MultiSelection.layout";
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: may the editor's player see and change the settings (gm.settingsAccess)? Clients show what the server
@@ -107,6 +109,10 @@ class QM_SettingsEditorAttributes
 			QM_SettingNumberEditorAttribute number = QM_SettingNumberEditorAttribute.Cast(list.GetAttribute(i));
 			if (number)
 				number.QM_Setup();
+
+			QM_KitItemsEditorAttribute kitItems = QM_KitItemsEditorAttribute.Cast(list.GetAttribute(i));
+			if (kitItems)
+				kitItems.QM_Setup();
 		}
 
 		return list;
@@ -258,6 +264,104 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 			QM_RuleStore.ReloadFile();
 
 		QM_ConfigReload.ScheduleApply_S();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! roles.enabled greys out kits.withoutRoles (it only acts with roles off), as vanilla
+	//! SCR_RespawnEnabledEditorAttribute.c:21 greys out the respawn time
+	override void UpdateInterlinkedVariables(SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, bool isInit = false)
+	{
+		super.UpdateInterlinkedVariables(var, manager, isInit);
+		if (m_sQM_Key == "roles.enabled" && manager)
+			manager.SetAttributeEnabled(QM_KitsWithoutRolesEditorAttribute, var && !var.GetBool());
+	}
+}
+
+//! kits.withoutRoles: a switch of its own class, so roles.enabled can grey it out alone
+//! (SCR_AttributesManagerEditorComponent.SetAttributeEnabled matches the exact class, :744)
+[BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
+class QM_KitsWithoutRolesEditorAttribute : QM_SettingToggleEditorAttribute
+{
+}
+
+//! kits.map, kits.compass, kits.radio: three buttons, yellow on and grey off, as the vanilla arsenal types
+//! (SCR_ArsenalEnabledTypesEditorAttribute: flags 1, 2, 4 as an int). Switching one on also switches the item on for
+//! everyone in arsenal.json (QM_BaseKit.AllowKitItems).
+[BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
+class QM_KitItemsEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
+{
+	//! The settings page key for rights and the log; the file keys are kits.map, kits.compass and kits.radio
+	static const string KEY = "kits.items";
+
+	//------------------------------------------------------------------------------------------------
+	void QM_Setup()
+	{
+		string text = QM_SettingsEditorAttributes.TextKey(KEY);
+		if (!m_UIInfo)
+			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
+
+		if (m_CategoryConfig.IsEmpty())
+			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+
+		if (m_Layout.IsEmpty())
+			m_Layout = QM_SettingsEditorAttributes.LAYOUT_MULTI;
+
+		m_bUseIcon = false;
+		m_iButtonsOnRow = 3;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
+	{
+		super.ReadVariable(item, manager);
+		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, KEY))
+			return null;
+
+		return SCR_BaseEditorAttributeVar.CreateInt(QM_Config.Get().GetKitItemFlags());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void WriteVariable(Managed item, SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, int playerID)
+	{
+		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, KEY))
+			return;
+
+		QM_Config config = QM_Config.Get();
+		int before = config.GetKitItemFlags();
+		int flags = var.GetInt() & (QM_Config.KIT_MAP | QM_Config.KIT_COMPASS | QM_Config.KIT_RADIO);
+		if (flags == before)
+			return;
+
+		config.SetKitItemFlags(flags);
+		QM_SettingsEditorAttributes.LogChange(playerID, KEY, string.Format("map %1, compass %2, radio %3", config.m_bKitsMap, config.m_bKitsCompass, config.m_bKitsRadio));
+
+		// Newly on: also on for everyone in arsenal.json
+		int switchedOn = flags & ~before;
+		if (switchedOn != 0)
+			QM_BaseKit.AllowKitItems(switchedOn, playerID);
+
+		QM_ConfigReload.ScheduleApply_S();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void CreatePresets()
+	{
+		if (!m_aValues)
+			m_aValues = {};
+
+		m_aValues.Clear();
+		AddPreset("#QM_Setting_kits_map_Name", QM_Config.KIT_MAP);
+		AddPreset("#QM_Setting_kits_compass_Name", QM_Config.KIT_COMPASS);
+		AddPreset("#QM_Setting_kits_radio_Name", QM_Config.KIT_RADIO);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddPreset(string name, int flag)
+	{
+		SCR_EditorAttributeFloatStringValueHolder holder = new SCR_EditorAttributeFloatStringValueHolder();
+		holder.SetName(name);
+		holder.SetFloatValue(flag);
+		m_aValues.Insert(holder);
 	}
 }
 

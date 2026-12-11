@@ -18,6 +18,10 @@ Loadouts mit Mod-Kleidung und Item-Regeln, die der Prefab-Vererbung folgen.
 
 [Geändert] loadouts.json und roles.json speichern jedes Loadout und jede Grundausstattung als lesbares `gear`-Objekt (die Items, ihre Plätze und Speicher) statt nur als Loadout-Text des Spiels. Vorhandene Dateien werden beim ersten Start umgewandelt; der alte `data`-Text bleibt für ein Release daneben stehen, damit ein Server noch auf 1.9.6 zurückgehen kann. Versorgungskosten und die Item-Liste im Kisten-Menü kommen aus `gear`.
 
+[Hinzugefügt] Grundausstattung ohne Rollen: Bei ausgeschalteten QM-Rollen können Spieler trotzdem die QM-Grundausstattung statt der vollen Ausrüstung des Szenarios bekommen (Einstellung `kits.withoutRoles`, „Grundausstattung ohne Rollen“, standardmäßig an; ausgegraut, solange Rollen an sind). Sie spawnen mit ihrer Kleidung, den unten gewählten Items und den `baseKitItems` für alle Rollen.
+
+[Hinzugefügt] Items der Grundausstattung: Drei Schaltflächen auf der Einstellungsseite, Karte, Kompass und Funkgerät (`kits.map`, `kits.compass`, `kits.radio`, alle standardmäßig an), legen fest, was die automatische Grundausstattung neben der Kleidung behält. Einschalten schaltet das Item auch im Arsenal für alle ein, selbst wenn eine Regel an anderer Stelle es sperrt.
+
 [Geändert] Item-Regeln folgen der Prefab-Vererbung: Die nächstliegende Regel gewinnt. Ein eingeschaltetes Item ist freigegeben, auch wenn ein Eltern-Prefab gesperrt oder ausgeschaltet ist (zum Beispiel GRS_Stranddhogg_Coyote unter gesperrtem GRS_Stranddhogg_Base), und ein ausgeschaltetes bleibt gesperrt, auch wenn ein Eltern-Prefab erlaubt ist. Arsenal-Auswahl, Kisten, Waffenständer, andere Arsenal-Menüs und der Inventarwächter zeigen und prüfen dasselbe Ergebnis. „Warum ist das aus?“ nennt das Eltern-Prefab, dessen Regel entschieden hat.
 
 [Geändert] Für alle eingeschaltete Items gewinnen bei Spielern ohne Profil (Rollen aus oder kein Whitelist-Profil) jetzt auch gegen ein Aus auf ihrem Eltern-Prefab.
