@@ -489,7 +489,7 @@ class QM_BaseKit
 
 	//------------------------------------------------------------------------------------------------
 	//! Top, trousers, shoes and identity item (dog tags) stay
-	protected static bool IsBaseClothing(IEntity item)
+	static bool IsBaseClothing(IEntity item)
 	{
 		BaseLoadoutClothComponent cloth = BaseLoadoutClothComponent.Cast(item.FindComponent(BaseLoadoutClothComponent));
 		if (!cloth || !cloth.GetAreaType())
@@ -497,6 +497,38 @@ class QM_BaseKit
 
 		LoadoutAreaType area = cloth.GetAreaType();
 		return LoadoutJacketArea.Cast(area) || LoadoutPantsArea.Cast(area) || LoadoutBootsArea.Cast(area) || LoadoutIdentityItemArea.Cast(area);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Deploy menu preview (local entity of the preview world): takes off what the automatic base kit removes, the
+	//! base clothing stays with what it carries. As vanilla clears an arsenal loadout's preview
+	//! (SCR_LoadoutPreviewComponent.DeleteChildrens, SCR_LoadoutPreviewComponent.c:21-35 and 66).
+	static void StripPreview(notnull IEntity character)
+	{
+		IEntity child = character.GetChildren();
+		while (child)
+		{
+			IEntity sibling = child.GetSibling();
+			if (child.FindComponent(InventoryItemComponent) && !IsBaseClothing(child))
+				DeletePreviewTree(child);
+
+			child = sibling;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void DeletePreviewTree(IEntity entity)
+	{
+		IEntity child = entity.GetChildren();
+		while (child)
+		{
+			IEntity sibling = child.GetSibling();
+			DeletePreviewTree(child);
+			child = sibling;
+		}
+
+		if (!entity.IsDeleted())
+			delete entity;
 	}
 
 	//------------------------------------------------------------------------------------------------

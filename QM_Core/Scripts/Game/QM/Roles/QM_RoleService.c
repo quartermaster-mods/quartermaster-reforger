@@ -43,6 +43,10 @@ class QM_RoleService
 		// Before the roles: their soldiers follow the uniform table
 		QM_Camo.Publish_S();
 
+		// Only without roles (Ben, 11 December 2026): with roles on, the deploy menu previews the role's soldier
+		QM_Config previewConfig = QM_Config.Get();
+		loadoutManager.QM_SetPreviewBaseKit_S(!previewConfig.m_bRolesEnabled && previewConfig.m_bKitsWithoutRoles);
+
 		array<Faction> listed = {};
 		factionManager.GetFactionsList(listed);
 		WatchFactions(listed);

@@ -34,6 +34,11 @@ modded class SCR_LoadoutManager
 
 	//! Uniform override (QM_Camo): first line "1" or "0" (camo.override), then one "FACTION=value" per chosen set.
 	//! The sets travel also while the override is off: the setup page lists the sets of the saved faction.
+	//! Roles off and kits.withoutRoles on: the deploy menu previews a scenario loadout with the base kit
+	//! (QM_LoadoutPreview.c)
+	[RplProp()]
+	protected bool m_bQM_PreviewBaseKit;
+
 	[RplProp(onRplName: "QM_OnCamoTableChanged")]
 	protected string m_sQM_CamoTable;
 
@@ -99,6 +104,23 @@ modded class SCR_LoadoutManager
 		m_sQM_CamoTable = table;
 		QM_Camo.Invalidate();
 		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: whether spawns without a role get the base kit (preview on every machine)
+	void QM_SetPreviewBaseKit_S(bool baseKit)
+	{
+		if (baseKit == m_bQM_PreviewBaseKit)
+			return;
+
+		m_bQM_PreviewBaseKit = baseKit;
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool QM_IsPreviewBaseKit()
+	{
+		return m_bQM_PreviewBaseKit;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -16,6 +16,10 @@ Loadouts mit Mod-Kleidung und Item-Regeln, die der Prefab-Vererbung folgen.
 
 [Behoben] Die Aktionen „Ausrüstung nehmen“ an einer Kiste nahmen das Loadout, das beim Eintreffen der Anfrage auf dem Platz lag. Änderte sich das Angebot dazwischen (ein Loadout gespeichert, überschrieben oder gelöscht), konnte ein Spieler ein anderes Loadout bekommen als das gewählte. Die Aktion schickt jetzt das Loadout mit, das der Spieler gesehen hat, wie das Kisten-Menü; liegt auf dem Platz ein anderes, wird nichts genommen, der Spieler bekommt einen Hinweis und sieht das neue Angebot (`QM_Locker_OfferChanged`).
 
+[Hinzugefügt] Mit ausgeschalteten Rollen und `kits.withoutRoles` an zeigt die Vorschau im Deployment-Menü den Soldaten mit der Grundausstattung, mit der er spawnt: ohne Gewehr, Helm, Weste und Rucksack. Mit Rollen an zeigt sie wie bisher den Soldaten der Rolle.
+
+[Geändert] Der Reiter der Setup-Seite heißt jetzt „QM-Setup“ und die Funkgerät-Zeile „Funkgerät für alle Soldaten“: Uniformen und Funkgerät gelten auch für Spawns ohne Rolle. „Save and close“ zählt keine neu aufzunehmenden Loadouts und Grundausstattungen mehr: Ein Loadout sitzt auch auf dem Soldaten eines anderen Sets oder einer anderen Fraktion vollständig, wie der Self-Test jetzt prüft (US-Loadout auf einem USSR-Soldaten).
+
 [Hinzugefügt] Beim Serverstart schreibt Quartermaster jedes Loadout ins Log, das Items enthält, die keine geladene Mod mitbringt (`QM_Loadout_ItemsMissing`, mit den Namen der Items). So erfährt es der Admin vor dem ersten Spieler an der Kiste. Die Loadouts werden weiter angeboten.
 
 [Geändert] Ein Loadout mit Items, die sich nicht anlegen lassen (ihre Mod ist nicht geladen oder es ist kein Platz), wird jetzt trotzdem genommen: Alles andere wird angelegt, der Spieler bekommt einen Hinweis mit dem Loadout und den Namen der übersprungenen Items, und das Server-Log nennt sie (`QM_Locker_Applied`, „skipped …“). Dasselbe gilt für Grundausstattungen. Die neue Einstellung `locker.strictApply` („Strenge Loadouts“, Standard aus) stellt das alte Verhalten wieder her: Das Loadout wird ganz oder gar nicht angelegt.

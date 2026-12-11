@@ -681,7 +681,6 @@ class QM_SetupBuilder
 		// the roles' own soldiers, so switching the override off brings them back
 		QM_Config config = QM_Config.Get();
 		string camoSummary;
-		int recapture;
 		bool camoChanged;
 		if (draft.m_iCamoOverride >= 0)
 		{
@@ -712,24 +711,6 @@ class QM_SetupBuilder
 			config.SetCamoSet(factionKey, camoValue);
 			camoChanged = true;
 			camoSummary += " " + factionKey + "=" + camoValue;
-			if (camoValue.IsEmpty())
-				continue;
-
-			// Captured on another soldier: the storage IDs do not fit the set's soldier
-			foreach (QM_Role role : store.GetRoles())
-			{
-				QM_BaseKitEntry kit = role.FindBaseKit(factionKey);
-				if (kit && kit.m_sFaction == factionKey && !kit.m_sCharacterPrefab.IsEmpty() && QM_Camo.MapWith(camoValue, factionKey, kit.m_sCharacterPrefab) != kit.m_sCharacterPrefab)
-					recapture++;
-			}
-
-			array<QM_Loadout> loadouts = {};
-			QM_LoadoutStore.Get().GetForFaction(factionKey, int.MAX, loadouts, true);
-			foreach (QM_Loadout loadout : loadouts)
-			{
-				if (!loadout.m_sCharacterPrefab.IsEmpty() && QM_Camo.MapWith(camoValue, factionKey, loadout.m_sCharacterPrefab) != loadout.m_sCharacterPrefab)
-					recapture++;
-			}
 		}
 
 		if (camoChanged && !config.SaveWithBackup())
@@ -762,14 +743,14 @@ class QM_SetupBuilder
 			return;
 		}
 
-		QM_Log.Info("Config", "QM_Setup_Applied", string.Format("player %1 (%2) applied the setup: roles=%3, uniforms:%4, radio %5; loadouts and base kits to capture again: %6 (previous files: roles.json.bak, quartermaster.json.bak)",
-			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), draft.m_sRoles, camoSummary, radioSummary, recapture));
+		QM_Log.Info("Config", "QM_Setup_Applied", string.Format("player %1 (%2) applied the setup: roles=%3, uniforms:%4, radio %5 (previous files: roles.json.bak, quartermaster.json.bak)",
+			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), draft.m_sRoles, camoSummary, radioSummary));
 
 		QM_SetupDraft.Reset();
 		string refused;
 		QM_ConfigReload.ReloadAll_S(playerId, refused, false);
 		if (controller)
-			controller.QM_Notify("QM_Setup_AppliedNotice", recapture.ToString());
+			controller.QM_Notify("QM_Setup_AppliedNotice");
 	}
 }
 

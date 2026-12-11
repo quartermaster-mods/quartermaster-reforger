@@ -32,6 +32,8 @@ class QM_SelfTest
 	protected static const ResourceName EDITABLE_LOCKER = "{6D07179F8B04FB04}PrefabsEditable/QM/E_QM_Locker.et";
 
 	protected static const ResourceName CAMPAIGN_ANTI_TANK = "{9F4976C06FD1C839}Prefabs/Characters/Campaign/Final/BLUFOR/US_army/Regular/Campaign_US_Player_LAT.et";
+	//! Another faction's soldier: a loadout must go on it as on the soldier it was captured on (uniform override)
+	protected static const ResourceName CAMPAIGN_USSR_RIFLEMAN = "{9BDC3AC0BDB50019}Prefabs/Characters/Campaign/Final/OPFOR/USSR_Army/Regular/Campaign_USSR_Player_Rifleman.et";
 
 	//------------------------------------------------------------------------------------------------
 	static void RunIfRequested()
@@ -260,6 +262,7 @@ class QM_SelfTest
 		QM_Log.Info("Test", "QM_SelfTest_Apply", string.Format("applied to the MG gunner: %1 (%2); the target/actual check follows", applied, report));
 
 		RunCrossPrefabCase(CAMPAIGN_GRENADIER, CAMPAIGN_ANTI_TANK, Vector(1175, 2, 3280));
+		RunCrossPrefabCase(CAMPAIGN_GRENADIER, CAMPAIGN_USSR_RIFLEMAN, Vector(1185, 2, 3280));
 		RunSlotRemapCase(CAMPAIGN_GRENADIER, Vector(1185, 2, 3280));
 		RunMissingItemsCase();
 		RunLenientCase(RIFLEMAN, Vector(1190, 2, 3280));
@@ -1575,6 +1578,12 @@ class QM_SelfTest
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "could not spawn the cross-prefab characters");
 			return;
 		}
+
+		// A soldier of another faction's set gets the player's faction at spawn (SCR_PlayerFactionLoadout.c:21-29)
+		FactionAffiliationComponent sourceFaction = FactionAffiliationComponent.Cast(source.FindComponent(FactionAffiliationComponent));
+		FactionAffiliationComponent targetFaction = FactionAffiliationComponent.Cast(target.FindComponent(FactionAffiliationComponent));
+		if (sourceFaction && targetFaction && sourceFaction.GetAffiliatedFaction())
+			targetFaction.SetAffiliatedFactionByKey(sourceFaction.GetAffiliatedFaction().GetFactionKey());
 
 		string data = QM_LoadoutApplier.Capture(source);
 		DumpToFile("$profile:Quartermaster/selftest_source.json", data);
