@@ -255,6 +255,7 @@ class QM_RuleStore
 		m_Context.m_bBlockEnemyWeapons = config.m_sArsenalEnemyWeapons == QM_Config.ENEMY_BLOCK;
 		m_Context.m_bBlockEnemyClothing = config.m_sArsenalEnemyClothing == QM_Config.ENEMY_BLOCK;
 		QM_ArsenalBrowser.Get().GetEveryoneDeny(m_Context.m_NoProfileDeny);
+		QM_ArsenalBrowser.Get().GetEveryoneAllow(m_Context.m_NoProfileAllow);
 		if (m_IfakFromFile)
 		{
 			foreach (string guid : m_IfakFromFile)

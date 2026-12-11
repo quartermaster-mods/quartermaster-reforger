@@ -999,9 +999,38 @@ class QM_SelfTest
 		bool bandageDenied = !Allows(denyParent, context, BANDAGE);
 		bool tourniquetKept = Allows(denyParent, context, TOURNIQUET);
 
+		// Nearest rule wins (stage 2, 11 December 2026; GRS_Stranddhogg_Base denied, GRS_Stranddhogg_Coyote allowed)
+		string child = lineage[0];
+		QM_RuleProfile denyParentAllowChild = ProfileWith(QM_ItemCategory.MEDICAL);
+		denyParentAllowChild.m_Deny.Insert(parent);
+		QM_RuleGroup childGroup = new QM_RuleGroup();
+		childGroup.m_sName = "arsenalBrowser";
+		childGroup.m_Allow.Insert(child);
+		denyParentAllowChild.m_aGroups.Insert(childGroup);
+
+		QM_RuleProfile allowParentDenyChild = new QM_RuleProfile();
+		allowParentDenyChild.m_sId = "selftest_allow_parent_deny_child";
+		allowParentDenyChild.m_aGroups.Insert(group);
+		allowParentDenyChild.m_Deny.Insert(child);
+
+		QM_RuleContext offParentOnChild = new QM_RuleContext();
+		offParentOnChild.m_NoProfileDeny.Insert(parent);
+		offParentOnChild.m_NoProfileAllow.Insert(child);
+		QM_RuleContext onParentOffChild = new QM_RuleContext();
+		onParentOffChild.m_NoProfileAllow.Insert(parent);
+		onParentOffChild.m_NoProfileDeny.Insert(child);
+
+		bool childOverParent = Allows(denyParentAllowChild, context, BANDAGE);
+		bool childDenyOverParent = !Allows(allowParentDenyChild, context, BANDAGE);
+		bool noProfileChildOn = Allows(null, offParentOnChild, BANDAGE);
+		bool noProfileChildOff = !Allows(null, onParentOffChild, BANDAGE);
+		bool nearest = childOverParent && childDenyOverParent && noProfileChildOn && noProfileChildOff;
+
 		string result = string.Format("lineage of %1: %2 prefabs; allow of parent %3: bandage %4, tourniquet %5; deny of parent: bandage refused %6, tourniquet allowed %7",
 			FilePath.StripPath(BANDAGE), lineage.Count(), parent, bandageAllowed, tourniquetAllowed, bandageDenied, tourniquetKept);
-		if (bandageAllowed && !tourniquetAllowed && bandageDenied && tourniquetKept)
+		result += "; nearest rule: child allow over parent deny " + childOverParent.ToString() + ", child deny over parent allow " + childDenyOverParent.ToString()
+			+ ", without profile child on " + noProfileChildOn.ToString() + ", child off " + noProfileChildOff.ToString();
+		if (bandageAllowed && !tourniquetAllowed && bandageDenied && tourniquetKept && nearest)
 			QM_Log.Info("Test", "QM_SelfTest_InheritedAllow", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "inherited allow case: " + result);

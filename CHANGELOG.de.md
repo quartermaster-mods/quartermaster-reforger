@@ -8,11 +8,15 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
-Hotfix für Loadouts mit Mod-Kleidung.
+Loadouts mit Mod-Kleidung und Item-Regeln, die der Prefab-Vererbung folgen.
 
 [Behoben] Loadouts mit Kleidung aus Mods, die eigene Plätze am Soldaten anlegen (GRS, SHS, FORTEX und andere), ließen sich an einer anderen Soldatenart oder nach geänderter Mod-Reihenfolge nicht nehmen: „… passt nicht an die gespeicherte Stelle“. Diese Plätze werden je Soldat und Mod-Reihenfolge durchnummeriert, die gespeicherte Nummer zeigte deshalb auf einen Platz anderer Art. Kleidung kommt jetzt in einen freien Platz ihrer Art; das Server-Log nennt jedes umgesetzte Item (`QM_Locker_Applied`, „moved: …“). loadouts.json bleibt unverändert.
 
 [Hinzugefügt] Beim Serverstart schreibt Quartermaster jedes Loadout ins Log, das Items enthält, die keine geladene Mod mitbringt (`QM_Loadout_ItemsMissing`, mit den Namen der Items). So erfährt es der Admin vor dem ersten Spieler an der Kiste. Die Loadouts werden weiter angeboten.
+
+[Geändert] Item-Regeln folgen der Prefab-Vererbung: Die nächstliegende Regel gewinnt. Ein eingeschaltetes Item ist freigegeben, auch wenn ein Eltern-Prefab gesperrt oder ausgeschaltet ist (zum Beispiel GRS_Stranddhogg_Coyote unter gesperrtem GRS_Stranddhogg_Base), und ein ausgeschaltetes bleibt gesperrt, auch wenn ein Eltern-Prefab erlaubt ist. Arsenal-Auswahl, Kisten, Waffenständer, andere Arsenal-Menüs und der Inventarwächter zeigen und prüfen dasselbe Ergebnis. „Warum ist das aus?“ nennt das Eltern-Prefab, dessen Regel entschieden hat.
+
+[Geändert] Für alle eingeschaltete Items gewinnen bei Spielern ohne Profil (Rollen aus oder kein Whitelist-Profil) jetzt auch gegen ein Aus auf ihrem Eltern-Prefab.
 
 ## [1.9.6] - 2026-12-10
 

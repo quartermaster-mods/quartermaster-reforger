@@ -8,11 +8,15 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
-Hotfix for loadouts with mod clothing.
+Loadouts with mod clothing, and item rules that follow prefab inheritance.
 
 [Fixed] Loadouts with clothing from mods that add their own character slots (GRS, SHS, FORTEX and others) could not be taken on another kind of soldier or after the mod order changed: "… does not fit where it was saved". These slots are numbered by soldier and mod order, so the saved number pointed at a slot of another kind. Clothing now goes to a free slot of its kind; the server log lists each item it moved (`QM_Locker_Applied`, "moved: …"). loadouts.json is not changed.
 
 [Added] At server start, Quartermaster logs every loadout with items that no loaded mod provides (`QM_Loadout_ItemsMissing`, with the item names), so the admin finds out before a player does at the locker. The loadouts stay offered.
+
+[Changed] Item rules follow prefab inheritance: the nearest rule wins. Switching an item on releases it even when a parent prefab is denied or switched off (for example a GRS_Stranddhogg_Coyote under a denied GRS_Stranddhogg_Base), and switching it off blocks it even when a parent is allowed. The arsenal selection, crates, weapon racks, other arsenal menus and the inventory guard all show and enforce the same result. "Why is this off?" names the parent prefab whose rule decided.
+
+[Changed] Items switched on for everyone in the arsenal selection now also win over an off on their parent prefab for players without a profile (roles off, or no whitelist profile).
 
 ## [1.9.6] - 2026-12-10
 

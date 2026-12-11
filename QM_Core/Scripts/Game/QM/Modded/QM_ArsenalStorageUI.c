@@ -101,7 +101,13 @@ class QM_ArsenalTiming
 		if (!QM_RuleStore.IsLoaded())
 			return;
 
-		RemoveGuids(items, QM_RuleStore.Get().GetContext().m_NoProfileDeny);
+		for (int n = items.Count() - 1; n >= 0; n--)
+		{
+			SCR_ArsenalItem offered = items[n];
+			if (offered && IsOffForEveryone(offered.GetItemResourceName()))
+				items.Remove(n);
+		}
+
 		if (roleId.IsEmpty())
 			return;
 
@@ -166,13 +172,15 @@ class QM_ArsenalTiming
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: did the arsenal browser switch the prefab off for everyone?
+	//! Server: did the arsenal browser switch the prefab, or the nearest parent with a rule, off for everyone?
 	static bool IsOffForEveryone(ResourceName prefab)
 	{
 		if (!QM_RuleStore.IsLoaded() || prefab.IsEmpty())
 			return false;
 
-		return QM_RuleStore.Get().GetContext().m_NoProfileDeny.Contains(QM_LoadoutApplier.ToGuid(prefab));
+		// The nearest rule of the lineage, so an off on a parent prefab empties the rack slots of its children too
+		string decidedBy;
+		return QM_RuleEngine.ResolveLineage(null, QM_RuleStore.Get().GetContext(), QM_ItemDatabase.Get().LineageOf(prefab), decidedBy) == QM_RuleEngine.RULE_DENY;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -493,6 +493,17 @@ class QM_ArsenalBrowser
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: GUIDs switched on for everyone, for players without a profile (QM_RuleStore.GetContext)
+	void GetEveryoneAllow(notnull set<string> outGuids)
+	{
+		foreach (string prefab, int state : m_mEveryone)
+		{
+			if (state > 0)
+				outGuids.Insert(QM_LoadoutApplier.ToGuid(prefab));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return the whitelist.json profile the profile copies (role manager), empty if none
 	string GetBase(string profileId)
 	{
@@ -570,16 +581,14 @@ class QM_ArsenalBrowser
 		int rule = RuleOf(target, prefab);
 		bool inCrate = IsInCrate(prefab, factionKey);
 		bool on;
-		if (target == EVERYONE)
-		{
-			on = inCrate && rule >= 0;
-		}
-		else
-		{
-			string reason;
-			QM_RuleProfile profile = QM_RuleStore.Get().FindProfile(target);
-			on = inCrate && QM_RuleEngine.Evaluate(profile, QM_RuleStore.Get().GetContext(), prefab, reason, factionKey);
-		}
+		// The rule engine decides for every target, everyone included (a player without a profile), so an off on a
+		// parent prefab shows here as it acts in the crate (stage 2, 11 December 2026)
+		QM_RuleProfile profile;
+		if (target != EVERYONE)
+			profile = QM_RuleStore.Get().FindProfile(target);
+
+		string reason;
+		on = inCrate && QM_RuleEngine.Evaluate(profile, QM_RuleStore.Get().GetContext(), prefab, reason, factionKey);
 
 		if (on)
 		{
@@ -942,10 +951,11 @@ class QM_ArsenalBrowser
 		if (!IsInCrate(prefab, factionKey))
 			return "#QM_Why_NotInCrate";
 
-		if (target == EVERYONE)
-			return string.Empty;
+		// Everyone: the rules of a player without a profile (StateOf asks the same)
+		QM_RuleProfile profile;
+		if (target != EVERYONE)
+			profile = QM_RuleStore.Get().FindProfile(target);
 
-		QM_RuleProfile profile = QM_RuleStore.Get().FindProfile(target);
 		string reason;
 		if (QM_RuleEngine.Evaluate(profile, QM_RuleStore.Get().GetContext(), prefab, reason, factionKey))
 			return string.Empty;
@@ -965,28 +975,16 @@ class QM_ArsenalBrowser
 			return string.Format("#QM_Why_Category|%1|%2", target, category);
 		}
 
-		if (reason.StartsWith("denied by profile") && profile)
+		if (reason.StartsWith("denied by profile") || reason.StartsWith("switched off for everyone"))
 		{
-			if (profile.m_Deny.Contains(guid))
-				return string.Format("#QM_Why_Deny|%1", target);
-
-			// Deny of a parent prefab: name its file, the admin looks for it in whitelist.json (ancestors walked as
-			// QM_ItemDatabase.LineageOf does)
-			Resource resource = Resource.Load(prefab);
-			IEntitySource source;
-			if (resource && resource.IsValid())
-				source = SCR_BaseContainerTools.FindEntitySource(resource);
-
-			if (source)
-				source = source.GetAncestor();
-
-			while (source)
+			// The rule that decided (QM_RuleEngine.ResolveLineage); one on a parent prefab is named by its file, the admin
+			// looks for it in whitelist.json or arsenal.json
+			string decidedBy;
+			QM_RuleEngine.ResolveLineage(profile, QM_RuleStore.Get().GetContext(), QM_ItemDatabase.Get().LineageOf(prefab), decidedBy);
+			if (!decidedBy.IsEmpty() && decidedBy != guid)
 			{
-				ResourceName parent = source.GetResourceName();
-				if (profile.m_Deny.Contains(QM_LoadoutApplier.ToGuid(parent)))
-					return string.Format("#QM_Why_DenyParent|%1|%2", target, FilePath.StripPath(parent));
-
-				source = source.GetAncestor();
+				ResourceName parent = "{" + decidedBy + "}";
+				return string.Format("#QM_Why_DenyParent|%1|%2", target, FilePath.StripPath(parent.GetPath()));
 			}
 
 			return string.Format("#QM_Why_Deny|%1", target);

@@ -17,7 +17,8 @@ class QM_ClientRules
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: "guard;unclassifiedAllow;medicalKitsAllow;ifak GUIDs (comma-separated);blockEnemyWeapons;
-	//! blockEnemyClothing;faction;GUIDs off for everyone (comma-separated, only without a profile)~profile" (profile
+	//! blockEnemyClothing;faction;GUIDs off for everyone (comma-separated, only without a profile);gmSeesAll;GUIDs on
+	//! for everyone (comma-separated, only without a profile)~profile" (profile
 	//! text of QM_RuleProfile.Encode, empty without a profile)
 	static string EncodeFor(int playerId)
 	{
@@ -54,6 +55,7 @@ class QM_ClientRules
 
 		string profileText;
 		string noProfileDeny;
+		string noProfileAllow;
 		QM_RuleProfile profile = QM_RuleEngine.ProfileOf(playerId, factionKey);
 		if (profile)
 		{
@@ -68,6 +70,14 @@ class QM_ClientRules
 
 				noProfileDeny += deniedGuid;
 			}
+
+			foreach (int m, string allowedGuid : context.m_NoProfileAllow)
+			{
+				if (m > 0)
+					noProfileAllow += ",";
+
+				noProfileAllow += allowedGuid;
+			}
 		}
 
 		// Header field 8: arsenal.gmSeesAll (1.9.1); string.Format takes nine values, so it is appended
@@ -77,7 +87,8 @@ class QM_ClientRules
 
 		// No string.Format: it cuts its result at about 8000 characters, and the GUID lists can be longer
 		string header = QM_Config.Get().m_sArsenalGuard + ";" + unclassifiedAllow.ToString() + ";" + medicalKitsAllow.ToString() + ";" + ifak + ";" + enemyWeapons.ToString() + ";" + enemyClothing.ToString() + ";" + factionKey + ";" + noProfileDeny;
-		string encoded = header + ";" + gmSeesAll + "~" + profileText;
+		// Header field 9: GUIDs on for everyone (stage 2), only without a profile, appended like field 8
+		string encoded = header + ";" + gmSeesAll + ";" + noProfileAllow + "~" + profileText;
 
 		return encoded;
 	}
@@ -152,6 +163,14 @@ class QM_ClientRules
 		}
 
 		rules.m_bGmSeesAll = header.Count() > 8 && header[8] == "1";
+		if (header.Count() > 9)
+		{
+			array<string> allowed = {};
+			header[9].Split(",", allowed, true);
+			foreach (string onGuid : allowed)
+				rules.m_Context.m_NoProfileAllow.Insert(onGuid);
+		}
+
 		rules.m_Profile = QM_RuleProfile.Decode(halves[1]);
 		rules.Build();
 		s_Local = rules;

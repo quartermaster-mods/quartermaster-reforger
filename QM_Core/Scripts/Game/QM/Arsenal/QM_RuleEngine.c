@@ -1,14 +1,22 @@
 //! Decides on the server whether a player may carry an item (design: Arsenal whitelist, rule model).
 //! Profile of the player: the role's "whitelist", else the faction's default, else the "*" default.
-//! - With a profile: a group releases the item's category (narrowed by the group's "allow" if it has one), or the
-//!   prefab is in any "allow"; "deny" wins; with "ammo": "derived" magazines that fit an allowed weapon's well pass.
-//! - Without a profile: every role may carry what its faction's arsenal offers, other catalogued items as well.
+//! - Explicit rules first: the nearest "allow" or "deny" in the item's lineage decides (ResolveLineage), so an allow
+//!   on the item wins over a deny on its parent prefab and the other way round.
+//! - With a profile and no such rule: a group releases the item's category (narrowed by the group's "allow" if it has
+//!   one); with "ammo": "derived" magazines that fit an allowed weapon's well pass.
+//! - Without a profile: every role may carry what its faction's arsenal offers, other catalogued items as well; the
+//!   arsenal browser's on and off for everyone are its explicit rules.
 //! - arsenal.enemyWeapons/enemyClothing "block": weapons, ammo and uniforms, vests, helmets of a hostile faction are
 //!   denied for every role, unless the profile names the prefab in an "allow".
 //! - Items no arsenal catalog lists follow "unclassified" (default deny), unless a profile allows the prefab.
 //! The Game Master is exempt.
 class QM_RuleEngine
 {
+	//! Results of ResolveLineage
+	static const int RULE_NONE = 0;
+	static const int RULE_ALLOW = 1;
+	static const int RULE_DENY = -1;
+
 	//------------------------------------------------------------------------------------------------
 	//! Server: may this player carry the prefab? A Game Master always may with arsenal.gmSeesAll.
 	//! \param[out] reason why the item is not allowed, for the log and the player's notification
@@ -43,7 +51,8 @@ class QM_RuleEngine
 			return false;
 
 		QM_RuleProfile profile = ProfileOf(playerId, factionKey);
-		return !profile || !IsInAnyAllow(profile, QM_ItemDatabase.Get().LineageOf(prefab));
+		string decidedBy;
+		return ResolveLineage(profile, QM_RuleStore.Get().GetContext(), QM_ItemDatabase.Get().LineageOf(prefab), decidedBy) != RULE_ALLOW;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -118,25 +127,33 @@ class QM_RuleEngine
 		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
 		array<string> lineage = QM_ItemDatabase.Get().LineageOf(prefab);
 
-		if (!profile && NamesAny(context.m_NoProfileDeny, lineage))
+		// The nearest rule in the prefab's lineage decides (stage 2, Ben 11 December 2026): an allow on the item wins
+		// over a deny on its parent, a deny on the item over an allow on its parent
+		string decidedBy;
+		int nearest = ResolveLineage(profile, context, lineage, decidedBy);
+		if (nearest == RULE_DENY)
 		{
-			reason = "switched off for everyone in the arsenal browser";
-			return false;
-		}
+			if (profile)
+				reason = string.Format("denied by profile '%1'", profile.m_sId);
+			else
+				reason = "switched off for everyone in the arsenal browser";
 
-		if (profile && NamesAny(profile.m_Deny, lineage))
-		{
-			reason = string.Format("denied by profile '%1'", profile.m_sId);
+			if (decidedBy != lineage[0])
+				reason += string.Format(" (rule on parent prefab %1)", decidedBy);
+
 			return false;
 		}
 
 		// An "allow" that names the prefab is a deliberate release and wins over the hostile faction block
 		string enemy = EnemyReason(context, info, factionKey);
-		if (!enemy.IsEmpty() && !(profile && IsInAnyAllow(profile, lineage)))
+		if (!enemy.IsEmpty() && nearest != RULE_ALLOW)
 		{
 			reason = enemy;
 			return false;
 		}
+
+		if (nearest == RULE_ALLOW)
+			return true;
 
 		bool catalogued = info && info.m_bCatalogued;
 		if (!profile)
@@ -154,7 +171,7 @@ class QM_RuleEngine
 
 		if (AllowsByGroups(profile, context, category, lineage))
 		{
-			if (catalogued || context.m_bUnclassifiedAllow || IsInAnyAllow(profile, lineage))
+			if (catalogued || context.m_bUnclassifiedAllow)
 				return true;
 
 			reason = "in no arsenal catalog (unclassified: deny)";
@@ -354,6 +371,52 @@ class QM_RuleEngine
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The nearest rule in the lineage (QM_ItemDatabase.LineageOf, the item first, then its parents): with a profile its
+	//! allow lists and deny, without one the arsenal browser's on and off for everyone. The first prefab of the chain
+	//! that a rule names decides; an allow and a deny on the same prefab: allow (QM_ArsenalBrowser.Fold removes such a
+	//! deny anyway). The rule engine, the arsenal browser, crate and rack filters and the inventory guard all decide
+	//! through here, so they cannot disagree.
+	//! \param context null: no player without a profile is asked (derived ammo)
+	//! \param[out] decidedBy GUID of the prefab whose rule decided, empty for RULE_NONE
+	//! \return RULE_ALLOW, RULE_DENY or RULE_NONE (no rule names the item or a parent: categories decide)
+	static int ResolveLineage(QM_RuleProfile profile, QM_RuleContext context, notnull array<string> lineage, out string decidedBy)
+	{
+		foreach (string guid : lineage)
+		{
+			bool allow;
+			bool deny;
+			if (profile)
+			{
+				deny = profile.m_Deny.Contains(guid);
+				foreach (QM_RuleGroup group : profile.m_aGroups)
+				{
+					if (group.m_Allow.Contains(guid))
+					{
+						allow = true;
+						break;
+					}
+				}
+			}
+			else if (context)
+			{
+				allow = context.m_NoProfileAllow.Contains(guid);
+				deny = context.m_NoProfileDeny.Contains(guid);
+			}
+
+			if (allow || deny)
+			{
+				decidedBy = guid;
+				if (allow)
+					return RULE_ALLOW;
+
+				return RULE_DENY;
+			}
+		}
+
+		return RULE_NONE;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static bool IsInAnyAllow(notnull QM_RuleProfile profile, notnull array<string> lineage)
 	{
 		foreach (QM_RuleGroup group : profile.m_aGroups)
@@ -413,7 +476,9 @@ class QM_RuleEngine
 				continue;
 
 			array<string> lineage = QM_ItemDatabase.Get().LineageOf(item.m_sPrefab);
-			if (NamesAny(profile.m_Deny, lineage) || !AllowsByGroups(profile, null, item.m_sCategory, lineage))
+			string decidedBy;
+			int nearest = ResolveLineage(profile, null, lineage, decidedBy);
+			if (nearest == RULE_DENY || (nearest == RULE_NONE && !AllowsByGroups(profile, null, item.m_sCategory, lineage)))
 				continue;
 
 			foreach (string well : item.m_aWells)
@@ -442,4 +507,8 @@ class QM_RuleContext
 	//! GUIDs the arsenal browser switched off for everyone; for players without a profile (with a profile they are
 	//! in its deny, QM_ArsenalBrowser.FoldInto)
 	ref set<string> m_NoProfileDeny = new set<string>();
+	//! GUIDs the arsenal browser switched on for everyone; for players without a profile an allow that wins over an
+	//! off on a parent prefab (QM_RuleEngine.ResolveLineage). Profiles do not get it: their categories decide (Ben,
+	//! 10 December 2026)
+	ref set<string> m_NoProfileAllow = new set<string>();
 }
