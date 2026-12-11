@@ -239,6 +239,7 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | Key | Meaning |
 | --- | --- |
 | `QM_Config_Loaded` | quartermaster.json read; the line lists every value in effect |
+| `QM_Config_Reloaded`, `QM_Config_Applied` | QM files read again (toolbar, setup page with roles or radio changed) or the current state applied to every player after a settings change, each with its time in ms; a frame of more than about 50 ms here is worth reporting |
 | `QM_Config_OldName` | QM read the old name `config.json`: rename it to `quartermaster.json` |
 | `QM_Roles_Loaded`, `QM_Roles_Published` | Roles read, and how many deploy menu slots they use. In a Game Master scenario that starts without a playable faction this is 0 at first |
 | `QM_Camo_Mapped` | `camo.override` is on: a faction's soldier is spawned as the named soldier of the chosen set, or kept because the set has no matching soldier. Once per soldier and machine |
@@ -253,7 +254,7 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Browser_Released` | "Release arsenal": who released which factions, how many items were switched on, how many role settings were removed |
 | `QM_Locker_ApplyFailed` | A loadout could not be taken: the full report (the Game Master sees one sentence in the game) |
 | `QM_Loadout_ItemsMissing` | Server start: a loadout holds items no loaded mod provides (named), so taking it skips them (or fails with `locker.strictApply` on). Load the mod or recapture the loadout |
-| `QM_Locker_Applied` | A loadout was taken; "moved: …" lists mod clothing that went to another slot of its kind than the one saved, "skipped N (M items): …" the items that could not be equipped, each with its name from `itemNames`, place and reason. The player gets one notice with the loadout and up to three skipped item names |
+| `QM_Locker_Applied` | A loadout was taken; "moved: …" lists mod clothing that went to another slot of its kind than the one saved, "skipped N (M items): …" the items that could not be equipped, each with its name from `itemNames`, place and reason. The player gets one notice with the loadout, the number and up to three skipped item names. The check after it expects up to as many extra items as were skipped (a container's own default content in their place) and names them ("in place of N skipped item(s)") |
 | `QM_Locker_OfferChanged` | A take from the locker menu or a "Take loadout" action was refused: the slot no longer holds the loadout the player saw (a loadout was saved, overwritten or deleted in between). The player is told and gets the new offer |
 | `QM_BaseKit_WithoutRole`, `QM_BaseKit_WithoutRoleFailed` | `kits.withoutRoles`: a player spawned without a QM role and got the base kit (or it failed), with the report |
 | `QM_Loadouts_Converted` | Server start: loadouts that had only `data` got their `gear` (first start after the update) |

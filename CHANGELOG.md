@@ -20,9 +20,13 @@ Loadouts with mod clothing, and item rules that follow prefab inheritance.
 
 [Changed] The setup page tab is now "QM setup" and its radio row "Radio for every player": uniforms and radio also apply to spawns without a role. "Save and close" no longer counts loadouts and base kits to capture again: a loadout goes on the soldier of another set or faction completely, as the self-test now checks (US loadout on a USSR soldier).
 
+[Fixed] After taking a loadout with a skipped item, players could also get "Some items of the loadout could not be equipped.": a vest or backpack had put its own default pouch where the skipped item was saved. Up to as many extra items as were skipped are now expected; the server log names them (`QM_Locker_Applied`, "in place of … skipped item(s)").
+
+[Changed] "Save and close" on the setup page is faster: when only uniforms changed, Quartermaster no longer reloads roles.json, whitelist.json and loadouts.json (on a server with 100 loadouts that took about 100 ms in one frame) and no longer sends the arsenal's extra items to every player again. The server log gives the time of every reload and apply (`QM_Config_Reloaded`, `QM_Config_Applied`).
+
 [Added] At server start, Quartermaster logs every loadout with items that no loaded mod provides (`QM_Loadout_ItemsMissing`, with the item names), so the admin finds out before a player does at the locker. The loadouts stay offered.
 
-[Changed] A loadout with items that cannot be equipped (their mod is not loaded, or there is no room) is now taken anyway: everything else goes on, the player gets one notice with the loadout and the names of the skipped items, and the server log names them (`QM_Locker_Applied`, "skipped …"). The same applies to base kits. The new setting `locker.strictApply` ("Strict loadouts", default off) brings back the old way: the loadout goes on completely or not at all.
+[Changed] A loadout with items that cannot be equipped (their mod is not loaded, or there is no room) is now taken anyway: everything else goes on, the player gets one notice with the loadout, the number and the names of the skipped items ("Not equipped (1, mod not loaded or no room): …"), and the server log names them (`QM_Locker_Applied`, "skipped …"). The same applies to base kits. The new setting `locker.strictApply` ("Strict loadouts", default off) brings back the old way: the loadout goes on completely or not at all.
 
 [Changed] loadouts.json and roles.json keep each loadout and base kit as a readable `gear` object (the items, their slots and storages) instead of only the game's loadout string. Existing files are converted on the first start; the old `data` string stays next to it for one release, so a server can still go back to 1.9.6. The supply cost and the locker menu's item list are read from `gear`.
 
