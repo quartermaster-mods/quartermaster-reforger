@@ -25,25 +25,98 @@ class QM_SetupEditorAttributes
 	//! Folders with soldiers of at least this many role labels count as a camouflage set
 	protected static const int MIN_ROLES_PER_SET = 3;
 
+	//! Separates the faction key from the folder in a camouflage value of another faction ("BWAR|Prefabs/…/Tropen/")
+	static const string SET_SEPARATOR = "|";
+
 	//------------------------------------------------------------------------------------------------
-	//! The factions with a camouflage choice (at least two sets), in faction manager order; camouflage entry n
-	//! belongs to the n-th of them. Not only playable ones: the attribute list is built once when the editor
-	//! starts, and a Game Master scenario makes factions playable later. Catalogs do not change at runtime, so
-	//! server and clients get the same list.
+	//! The factions with a camouflage choice (at least two sets, their own and those of every other faction of the
+	//! modset), in faction manager order; camouflage entry n belongs to the n-th of them. Not only playable ones: the
+	//! attribute list is built once when the editor starts, and a Game Master scenario makes factions playable later.
+	//! Catalogs do not change at runtime, so server and clients get the same list.
 	static int GetCamoFactions(notnull array<SCR_Faction> outFactions)
 	{
 		outFactions.Clear();
 		array<Faction> all = {};
 		QM_LockerEditorAttributes.GetFactions(all);
-		array<string> folders = {};
+		array<string> values = {};
+		array<string> names = {};
 		foreach (Faction faction : all)
 		{
 			SCR_Faction scrFaction = SCR_Faction.Cast(faction);
-			if (scrFaction && GetCamoSets(scrFaction, folders) >= 2)
+			if (scrFaction && GetCamoChoices(scrFaction, values, names) >= 2)
 				outFactions.Insert(scrFaction);
 		}
 
 		return outFactions.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The camouflage sets a faction can choose (design: "Faction picker for styles"): its own sets first (value: the
+	//! folder), then the sets of every other faction of the modset, also those not in the mission (value:
+	//! "<faction key>|<folder>", name "<faction key>: <set>"). Order: own, the mission's factions in faction manager
+	//! order, then the editor faction manager's factions sorted by key (QM_FactionCatalogs), so server and clients
+	//! number them alike. A soldier of another faction gets the slot's faction at spawn (SCR_FactionPlayerLoadout,
+	//! SCR_PlayerFactionLoadout.c:20-27, QM_RoleSlotLoadout sets it to the role's faction).
+	static int GetCamoChoices(SCR_Faction faction, notnull array<string> outValues, notnull array<string> outNames)
+	{
+		outValues.Clear();
+		outNames.Clear();
+		if (!faction)
+			return 0;
+
+		string ownKey = faction.GetFactionKey();
+		array<string> folders = {};
+		GetSetsOf(ownKey, folders);
+		foreach (string folder : folders)
+		{
+			outValues.Insert(folder);
+			outNames.Insert(SetName(folder, folders));
+		}
+
+		array<string> keys = {};
+		array<Faction> missionFactions = {};
+		QM_LockerEditorAttributes.GetFactions(missionFactions);
+		foreach (Faction missionFaction : missionFactions)
+			keys.Insert(missionFaction.GetFactionKey());
+
+		array<string> editorKeys = {};
+		QM_FactionCatalogs.GetEditorFactionKeys(editorKeys);
+		foreach (string editorKey : editorKeys)
+		{
+			if (!keys.Contains(editorKey))
+				keys.Insert(editorKey);
+		}
+
+		foreach (string key : keys)
+		{
+			if (key == ownKey)
+				continue;
+
+			GetSetsOf(key, folders);
+			foreach (string otherFolder : folders)
+			{
+				outValues.Insert(key + SET_SEPARATOR + otherFolder);
+				outNames.Insert(key + ": " + SetName(otherFolder, folders));
+			}
+		}
+
+		return outValues.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "BWAR|folder" -> BWAR and folder; a plain folder is the own faction's
+	static void ParseSet(string value, string ownKey, out string sourceKey, out string folder)
+	{
+		int separator = value.IndexOf(SET_SEPARATOR);
+		if (separator < 0)
+		{
+			sourceKey = ownKey;
+			folder = value;
+			return;
+		}
+
+		sourceKey = value.Substring(0, separator);
+		folder = QM_Str.Tail(value, separator + 1);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -134,13 +207,10 @@ class QM_SetupEditorAttributes
 	//! soldiers of at least MIN_ROLES_PER_SET role labels. Mods keep each pattern in its own folder, for example
 	//! Bundeswehr/ and Bundeswehr/Tropen/ (3FT), RHS_USAF_USMC_MEF/ and RHS_USAF_USMC_MEF_D/ (desert), or
 	//! MSV/VKPO_Summer/ and MSV/Flora/. Sorted, so server and clients number them alike.
-	static int GetCamoSets(SCR_Faction faction, notnull array<string> outFolders)
+	static int GetSetsOf(string factionKey, notnull array<string> outFolders)
 	{
 		outFolders.Clear();
-		if (!faction)
-			return 0;
-
-		SCR_EntityCatalog catalog = faction.GetFactionEntityCatalogOfType(EEntityCatalogType.CHARACTER, false);
+		SCR_EntityCatalog catalog = QM_FactionCatalogs.GetCatalog(factionKey, EEntityCatalogType.CHARACTER);
 		if (!catalog)
 			return 0;
 
@@ -179,18 +249,30 @@ class QM_SetupEditorAttributes
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The camouflage set the faction's roles use now: the set folder that holds the soldiers of most of its roles,
-	//! if that is at least half of them; empty if the roles are mixed or use no set (the page then shows Keep)
+	//! The camouflage set the faction's roles use now (a value of GetCamoChoices): the set folder that holds the
+	//! soldiers of most of its roles, if that is at least half of them; empty if the roles are mixed or use no set
+	//! (the page then shows Keep)
 	static string CurrentCamo(SCR_Faction faction)
 	{
 		if (!faction)
 			return string.Empty;
 
-		array<string> folders = {};
-		if (GetCamoSets(faction, folders) == 0)
+		array<string> values = {};
+		array<string> names = {};
+		if (GetCamoChoices(faction, values, names) == 0)
 			return string.Empty;
 
+		// Folder -> value; the own faction's set wins if two factions share a folder
 		string factionKey = faction.GetFactionKey();
+		map<string, string> valueOfFolder = new map<string, string>();
+		foreach (string value : values)
+		{
+			string sourceKey, folder;
+			ParseSet(value, factionKey, sourceKey, folder);
+			if (!valueOfFolder.Contains(folder))
+				valueOfFolder.Set(folder, value);
+		}
+
 		map<string, int> counts = new map<string, int>();
 		int roles;
 		foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
@@ -203,26 +285,26 @@ class QM_SetupEditorAttributes
 				continue;
 
 			roles++;
-			string folder = FolderOf(prefab);
-			if (folders.Contains(folder))
-				counts.Set(folder, counts.Get(folder) + 1);
+			string roleFolder = FolderOf(prefab);
+			if (valueOfFolder.Contains(roleFolder))
+				counts.Set(roleFolder, counts.Get(roleFolder) + 1);
 		}
 
 		string best;
 		int bestCount;
-		foreach (string folder, int count : counts)
+		foreach (string countedFolder, int count : counts)
 		{
 			if (count > bestCount)
 			{
-				best = folder;
+				best = countedFolder;
 				bestCount = count;
 			}
 		}
 
-		if (bestCount * 2 < roles)
+		if (bestCount == 0 || bestCount * 2 < roles)
 			return string.Empty;
 
-		return best;
+		return valueOfFolder.Get(best);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -283,12 +365,12 @@ class QM_SetupEditorAttributes
 	//! Character_RHS_USAF_USMC_SL.et -> Character_RHS_USAF_USMC_D_SL.et. Kept first, so the SL stays the SL
 	//! even where the role label would find the officer, and roles whose label the catalog lacks (crew, pilot)
 	//! change as well. \return empty if no soldier of the folder shares a part beyond the common ones
-	static ResourceName FindCounterpart(SCR_Faction faction, string folder, ResourceName current)
+	static ResourceName FindCounterpart(string sourceKey, string folder, ResourceName current)
 	{
-		if (!faction || current.IsEmpty())
+		if (current.IsEmpty())
 			return ResourceName.Empty;
 
-		SCR_EntityCatalog catalog = faction.GetFactionEntityCatalogOfType(EEntityCatalogType.CHARACTER, false);
+		SCR_EntityCatalog catalog = QM_FactionCatalogs.GetCatalog(sourceKey, EEntityCatalogType.CHARACTER);
 		if (!catalog)
 			return ResourceName.Empty;
 
@@ -345,16 +427,16 @@ class QM_SetupEditorAttributes
 
 	//------------------------------------------------------------------------------------------------
 	//! \return the faction's soldier with the role label in that folder, else empty
-	static ResourceName FindSoldier(SCR_Faction faction, string folder, string labelName)
+	static ResourceName FindSoldier(string sourceKey, string folder, string labelName)
 	{
-		if (!faction || labelName.IsEmpty())
+		if (labelName.IsEmpty())
 			return ResourceName.Empty;
 
 		int label = typename.StringToEnum(EEditableEntityLabel, labelName);
 		if (typename.EnumToString(EEditableEntityLabel, label) != labelName)
 			return ResourceName.Empty;
 
-		SCR_EntityCatalog catalog = faction.GetFactionEntityCatalogOfType(EEntityCatalogType.CHARACTER, false);
+		SCR_EntityCatalog catalog = QM_FactionCatalogs.GetCatalog(sourceKey, EEntityCatalogType.CHARACTER);
 		if (!catalog)
 			return ResourceName.Empty;
 
@@ -389,13 +471,16 @@ class QM_SetupEditorAttributes
 			string summary;
 			array<SCR_Faction> factions = {};
 			GetCamoFactions(factions);
-			array<string> folders = {};
+			array<string> values = {};
+			array<string> names = {};
 			foreach (SCR_Faction faction : factions)
 			{
-				GetCamoSets(faction, folders);
-				summary += string.Format(" %1 (playable %2):", faction.GetFactionKey(), faction.IsPlayable());
-				foreach (string folder : folders)
-					summary += " " + SetName(folder, folders);
+				GetCamoChoices(faction, values, names);
+				array<string> ownFolders = {};
+				GetSetsOf(faction.GetFactionKey(), ownFolders);
+				summary += " " + faction.GetFactionKey() + " (playable " + faction.IsPlayable().ToString() + ", " + ownFolders.Count().ToString() + " own of " + values.Count().ToString() + " sets):";
+				foreach (string folder : ownFolders)
+					summary += " " + SetName(folder, ownFolders);
 			}
 
 			QM_Log.Info("Config", "QM_Setup_CamoSets", "factions with a camouflage choice:" + summary);
@@ -499,8 +584,10 @@ class QM_SetupBuilder
 
 		string camoSummary;
 		int recapture;
-		foreach (string factionKey, string folder : draft.m_mCamo)
+		foreach (string factionKey, string camoValue : draft.m_mCamo)
 		{
+			string sourceKey, folder;
+			QM_SetupEditorAttributes.ParseSet(camoValue, factionKey, sourceKey, folder);
 			SCR_Faction faction = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey(factionKey));
 			if (!faction)
 				continue;
@@ -513,9 +600,9 @@ class QM_SetupBuilder
 				if (role.m_sFaction != factionKey && role.m_sFaction != QM_RoleStore.ANY_FACTION)
 					continue;
 
-				ResourceName soldier = QM_SetupEditorAttributes.FindCounterpart(faction, folder, role.GetCharacterPrefab(factionKey));
+				ResourceName soldier = QM_SetupEditorAttributes.FindCounterpart(sourceKey, folder, role.GetCharacterPrefab(factionKey));
 				if (soldier.IsEmpty())
-					soldier = QM_SetupEditorAttributes.FindSoldier(faction, folder, role.m_sIconLabel);
+					soldier = QM_SetupEditorAttributes.FindSoldier(sourceKey, folder, role.m_sIconLabel);
 
 				if (soldier.IsEmpty())
 				{
@@ -545,7 +632,7 @@ class QM_SetupBuilder
 					recapture++;
 			}
 
-			camoSummary += string.Format(" %1=%2 (%3 roles, without soldier:%4)", factionKey, folder, changed, missing);
+			camoSummary += string.Format(" %1=%2 (%3 roles, without soldier:%4)", factionKey, camoValue, changed, missing);
 		}
 
 		string radioSummary = "kept";
@@ -662,12 +749,13 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			{
 				outValues.Insert(string.Empty);
 				outNames.Insert("#QM_Setup_camo_keep");
-				array<string> folders = {};
-				QM_SetupEditorAttributes.GetCamoSets(QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction), folders);
-				foreach (string folder : folders)
+				array<string> setValues = {};
+				array<string> setNames = {};
+				QM_SetupEditorAttributes.GetCamoChoices(QM_SetupEditorAttributes.GetCamoFaction(m_iQM_Faction), setValues, setNames);
+				foreach (int i, string setValue : setValues)
 				{
-					outValues.Insert(folder);
-					outNames.Insert(QM_SetupEditorAttributes.SetName(folder, folders));
+					outValues.Insert(setValue);
+					outNames.Insert(setNames[i]);
 				}
 
 				break;

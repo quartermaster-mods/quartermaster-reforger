@@ -22,6 +22,8 @@ Loadouts mit Mod-Kleidung und Item-Regeln, die der Prefab-Vererbung folgen.
 
 [Hinzugefügt] Items der Grundausstattung: Drei Schaltflächen auf der Einstellungsseite, Karte, Kompass und Funkgerät (`kits.map`, `kits.compass`, `kits.radio`, alle standardmäßig an), legen fest, was die automatische Grundausstattung neben der Kleidung behält. Einschalten schaltet das Item auch im Arsenal für alle ein, selbst wenn eine Regel an anderer Stelle es sperrt.
 
+[Hinzugefügt] Die Frage „Tarnmuster“ der Setup-Seite bietet auch die Uniform-Sets aller anderen Fraktionen des Modsets an, auch solcher, die nicht in der Mission sind, als „Fraktion: Set“ (zum Beispiel Bundeswehr-Tropentarn auf US-Seite). Die Soldaten spawnen in der Fraktion der Rolle.
+
 [Geändert] Item-Regeln folgen der Prefab-Vererbung: Die nächstliegende Regel gewinnt. Ein eingeschaltetes Item ist freigegeben, auch wenn ein Eltern-Prefab gesperrt oder ausgeschaltet ist (zum Beispiel GRS_Stranddhogg_Coyote unter gesperrtem GRS_Stranddhogg_Base), und ein ausgeschaltetes bleibt gesperrt, auch wenn ein Eltern-Prefab erlaubt ist. Arsenal-Auswahl, Kisten, Waffenständer, andere Arsenal-Menüs und der Inventarwächter zeigen und prüfen dasselbe Ergebnis. „Warum ist das aus?“ nennt das Eltern-Prefab, dessen Regel entschieden hat.
 
 [Geändert] Für alle eingeschaltete Items gewinnen bei Spielern ohne Profil (Rollen aus oder kein Whitelist-Profil) jetzt auch gegen ein Aus auf ihrem Eltern-Prefab.

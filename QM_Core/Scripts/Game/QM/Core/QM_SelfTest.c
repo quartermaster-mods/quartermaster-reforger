@@ -261,6 +261,7 @@ class QM_SelfTest
 		RunMissingItemsCase();
 		RunLenientCase(RIFLEMAN, Vector(1190, 2, 3280));
 		RunKitWithoutRoleCase(Vector(1195, 2, 3280));
+		RunCamoChoicesCase();
 
 		// Conflict bases get their factions a few seconds after the start
 		if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
@@ -1663,6 +1664,43 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_KitWithoutRole", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "kit without role case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Uniform sets of all factions: US may choose the sets of other factions ("USSR|folder"), and a set of another
+	//! faction finds that faction's rifleman
+	protected static void RunCamoChoicesCase()
+	{
+		SCR_Faction us = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey("US"));
+		array<string> values = {};
+		array<string> names = {};
+		int count = QM_SetupEditorAttributes.GetCamoChoices(us, values, names);
+		int own, foreign;
+		string foreignName, sourceKey, folder;
+		ResourceName rifleman;
+		foreach (int i, string value : values)
+		{
+			if (!value.Contains(QM_SetupEditorAttributes.SET_SEPARATOR))
+			{
+				own++;
+				continue;
+			}
+
+			foreign++;
+			if (!rifleman.IsEmpty() || !value.StartsWith("USSR" + QM_SetupEditorAttributes.SET_SEPARATOR))
+				continue;
+
+			// Not every set has every role (USSR_Army/KLMK has no rifleman): the first USSR set that has one
+			QM_SetupEditorAttributes.ParseSet(value, "US", sourceKey, folder);
+			rifleman = QM_SetupEditorAttributes.FindSoldier(sourceKey, folder, "ROLE_RIFLEMAN");
+			foreignName = names[i];
+		}
+
+		string result = count.ToString() + " sets for US (" + own.ToString() + " own, " + foreign.ToString() + " of other factions); " + foreignName + " -> " + FilePath.StripPath(rifleman);
+		if (own >= 1 && foreign >= 1 && sourceKey == "USSR" && !rifleman.IsEmpty())
+			QM_Log.Info("Test", "QM_SelfTest_CamoChoices", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "camouflage choices case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

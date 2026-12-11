@@ -22,6 +22,8 @@ Loadouts with mod clothing, and item rules that follow prefab inheritance.
 
 [Added] Base kit items: three buttons on the settings page, Map, Compass and Radio (`kits.map`, `kits.compass`, `kits.radio`, all on by default), decide what the automatic base kit keeps besides the clothing. Switching one on also switches the item on for everyone in the arsenal, even if a rule elsewhere denies it.
 
+[Added] The setup page's "Camouflage" question also offers the uniform sets of every other faction of the modset, also those not in the mission, as "Faction: set" (for example the Bundeswehr's Tropentarn on the US side). The soldiers spawn in the role's faction.
+
 [Changed] Item rules follow prefab inheritance: the nearest rule wins. Switching an item on releases it even when a parent prefab is denied or switched off (for example a GRS_Stranddhogg_Coyote under a denied GRS_Stranddhogg_Base), and switching it off blocks it even when a parent is allowed. The arsenal selection, crates, weapon racks, other arsenal menus and the inventory guard all show and enforce the same result. "Why is this off?" names the parent prefab whose rule decided.
 
 [Changed] Items switched on for everyone in the arsenal selection now also win over an off on their parent prefab for players without a profile (roles off, or no whitelist profile).

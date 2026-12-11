@@ -21,23 +21,31 @@ class QM_FactionCatalogs
 	//! built from the editor faction manager prefab; null if neither knows the faction key
 	static SCR_EntityCatalog GetItemCatalog(string factionKey)
 	{
+		return GetCatalog(factionKey, EEntityCatalogType.ITEM);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the faction's catalog of that type (ITEM, CHARACTER), as GetItemCatalog
+	static SCR_EntityCatalog GetCatalog(string factionKey, EEntityCatalogType type)
+	{
 		FactionManager factionManager = GetGame().GetFactionManager();
 		if (factionManager)
 		{
 			SCR_Faction faction = SCR_Faction.Cast(factionManager.GetFactionByKey(factionKey));
 			if (faction)
-				return faction.GetFactionEntityCatalogOfType(EEntityCatalogType.ITEM, false);
+				return faction.GetFactionEntityCatalogOfType(type, false);
 		}
 
 		if (!s_mCatalogs)
 			s_mCatalogs = new map<string, ref SCR_EntityCatalog>();
 
+		string cacheKey = typename.EnumToString(EEntityCatalogType, type) + ":" + factionKey;
 		SCR_EntityCatalog catalog;
-		if (s_mCatalogs.Find(factionKey, catalog))
+		if (s_mCatalogs.Find(cacheKey, catalog))
 			return catalog;
 
-		catalog = BuildItemCatalog(factionKey);
-		s_mCatalogs.Insert(factionKey, catalog);
+		catalog = BuildCatalog(factionKey, type);
+		s_mCatalogs.Insert(cacheKey, catalog);
 		return catalog;
 	}
 
@@ -50,11 +58,13 @@ class QM_FactionCatalogs
 		foreach (string key, BaseContainer container : s_mFactionContainers)
 			outKeys.Insert(key);
 
+		// Map order is not defined: sorted, so server and clients list the factions alike
+		outKeys.Sort();
 		return outKeys.Count();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static SCR_EntityCatalog BuildItemCatalog(string factionKey)
+	protected static SCR_EntityCatalog BuildCatalog(string factionKey, EEntityCatalogType wanted)
 	{
 		ReadFactionContainers();
 		BaseContainer factionContainer = s_mFactionContainers.Get(factionKey);
@@ -71,7 +81,7 @@ class QM_FactionCatalogs
 		{
 			BaseContainer catalogContainer = catalogContainers.Get(i);
 			EEntityCatalogType type;
-			if (!catalogContainer || !catalogContainer.Get("m_eEntityCatalogType", type) || type != EEntityCatalogType.ITEM)
+			if (!catalogContainer || !catalogContainer.Get("m_eEntityCatalogType", type) || type != wanted)
 				continue;
 
 			SCR_EntityCatalog catalog = SCR_EntityCatalog.Cast(BaseContainerTools.CreateInstanceFromContainer(catalogContainer));
@@ -90,8 +100,8 @@ class QM_FactionCatalogs
 		result.InitCatalog();
 
 		array<SCR_EntityCatalogEntry> entries = {};
-		QM_Log.Info("Arsenal", "QM_Items_Scanned", string.Format("item catalog of faction %1 (not in this mission) read from the editor faction manager: %2 entries in %3 ms",
-			factionKey, result.GetEntityList(entries), System.GetTickCount() - start));
+		QM_Log.Info("Arsenal", "QM_Items_Scanned", string.Format("%1 catalog of faction %2 (not in this mission) read from the editor faction manager: %3 entries in %4 ms",
+			typename.EnumToString(EEntityCatalogType, wanted), factionKey, result.GetEntityList(entries), System.GetTickCount() - start));
 		return result;
 	}
 
