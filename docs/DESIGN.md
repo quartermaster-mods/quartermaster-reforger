@@ -605,6 +605,35 @@ QM does not call ApplyLoadoutString itself but `QM_LoadoutWriter`, which rebuild
 
 1.9.0 ships Auto and Free (Auto already charges the Conflict cost); Supplies and Fixed follow in M6. Conflict, Supplies and Fixed are free when the scenario has supplies turned off (SCR\_ResourceSystemHelper.IsGlobalResourceTypeEnabled), as vanilla arsenals are. If the stock is too small, the loadout is refused with a notification, and the log names the containers in range with their stock. A cooldown (default 60 seconds) limits loadouts per player against spam and gear duplication.
 
+## Code review, 11 December 2026
+
+QM holds together: the frame (server decides, providers and `QM_Api`, named log steps, about 45 self-test cases) stays, two subsystems are rebuilt in the next feature release. Scope: all 24,434 script lines (Arsenal 6,386, Core 5,969, Locker 5,307, Roles 3,538, Modded 2,409, rest 825); the large dialog classes and spawn points, faces and quick slots were not read line by line, `QM_Muster` has no code yet.
+
+| Area | Verdict | Finding |
+| --- | --- | --- |
+| Loadout storage | Rewrite | The vanilla loadout string is bound to slot numbers and prefab GUIDs; mod clothing slots (GRS, SHS, FORTEX) shift by soldier prefab and mod order. The string also feeds base kits (`QM_BaseKitEntry.m_sData`), costs (`QM_CostService.ComputeCost`), preview, quick slots and self-tests. |
+| Item rule resolution | Rewrite | Three files fold into the profiles at load (whitelist.json, arsenal.json, quartermaster.json) plus catalogs, extra items and `unclassified`. A deny on any parent prefab wins (`QM_RuleEngine.c:121`), while the arsenal browser shows the item's own rule only (`QM_ArsenalBrowser.c:567`). "On for everyone" never reaches players without a profile. |
+| Network payloads | Touch | 20 RPCs carry hand-made text formats (`;`, `~`, `\t`, versions by field count). One shared encoder and decoder, introduced where code is touched anyway. |
+| Settings | Touch | Each key lives in 5 to 7 places (field, read, write, get, set, UI, log summary). With the options page redesign: one descriptor list per setting, built at runtime (no static table). |
+| Dialog classes | Touch | Locker, role manager and arsenal browser dialogs exceed 1,000 lines each; split with the options page redesign. |
+| Locker offer | Touch | Takes address the offer by slot number; the menu also checks the loadout name, the action menu does not. Low risk (`PushOffers` resends on every change). |
+| Hard rules | Keep | No static tables (rule 3), every override of a modded vanilla class calls `super` (rule 8), one `TODO(verify-api)` left (`QM_ItemDatabase.c:398`), every `Substring` cuts short pieces only (rule 11). |
+
+Found outside QM: the GRS catalog (`GRS_Vests.conf`) types all GRS plate carriers in Coyote (Stranddhogg, AVS, PFM, JPC-R, JPC2, PC GEN III) as `VEST_AND_WAIST`, though they wear in `LoadoutArmoredVestSlotArea`; Bacon therefore lists them among vests. The Anizay scenario pushes the PC client over the script init budget with or without QM (QM uses 232 of 4,557 functions and types, measured 11 December 2026).
+
+## Next feature release: loadout format v2 and rule resolution
+
+The hotfix (clothing by area type, start check for missing items, guard sweep fix) is built and tested and ships together with this release, not alone (Ben, 11 December 2026).
+
+1. **Loadout format v2.** One `QM_LoadoutModel` replaces the text parsing: clothing by area type, storages by class, faction only on the loadout, lenient apply with a `strict` option. v1 loadouts are converted on load and kept. The model still writes a vanilla string where vanilla needs one (supply cost, other mods).
+2. **One rule resolution.** One function gives each item its effective rule; the nearest rule in the prefab lineage wins, so allowing an item releases it from denies on its parents. The rule engine, arsenal browser, crate filter, Bacon list and inventory guard all ask only this function.
+3. **Base kit toggles.** Buttons Map, Compass and Radio (yellow on, grey off). Map and compass are the vanilla items, radio is the one the admin picks; on also allows the item in arsenal.json over a deny there.
+4. **Base kit without roles.** Setting `kits.withoutRoles` ("Base kit without roles"): defaults to on with `roles.enabled` off, greyed out with roles on; the base kit toggles sit below it. A spawn without a QM role then runs `QM_BaseKit.Apply` without a role plus the all-roles `baseKitItems`.
+5. **Faction picker for styles.** QM lists every faction of the modset, also those not in the mission, so a playable faction can take another faction's uniform set (for example the BWAR Tropentarn set on the US side).
+6. **Locker offer by ID.** The action menu take checks the loadout ID like the menu does.
+
+After this release: "Repair loadout" on top of the model, then the options page redesign (settings descriptors, dialog split).
+
 ## QM Muster
 
 QM Muster reads a slot list from an admin-defined HTTPS URL and assigns squad, role and spawn point by Game Identity ID. It registers as provider `muster`; the admin points `sources.roles`, and if wanted `sources.groups` and `sources.spawn`, to it. The list is treated purely as data and is never executed.
