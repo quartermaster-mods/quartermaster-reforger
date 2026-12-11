@@ -261,27 +261,27 @@ class QM_SetupEditorAttributes
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Dropdown text of a radio: its inventory name, with the file name when two radios share it
-	static string RadioName(ResourceName prefab, notnull array<ResourceName> allRadios)
+	//! Dropdown texts of the radios, in the same order: each inventory name read once, with the file name when two
+	//! radios share it
+	static void RadioNames(notnull array<ResourceName> radios, notnull array<string> outNames)
 	{
-		string name = QM_ArsenalFilter.DisplayNameOf(prefab);
-		if (name.StartsWith("#"))
-			name = WidgetManager.Translate(name);
-
-		foreach (ResourceName other : allRadios)
+		outNames.Clear();
+		map<string, int> counts = new map<string, int>();
+		foreach (ResourceName radio : radios)
 		{
-			if (other == prefab)
-				continue;
+			string name = QM_ArsenalFilter.DisplayNameOf(radio);
+			if (name.StartsWith("#"))
+				name = WidgetManager.Translate(name);
 
-			string otherName = QM_ArsenalFilter.DisplayNameOf(other);
-			if (otherName.StartsWith("#"))
-				otherName = WidgetManager.Translate(otherName);
-
-			if (otherName == name)
-				return string.Format("%1 (%2)", name, FilePath.StripExtension(FilePath.StripPath(prefab)));
+			outNames.Insert(name);
+			counts.Set(name, counts.Get(name) + 1);
 		}
 
-		return name;
+		foreach (int i, ResourceName prefab : radios)
+		{
+			if (counts.Get(outNames[i]) > 1)
+				outNames[i] = string.Format("%1 (%2)", outNames[i], FilePath.StripExtension(FilePath.StripPath(prefab)));
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -299,6 +299,20 @@ class QM_SetupEditorAttributes
 	static int GetSetsOf(string factionKey, notnull array<string> outFolders)
 	{
 		outFolders.Clear();
+		// Filled on first use like QM_FactionCatalogs (catalogs do not change at runtime): without it, every row of the
+		// setup page read the sets of every faction again (about 130 ms per page open with the Fsch modset)
+		if (!s_mSets)
+			s_mSets = new map<string, ref array<string>>();
+
+		array<string> cached;
+		if (s_mSets.Find(factionKey, cached))
+		{
+			outFolders.Copy(cached);
+			return outFolders.Count();
+		}
+
+		cached = {};
+		s_mSets.Insert(factionKey, cached);
 		SCR_EntityCatalog catalog = QM_FactionCatalogs.GetCatalog(factionKey, EEntityCatalogType.CHARACTER);
 		if (!catalog)
 			return 0;
@@ -334,6 +348,7 @@ class QM_SetupEditorAttributes
 		}
 
 		outFolders.Sort();
+		cached.Copy(outFolders);
 		return outFolders.Count();
 	}
 
@@ -540,6 +555,12 @@ class QM_SetupEditorAttributes
 		return ResourceName.Empty;
 	}
 
+	//! Faction key -> its camouflage set folders (GetSetsOf), filled on first use
+	protected static ref map<string, ref array<string>> s_mSets;
+
+	//! The set and radio summary is logged once per server run (LoadList)
+	protected static bool s_bSummaryLogged;
+
 	//------------------------------------------------------------------------------------------------
 	static SCR_EditorAttributeList LoadList()
 	{
@@ -554,9 +575,11 @@ class QM_SetupEditorAttributes
 		if (!list)
 			return null;
 
-		// Which camouflage sets the server found, so admins see why a faction offers no choice
-		if (QM_Authority.IsAuthority())
+		// Which camouflage sets the server found, so admins see why a faction offers no choice. Once per server run:
+		// it reads every faction's sets (about 140 ms with the Fsch modset), and the page is built at every opening.
+		if (QM_Authority.IsAuthority() && !s_bSummaryLogged)
 		{
+			s_bSummaryLogged = true;
 			string summary;
 			array<SCR_Faction> factions = {};
 			GetCamoFactions(factions);
@@ -820,6 +843,11 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			m_Layout = QM_LockerEditorAttributes.LAYOUT_SELECTION;
 
 		m_bUseIcon = false;
+		// Buttons per row only matter for button rows; a dropdown's choices are built when the page shows them
+		// (the radio list read every radio's name 17 x 17 times here, 290 ms per page open with the Fsch modset)
+		if (m_Layout == QM_SetupEditorAttributes.LAYOUT_DROPDOWN)
+			return;
+
 		array<string> values = {};
 		array<string> names = {};
 		GetChoices(values, names);
@@ -847,10 +875,12 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 				outNames.Copy({"#QM_Setup_radio_own"});
 				array<ResourceName> radios = {};
 				QM_SetupEditorAttributes.GetRadios(radios);
-				foreach (ResourceName radio : radios)
+				array<string> radioNames = {};
+				QM_SetupEditorAttributes.RadioNames(radios, radioNames);
+				foreach (int r, ResourceName radio : radios)
 				{
 					outValues.Insert(radio);
-					outNames.Insert(QM_SetupEditorAttributes.RadioName(radio, radios));
+					outNames.Insert(radioNames[r]);
 				}
 
 				break;

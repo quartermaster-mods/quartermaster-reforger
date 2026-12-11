@@ -663,6 +663,18 @@ class QM_SelfTest
 		}
 
 		int t = System.GetTickCount();
+		array<ResourceName> radioList = {};
+		QM_SetupEditorAttributes.GetRadios(radioList);
+		int radios = System.GetTickCount() - t;
+		t = System.GetTickCount();
+		QM_SetupEditorAttributes.LoadList();
+		int list1 = System.GetTickCount() - t;
+		t = System.GetTickCount();
+		QM_SetupEditorAttributes.LoadList();
+		int list2 = System.GetTickCount() - t;
+		passes += string.Format(" radios %1 ms (%2); LoadList %3 ms, again %4 ms;", radios, radioList.Count(), list1, list2);
+
+		t = System.GetTickCount();
 		string refused;
 		QM_ConfigReload.ReloadAll_S(0, refused, false);
 		int reload = System.GetTickCount() - t;

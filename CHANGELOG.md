@@ -22,7 +22,7 @@ Loadouts that survive mod clothing and missing mods, item rules that follow pref
 
 [Fixed] After taking a loadout with a skipped item, players could also get "Some items of the loadout could not be equipped.": a vest or backpack had put its own default pouch where the skipped item was saved. Up to as many extra items as were skipped are now expected; the server log names them (`QM_Locker_Applied`, "in place of … skipped item(s)").
 
-[Changed] "Save and close" on the setup page is faster: when only uniforms changed, Quartermaster no longer reloads roles.json, whitelist.json and loadouts.json (on a server with 100 loadouts that took about 100 ms in one frame) and no longer sends the arsenal's extra items to every player again. The server log gives the time of every reload and apply (`QM_Config_Reloaded`, `QM_Config_Applied`).
+[Changed] Opening the Game Master's scenario properties no longer stalls the server: the QM setup page read the uniform sets of every faction again for each of its rows and every radio name 17 times (about 600 ms per opening with a large modset, now about 25 ms). "Save and close" on the setup page is faster too: when only uniforms changed, Quartermaster no longer reloads roles.json, whitelist.json and loadouts.json (on a server with 100 loadouts that took about 100 ms in one frame) and no longer sends the arsenal's extra items to every player again. The server log gives the time of every reload and apply (`QM_Config_Reloaded`, `QM_Config_Applied`).
 
 [Added] At server start, Quartermaster logs every loadout with items that no loaded mod provides (`QM_Loadout_ItemsMissing`, with the item names), so the admin finds out before a player does at the locker. The loadouts stay offered.
 
