@@ -244,6 +244,8 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Guard_Removed` | The inventory guard removed an item (or would have with `arsenal.guard` set to `log`): player, item, reason |
 | `QM_Browser_Released` | "Release arsenal": who released which factions, how many items were switched on, how many role settings were removed |
 | `QM_Locker_ApplyFailed` | A loadout could not be taken: the full report (the Game Master sees one sentence in the game) |
+| `QM_Loadout_ItemsMissing` | Server start: a loadout holds items no loaded mod provides (named), so taking it will fail. Load the mod or recapture the loadout |
+| `QM_Locker_Applied` | A loadout was taken; "moved: …" lists mod clothing that went to another slot of its kind than the one saved |
 | `QM_Rules_Survey` | Server start: how many items the default profile allows and why the rest is hidden. Player log: the same for the player's role; if the two differ, the rules did not arrive whole |
 
 ## Known limits of 1.9.6

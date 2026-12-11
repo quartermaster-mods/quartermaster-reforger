@@ -6,6 +6,14 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## [Unreleased]
+
+Hotfix for loadouts with mod clothing.
+
+[Fixed] Loadouts with clothing from mods that add their own character slots (GRS, SHS, FORTEX and others) could not be taken on another kind of soldier or after the mod order changed: "… does not fit where it was saved". These slots are numbered by soldier and mod order, so the saved number pointed at a slot of another kind. Clothing now goes to a free slot of its kind; the server log lists each item it moved (`QM_Locker_Applied`, "moved: …"). loadouts.json is not changed.
+
+[Added] At server start, Quartermaster logs every loadout with items that no loaded mod provides (`QM_Loadout_ItemsMissing`, with the item names), so the admin finds out before a player does at the locker. The loadouts stay offered.
+
 ## [1.9.6] - 2026-12-10
 
 Feature release: QM roles can be switched off. With `roles.enabled` off, Quartermaster is a simple arsenal control: the Game Master decides in the arsenal item selection what is in the crates, for everyone, without roles, profiles or JSON work. Units that want roles keep them as before. Also: long loadouts work again, the Game Master sees why a loadout fails, the arsenal can be released in one step, and the item selection files items under the right mod.

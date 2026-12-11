@@ -6,6 +6,14 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
+## [Unveröffentlicht]
+
+Hotfix für Loadouts mit Mod-Kleidung.
+
+[Behoben] Loadouts mit Kleidung aus Mods, die eigene Plätze am Soldaten anlegen (GRS, SHS, FORTEX und andere), ließen sich an einer anderen Soldatenart oder nach geänderter Mod-Reihenfolge nicht nehmen: „… passt nicht an die gespeicherte Stelle“. Diese Plätze werden je Soldat und Mod-Reihenfolge durchnummeriert, die gespeicherte Nummer zeigte deshalb auf einen Platz anderer Art. Kleidung kommt jetzt in einen freien Platz ihrer Art; das Server-Log nennt jedes umgesetzte Item (`QM_Locker_Applied`, „moved: …“). loadouts.json bleibt unverändert.
+
+[Hinzugefügt] Beim Serverstart schreibt Quartermaster jedes Loadout ins Log, das Items enthält, die keine geladene Mod mitbringt (`QM_Loadout_ItemsMissing`, mit den Namen der Items). So erfährt es der Admin vor dem ersten Spieler an der Kiste. Die Loadouts werden weiter angeboten.
+
 ## [1.9.6] - 2026-12-10
 
 Feature-Release: QM-Rollen lassen sich abschalten. Mit `roles.enabled` aus ist Quartermaster eine einfache Arsenal-Steuerung: Der Game Master legt in der Arsenal-Auswahl fest, was in den Kisten liegt, für alle, ohne Rollen, Profile oder JSON-Arbeit. Units, die Rollen wollen, behalten sie wie bisher. Außerdem: Lange Loadouts funktionieren wieder, der Game Master sieht, warum ein Loadout scheitert, das Arsenal lässt sich in einem Schritt freigeben, und die Arsenal-Auswahl sortiert Items unter der richtigen Mod ein.
