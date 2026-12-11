@@ -557,7 +557,12 @@ class QM_LoadoutStore
 				list += " " + name;
 			}
 
-			QM_Log.Warn("Locker", "QM_Loadout_ItemsMissing", "loadout " + loadout.m_sId + " (" + loadout.m_sName + ", " + loadout.m_sFaction + ") cannot be applied, " + missing.Count() + " items are not loaded on this server:" + list);
+			// Lenient apply (default) still equips the rest; locker.strictApply refuses the whole loadout
+			string outcome = "is applied without them";
+			if (QM_Config.Get().m_bLockerStrictApply)
+				outcome = "cannot be applied (locker.strictApply)";
+
+			QM_Log.Warn("Locker", "QM_Loadout_ItemsMissing", "loadout " + loadout.m_sId + " (" + loadout.m_sName + ", " + loadout.m_sFaction + ") " + outcome + ", " + missing.Count() + " item(s) not loaded on this server:" + list);
 		}
 
 		return broken;

@@ -249,7 +249,7 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Guard_Removed` | The inventory guard removed an item (or would have with `arsenal.guard` set to `log`): player, item, reason |
 | `QM_Browser_Released` | "Release arsenal": who released which factions, how many items were switched on, how many role settings were removed |
 | `QM_Locker_ApplyFailed` | A loadout could not be taken: the full report (the Game Master sees one sentence in the game) |
-| `QM_Loadout_ItemsMissing` | Server start: a loadout holds items no loaded mod provides (named), so taking it will fail. Load the mod or recapture the loadout |
+| `QM_Loadout_ItemsMissing` | Server start: a loadout holds items no loaded mod provides (named), so taking it skips them (or fails with `locker.strictApply` on). Load the mod or recapture the loadout |
 | `QM_Locker_Applied` | A loadout was taken; "moved: …" lists mod clothing that went to another slot of its kind than the one saved, "skipped N (M items): …" the items that could not be equipped, each with its place and reason |
 | `QM_BaseKit_WithoutRole`, `QM_BaseKit_WithoutRoleFailed` | `kits.withoutRoles`: a player spawned without a QM role and got the base kit (or it failed), with the report |
 | `QM_Loadouts_Converted` | Server start: loadouts that had only `data` got their `gear` (first start after the update) |
