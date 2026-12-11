@@ -702,14 +702,12 @@ class QM_SetupBuilder
 
 		foreach (string factionKey : camoKeys)
 		{
-			// A new uniform faction starts with its first set: the set row lists that faction's sets once the page
-			// opens again (the presets are built when the page opens, SCR_BasePresetsEditorAttribute.c:31-34)
+			// The set picked in the row below; a new uniform faction whose set row was left as filled gets its first
+			// set (the dialog only sends rows whose value changed)
 			string camoValue;
 			string sourceKey;
-			if (draft.m_mCamoFaction.Find(factionKey, sourceKey))
+			if (!draft.m_mCamo.Find(factionKey, camoValue) && draft.m_mCamoFaction.Find(factionKey, sourceKey))
 				camoValue = QM_SetupEditorAttributes.FirstSetValue(factionKey, sourceKey);
-			else
-				camoValue = draft.m_mCamo.Get(factionKey);
 
 			config.SetCamoSet(factionKey, camoValue);
 			camoChanged = true;
@@ -785,9 +783,15 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 	[Attribute("0", desc: "camoFaction, camo: index of the faction (GetCamoFactions)")]
 	protected int m_iQM_Faction;
 
-	//! Client: the row's value when the page opened (camoFaction: a change greys out the set row until saved)
-	protected int m_iQM_OpenIndex = -1;
+	//! camoOverride row: its current value on the open page (greys out the uniform rows)
 	protected int m_iQM_CurrentIndex = -1;
+
+	//! camo row: the uniform faction picked in the row above while the page is open, empty: the saved one
+	protected string m_sQM_ShownSource;
+
+	//! camo row: the set list changed while the page is open (names, selected index); the dropdown rebuilds itself
+	//! (QM_DropdownEditorAttributeUI.c)
+	protected ref ScriptInvoker m_QM_OnEntriesChanged;
 
 	//------------------------------------------------------------------------------------------------
 	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107)
@@ -888,7 +892,7 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 				string ownerKey = owner.GetFactionKey();
 				array<string> setValues = {};
 				array<string> setNames = {};
-				QM_SetupEditorAttributes.GetCamoSets(ownerKey, QM_SetupEditorAttributes.SavedCamoSource(ownerKey), setValues, setNames);
+				QM_SetupEditorAttributes.GetCamoSets(ownerKey, ShownCamoSource(ownerKey), setValues, setNames);
 				outValues.Insert(string.Empty);
 				outNames.Insert("#QM_Setup_camo_keep");
 				foreach (int i, string setValue : setValues)
@@ -949,6 +953,7 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 
 				string factionKey = faction.GetFactionKey();
 				string current;
+				m_sQM_ShownSource = string.Empty;
 				if (m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO_FACTION)
 				{
 					if (!draft.m_mCamoFaction.Find(factionKey, current))
@@ -1059,49 +1064,98 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "Override faction uniforms" off greys out the uniform rows; a changed uniform faction greys out its set row
-	//! until the page is saved and opened again, because the set list is built when the page opens
-	//! (SCR_BasePresetsEditorAttribute.c:31-34, SCR_DropdownEditorAttributeUIComponent.c:11-61)
+	//! The uniform faction the set row lists: the one picked above while the page is open, else (server) the staged
+	//! one (the dialog writes the rows in list order, the faction row first), else the saved one
+	protected string ShownCamoSource(string ownerKey)
+	{
+		if (!m_sQM_ShownSource.IsEmpty())
+			return m_sQM_ShownSource;
+
+		string staged;
+		if (QM_Authority.IsAuthority() && QM_SetupDraft.Get().m_mCamoFaction.Find(ownerKey, staged))
+			return staged;
+
+		return QM_SetupEditorAttributes.SavedCamoSource(ownerKey);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	ScriptInvoker QM_GetOnEntriesChanged()
+	{
+		if (!m_QM_OnEntriesChanged)
+			m_QM_OnEntriesChanged = new ScriptInvoker();
+
+		return m_QM_OnEntriesChanged;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The page opens: the set row lists the saved uniform faction again (the presets are built now,
+	//! SCR_BasePresetsEditorAttribute.c:31-34)
+	override int GetEntries(notnull array<ref SCR_BaseEditorAttributeEntry> outEntries)
+	{
+		if (m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO)
+			m_sQM_ShownSource = string.Empty;
+
+		return super.GetEntries(outEntries);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "Override faction uniforms" off greys out the uniform rows. A new uniform faction fills the set row below with
+	//! that faction's sets at once and selects the first (Ben, 11 December 2026).
 	override void UpdateInterlinkedVariables(SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, bool isInit = false)
 	{
 		super.UpdateInterlinkedVariables(var, manager, isInit);
 		if (!manager || !var || (m_sQM_Key != QM_SetupEditorAttributes.KEY_CAMO_OVERRIDE && m_sQM_Key != QM_SetupEditorAttributes.KEY_CAMO_FACTION))
 			return;
 
-		if (isInit || m_iQM_OpenIndex < 0)
-			m_iQM_OpenIndex = var.GetInt();
-
-		m_iQM_CurrentIndex = var.GetInt();
-
 		array<SCR_BaseEditorAttribute> rows = {};
 		manager.GetActiveAttributesOfType(QM_SetupChoiceEditorAttribute, rows);
-		bool overrideOn = true;
-		foreach (SCR_BaseEditorAttribute row : rows)
+		if (m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO_FACTION)
 		{
-			QM_SetupChoiceEditorAttribute choice = QM_SetupChoiceEditorAttribute.Cast(row);
-			if (choice && choice.m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO_OVERRIDE && choice.m_iQM_CurrentIndex >= 0)
-				overrideOn = choice.m_iQM_CurrentIndex == 1;
+			if (!isInit)
+				FillSetRow(rows, var.GetInt());
+
+			return;
 		}
 
+		m_iQM_CurrentIndex = var.GetInt();
 		foreach (SCR_BaseEditorAttribute each : rows)
 		{
 			QM_SetupChoiceEditorAttribute camoRow = QM_SetupChoiceEditorAttribute.Cast(each);
-			if (!camoRow || !camoRow.IsCamoRow())
+			// SCR_BaseEditorAttribute.c:172; SetAttributeEnabled only finds the first row of a class
+			if (camoRow && camoRow.IsCamoRow())
+				camoRow.Enable(m_iQM_CurrentIndex == 1);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Faction row: the set row of the same faction now lists the sets of the faction at index, the first selected
+	protected void FillSetRow(notnull array<SCR_BaseEditorAttribute> rows, int index)
+	{
+		array<string> sources = {};
+		array<string> sourceNames = {};
+		GetChoices(sources, sourceNames);
+		if (!sources.IsIndexValid(index))
+			return;
+
+		foreach (SCR_BaseEditorAttribute each : rows)
+		{
+			QM_SetupChoiceEditorAttribute setRow = QM_SetupChoiceEditorAttribute.Cast(each);
+			if (!setRow || setRow.m_sQM_Key != QM_SetupEditorAttributes.KEY_CAMO || setRow.m_iQM_Faction != m_iQM_Faction)
 				continue;
 
-			bool enabled = overrideOn;
-			if (camoRow.m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO)
-			{
-				foreach (SCR_BaseEditorAttribute other : rows)
-				{
-					QM_SetupChoiceEditorAttribute factionRow = QM_SetupChoiceEditorAttribute.Cast(other);
-					if (factionRow && factionRow.m_sQM_Key == QM_SetupEditorAttributes.KEY_CAMO_FACTION && factionRow.m_iQM_Faction == camoRow.m_iQM_Faction && factionRow.m_iQM_CurrentIndex != factionRow.m_iQM_OpenIndex)
-						enabled = false;
-				}
-			}
+			setRow.m_sQM_ShownSource = sources[index];
+			setRow.CreatePresets();
+			array<string> values = {};
+			array<string> names = {};
+			setRow.GetChoices(values, names);
 
-			// SCR_BaseEditorAttribute.c:172; SetAttributeEnabled only finds the first row of a class
-			camoRow.Enable(enabled);
+			// Keep is entry 0; the first set if there is one
+			int selected = Math.Min(1, values.Count() - 1);
+			SCR_BaseEditorAttributeVar setVar = setRow.GetVariable();
+			if (setVar)
+				setVar.SetInt(selected);
+
+			setRow.QM_GetOnEntriesChanged().Invoke(names, selected);
 		}
 	}
 
