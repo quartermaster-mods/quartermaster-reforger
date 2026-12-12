@@ -1,4 +1,4 @@
-# Quartermaster: admin guide (1.9.8)
+# Quartermaster: admin guide (1.9.9)
 
 This guide covers what a server admin needs to run QM Core 1.9.6: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
 
@@ -264,7 +264,7 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Loadouts_Converted` | Server start: loadouts that had only `data` got their `gear` (first start after the update) |
 | `QM_Rules_Survey` | Server start: how many items the default profile allows and why the rest is hidden. Player log: the same for the player's role; if the two differ, the rules did not arrive whole |
 
-## Known limits of 1.9.8
+## Known limits of 1.9.9
 
 - **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: the QM search field and category bar are missing there. Menus that ask the vanilla arsenal for its items (the Bacon Loadout Editor, for example) list only the items the player's role may take when `arsenal.guard` is `remove`; a menu that reads the catalogs itself may still list hidden items. Taking them is still refused and removed.
 - **Magazine in the weapon after taking a loadout:** a partly used magazine inside the weapon is filled on the server at once, but the player's ammo display shows the old count until the next shot or reload. Magazines in pouches are replaced and show correctly.

@@ -6,7 +6,9 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
-## [Unreleased]
+## [1.9.9] - 2026-12-12
+
+Feature-Release: Itemauswahl im Arsenal nach Herkunft, Loadouts für mehrere Fraktionen, durchgreifende Schalter, Loadout-Reparatur, ausgegraute abhängige Einstellungen, Unterstützung für BON Action Animations, Waffenaufsätze nach Aufsatztyp.
 
 [Behoben] Auf einem Modset gespeicherte Loadouts verloren auf einem anderen Waffenaufsätze. Mods, die Aufsatzslots hinzufügen (AttachmentFramework, RIS Laser Attachments, Tactical Animation Overhaul und andere), nummerieren die Slots einer Waffe neu: Der Mündungsfeuerdämpfer des M16, auf Vanilla in Slot 4 gespeichert, sitzt auf so einem Modset in Slot 10. QM leerte Slot 10, konnte den Dämpfer nicht in Slot 4 setzen und ließ das Gewehr ohne (QM_Locker_ApplyMismatch: missing FlashHider_M16). Waffenaufsätze richten sich jetzt nach ihrem Aufsatztyp, so wie Kleidung nach ihrem Bereichstyp: Ein Aufsatz bleibt in dem Slot, der schon dasselbe Prefab trägt, sonst kommt er in einen Slot, der seinen Typ nimmt; Teile ohne Typ behalten ihre Slotnummer. Der Bericht beim Nehmen nennt jede Verschiebung. Geprüft mit allen Gewehren, MGs und Scharfschützengewehren von Vanilla, BWAR und RHS Status Quo (690 Waffen, Slotnummern absichtlich vertauscht).
 

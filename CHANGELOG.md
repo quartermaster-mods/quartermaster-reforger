@@ -6,7 +6,9 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
-## [Unreleased]
+## [1.9.9] - 2026-12-12
+
+Feature release: arsenal item selection by origin, loadouts for several factions, cascading switches, loadout repair, settings that grey out, BON Action Animations support, weapon attachments by attachment type.
 
 [Fixed] Loadouts saved on one modset lost weapon attachments on another. Mods that add attachment slots (AttachmentFramework, RIS Laser Attachments, Tactical Animation Overhaul and others) renumber a weapon's slots: the M16's flash hider, saved in slot 4 on vanilla, sits in slot 10 on such a modset. QM emptied slot 10, could not put the flash hider into slot 4 and left the rifle without one (QM_Locker_ApplyMismatch: missing FlashHider_M16). Weapon attachments now go by their attachment type, as clothing goes by its area type: an attachment stays in the slot that already holds the same prefab, otherwise it goes to a slot that takes its type; items without a type keep their slot number. The take report names each move. Checked with every rifle, machine gun and sniper rifle of vanilla, BWAR and RHS Status Quo (690 weapons, slot numbers deliberately scrambled).
 
