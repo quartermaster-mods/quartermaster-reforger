@@ -944,7 +944,7 @@ class QM_ArsenalBrowser
 
 	//------------------------------------------------------------------------------------------------
 	//! "mod" + "\nfaction|on|total|switched on" per faction of the mission for the items of one mod; switched on
-	//! counts the browser's on rules, blocked ones too
+	//! counts the browser's on rules, blocked and missing ones too
 	protected string Summary(string target, string modId)
 	{
 		array<ResourceName> prefabs = {};
@@ -970,7 +970,7 @@ class QM_ArsenalBrowser
 				if (state == STATE_ON || state == STATE_ON_DEFAULT)
 					on++;
 
-				if (state == STATE_ON || state == STATE_BLOCKED)
+				if (state == STATE_ON || state == STATE_BLOCKED || state == STATE_MISSING)
 					switchedOn++;
 			}
 

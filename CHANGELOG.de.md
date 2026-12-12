@@ -6,6 +6,12 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
+## [Unreleased]
+
+[Behoben] „Alle an / aus“ in der Arsenal-Itemauswahl konnte eine Kategorie nicht ausschalten, wenn darin Items angeschaltet, aber noch nicht in den Kisten der Fraktion waren: Jeder Druck schickte wieder „an“. Solche Items zählen jetzt als angeschaltet, der zweite Druck schaltet die ganze Kategorie aus und nimmt die hinzugefügten Items wieder aus den Kisten.
+
+[Behoben] Ein Item, das in die Kiste einer anderen Fraktion kommt, nimmt jetzt seinen Katalogeintrag mit Arsenal-Daten. Vanilla führt manche Items doppelt, einmal ohne Arsenal-Daten (das GP-25 steht im US-Inventarkatalog nur mit Supply-Kosten), und QM nahm den ersten Eintrag und gab auf („is in no arsenal catalog and cannot be added yet“). Items, die die Zielfraktion selbst ohne Arsenal-Daten führt, wie das GP-25 bei US, lassen sich weiterhin nicht hinzufügen; das folgt in einem späteren Release.
+
 ## [1.9.7] - 2026-12-11
 
 Loadouts, die Mod-Kleidung und fehlende Mods überstehen, Item-Regeln, die der Prefab-Vererbung folgen, und Uniformen jeder Fraktion für jeden Spawn.

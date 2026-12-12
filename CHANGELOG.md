@@ -6,6 +6,12 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## [Unreleased]
+
+[Fixed] "All on / off" in the arsenal item selection could not switch a category off when it held items that were switched on but not yet in the faction's crates: it sent "on" again on every press. Such items now count as switched on, so the second press switches the whole category off and takes the added items out of the crates again.
+
+[Fixed] An item added to another faction's crate now takes its catalog entry with arsenal data. Vanilla lists some items twice, once without arsenal data (the GP-25 sits in the US inventory catalog only with a supply cost), and QM took the first entry and gave up ("is in no arsenal catalog and cannot be added yet"). Items that the target faction itself lists without arsenal data, such as the GP-25 for US, still cannot be added; that follows in a later release.
+
 ## [1.9.7] - 2026-12-11
 
 Loadouts that survive mod clothing and missing mods, item rules that follow prefab inheritance, and uniforms of any faction for every spawn.

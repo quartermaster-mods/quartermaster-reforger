@@ -656,7 +656,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			if (IsOn(state))
 				on++;
 
-			if (state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_BLOCKED)
+			// An on rule whose item is not in the crate yet counts too, else "all" would send "on" again forever
+			if (state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_BLOCKED || state == QM_ArsenalBrowser.STATE_MISSING)
 				switchedOn++;
 		}
 	}

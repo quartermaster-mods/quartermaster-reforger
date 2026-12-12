@@ -257,8 +257,6 @@ class QM_ExtraItems
 	//! \return false (and a warning) if the entry names nothing usable
 	protected static bool Resolve(string entry, notnull FactionManager factionManager, notnull QM_ItemDatabase database, notnull array<SCR_EntityCatalogEntry> outEntries)
 	{
-		SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
-
 		bool withAmmo = true;
 		if (entry.EndsWith(NO_AMMO))
 		{
@@ -269,11 +267,8 @@ class QM_ExtraItems
 		// One prefab
 		if (entry.Contains("/") || entry.EndsWith(".et"))
 		{
-			SCR_EntityCatalogEntry catalogEntry = catalogs.GetEntryWithPrefabFromAnyCatalog(EEntityCatalogType.ITEM, entry);
+			SCR_EntityCatalogEntry catalogEntry = FindArsenalEntry(entry, database);
 			if (!catalogEntry)
-				catalogEntry = FindInEditorFactions(entry, database);
-
-			if (!catalogEntry || !catalogEntry.GetEntityDataOfType(SCR_ArsenalItem))
 			{
 				QM_Log.Warn("Arsenal", "QM_ExtraItems_Invalid", string.Format("'%1' is in no arsenal catalog and cannot be added yet", entry));
 				return false;
@@ -371,7 +366,6 @@ class QM_ExtraItems
 		}
 		else
 		{
-			SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
 			array<QM_ItemInfo> items = {};
 			database.GetItems(items);
 			foreach (QM_ItemInfo item : items)
@@ -379,11 +373,8 @@ class QM_ExtraItems
 				if (listed.Contains(item.m_sPrefab) || !FitsWells(item, wells))
 					continue;
 
-				SCR_EntityCatalogEntry ammoEntry = catalogs.GetEntryWithPrefabFromAnyCatalog(EEntityCatalogType.ITEM, item.m_sPrefab);
-				if (!ammoEntry)
-					ammoEntry = FindInEditorFactions(item.m_sPrefab, database);
-
-				if (ammoEntry && ammoEntry.GetEntityDataOfType(SCR_ArsenalItem))
+				SCR_EntityCatalogEntry ammoEntry = FindArsenalEntry(item.m_sPrefab, database);
+				if (ammoEntry)
 				{
 					listed.Insert(item.m_sPrefab);
 					outEntries.Insert(ammoEntry);
@@ -422,6 +413,60 @@ class QM_ExtraItems
 			database.AddForeignCatalog(catalog);
 
 		return catalog;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The catalog entry of the prefab that carries arsenal data: the general item catalog, then the item catalog of
+	//! each faction of the mission, then the editor factions. GetEntryWithPrefabFromAnyCatalog
+	//! (SCR_EntityCatalogManagerComponent.c:258-310) returns the first entry whatever its data, and vanilla lists many
+	//! items twice: the GP-25 sits without arsenal data in the US inventory catalog
+	//! (InventoryItems_EntityCatalog_US.conf:1872, SCR_NonArsenalItemCostCatalogData), so it could never be added.
+	protected static SCR_EntityCatalogEntry FindArsenalEntry(ResourceName prefab, notnull QM_ItemDatabase database)
+	{
+		SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
+		if (catalogs)
+		{
+			// GetEntityCatalogOfType (SCR_EntityCatalogManagerComponent.c:54), GetFactionEntityCatalogOfType (:79-110)
+			SCR_EntityCatalog general = catalogs.GetEntityCatalogOfType(EEntityCatalogType.ITEM, false);
+			SCR_EntityCatalogEntry found = ArsenalEntryIn(general, prefab);
+			if (found)
+				return found;
+
+			FactionManager factionManager = GetGame().GetFactionManager();
+			array<Faction> factions = {};
+			if (factionManager)
+				factionManager.GetFactionsList(factions);
+
+			foreach (Faction faction : factions)
+			{
+				SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+				if (!scrFaction)
+					continue;
+
+				found = ArsenalEntryIn(catalogs.GetFactionEntityCatalogOfType(EEntityCatalogType.ITEM, scrFaction, false), prefab);
+				if (found)
+					return found;
+			}
+		}
+
+		SCR_EntityCatalogEntry editorEntry = FindInEditorFactions(prefab, database);
+		if (editorEntry && editorEntry.GetEntityDataOfType(SCR_ArsenalItem))
+			return editorEntry;
+
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static SCR_EntityCatalogEntry ArsenalEntryIn(SCR_EntityCatalog catalog, ResourceName prefab)
+	{
+		if (!catalog)
+			return null;
+
+		SCR_EntityCatalogEntry entry = catalog.GetEntryWithPrefab(prefab);
+		if (entry && entry.GetEntityDataOfType(SCR_ArsenalItem))
+			return entry;
+
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
