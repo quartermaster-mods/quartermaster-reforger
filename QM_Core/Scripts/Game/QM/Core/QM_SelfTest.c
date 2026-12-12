@@ -175,6 +175,7 @@ class QM_SelfTest
 		RunCaptureNameCase();
 		RunLongStringCase();
 		RunRolesOffCase();
+		RunLoadoutFactionsCase();
 		QM_Log.Info("Test", "QM_SelfTest_ItemOrigin", QM_ArsenalBrowser.DescribeOrigins());
 		RunRoleCase();
 		RunBaseKitCase();
@@ -1334,6 +1335,26 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_RolesOff", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "roles off case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "faction" of a loadout: one key, a comma list or "*"; the apply check uses the taker's faction if it is listed
+	protected static void RunLoadoutFactionsCase()
+	{
+		QM_Loadout single = new QM_Loadout();
+		single.m_sFaction = "BWAR";
+		QM_Loadout list = new QM_Loadout();
+		list.m_sFaction = "BWAR, US";
+		QM_Loadout all = new QM_Loadout();
+		all.m_sFaction = "*";
+		bool singleOk = single.IsForFaction("BWAR") && !single.IsForFaction("US") && single.FactionFor("US") == "BWAR";
+		bool listOk = list.IsForFaction("US") && list.IsForFaction("BWAR") && !list.IsForFaction("USSR") && !list.IsForFaction("") && list.FactionFor("US") == "US" && list.FactionFor("USSR") == "BWAR, US";
+		bool allOk = all.IsForFaction("USSR") && all.FactionFor("USSR") == "USSR";
+		string result = string.Format("single %1, list %2, all %3", singleOk, listOk, allOk);
+		if (singleOk && listOk && allOk)
+			QM_Log.Info("Test", "QM_SelfTest_LoadoutFactions", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout factions case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

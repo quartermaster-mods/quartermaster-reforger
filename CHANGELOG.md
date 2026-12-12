@@ -8,6 +8,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Added] Loadouts for several factions: "faction" in loadouts.json takes a comma list ("BWAR, US") or "*" for every faction. The locker offers the loadout to each listed faction and applies it to the taker's faction; the management view shows the factions after the name. Found on the Fsch server: the unit plays as BWAR on one scenario and as US renamed "Bundeswehr" on another, and its 15 BWAR loadouts were not offered to US players.
+
 [Added] Arsenal item selection: every item names the factions whose catalogs list it ("· US, USSR"), and the items of a category are sorted by origin: the selected faction's own items first, then each other faction, then items of no faction. Factions players cannot join are marked "not playable", so an admin does not switch items for the wrong faction.
 
 [Fixed] With QM roles off, items no arsenal catalog lists (helper items of mods, such as the animation items of BON Action Animations) were refused and removed by the inventory guard. Without a profile they now pass, unless whitelist.json sets "unclassified" itself. The "everyone" allow and deny of whitelist.json now apply to players without a profile too.

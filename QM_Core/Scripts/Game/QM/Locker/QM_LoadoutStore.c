@@ -21,6 +21,39 @@ class QM_Loadout
 	string m_sData;
 
 	//------------------------------------------------------------------------------------------------
+	//! "faction" may name one faction ("BWAR"), several ("BWAR, US") or every faction ("*") (Ben, 11 December 2026:
+	//! the unit plays as BWAR on one scenario and as US renamed "Bundeswehr" on another)
+	bool IsForFaction(string factionKey)
+	{
+		if (m_sFaction == factionKey || m_sFaction == QM_RoleStore.ANY_FACTION)
+			return true;
+
+		if (factionKey.IsEmpty() || !m_sFaction.Contains(","))
+			return false;
+
+		array<string> keys = {};
+		m_sFaction.Split(",", keys, true);
+		foreach (string key : keys)
+		{
+			key = key.Trim();
+			if (key == factionKey)
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The faction the taker's soldier must have: the taker's own if the loadout is for it, else the loadout's
+	string FactionFor(string takerFactionKey)
+	{
+		if (IsForFaction(takerFactionKey))
+			return takerFactionKey;
+
+		return m_sFaction;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The gear, converted from "data" on first use if the file had no "gear"
 	QM_LoadoutModel GetGear()
 	{
@@ -193,7 +226,7 @@ class QM_LoadoutStore
 			if (outLoadouts.Count() >= maxCount)
 				break;
 
-			if (loadout.m_sFaction == factionKey && (withInactive || loadout.m_bActive))
+			if (loadout.IsForFaction(factionKey) && (withInactive || loadout.m_bActive))
 				outLoadouts.Insert(loadout);
 		}
 

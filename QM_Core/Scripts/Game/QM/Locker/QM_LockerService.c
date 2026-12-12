@@ -383,7 +383,7 @@ class QM_LockerService
 			return null;
 
 		QM_Loadout loadout = QM_LoadoutStore.Get().Find(id);
-		if (!loadout || loadout.m_sFaction != factionKey)
+		if (!loadout || !loadout.IsForFaction(factionKey))
 			return null;
 
 		return loadout;
@@ -462,7 +462,12 @@ class QM_LockerService
 		string report;
 		// Lenient unless locker.strictApply (Ben, 11 December 2026): what cannot be put on is skipped and named
 		bool lenient = !QM_Config.Get().m_bLockerStrictApply;
-		bool applied = QM_LoadoutApplier.ApplyModel(user, loadout.GetGear(), loadout.m_sFaction, report, playerId, lenient);
+		string takerFaction;
+		SCR_Faction takerScrFaction = QM_RuleEngine.FactionOf(user);
+		if (takerScrFaction)
+			takerFaction = takerScrFaction.GetFactionKey();
+
+		bool applied = QM_LoadoutApplier.ApplyModel(user, loadout.GetGear(), loadout.FactionFor(takerFaction), report, playerId, lenient);
 		if (!applied)
 		{
 			QM_Log.Warn("Locker", "QM_Locker_ApplyFailed", string.Format("player %1, loadout %2: %3", playerId, loadout.m_sId, report));
@@ -792,7 +797,7 @@ class QM_LockerService
 		if (action != QM_LockerDialog.MANAGE_LIST)
 		{
 			QM_Loadout loadout = store.Find(id);
-			if (!loadout || loadout.m_sFaction != factionKey)
+			if (!loadout || !loadout.IsForFaction(factionKey))
 			{
 				Notify(playerId, "QM_Locker_NotFound");
 				SendManageList(controller, factionKey);
@@ -908,7 +913,12 @@ class QM_LockerService
 			if (loadout.m_bActive)
 				active = "1";
 
-			encoded += loadout.m_sId + "|" + active + "|" + loadout.m_sName + "|" + RoleNameOf(loadout);
+			// A loadout for several factions shows them, so the admin sees that a change reaches the others too
+			string shownName = loadout.m_sName;
+			if (loadout.m_sFaction != factionKey)
+				shownName += "  (" + loadout.m_sFaction + ")";
+
+			encoded += loadout.m_sId + "|" + active + "|" + shownName + "|" + RoleNameOf(loadout);
 		}
 
 		controller.QM_SendManageList(encoded);
