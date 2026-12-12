@@ -8,6 +8,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Fixed] Loadouts saved on one modset lost weapon attachments on another: mods that add attachment slots (AttachmentFramework, RIS Laser Attachments, RHS Status Quo and others) renumber a weapon's slots, so the M16's flash hider, saved in slot 4 on vanilla, sits in slot 10 on the Fsch modset. QM emptied slot 10 (not named by the loadout), could not put the flash hider into slot 4 and left the rifle without one (QM_Locker_ApplyMismatch: missing FlashHider_M16). An attachment now stays in the slot that already holds the same prefab, and an attachment its saved slot refuses goes into a free slot of the weapon that takes it; the take report names each move.
+
 [Added] "Repair loadouts" in the Quartermaster dialog of the Game Master toolbar: takes every item whose mod is not loaded out of every loadout, with its content, keeps loadouts.json.bak and names each change in the log (QM_Loadout_Repaired). Before, such items were only skipped at every take. Moving an item that does not fit its slot follows later.
 
 [Changed] Arsenal item selection, cascade: a switch in the faction arsenal now holds for every role below it. "On" releases the item for every role, also over a role's categories (before, on only filled the crate and a role's categories could still hide the item, as with the radios for riflemen on the group server); "Off" blocks it for every role. Such a switch resets what single roles set for the switched items, unless the new setting "Preserve role overrides" (arsenal.preserveRoleOverrides, default off) is on; the log names the roles (QM_Browser_OverridesCleared). A switch for a role stays an override for that role.

@@ -252,7 +252,20 @@ class QM_LoadoutWriter
 			if (owner && !manager.TryDeleteItem(owner))
 				return Fail(node, string.Format("%1: could not delete %2", path, FilePath.StripPath(currentPrefab)), "QM_Apply_Technical", string.Empty, failure);
 
-			if (!manager.TrySpawnPrefabToStorage(prefab, parentStorage, slotId))
+			bool spawned = manager.TrySpawnPrefabToStorage(prefab, parentStorage, slotId);
+			if (!spawned && inWeapon)
+			{
+				// The saved slot may be another kind of slot on this modset: a free slot that takes the item
+				int freeSlot = SpawnIntoFreeWeaponSlot(manager, parentStorage, prefab, slotId);
+				if (freeSlot != -1)
+				{
+					s_sNotes += string.Format(" %1 into weapon slot %2 instead of %3;", QM_LoadoutModel.NameOf(prefab), freeSlot, slotId);
+					slotId = freeSlot;
+					spawned = true;
+				}
+			}
+
+			if (!spawned)
 			{
 				// A weapon slot can refuse an item while the weapon is busy (reload or muzzle switch after a shot).
 				// The item goes into the inventory instead (any storage, InventoryStorageManagerComponent.c:41);
@@ -323,6 +336,10 @@ class QM_LoadoutWriter
 			if (equipped)
 			{
 				MapClothSlots(equipped, saved, targetSlots);
+			}
+			else if (WeaponAttachmentsStorageComponent.Cast(storage))
+			{
+				MapWeaponSlots(saved, slottedItems, targetSlots);
 			}
 			else
 			{
@@ -403,6 +420,63 @@ class QM_LoadoutWriter
 			Fail(child, message, "QM_Apply_NotCompatible", string.Empty, failure);
 
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Target slot for each attachment of a weapon. Mods that add attachment slots (AttachmentFramework, RIS Laser
+	//! Attachments, RHS Status Quo ...) renumber them: on the Fsch modset the M16's flash hider sits in slot 10, in a
+	//! loadout saved on vanilla in slot 4 (12 December 2026). An item keeps its saved slot when that slot already holds
+	//! the same prefab; otherwise a slot that holds the same prefab from the weapon's defaults is used, so the default
+	//! is kept instead of deleted. Anything else keeps its number; ApplyNode tries the free slots if it is refused.
+	protected static void MapWeaponSlots(notnull QM_LoadoutStorage saved, notnull map<int, IEntity> slottedItems, notnull array<int> outTargets)
+	{
+		set<int> taken = new set<int>();
+		array<bool> fits = {};
+		foreach (QM_LoadoutNode child : saved.m_aNodes)
+		{
+			outTargets.Insert(child.m_iSlot);
+			IEntity there = slottedItems.Get(child.m_iSlot);
+			bool fit = there && QM_LoadoutApplier.ToGuid(SCR_ResourceNameUtils.GetPrefabName(there)) == QM_LoadoutApplier.ToGuid(child.m_sPrefab);
+			fits.Insert(fit);
+			if (fit)
+				taken.Insert(child.m_iSlot);
+		}
+
+		foreach (int i, QM_LoadoutNode moved : saved.m_aNodes)
+		{
+			if (fits[i])
+				continue;
+
+			string guid = QM_LoadoutApplier.ToGuid(moved.m_sPrefab);
+			foreach (int slotId, IEntity occupant : slottedItems)
+			{
+				if (taken.Contains(slotId) || !occupant || QM_LoadoutApplier.ToGuid(SCR_ResourceNameUtils.GetPrefabName(occupant)) != guid)
+					continue;
+
+				taken.Insert(slotId);
+				outTargets[i] = slotId;
+				s_sNotes += string.Format(" %1 from weapon slot %2 to %3;", QM_LoadoutModel.NameOf(moved.m_sPrefab), moved.m_iSlot, slotId);
+				break;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A weapon slot refused the prefab: the first free slot of the weapon that takes it (the engine's own check
+	//! in TrySpawnPrefabToStorage). \return the slot, -1 if none takes it
+	protected static int SpawnIntoFreeWeaponSlot(notnull InventoryStorageManagerComponent manager, notnull BaseInventoryStorageComponent storage, ResourceName prefab, int refusedSlot)
+	{
+		// Slot IDs run from 0 to GetSlotsCount() - 1 (BaseInventoryStorageComponent.c:43,49)
+		for (int id = 0, count = storage.GetSlotsCount(); id < count; id++)
+		{
+			if (id == refusedSlot || storage.Get(id))
+				continue;
+
+			if (manager.TrySpawnPrefabToStorage(prefab, storage, id))
+				return id;
+		}
+
+		return -1;
 	}
 
 	//------------------------------------------------------------------------------------------------

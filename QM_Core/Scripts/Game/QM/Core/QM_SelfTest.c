@@ -278,6 +278,7 @@ class QM_SelfTest
 		RunCamoOverrideCase();
 		RunSetupTimingCase();
 		RunApplyTimingCase();
+		RunWeaponSlotsCase();
 
 		// Conflict bases get their factions a few seconds after the start
 		if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
@@ -708,6 +709,60 @@ class QM_SelfTest
 	//------------------------------------------------------------------------------------------------
 	//! Measures the biggest US loadout of the profile on a rifleman: apply, capture and the faction's offer.
 	//! Information only (Fsch, 11 December 2026: a frame of 114 ms when GrpFhr with 137 items was taken).
+	//! Weapon attachments whose saved slot number points elsewhere (mods add slots and renumber them: the M16's flash
+	//! hider in slot 4 on vanilla, slot 10 on the Fsch modset): the default attachment is kept, not deleted
+	protected static void RunWeaponSlotsCase()
+	{
+		IEntity source = Spawn(RIFLEMAN, Vector(1209, 2, 3280));
+		IEntity target = Spawn(RIFLEMAN, Vector(1212, 2, 3280));
+		if (!source || !target)
+			return;
+
+		string text;
+		QM_LoadoutModel model = QM_LoadoutModel.Capture(source, text);
+		QM_LoadoutNode hider = FindNode(model.m_Root, "FlashHider");
+		if (!hider)
+		{
+			QM_Log.Info("Test", "QM_SelfTest_WeaponSlots", "no flash hider on the rifleman's weapon, not checked");
+			return;
+		}
+
+		int realSlot = hider.m_iSlot;
+		hider.m_iSlot = 50;
+		string report;
+		bool applied = QM_LoadoutApplier.ApplyModel(target, model, "US", report, 0, true);
+		QM_LoadoutNode after = FindNode(QM_LoadoutModel.Capture(target, text).m_Root, "FlashHider");
+		bool kept = applied && after && after.m_iSlot == realSlot;
+		string result = string.Format("flash hider saved in slot 50, kept in its slot %1: %2", realSlot, kept);
+		if (kept)
+			QM_Log.Info("Test", "QM_SelfTest_WeaponSlots", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "weapon slots case: " + result + " (" + report + ")");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static QM_LoadoutNode FindNode(QM_LoadoutNode node, string namePart)
+	{
+		if (!node)
+			return null;
+
+		if (FilePath.StripPath(node.m_sPrefab).Contains(namePart))
+			return node;
+
+		foreach (QM_LoadoutStorage storage : node.m_aStorages)
+		{
+			foreach (QM_LoadoutNode child : storage.m_aNodes)
+			{
+				QM_LoadoutNode found = FindNode(child, namePart);
+				if (found)
+					return found;
+			}
+		}
+
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static void RunApplyTimingCase()
 	{
 		QM_LoadoutStore store = QM_LoadoutStore.Get();
