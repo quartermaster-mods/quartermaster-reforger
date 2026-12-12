@@ -5,6 +5,8 @@
 //! - a storage is found by class name and its position among the storages of that class on its owner
 //!   (QM_LoadoutStorage.m_iIndex), not by the defining prefab;
 //! - clothing carries its area type (QM_LoadoutNode.m_sArea), so QM_LoadoutWriter puts it into a slot of its kind;
+//! - weapon attachments carry their attachment type (QM_LoadoutNode.m_sAttach, read from the prefab), so mods that
+//!   add attachment slots and renumber them do not move an attachment into the wrong slot;
 //! - prefabs are full resource names, readable in loadouts.json; the faction stays on the loadout, not in the gear.
 //! In loadouts.json and roles.json the model is the nested object "gear" (no single long string, so the engine's
 //! string limits of rule 11 never apply to it). The vanilla text ("data") is converted once when read.
@@ -16,6 +18,9 @@ class QM_LoadoutNode
 	int m_iSlot = -1;
 	//! Clothing: class name of its LoadoutAreaType (BaseLoadoutClothComponent "AreaType"), empty for other items
 	string m_sArea;
+	//! Weapon attachment: class name of its BaseAttachmentType (WeaponAttachmentAttributes "AttachmentType"), empty for
+	//! magazines and other items. Not saved: always read from the prefab as this server loads it (AttachOf).
+	string m_sAttach;
 	ref array<ref QM_LoadoutStorage> m_aStorages = {};
 
 	//------------------------------------------------------------------------------------------------
@@ -96,6 +101,7 @@ class QM_LoadoutModel
 	int m_iActiveWeapon = -1;
 
 	protected static ref map<ResourceName, string> s_mAreas;
+	protected static ref map<ResourceName, string> s_mAttachTypes;
 
 	//------------------------------------------------------------------------------------------------
 	//! All item prefabs, the character prefab first
@@ -205,6 +211,7 @@ class QM_LoadoutModel
 			node.m_aStorages.Insert(storage);
 
 			bool clothing = IsClothingStorage(storage.m_sClass);
+			bool weapon = IsWeaponStorage(storage.m_sClass);
 			int slotCount;
 			if (!context.StartMap("slots", slotCount))
 				return false;
@@ -225,6 +232,8 @@ class QM_LoadoutModel
 
 				if (clothing)
 					child.m_sArea = AreaOf(child.m_sPrefab);
+				else if (weapon)
+					child.m_sAttach = AttachOf(child.m_sPrefab);
 
 				storage.m_aNodes.Insert(child);
 				if (!context.EndObject())
@@ -338,6 +347,7 @@ class QM_LoadoutModel
 
 			node.m_aStorages.Insert(storage);
 			bool clothing = IsClothingStorage(storage.m_sClass);
+			bool weapon = IsWeaponStorage(storage.m_sClass);
 			int slotCount;
 			if (!context.StartMap("slots", slotCount))
 				return false;
@@ -359,6 +369,8 @@ class QM_LoadoutModel
 				// A hand-written entry without "area" gets it from its prefab
 				if (clothing && child.m_sArea.IsEmpty())
 					child.m_sArea = AreaOf(child.m_sPrefab);
+				else if (weapon)
+					child.m_sAttach = AttachOf(child.m_sPrefab);
 
 				storage.m_aNodes.Insert(child);
 				if (!context.EndObject())
@@ -452,6 +464,71 @@ class QM_LoadoutModel
 	{
 		typename type = storageClass.ToType();
 		return type && type.IsInherited(EquipedLoadoutStorageComponent);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool IsWeaponStorage(string storageClass)
+	{
+		typename type = storageClass.ToType();
+		return type && type.IsInherited(WeaponAttachmentsStorageComponent);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Attachment type class name of a weapon attachment prefab: InventoryItemComponent "Attributes", its
+	//! "CustomAttributes" list, the first entry that is a WeaponAttachmentAttributes, its object "AttachmentType"
+	//! (Prefabs/Weapons/Attachments/Muzzle/FlashHider_M16A2/FlashHider_M16_base.et:6-24; the same lookup at runtime:
+	//! SCR_InventoryStorageManagerComponent.c:179-183). Empty for magazines and other items.
+	static string AttachOf(ResourceName prefab)
+	{
+		if (prefab.IsEmpty())
+			return string.Empty;
+
+		if (!s_mAttachTypes)
+			s_mAttachTypes = new map<ResourceName, string>();
+
+		string attach;
+		if (s_mAttachTypes.Find(prefab, attach))
+			return attach;
+
+		Resource resource = Resource.Load(FullName(prefab));
+		if (resource && resource.IsValid())
+		{
+			IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
+			IEntityComponentSource item;
+			if (source)
+				item = SCR_BaseContainerTools.FindComponentSource(source, InventoryItemComponent);
+
+			BaseContainer attributes;
+			if (item)
+				attributes = item.GetObject("Attributes");
+
+			// BaseContainerList Count/Get as in SCR_FactionManager.c:510-515
+			BaseContainerList custom;
+			if (attributes)
+				custom = attributes.GetObjectArray("CustomAttributes");
+
+			int count;
+			if (custom)
+				count = custom.Count();
+
+			for (int i = 0; i < count; i++)
+			{
+				BaseContainer entry = custom.Get(i);
+				typename entryType = entry.GetClassName().ToType();
+				if (!entryType || !entryType.IsInherited(WeaponAttachmentAttributes))
+					continue;
+
+				BaseContainer attachType = entry.GetObject("AttachmentType");
+				if (attachType && attachType.GetClassName().ToType())
+				{
+					attach = attachType.GetClassName();
+					break;
+				}
+			}
+		}
+
+		s_mAttachTypes.Insert(prefab, attach);
+		return attach;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -339,7 +339,7 @@ class QM_LoadoutWriter
 			}
 			else if (WeaponAttachmentsStorageComponent.Cast(storage))
 			{
-				MapWeaponSlots(saved, slottedItems, targetSlots);
+				MapWeaponSlots(storage, saved, slottedItems, targetSlots);
 			}
 			else
 			{
@@ -424,41 +424,97 @@ class QM_LoadoutWriter
 
 	//------------------------------------------------------------------------------------------------
 	//! Target slot for each attachment of a weapon. Mods that add attachment slots (AttachmentFramework, RIS Laser
-	//! Attachments, RHS Status Quo ...) renumber them: on the Fsch modset the M16's flash hider sits in slot 10, in a
-	//! loadout saved on vanilla in slot 4 (12 December 2026). An item keeps its saved slot when that slot already holds
-	//! the same prefab; otherwise a slot that holds the same prefab from the weapon's defaults is used, so the default
-	//! is kept instead of deleted. Anything else keeps its number; ApplyNode tries the free slots if it is refused.
-	protected static void MapWeaponSlots(notnull QM_LoadoutStorage saved, notnull map<int, IEntity> slottedItems, notnull array<int> outTargets)
+	//! Attachments, Tactical Animation Overhaul ...) renumber them: on the Fsch modset the M16's flash hider sits in
+	//! slot 10, in a loadout saved on vanilla in slot 4 (12 December 2026). So, like clothing by its area type, an
+	//! attachment goes by its attachment type (QM_LoadoutNode.m_sAttach). In this order, each step only on slots no
+	//! earlier step took:
+	//! 1. the saved slot holds the same prefab: kept;
+	//! 2. another slot holds the same prefab (a default the weapon brings): that slot, so the default stays;
+	//! 3. the saved slot takes the attachment type: kept;
+	//! 4. the first slot that takes the type.
+	//! Steps 1 and 2 come first for every item, because rail slots share types: a light must not take the slot whose
+	//! default grip or laser the loadout lists (RHS AK-74M with Zenitco rails, weapon sweep 12 December 2026).
+	//! Without a match (magazines, items without a type such as the M21's camouflage wrap) an item keeps its number;
+	//! ApplyNode tries the free slots if a slot refuses it.
+	protected static void MapWeaponSlots(notnull BaseInventoryStorageComponent storage, notnull QM_LoadoutStorage saved, notnull map<int, IEntity> slottedItems, notnull array<int> outTargets)
 	{
 		set<int> taken = new set<int>();
-		array<bool> fits = {};
+		array<bool> placed = {};
 		foreach (QM_LoadoutNode child : saved.m_aNodes)
 		{
 			outTargets.Insert(child.m_iSlot);
-			IEntity there = slottedItems.Get(child.m_iSlot);
-			bool fit = there && QM_LoadoutApplier.ToGuid(SCR_ResourceNameUtils.GetPrefabName(there)) == QM_LoadoutApplier.ToGuid(child.m_sPrefab);
-			fits.Insert(fit);
-			if (fit)
+			bool same = HoldsPrefab(slottedItems, child.m_iSlot, child.m_sPrefab);
+			placed.Insert(same);
+			if (same)
 				taken.Insert(child.m_iSlot);
 		}
 
-		foreach (int i, QM_LoadoutNode moved : saved.m_aNodes)
+		int slotCount = storage.GetSlotsCount();
+		for (int step = 2; step <= 4; step++)
 		{
-			if (fits[i])
-				continue;
-
-			string guid = QM_LoadoutApplier.ToGuid(moved.m_sPrefab);
-			foreach (int slotId, IEntity occupant : slottedItems)
+			foreach (int i, QM_LoadoutNode child : saved.m_aNodes)
 			{
-				if (taken.Contains(slotId) || !occupant || QM_LoadoutApplier.ToGuid(SCR_ResourceNameUtils.GetPrefabName(occupant)) != guid)
+				if (placed[i])
 					continue;
 
-				taken.Insert(slotId);
-				outTargets[i] = slotId;
-				s_sNotes += string.Format(" %1 from weapon slot %2 to %3;", QM_LoadoutModel.NameOf(moved.m_sPrefab), moved.m_iSlot, slotId);
-				break;
+				typename attachType = child.m_sAttach.ToType();
+				int target = -1;
+				if (step == 3)
+				{
+					if (!taken.Contains(child.m_iSlot) && AttachSlotTakes(storage, child.m_iSlot, attachType))
+						target = child.m_iSlot;
+				}
+				else
+				{
+					for (int id = 0; id < slotCount && target == -1; id++)
+					{
+						if (taken.Contains(id))
+							continue;
+
+						if ((step == 2 && HoldsPrefab(slottedItems, id, child.m_sPrefab)) || (step == 4 && AttachSlotTakes(storage, id, attachType)))
+							target = id;
+					}
+				}
+
+				if (target == -1)
+					continue;
+
+				placed[i] = true;
+				taken.Insert(target);
+				outTargets[i] = target;
+				if (target != child.m_iSlot)
+					s_sNotes += string.Format(" %1 from weapon slot %2 to %3;", QM_LoadoutModel.NameOf(child.m_sPrefab), child.m_iSlot, target);
 			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HoldsPrefab(notnull map<int, IEntity> slottedItems, int slotId, ResourceName prefab)
+	{
+		IEntity there = slottedItems.Get(slotId);
+		return there && QM_LoadoutApplier.ToGuid(SCR_ResourceNameUtils.GetPrefabName(there)) == QM_LoadoutApplier.ToGuid(prefab);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does the weapon slot take attachments of this type? The slot's owner is an AttachmentSlotComponent
+	//! (InventoryStorageSlot.GetParentContainer, generated/InventorySystem/InventoryStorageSlot.c:22; as in
+	//! SCR_InventoryGearInspectionSlotUI.c:70-79) and the item's type must inherit the slot's
+	//! (SCR_CompatibleAttachmentPredicate, SCR_InventoryStorageManagerComponent.c:183-197)
+	protected static bool AttachSlotTakes(notnull BaseInventoryStorageComponent storage, int slotId, typename attachType)
+	{
+		// Slot IDs run from 0 to GetSlotsCount() - 1 (BaseInventoryStorageComponent.c:43,49)
+		if (!attachType || slotId < 0 || slotId >= storage.GetSlotsCount())
+			return false;
+
+		InventoryStorageSlot slot = storage.GetSlot(slotId);
+		AttachmentSlotComponent attachmentSlot;
+		if (slot)
+			attachmentSlot = AttachmentSlotComponent.Cast(slot.GetParentContainer());
+
+		if (!attachmentSlot || !attachmentSlot.GetAttachmentSlotType())
+			return false;
+
+		return attachType.IsInherited(attachmentSlot.GetAttachmentSlotType().Type());
 	}
 
 	//------------------------------------------------------------------------------------------------

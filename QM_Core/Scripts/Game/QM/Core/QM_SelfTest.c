@@ -45,6 +45,9 @@ class QM_SelfTest
 		if (System.GetCLIParam("qmSeedKits", value))
 			GetGame().GetCallqueue().CallLater(SeedKits, 2000, false, value);
 
+		if (System.GetCLIParam("qmWeaponSweep", value))
+			GetGame().GetCallqueue().CallLater(StartWeaponSweep, 20000, false);
+
 		if (!System.GetCLIParam("qmSelfTest", value))
 			return;
 
@@ -710,12 +713,14 @@ class QM_SelfTest
 	//! Measures the biggest US loadout of the profile on a rifleman: apply, capture and the faction's offer.
 	//! Information only (Fsch, 11 December 2026: a frame of 114 ms when GrpFhr with 137 items was taken).
 	//! Weapon attachments whose saved slot number points elsewhere (mods add slots and renumber them: the M16's flash
-	//! hider in slot 4 on vanilla, slot 10 on the Fsch modset): the default attachment is kept, not deleted
+	//! hider in slot 4 on vanilla, slot 10 on the Fsch modset). The model carries the attachment type; apply 1 finds
+	//! the slot that holds the default flash hider, apply 2 (default removed first) the slot that takes its type.
 	protected static void RunWeaponSlotsCase()
 	{
 		IEntity source = Spawn(RIFLEMAN, Vector(1209, 2, 3280));
 		IEntity target = Spawn(RIFLEMAN, Vector(1212, 2, 3280));
-		if (!source || !target)
+		IEntity bare = Spawn(RIFLEMAN, Vector(1215, 2, 3280));
+		if (!source || !target || !bare)
 			return;
 
 		string text;
@@ -728,16 +733,270 @@ class QM_SelfTest
 		}
 
 		int realSlot = hider.m_iSlot;
+		string attach = hider.m_sAttach;
 		hider.m_iSlot = 50;
+
+		// Apply 1: the target's weapon still holds its default flash hider
 		string report;
 		bool applied = QM_LoadoutApplier.ApplyModel(target, model, "US", report, 0, true);
 		QM_LoadoutNode after = FindNode(QM_LoadoutModel.Capture(target, text).m_Root, "FlashHider");
 		bool kept = applied && after && after.m_iSlot == realSlot;
-		string result = string.Format("flash hider saved in slot 50, kept in its slot %1: %2", realSlot, kept);
-		if (kept)
+
+		// Apply 2: the default is deleted first, so only the attachment type leads to the slot
+		IEntity bareHider = FindEntity(bare, hider.m_sPrefab);
+		SCR_InventoryStorageManagerComponent manager = SCR_InventoryStorageManagerComponent.Cast(bare.FindComponent(SCR_InventoryStorageManagerComponent));
+		bool deleted = bareHider && manager && manager.TryDeleteItem(bareHider);
+		bool appliedBare = QM_LoadoutApplier.ApplyModel(bare, model, "US", report, 0, true);
+		QM_LoadoutNode afterBare = FindNode(QM_LoadoutModel.Capture(bare, text).m_Root, "FlashHider");
+		bool byType = deleted && appliedBare && afterBare && afterBare.m_iSlot == realSlot;
+
+		string result = string.Format("type '%1'; saved in slot 50: kept in its slot %2: %3, found by type after removing it: %4 (deleted %5)", attach, realSlot, kept, byType, deleted);
+		if (kept && byType && !attach.IsEmpty())
 			QM_Log.Info("Test", "QM_SelfTest_WeaponSlots", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "weapon slots case: " + result + " (" + report + ")");
+	}
+
+	//================================================================================================
+	// Weapon sweep (-qmWeaponSweep): every rifle, machine gun and sniper rifle of the modset with its default
+	// attachments, saved slot numbers rotated among the attachments, applied to a fresh rifleman
+	//================================================================================================
+	protected static ref array<ResourceName> s_aSweepWeapons;
+	protected static int s_iSweepIndex;
+	protected static int s_iSweepOk;
+	protected static int s_iSweepFailed;
+	protected static int s_iSweepRefused;
+	protected static int s_iSweepNoAttachments;
+	protected static int s_iSweepNoType;
+	protected static const int SWEEP_BATCH = 10;
+
+	//------------------------------------------------------------------------------------------------
+	protected static void StartWeaponSweep()
+	{
+		s_aSweepWeapons = {};
+		array<QM_ItemInfo> items = {};
+		QM_ItemDatabase.Get().GetItems(items);
+		foreach (QM_ItemInfo info : items)
+		{
+			if (info.m_sCategory == QM_ItemCategory.RIFLE || info.m_sCategory == QM_ItemCategory.MG || info.m_sCategory == QM_ItemCategory.SNIPER)
+				s_aSweepWeapons.Insert(info.m_sPrefab);
+		}
+
+		// Extra weapons of mods whose factions the scenario lacks: one "{GUID}path" per line
+		// (FileHandle.ReadLine as in SCR_FileIOHelper.c:285)
+		int extra;
+		FileHandle file = FileIO.OpenFile(QM_Paths.DIRECTORY + "/sweep.txt", FileMode.READ);
+		if (file)
+		{
+			string line;
+			while (file.ReadLine(line) > -1)
+			{
+				line = line.Trim();
+				if (!line.IsEmpty() && s_aSweepWeapons.Find(line) == -1)
+				{
+					s_aSweepWeapons.Insert(line);
+					extra++;
+				}
+			}
+
+			file.Close();
+		}
+
+		QM_Log.Info("Test", "QM_Sweep_Start", string.Format("%1 weapons (%2 from sweep.txt)", s_aSweepWeapons.Count(), extra));
+		GetGame().GetCallqueue().CallLater(SweepBatch, 100, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void SweepBatch()
+	{
+		for (int n = 0; n < SWEEP_BATCH && s_iSweepIndex < s_aSweepWeapons.Count(); n++)
+		{
+			SweepWeapon(s_aSweepWeapons[s_iSweepIndex]);
+			s_iSweepIndex++;
+		}
+
+		if (s_iSweepIndex < s_aSweepWeapons.Count())
+		{
+			GetGame().GetCallqueue().CallLater(SweepBatch, 50, false);
+			return;
+		}
+
+		QM_Log.Info("Test", "QM_Sweep_Done", string.Format("%1 weapons: %2 ok, %3 failed, %4 refused by the rifleman, %5 without attachments; %6 attachments without a type", s_aSweepWeapons.Count(), s_iSweepOk, s_iSweepFailed, s_iSweepRefused, s_iSweepNoAttachments, s_iSweepNoType));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void SweepWeapon(ResourceName weapon)
+	{
+		IEntity source = Spawn(RIFLEMAN, Vector(1300, 2, 3300));
+		IEntity target = Spawn(RIFLEMAN, Vector(1303, 2, 3300));
+		if (!source || !target)
+			return;
+
+		SweepCompare(source, target, weapon);
+		SCR_EntityHelper.DeleteEntityAndChildren(source);
+		SCR_EntityHelper.DeleteEntityAndChildren(target);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void SweepCompare(notnull IEntity source, notnull IEntity target, ResourceName weapon)
+	{
+		string name = FilePath.StripPath(weapon);
+		SCR_InventoryStorageManagerComponent manager = SCR_InventoryStorageManagerComponent.Cast(source.FindComponent(SCR_InventoryStorageManagerComponent));
+		EquipedWeaponStorageComponent weapons = EquipedWeaponStorageComponent.Cast(source.FindComponent(EquipedWeaponStorageComponent));
+		if (!manager || !weapons)
+			return;
+
+		IEntity rifle = weapons.Get(0);
+		if (rifle)
+			manager.TryDeleteItem(rifle);
+
+		if (!manager.TrySpawnPrefabToStorage(weapon, weapons, -1))
+		{
+			s_iSweepRefused++;
+			QM_Log.Info("Test", "QM_Sweep_Weapon", "REFUSED " + weapon);
+			return;
+		}
+
+		string text;
+		QM_LoadoutModel model = QM_LoadoutModel.Capture(source, text);
+		QM_LoadoutNode weaponNode = FindNodeByGuid(model.m_Root, weapon);
+		array<QM_LoadoutNode> attachments = {};
+		if (weaponNode)
+			CollectAttachments(weaponNode, attachments);
+
+		if (attachments.IsEmpty())
+		{
+			s_iSweepNoAttachments++;
+			return;
+		}
+
+		// Expected: prefab GUID -> slot; then the saved slots are rotated (one attachment: slot 50)
+		map<string, int> expected = new map<string, int>();
+		array<int> slots = {};
+		string types;
+		foreach (QM_LoadoutNode attachment : attachments)
+		{
+			expected.Insert(QM_LoadoutApplier.ToGuid(attachment.m_sPrefab), attachment.m_iSlot);
+			slots.Insert(attachment.m_iSlot);
+			types += " " + QM_LoadoutModel.NameOf(attachment.m_sPrefab) + "=" + attachment.m_sAttach + "@" + attachment.m_iSlot;
+			if (attachment.m_sAttach.IsEmpty())
+				s_iSweepNoType++;
+		}
+
+		foreach (int i, QM_LoadoutNode attachment : attachments)
+		{
+			if (attachments.Count() == 1)
+				attachment.m_iSlot = 50;
+			else
+				attachment.m_iSlot = slots[(i + 1) % slots.Count()];
+		}
+
+		string report;
+		QM_LoadoutApplier.ApplyModel(target, model, "US", report, 0, true);
+		QM_LoadoutNode after = FindNodeByGuid(QM_LoadoutModel.Capture(target, text).m_Root, weapon);
+		array<QM_LoadoutNode> afterAttachments = {};
+		if (after)
+			CollectAttachments(after, afterAttachments);
+
+		string wrong;
+		foreach (QM_LoadoutNode attachment : afterAttachments)
+		{
+			string guid = QM_LoadoutApplier.ToGuid(attachment.m_sPrefab);
+			int slot;
+			if (!expected.Find(guid, slot))
+				continue;
+
+			if (slot != attachment.m_iSlot)
+				wrong += string.Format(" %1 in %2 not %3;", QM_LoadoutModel.NameOf(attachment.m_sPrefab), attachment.m_iSlot, slot);
+
+			expected.Remove(guid);
+		}
+
+		foreach (string missingGuid, int missingSlot : expected)
+			wrong += string.Format(" {%1} missing (slot %2);", missingGuid, missingSlot);
+
+		if (wrong.IsEmpty())
+		{
+			s_iSweepOk++;
+			QM_Log.Info("Test", "QM_Sweep_Weapon", "OK " + weapon + " |" + types);
+		}
+		else
+		{
+			s_iSweepFailed++;
+			QM_Log.Warn("Test", "QM_Sweep_Weapon", "FAILED " + weapon + " |" + types + " |" + wrong);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The weapon attachments directly on the weapon node (not magazines: those carry no attachment type, unless the
+	//! prefab has none either; both are listed by slot of a weapon storage)
+	protected static void CollectAttachments(notnull QM_LoadoutNode weaponNode, notnull array<QM_LoadoutNode> outNodes)
+	{
+		foreach (QM_LoadoutStorage storage : weaponNode.m_aStorages)
+		{
+			if (!QM_LoadoutModel.IsWeaponStorage(storage.m_sClass))
+				continue;
+
+			foreach (QM_LoadoutNode child : storage.m_aNodes)
+			{
+				if (!child.m_sAttach.IsEmpty() || !IsMagazine(child.m_sPrefab))
+					outNodes.Insert(child);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsMagazine(ResourceName prefab)
+	{
+		Resource resource = Resource.Load(QM_LoadoutModel.FullName(prefab));
+		if (!resource || !resource.IsValid())
+			return false;
+
+		IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
+		return source && SCR_BaseContainerTools.FindComponentSource(source, BaseMagazineComponent);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static QM_LoadoutNode FindNodeByGuid(QM_LoadoutNode node, ResourceName prefab)
+	{
+		if (!node)
+			return null;
+
+		if (QM_LoadoutApplier.ToGuid(node.m_sPrefab) == QM_LoadoutApplier.ToGuid(prefab))
+			return node;
+
+		foreach (QM_LoadoutStorage storage : node.m_aStorages)
+		{
+			foreach (QM_LoadoutNode child : storage.m_aNodes)
+			{
+				QM_LoadoutNode found = FindNodeByGuid(child, prefab);
+				if (found)
+					return found;
+			}
+		}
+
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! First entity in the character's hierarchy (weapons and their attachments included) made from the prefab
+	protected static IEntity FindEntity(notnull IEntity root, ResourceName prefab)
+	{
+		string guid = QM_LoadoutApplier.ToGuid(prefab);
+		IEntity child = root.GetChildren();
+		while (child)
+		{
+			if (QM_LoadoutApplier.ToGuid(SCR_ResourceNameUtils.GetPrefabName(child)) == guid)
+				return child;
+
+			IEntity deeper = FindEntity(child, prefab);
+			if (deeper)
+				return deeper;
+
+			child = child.GetSibling();
+		}
+
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
