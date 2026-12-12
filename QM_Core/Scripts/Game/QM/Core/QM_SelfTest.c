@@ -1,3 +1,6 @@
+//! Compiled only with the startup parameter -scrDefine QM_SELFTEST (dev servers), so release servers pay
+//! nothing for it in the script limits.
+#ifdef QM_SELFTEST
 //! Development self-test, only active with the startup parameter -qmSelfTest (never on a normal server).
 //! Runs the server side of the locker without players: capture a spawned rifleman, store the loadout in
 //! loadouts.json, read the file again, compute the Conflict cost and apply the loadout to a spawned MG gunner.
@@ -2534,3 +2537,4 @@ class QM_SelfTestItemRuleProvider : QM_ItemRuleProvider
 		return m_Profile;
 	}
 }
+#endif
