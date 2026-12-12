@@ -177,6 +177,7 @@ class QM_SelfTest
 		RunRolesOffCase();
 		RunLoadoutFactionsCase();
 		RunRepairCase();
+		RunBonItemsCase();
 		QM_Log.Info("Test", "QM_SelfTest_ItemOrigin", QM_ArsenalBrowser.DescribeOrigins());
 		RunRoleCase();
 		RunBaseKitCase();
@@ -1336,6 +1337,30 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_RolesOff", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "roles off case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! BON Action Animations, only with the mod loaded: its animation item base passes a profile that does not
+	//! allow it while arsenal.compatBonItems is on, and follows the rules again when it is off
+	protected static void RunBonItemsCase()
+	{
+		ResourceName bonBase = "{" + QM_RuleEngine.BON_ANIMATION_ITEM_BASE + "}Prefabs/AnimatorItems/AnimationPlayerItem_Base.et";
+		if (!Resource.Load(bonBase).IsValid())
+		{
+			QM_Log.Info("Test", "QM_SelfTest_BonItems", "BON Action Animations is not loaded, not checked");
+			return;
+		}
+
+		QM_RuleProfile profile = ProfileWith(QM_ItemCategory.AMMO);
+		QM_RuleContext context = new QM_RuleContext();
+		bool on = Allows(profile, context, bonBase);
+		context.m_bBonItemsAllow = false;
+		bool off = Allows(profile, context, bonBase);
+		string result = string.Format("allowed with the setting on %1, refused with it off %2", on, !off);
+		if (on && !off)
+			QM_Log.Info("Test", "QM_SelfTest_BonItems", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "BON items case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------
