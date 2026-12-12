@@ -6,7 +6,9 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
-## [Unreleased]
+## [1.9.8] - 2026-12-12
+
+Hotfix: "All on / off" in the arsenal item selection switches a category off again.
 
 [Fixed] "All on / off" in the arsenal item selection could not switch a category off when it held items that were switched on but not yet in the faction's crates: it sent "on" again on every press. Such items now count as switched on, so the second press switches the whole category off and takes the added items out of the crates again.
 

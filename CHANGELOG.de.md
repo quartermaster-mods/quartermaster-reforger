@@ -6,7 +6,9 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
-## [Unreleased]
+## [1.9.8] - 2026-12-12
+
+Hotfix: „Alle an / aus“ in der Arsenal-Itemauswahl schaltet eine Kategorie wieder aus.
 
 [Behoben] „Alle an / aus“ in der Arsenal-Itemauswahl konnte eine Kategorie nicht ausschalten, wenn darin Items angeschaltet, aber noch nicht in den Kisten der Fraktion waren: Jeder Druck schickte wieder „an“. Solche Items zählen jetzt als angeschaltet, der zweite Druck schaltet die ganze Kategorie aus und nimmt die hinzugefügten Items wieder aus den Kisten.
 

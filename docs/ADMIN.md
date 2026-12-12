@@ -1,4 +1,4 @@
-# Quartermaster: admin guide (1.9.7)
+# Quartermaster: admin guide (1.9.8)
 
 This guide covers what a server admin needs to run QM Core 1.9.6: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
 
@@ -260,11 +260,12 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Loadouts_Converted` | Server start: loadouts that had only `data` got their `gear` (first start after the update) |
 | `QM_Rules_Survey` | Server start: how many items the default profile allows and why the rest is hidden. Player log: the same for the player's role; if the two differ, the rules did not arrive whole |
 
-## Known limits of 1.9.7
+## Known limits of 1.9.8
 
 - **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: the QM search field and category bar are missing there. Menus that ask the vanilla arsenal for its items (the Bacon Loadout Editor, for example) list only the items the player's role may take when `arsenal.guard` is `remove`; a menu that reads the catalogs itself may still list hidden items. Taking them is still refused and removed.
 - **Magazine in the weapon after taking a loadout:** a partly used magazine inside the weapon is filled on the server at once, but the player's ammo display shows the old count until the next shot or reload. Magazines in pouches are replaced and show correctly.
 - **Weapon slots refuse an item while the weapon is busy** (seen: the underbarrel grenade launcher still reloading after a shot): the item goes into the inventory, and QM puts it into the weapon again 2 seconds later (`QM_Locker_RefusedRetry`). If the slot is taken by then, the item stays in the inventory. The server log notes it as `moved:` in `QM_Locker_Applied`.
+- **Items a faction lists without arsenal data** (vanilla: the GP-25 for US; mods: some GRS plates and patches) cannot be added to that faction's crates through the arsenal item selection: they stay "not yet in the crates". The log shows `QM_ExtraItems_Invalid`. Planned for a later release.
 - **Shotguns** with a tube magazine are untested (no mod with a shotgun was available).
 - **Arsenal browser:** rows are not clickable with the mouse yet; use the arrow keys.
 - **baseKitItems** are not checked against the whitelist yet: an item the role may not take is still given at spawn.
