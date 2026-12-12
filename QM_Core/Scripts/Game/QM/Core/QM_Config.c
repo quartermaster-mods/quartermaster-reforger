@@ -118,6 +118,8 @@ class QM_Config
 	//! Medical kits (the medic bag, a heal station players carry) may be taken from arsenals; false takes them out for
 	//! everyone but the Game Master, whatever the role profiles say
 	bool m_bArsenalMedicalKits = true;
+	//! arsenal.compatBonItems: the animation items of BON Action Animations pass every rule (default on)
+	bool m_bArsenalCompatBonItems = true;
 
 	//! deploy.roleOnMap (design: Role on the map): the role is picked on the map only; joining a faction gives the
 	//! player its first free role so the first menu can continue
@@ -393,6 +395,10 @@ class QM_Config
 			if (context.ReadValue("medicalKits", medicalKits))
 				m_bArsenalMedicalKits = medicalKits;
 
+			bool bonItems;
+			if (context.ReadValue("compatBonItems", bonItems))
+				m_bArsenalCompatBonItems = bonItems;
+
 			bool sidearmForAll;
 			if (context.ReadValue("sidearmForAll", sidearmForAll))
 				m_bArsenalSidearmForAll = sidearmForAll;
@@ -473,8 +479,8 @@ class QM_Config
 		summary += string.Format(", kits.withoutRoles=%1, kits.map=%2, kits.compass=%3, kits.radio=%4", m_bKitsWithoutRoles, m_bKitsMap, m_bKitsCompass, m_bKitsRadio);
 		summary += ", camo.override=" + m_bCamoOverride.ToString() + ", camo.sets=" + m_aCamoSets.Count().ToString();
 		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
-		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5, arsenal.gmSeesAll=%6",
-			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing, m_bArsenalGmSeesAll);
+		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5, arsenal.gmSeesAll=%6, arsenal.compatBonItems=%7",
+			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing, m_bArsenalGmSeesAll, m_bArsenalCompatBonItems);
 		QM_Log.Info("Config", "QM_Config_Loaded", summary);
 		return true;
 	}
@@ -589,6 +595,7 @@ class QM_Config
 			case "roles.enabled": return m_bRolesEnabled;
 			case "arsenal.guardPickups": return m_bArsenalGuardPickups;
 			case "arsenal.medicalKits": return m_bArsenalMedicalKits;
+			case "arsenal.compatBonItems": return m_bArsenalCompatBonItems;
 			case "arsenal.sidearmForAll": return m_bArsenalSidearmForAll;
 			case "arsenal.gmSeesAll": return m_bArsenalGmSeesAll;
 			case "deploy.roleOnMap": return m_bDeployRoleOnMap;
@@ -645,6 +652,7 @@ class QM_Config
 			case "roles.enabled": m_bRolesEnabled = value; return true;
 			case "arsenal.guardPickups": m_bArsenalGuardPickups = value; return true;
 			case "arsenal.medicalKits": m_bArsenalMedicalKits = value; return true;
+			case "arsenal.compatBonItems": m_bArsenalCompatBonItems = value; return true;
 			case "arsenal.sidearmForAll": m_bArsenalSidearmForAll = value; return true;
 			case "arsenal.gmSeesAll": m_bArsenalGmSeesAll = value; return true;
 			case "deploy.roleOnMap": m_bDeployRoleOnMap = value; return true;
@@ -850,6 +858,7 @@ class QM_Config
 		context.WriteValue("guard", m_sArsenalGuard);
 		context.WriteValue("guardPickups", m_bArsenalGuardPickups);
 		context.WriteValue("medicalKits", m_bArsenalMedicalKits);
+		context.WriteValue("compatBonItems", m_bArsenalCompatBonItems);
 		context.WriteValue("sidearmForAll", m_bArsenalSidearmForAll);
 		context.WriteValue("gmSeesAll", m_bArsenalGmSeesAll);
 		context.WriteValue("enemyWeapons", m_sArsenalEnemyWeapons);

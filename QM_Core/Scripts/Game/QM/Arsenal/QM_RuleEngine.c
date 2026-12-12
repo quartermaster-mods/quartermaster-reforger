@@ -12,6 +12,9 @@
 //! The Game Master is exempt.
 class QM_RuleEngine
 {
+	//! GUID of BON Action Animations' Prefabs/AnimatorItems/AnimationPlayerItem_Base.et (BonActionAnimations_5C9758250C8C56F1)
+	static const string BON_ANIMATION_ITEM_BASE = "E3F3760211D64DD7";
+
 	//! Results of ResolveLineage
 	static const int RULE_NONE = 0;
 	static const int RULE_ALLOW = 1;
@@ -126,6 +129,11 @@ class QM_RuleEngine
 
 		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
 		array<string> lineage = QM_ItemDatabase.Get().LineageOf(prefab);
+
+		// BON Action Animations gives its animation items by script; they pass every rule unless the admin turns
+		// arsenal.compatBonItems off (Ben, 11 December 2026). Found by the parent prefab's GUID, no class of the mod.
+		if (context.m_bBonItemsAllow && lineage.Contains(BON_ANIMATION_ITEM_BASE))
+			return true;
 
 		// The nearest rule in the prefab's lineage decides (stage 2, Ben 11 December 2026): an allow on the item wins
 		// over a deny on its parent, a deny on the item over an allow on its parent
@@ -501,6 +509,8 @@ class QM_RuleContext
 	bool m_bNoProfileUnclassifiedAllow;
 	//! arsenal.medicalKits in quartermaster.json; false takes medical kits out before any profile
 	bool m_bMedicalKitsAllow = true;
+	//! arsenal.compatBonItems in quartermaster.json
+	bool m_bBonItemsAllow = true;
 	//! GUIDs of the IFAK items ("medicalIfak" in whitelist.json, else QM_RuleStore.GetDefaultIfak)
 	ref set<string> m_Ifak = new set<string>();
 	//! arsenal.enemyWeapons / arsenal.enemyClothing "block" in quartermaster.json

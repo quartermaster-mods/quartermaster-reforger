@@ -257,6 +257,7 @@ class QM_RuleStore
 		m_Context.m_bUnclassifiedAllow = AllowsUnclassified();
 		QM_Config config = QM_Config.Get();
 		m_Context.m_bMedicalKitsAllow = config.m_bArsenalMedicalKits;
+		m_Context.m_bBonItemsAllow = config.m_bArsenalCompatBonItems;
 		m_Context.m_bBlockEnemyWeapons = config.m_sArsenalEnemyWeapons == QM_Config.ENEMY_BLOCK;
 		m_Context.m_bBlockEnemyClothing = config.m_sArsenalEnemyClothing == QM_Config.ENEMY_BLOCK;
 		// Roles off: nobody has a profile, and items no arsenal lists (helper items of mods such as BON Action

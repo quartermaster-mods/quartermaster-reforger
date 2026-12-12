@@ -48,6 +48,7 @@ Every server setting. The values below are the defaults; [examples/quartermaster
 | `arsenal.guard` | `remove` | `remove`: crates hide what the role may not take, the server refuses it and removes it from the inventory. `log`: only log what would be refused or removed (to try rules on a live server). `off` |
 | `arsenal.guardPickups` | `false` | Also check items picked up from the ground, the dead and vehicles. Off: only items that newly appear (arsenal, loadout editor mods) are checked |
 | `arsenal.medicalKits` | `true` | `false`: nobody may take the medic bag, whatever the profiles say (a Game Master only with `arsenal.gmSeesAll`) |
+| `arsenal.compatBonItems` | `true` | The animation items of BON Action Animations (children of `AnimationPlayerItem_Base.et`) pass every item rule, so the guard never removes them. Shown on the settings page only while the mod is loaded. |
 | `arsenal.sidearmForAll` | `false` | `true`: every whitelist profile may take pistols, as if each listed `secondary: pistol` |
 | `arsenal.gmSeesAll` | `false` | `true`: a Game Master sees and takes every item in crates and other arsenal menus, and the inventory guard leaves them alone. `false`: the rules of the Game Master's role apply, as for every player; spawn what else you need in the editor |
 | `arsenal.enemyWeapons` | `allow` | `block`: weapons of a hostile faction and their ammo may not be taken or carried, loot included |

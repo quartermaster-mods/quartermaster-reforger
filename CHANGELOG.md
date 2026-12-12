@@ -8,6 +8,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Added] Setting "BON Action Animations items" (arsenal.compatBonItems, default on), shown on the QM settings page only while BON Action Animations is loaded: its animation items pass every item rule, so the inventory guard no longer removes them, with QM roles on or off.
+
 [Changed] QM settings page: settings that only act with QM roles on (role limit scope, role on the map, role lock, take assigns role, which loadouts the locker shows) are greyed out while "QM roles" is off, and "Check picked-up items" while "Inventory guard" is off, as vanilla greys out the respawn time when respawn is off.
 
 [Added] Loadouts for several factions: "faction" in loadouts.json takes a comma list ("BWAR, US") or "*" for every faction. The locker offers the loadout to each listed faction and applies it to the taker's faction; the management view shows the factions after the name. Found on the Fsch server: the unit plays as BWAR on one scenario and as US renamed "Bundeswehr" on another, and its 15 BWAR loadouts were not offered to US players.

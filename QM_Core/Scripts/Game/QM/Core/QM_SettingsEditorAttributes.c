@@ -303,6 +303,10 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, m_sQM_Key))
 			return null;
 
+		// Mod compatibility switches show only while their mod is loaded, found by its parent prefab
+		if (m_sQM_Key == "arsenal.compatBonItems" && !Resource.Load("{" + QM_RuleEngine.BON_ANIMATION_ITEM_BASE + "}Prefabs/AnimatorItems/AnimationPlayerItem_Base.et").IsValid())
+			return null;
+
 		return SCR_BaseEditorAttributeVar.CreateBool(QM_Config.Get().GetSettingBool(m_sQM_Key));
 	}
 
