@@ -572,6 +572,47 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server, "Repair loadouts" (design: Repair loadout, the safe choice of "Repair all"): takes every item no loaded
+	//! mod provides out of every loadout, with its content, keeps loadouts.json.bak and writes the file.
+	//! \param[out] items how many items were taken out \return how many loadouts changed
+	int RepairMissing(out int items)
+	{
+		int changed;
+		foreach (QM_Loadout loadout : m_aLoadouts)
+		{
+			QM_LoadoutModel gear = loadout.GetGear();
+			if (!gear)
+				continue;
+
+			array<string> names = {};
+			int removed = gear.m_Root.RemoveMissing(names);
+			if (removed == 0)
+				continue;
+
+			changed++;
+			items += removed;
+			string list;
+			foreach (string name : names)
+				list += " " + name;
+
+			QM_Log.Info("Locker", "QM_Loadout_Repaired", "loadout " + loadout.m_sId + " (" + loadout.m_sName + "): took out " + removed + " item(s) no loaded mod provides:" + list);
+		}
+
+		if (changed == 0)
+			return 0;
+
+		string backup = QM_Paths.LOADOUTS + ".bak";
+		if (FileIO.FileExists(QM_Paths.LOADOUTS))
+		{
+			FileIO.DeleteFile(backup);
+			FileIO.CopyFile(QM_Paths.LOADOUTS, backup);
+		}
+
+		Save();
+		return changed;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Logs every loadout with items no loaded mod provides. \return how many loadouts are affected
 	protected int CheckLoadouts()
 	{

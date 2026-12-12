@@ -125,7 +125,7 @@ To change or remove a loadout in game: take it at a locker, then use "Overwrite 
 
 Each loadout's gear is stored as `gear`: an object with the soldier's `prefab`, its `storages` (each a `class`, an `index` and the items in its `slots`, every item again with `prefab` and its own `storages`), the clothing `area` of each worn item, `labels` and `activeWeapon`. QM writes it on capture; it is readable, but edit it only to remove an item, and keep a backup. Files from 1.9.6 and older hold only the game's loadout string `data`; QM converts it to `gear` on the first start and keeps `data` next to it for one release, so you can still go back to 1.9.6. `characterPrefab` is written by the game as well.
 
-When a loadout holds items that cannot be equipped (their mod is not loaded, or there is no room), QM equips the rest and names what it skipped; with `locker.strictApply` on, the loadout goes on completely or not at all.
+When a loadout holds items that cannot be equipped (their mod is not loaded, or there is no room), QM equips the rest and names what it skipped; with `locker.strictApply` on, the loadout goes on completely or not at all. To clean them out for good, use "Repair loadouts" in the Quartermaster dialog of the Game Master toolbar: it takes every item whose mod is not loaded out of every loadout (with its content), keeps `loadouts.json.bak` and names each change in the log (`QM_Loadout_Repaired`). Load the mod first if it is only missing by mistake.
 
 ### The locker menu
 

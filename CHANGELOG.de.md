@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unreleased]
 
+[Hinzugefügt] „Loadouts reparieren“ im Quartiermeister-Dialog der Game-Master-Werkzeugleiste: Nimmt jedes Item, dessen Mod nicht geladen ist, samt Inhalt aus allen Loadouts, behält loadouts.json.bak und nennt jede Änderung im Log (QM_Loadout_Repaired). Bisher wurden solche Items nur bei jedem Nehmen übersprungen. Das Verschieben eines Items, das nicht in seinen Platz passt, folgt später.
+
 [Geändert] Arsenal-Itemauswahl, Kaskade: Ein Schalter im Fraktionsarsenal gilt jetzt für jede Rolle darunter. „An“ gibt das Item für jede Rolle frei, auch über die Kategorien einer Rolle hinweg (bisher füllte „An“ nur die Kiste, und die Kategorien einer Rolle konnten das Item weiter ausblenden, wie bei den Funkgeräten für Schützen auf dem Gruppenserver); „Aus“ sperrt es für jede Rolle. So ein Schalter setzt zurück, was einzelne Rollen für die geschalteten Items eingestellt haben, außer die neue Einstellung „Rollen-Ausnahmen behalten“ (arsenal.preserveRoleOverrides, Standard aus) ist an; das Log nennt die Rollen (QM_Browser_OverridesCleared). Ein Schalter für eine Rolle bleibt eine Ausnahme für diese Rolle.
 
 [Hinzugefügt] Einstellung „Items von BON Action Animations“ (arsenal.compatBonItems, Standard an), auf der QM-Einstellungsseite nur sichtbar, solange BON Action Animations geladen ist: Seine Animations-Items bestehen jede Item-Regel, der Inventar-Wächter entfernt sie nicht mehr, mit QM-Rollen an oder aus.

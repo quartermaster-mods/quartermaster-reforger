@@ -176,6 +176,7 @@ class QM_SelfTest
 		RunLongStringCase();
 		RunRolesOffCase();
 		RunLoadoutFactionsCase();
+		RunRepairCase();
 		QM_Log.Info("Test", "QM_SelfTest_ItemOrigin", QM_ArsenalBrowser.DescribeOrigins());
 		RunRoleCase();
 		RunBaseKitCase();
@@ -1335,6 +1336,35 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_RolesOff", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "roles off case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Repair: an item no loaded mod provides goes out with its content, loaded items stay
+	protected static void RunRepairCase()
+	{
+		QM_LoadoutModel model = new QM_LoadoutModel();
+		model.m_Root.m_sPrefab = US_M16;
+		QM_LoadoutStorage storage = new QM_LoadoutStorage();
+		model.m_Root.m_aStorages.Insert(storage);
+		QM_LoadoutNode kept = new QM_LoadoutNode();
+		kept.m_sPrefab = US_M67;
+		storage.m_aNodes.Insert(kept);
+		QM_LoadoutNode missing = new QM_LoadoutNode();
+		missing.m_sPrefab = "{0000000000000BAD}Prefabs/QM_SelfTest/Missing.et";
+		QM_LoadoutStorage inner = new QM_LoadoutStorage();
+		missing.m_aStorages.Insert(inner);
+		QM_LoadoutNode content = new QM_LoadoutNode();
+		content.m_sPrefab = CANTEEN;
+		inner.m_aNodes.Insert(content);
+		storage.m_aNodes.Insert(missing);
+		array<string> names = {};
+		int removed = model.m_Root.RemoveMissing(names);
+		bool ok = removed == 2 && storage.m_aNodes.Count() == 1 && storage.m_aNodes[0] == kept && names.Count() == 1;
+		string result = string.Format("took out %1 items (expected 2: the missing item and its content), kept the grenade %2", removed, ok);
+		if (ok)
+			QM_Log.Info("Test", "QM_SelfTest_Repair", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "repair case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

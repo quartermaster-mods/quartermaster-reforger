@@ -32,6 +32,35 @@ class QM_LoadoutNode
 
 	//------------------------------------------------------------------------------------------------
 	//! \return this node and everything inside it
+	//! Takes out every item below this node whose prefab no loaded mod provides, with its content (repair).
+	//! \return how many items were taken out
+	int RemoveMissing(notnull array<string> outNames)
+	{
+		int removed;
+		foreach (QM_LoadoutStorage storage : m_aStorages)
+		{
+			for (int i = storage.m_aNodes.Count() - 1; i >= 0; i--)
+			{
+				QM_LoadoutNode child = storage.m_aNodes[i];
+				// As QM_Loadout.FindMissingItems: the GUID alone resolves only while a loaded mod provides it
+				ResourceName byGuid = "{" + QM_LoadoutApplier.ToGuid(child.m_sPrefab) + "}";
+				if (byGuid.GetPath().IsEmpty())
+				{
+					outNames.Insert(child.m_sPrefab);
+					removed += child.CountItems();
+					storage.m_aNodes.Remove(i);
+				}
+				else
+				{
+					removed += child.RemoveMissing(outNames);
+				}
+			}
+		}
+
+		return removed;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	int CountItems()
 	{
 		int count = 1;

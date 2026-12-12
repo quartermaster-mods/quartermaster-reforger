@@ -10,6 +10,8 @@ class QM_ConfigMenu
 	static const ResourceName TOOLBAR_CONFIG = "{ADBC7D53F03557E0}Configs/Editor/QM_ToolbarActions.conf";
 
 	static const int ACTION_RELOAD = 1;
+	//! Repair loadouts: take items no loaded mod provides out of loadouts.json (QM_LoadoutStore.RepairMissing)
+	static const int ACTION_REPAIR = 2;
 
 	//------------------------------------------------------------------------------------------------
 	//! \return the toolbar action list, null if the config is missing
@@ -37,6 +39,20 @@ class QM_ConfigMenu
 			QM_Log.Warn("Config", "QM_Gm_NotAllowed", string.Format("player %1 asked for QM config action %2, gm.settingsAccess '%3' does not allow it", playerId, action, QM_Config.Get().m_sGmSettingsAccess));
 			if (controller)
 				controller.QM_Notify("QM_Gm_NotAllowed");
+
+			return;
+		}
+
+		if (action == ACTION_REPAIR)
+		{
+			int items;
+			int changed = QM_LoadoutStore.Get().RepairMissing(items);
+			if (changed > 0)
+				QM_LockerService.PushOffers();
+
+			QM_Log.Info("Locker", "QM_Loadouts_Repaired", string.Format("player %1: %2 loadouts repaired, %3 items taken out (loadouts.json.bak keeps the old file)", playerId, changed, items));
+			if (controller)
+				controller.QM_Notify("QM_Loadouts_RepairedNotice", changed.ToString(), items.ToString());
 
 			return;
 		}
@@ -102,6 +118,7 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 	protected static const string BUTTON_ARSENAL = "arsenal";
 	protected static const string BUTTON_ROLES = "roles";
 	protected static const string BUTTON_RELEASE = "release";
+	protected static const string BUTTON_REPAIR = "repair";
 
 	//------------------------------------------------------------------------------------------------
 	static void Open()
@@ -114,6 +131,7 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_ROLES, "MenuFilter", EConfigurableDialogUiButtonAlign.RIGHT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_REPAIR, "MenuDelete", EConfigurableDialogUiButtonAlign.RIGHT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_RELEASE, "MenuRefresh", EConfigurableDialogUiButtonAlign.RIGHT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_ARSENAL, "MenuFavourite", EConfigurableDialogUiButtonAlign.RIGHT));
 		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
@@ -127,7 +145,8 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 		SetLabel(BUTTON_ARSENAL, "QM_ConfigDialog_Arsenal");
 		SetLabel(BUTTON_ROLES, "QM_ConfigDialog_Roles");
 		SetLabel(BUTTON_RELEASE, "QM_ConfigDialog_Release");
-		array<string> keys = {"QM_ConfigDialog_Close", "QM_ConfigDialog_Arsenal", "QM_ConfigDialog_Roles", "QM_ConfigDialog_Release", "QM_ConfigDialog_Reload"};
+		SetLabel(BUTTON_REPAIR, "QM_ConfigDialog_Repair");
+		array<string> keys = {"QM_ConfigDialog_Close", "QM_ConfigDialog_Arsenal", "QM_ConfigDialog_Roles", "QM_ConfigDialog_Release", "QM_ConfigDialog_Repair", "QM_ConfigDialog_Reload"};
 		array<string> labels = {};
 		foreach (string key : keys)
 			labels.Insert(QM_Text.Get(key));
@@ -190,6 +209,13 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 		{
 			Close();
 			GetGame().GetCallqueue().CallLater(QM_RoleManagerDialog.Open, 300);
+			return;
+		}
+
+		if (m_sLastPressedButtonTag == BUTTON_REPAIR)
+		{
+			Request(QM_ConfigMenu.ACTION_REPAIR);
+			Close();
 			return;
 		}
 
