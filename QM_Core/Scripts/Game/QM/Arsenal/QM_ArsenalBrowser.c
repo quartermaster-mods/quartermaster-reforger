@@ -74,6 +74,8 @@ class QM_ArsenalBrowser
 	//! and rule push per press gave server frames of 50 to 72 ms)
 	protected static const int COMMIT_DELAY_MS = 1000;
 	protected int m_iPendingChanges;
+	//! Profiles whose own rules the last switch for everyone cleared (log and notice)
+	protected ref array<string> m_aLastCleared = {};
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: loads arsenal.json on first use
@@ -440,10 +442,11 @@ class QM_ArsenalBrowser
 			QM_RuleGroup group = new QM_RuleGroup();
 			group.m_sName = "arsenalBrowser";
 
-			// Everyone: only off reaches the profiles (on only fills the crate)
+			// Everyone holds for every role below it (cascade, Ben, 10 December 2026): on releases the item over the
+			// role's categories, off denies it; a role's own rule for the item wins
 			foreach (string prefab, int state : m_mEveryone)
 			{
-				if (state > 0 || (own && own.Contains(prefab)))
+				if (own && own.Contains(prefab))
 					continue;
 
 				Fold(profile, group, prefab, state);
@@ -630,6 +633,28 @@ class QM_ArsenalBrowser
 		{
 			extra = new set<string>();
 			m_mExtra.Set(factionKey, extra);
+		}
+
+		// A switch for everyone clears the roles' own rules for the switched items, unless the admin keeps them
+		// (arsenal.preserveRoleOverrides); the rest of a role's settings stays
+		m_aLastCleared.Clear();
+		if (target == EVERYONE && state != SET_DEFAULT && !QM_Config.Get().m_bArsenalPreserveRoleOverrides)
+		{
+			foreach (string profileId, map<string, int> profileRules : m_mProfiles)
+			{
+				bool cleared;
+				foreach (ResourceName switched : prefabs)
+				{
+					if (profileRules.Contains(switched))
+					{
+						profileRules.Remove(switched);
+						cleared = true;
+					}
+				}
+
+				if (cleared)
+					m_aLastCleared.Insert(profileId);
+			}
 		}
 
 		foreach (ResourceName prefab : prefabs)
@@ -869,6 +894,20 @@ class QM_ArsenalBrowser
 		m_iPendingChanges++;
 		GetGame().GetCallqueue().Remove(Commit_S);
 		GetGame().GetCallqueue().CallLater(Commit_S, COMMIT_DELAY_MS, false);
+
+		if (!m_aLastCleared.IsEmpty())
+		{
+			string cleared;
+			foreach (int i, string profileId : m_aLastCleared)
+			{
+				if (i > 0)
+					cleared += ", ";
+
+				cleared += profileId;
+			}
+
+			QM_Log.Info("Arsenal", "QM_Browser_OverridesCleared", "switch for everyone reset the own rules of these roles for the switched items: " + cleared);
+		}
 
 		string first = FilePath.StripPath(prefabs[0]);
 		QM_Log.Info("Arsenal", "QM_Browser_Changed", string.Format("player %1 (%2) set %3 items (%4 ...) to '%5' for %6 in faction %7 (%8 ms); saved after %9 ms without a change",

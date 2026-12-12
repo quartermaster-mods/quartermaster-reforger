@@ -2274,8 +2274,8 @@ class QM_SelfTest
 		browser.FoldInto(profiles);
 
 		string reason;
-		// On for everyone fills the crate only: the grenade profile still refuses the rifle
-		bool m16On = !QM_RuleEngine.Evaluate(profile, context, US_M16, reason, "US");
+		// On for everyone holds for every role below it (cascade): the grenade profile takes the rifle too
+		bool m16On = QM_RuleEngine.Evaluate(profile, context, US_M16, reason, "US");
 		bool m67Off = !QM_RuleEngine.Evaluate(profile, context, US_M67, reason, "US");
 		bool canteenOwn = QM_RuleEngine.Evaluate(profile, context, CANTEEN, reason, "US");
 		bool salineNoProfile = !QM_RuleEngine.Evaluate(null, context, SALINE, reason, "US");
@@ -2292,7 +2292,28 @@ class QM_SelfTest
 		QM_RuleProfile fresh = NewGrenadeProfile(id);
 		profiles.Set(id, fresh);
 		browser.FoldInto(profiles);
-		bool m16Default = m16Own && !QM_RuleEngine.Evaluate(fresh, context, US_M16, reason, "US");
+		// Default hands the role back to the level above: the M16 is on for everyone
+		bool m16Default = m16Own && QM_RuleEngine.Evaluate(fresh, context, US_M16, reason, "US");
+
+		// Cascade: a role's own off is reset by a switch for everyone, unless arsenal.preserveRoleOverrides
+		QM_Config config = QM_Config.Get();
+		bool preserveBefore = config.m_bArsenalPreserveRoleOverrides;
+		config.m_bArsenalPreserveRoleOverrides = false;
+		browser.SetRules(m67, "US", id, QM_ArsenalBrowser.SET_OFF);
+		browser.SetRules(m67, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_ON);
+		QM_RuleProfile cascaded = NewGrenadeProfile(id);
+		profiles.Set(id, cascaded);
+		browser.FoldInto(profiles);
+		bool reset = QM_RuleEngine.Evaluate(cascaded, context, US_M67, reason, "US");
+		config.m_bArsenalPreserveRoleOverrides = true;
+		browser.SetRules(m67, "US", id, QM_ArsenalBrowser.SET_OFF);
+		browser.SetRules(m67, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_ON);
+		QM_RuleProfile preserved = NewGrenadeProfile(id);
+		profiles.Set(id, preserved);
+		browser.FoldInto(profiles);
+		bool kept = !QM_RuleEngine.Evaluate(preserved, context, US_M67, reason, "US");
+		config.m_bArsenalPreserveRoleOverrides = preserveBefore;
+		bool cascade = reset && kept;
 
 		// Extra item into the US crate and out again when its line is gone
 		string spec = QM_ExtraItems.LoadSpec();
@@ -2303,9 +2324,9 @@ class QM_SelfTest
 		bool taken = !QM_ArsenalBrowser.IsInCrate(USSR_AK74, "US");
 		bool crate = !before && added && taken;
 
-		string result = string.Format("on for everyone keeps the role limit %1, off for the profile %2, profile on over everyone off %3, off without a profile %4, untouched without a profile %5, extra item %6, profile on and back to default %7, into the crate and out again %8",
-			m16On, m67Off, canteenOwn, salineNoProfile, m16NoProfile, extra, m16Default, crate);
-		if (m16On && m67Off && canteenOwn && salineNoProfile && m16NoProfile && extra && m16Default && crate)
+		string result = string.Format("on for everyone reaches the role %1, off for the profile %2, profile on over everyone off %3, off without a profile %4, untouched without a profile %5, extra item %6, profile on and back to default %7, into the crate and out again %8, cascade reset %9",
+			m16On, m67Off, canteenOwn, salineNoProfile, m16NoProfile, extra, m16Default, crate, cascade);
+		if (m16On && m67Off && canteenOwn && salineNoProfile && m16NoProfile && extra && m16Default && crate && cascade)
 			QM_Log.Info("Test", "QM_SelfTest_ArsenalBrowser", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "arsenal browser case: " + result);

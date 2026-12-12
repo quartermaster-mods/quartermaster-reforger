@@ -8,6 +8,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Changed] Arsenal item selection, cascade: a switch in the faction arsenal now holds for every role below it. "On" releases the item for every role, also over a role's categories (before, on only filled the crate and a role's categories could still hide the item, as with the radios for riflemen on the group server); "Off" blocks it for every role. Such a switch resets what single roles set for the switched items, unless the new setting "Preserve role overrides" (arsenal.preserveRoleOverrides, default off) is on; the log names the roles (QM_Browser_OverridesCleared). A switch for a role stays an override for that role.
+
 [Added] Setting "BON Action Animations items" (arsenal.compatBonItems, default on), shown on the QM settings page only while BON Action Animations is loaded: its animation items pass every item rule, so the inventory guard no longer removes them, with QM roles on or off.
 
 [Changed] QM settings page: settings that only act with QM roles on (role limit scope, role on the map, role lock, take assigns role, which loadouts the locker shows) are greyed out while "QM roles" is off, and "Check picked-up items" while "Inventory guard" is off, as vanilla greys out the respawn time when respawn is off.
