@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unreleased]
 
+[Hinzugefügt] Arsenal-Itemauswahl: Jedes Item nennt die Fraktionen, deren Kataloge es führen („· US, USSR“), und die Items einer Kategorie sind nach Herkunft sortiert: zuerst die eigenen Items der gewählten Fraktion, dann jede andere Fraktion, dann Items ohne Fraktion. Fraktionen, denen Spieler nicht beitreten können, sind als „nicht spielbar“ markiert, damit niemand die Items der falschen Fraktion schaltet.
+
 [Behoben] Mit ausgeschalteten QM-Rollen wurden Items, die in keinem Arsenalkatalog stehen (Hilfs-Items von Mods wie die Animations-Items von BON Action Animations), abgelehnt und vom Inventar-Wächter entfernt. Ohne Profil sind sie jetzt erlaubt, außer whitelist.json setzt „unclassified“ selbst. Die „everyone“-Freigaben und -Sperren aus whitelist.json gelten jetzt auch für Spieler ohne Profil.
 
 ## [1.9.8] - 2026-12-12

@@ -710,6 +710,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 		set<string> names = new set<string>();
 		m_aDuplicateNames.Clear();
+		array<ResourceName> rows = {};
 		foreach (ResourceName item : prefabs)
 		{
 			// No group: the search over the whole mod
@@ -719,7 +720,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			if (!MatchesSearch(item))
 				continue;
 
-			m_aRows.Insert(item);
+			rows.Insert(item);
 			string itemName = QM_ArsenalFilter.DisplayNameOf(item);
 			if (itemName.StartsWith("#"))
 				itemName = WidgetManager.Translate(itemName);
@@ -729,6 +730,69 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			else
 				names.Insert(itemName);
 		}
+
+		// Sorted by origin (Ben, 12 December 2026): the selected faction's own items, then each other faction's
+		// items in faction order, then items of no faction; the list order stays within each block
+		array<string> blocks = {};
+		if (!m_sFaction.IsEmpty())
+			blocks.Insert(m_sFaction);
+
+		foreach (string factionKey : m_aFactions)
+		{
+			if (factionKey != m_sFaction)
+				blocks.Insert(factionKey);
+		}
+
+		blocks.Insert(string.Empty);
+		foreach (string block : blocks)
+		{
+			foreach (ResourceName row : rows)
+			{
+				if (FirstOrigin(row) == block)
+					m_aRows.Insert(row);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The faction whose block the item sorts into: the selected faction if its catalog lists the item, else the
+	//! first mission faction that lists it, else empty (general catalog or a faction outside the mission)
+	protected string FirstOrigin(ResourceName prefab)
+	{
+		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+		if (!info || info.m_aFactions.IsEmpty())
+			return string.Empty;
+
+		if (info.m_aFactions.Contains(m_sFaction))
+			return m_sFaction;
+
+		foreach (string factionKey : m_aFactions)
+		{
+			if (info.m_aFactions.Contains(factionKey))
+				return factionKey;
+		}
+
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "  · US, USSR": the factions whose catalogs list the item, empty for general items
+	protected static string OriginText(ResourceName prefab)
+	{
+		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+		if (!info || info.m_aFactions.IsEmpty())
+			return string.Empty;
+
+		string text = "  · ";
+		foreach (int i, string factionKey : info.m_aFactions)
+		{
+			if (i > 0)
+				text += ", ";
+
+			text += factionKey;
+		}
+
+		return text;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -740,6 +804,12 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		if (m_iLevel == LEVEL_FACTIONS)
 		{
 			string factionName = FactionName(row);
+			// Players cannot join a faction that is not playable (Fsch, 11 December 2026: the admin switched items for
+			// "Bundeswehr (BWAR)" while the players were "Bundeswehr (US)")
+			SCR_Faction scrFaction = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey(row));
+			if (scrFaction && !scrFaction.IsPlayable())
+				factionName += "  · " + QM_Text.Get("QM_Browser_NotPlayable");
+
 			if (m_sSummaryMod != m_sMod)
 				return "…  " + factionName;
 
@@ -790,7 +860,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		else if (state == QM_ArsenalBrowser.STATE_MISSING)
 			mark = "  * " + QM_Text.Get("QM_Browser_Missing", FactionName(m_sFaction));
 
-		return string.Format("%1  %2%3", box, name, mark);
+		return box + "  " + name + OriginText(row) + mark;
 	}
 
 	//------------------------------------------------------------------------------------------------

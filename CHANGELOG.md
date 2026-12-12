@@ -8,6 +8,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Added] Arsenal item selection: every item names the factions whose catalogs list it ("· US, USSR"), and the items of a category are sorted by origin: the selected faction's own items first, then each other faction, then items of no faction. Factions players cannot join are marked "not playable", so an admin does not switch items for the wrong faction.
+
 [Fixed] With QM roles off, items no arsenal catalog lists (helper items of mods, such as the animation items of BON Action Animations) were refused and removed by the inventory guard. Without a profile they now pass, unless whitelist.json sets "unclassified" itself. The "everyone" allow and deny of whitelist.json now apply to players without a profile too.
 
 ## [1.9.8] - 2026-12-12
