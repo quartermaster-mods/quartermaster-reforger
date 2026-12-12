@@ -6,6 +6,10 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## [Unreleased]
+
+[Fixed] With QM roles off, items no arsenal catalog lists (helper items of mods, such as the animation items of BON Action Animations) were refused and removed by the inventory guard. Without a profile they now pass, unless whitelist.json sets "unclassified" itself. The "everyone" allow and deny of whitelist.json now apply to players without a profile too.
+
 ## [1.9.8] - 2026-12-12
 
 Hotfix: "All on / off" in the arsenal item selection switches a category off again.

@@ -1317,12 +1317,20 @@ class QM_SelfTest
 		forMedic.m_aRoles.Insert("medic");
 		bool offered = QM_LockerService.IsOffered(0, "US", forMedic);
 
+		// Items no arsenal lists (BON's animation items) pass without a profile while roles are off, unless
+		// whitelist.json names "unclassified" itself
+		ResourceName uncatalogued = "{42232FFE6E7AC415}Prefabs/Items/Core/Item_Base.et";
+		QM_RuleStore.Get().ResetContext();
+		bool helperOff = Allows(null, QM_RuleStore.Get().GetContext(), uncatalogued) || QM_RuleStore.Get().AllowsUnclassified();
+
 		config.m_bRolesEnabled = true;
 		QM_RoleService.PublishRoles();
+		QM_RuleStore.Get().ResetContext();
+		bool helperOn = Allows(null, QM_RuleStore.Get().GetContext(), uncatalogued) == QM_RuleStore.Get().AllowsUnclassified();
 		bool rolesBack = loadoutManager.QM_HasRolesForFaction(us) == rolesBefore;
 
-		string result = string.Format("roles before %1; off: no slots %2, no profile %3, medic loadout offered %4; on again restored %5", rolesBefore, rolesOff, noProfile, offered, rolesBack);
-		if (rolesOff && noProfile && offered && rolesBack)
+		string result = string.Format("roles before %1; off: no slots %2, no profile %3, medic loadout offered %4, uncatalogued item allowed %5; on again restored %6, uncatalogued follows unclassified %7", rolesBefore, rolesOff, noProfile, offered, helperOff, rolesBack, helperOn);
+		if (rolesOff && noProfile && offered && helperOff && rolesBack && helperOn)
 			QM_Log.Info("Test", "QM_SelfTest_RolesOff", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "roles off case: " + result);

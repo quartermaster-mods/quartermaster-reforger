@@ -6,6 +6,10 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
+## [Unreleased]
+
+[Behoben] Mit ausgeschalteten QM-Rollen wurden Items, die in keinem Arsenalkatalog stehen (Hilfs-Items von Mods wie die Animations-Items von BON Action Animations), abgelehnt und vom Inventar-Wächter entfernt. Ohne Profil sind sie jetzt erlaubt, außer whitelist.json setzt „unclassified“ selbst. Die „everyone“-Freigaben und -Sperren aus whitelist.json gelten jetzt auch für Spieler ohne Profil.
+
 ## [1.9.8] - 2026-12-12
 
 Hotfix: „Alle an / aus“ in der Arsenal-Itemauswahl schaltet eine Kategorie wieder aus.

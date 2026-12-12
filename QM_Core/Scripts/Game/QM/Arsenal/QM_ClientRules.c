@@ -28,8 +28,10 @@ class QM_ClientRules
 			factionKey = faction.GetFactionKey();
 
 		QM_RuleContext context = QM_RuleStore.Get().GetContext();
+		// Without a profile the owner gets the no-profile value (QM roles off): one field serves both
+		QM_RuleProfile ownProfile = QM_RuleEngine.ProfileOf(playerId, factionKey);
 		int unclassifiedAllow;
-		if (context.m_bUnclassifiedAllow)
+		if ((ownProfile && context.m_bUnclassifiedAllow) || (!ownProfile && context.m_bNoProfileUnclassifiedAllow))
 			unclassifiedAllow = 1;
 
 		int medicalKitsAllow;
@@ -145,6 +147,7 @@ class QM_ClientRules
 		QM_ClientRules rules = new QM_ClientRules();
 		rules.m_sGuard = header[0];
 		rules.m_Context.m_bUnclassifiedAllow = header[1].ToInt() == 1;
+		rules.m_Context.m_bNoProfileUnclassifiedAllow = rules.m_Context.m_bUnclassifiedAllow;
 		rules.m_Context.m_bMedicalKitsAllow = header[2].ToInt() == 1;
 		array<string> ifak = {};
 		header[3].Split(",", ifak, true);

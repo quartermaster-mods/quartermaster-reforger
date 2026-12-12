@@ -158,7 +158,7 @@ class QM_RuleEngine
 		bool catalogued = info && info.m_bCatalogued;
 		if (!profile)
 		{
-			if (catalogued || context.m_bUnclassifiedAllow)
+			if (catalogued || context.m_bNoProfileUnclassifiedAllow)
 				return true;
 
 			reason = "in no arsenal catalog (unclassified: deny)";
@@ -497,6 +497,8 @@ class QM_RuleContext
 {
 	//! "unclassified": "allow" in whitelist.json
 	bool m_bUnclassifiedAllow;
+	//! the same for players without a profile: also true with QM roles off, unless whitelist.json names "unclassified"
+	bool m_bNoProfileUnclassifiedAllow;
 	//! arsenal.medicalKits in quartermaster.json; false takes medical kits out before any profile
 	bool m_bMedicalKitsAllow = true;
 	//! GUIDs of the IFAK items ("medicalIfak" in whitelist.json, else QM_RuleStore.GetDefaultIfak)

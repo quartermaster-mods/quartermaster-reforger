@@ -154,6 +154,11 @@ class QM_RuleStore
 	protected string m_sUnclassified = UNCLASSIFIED_DENY;
 	//! IFAK item GUIDs from "medicalIfak"; null: the list is missing, the default applies (GetDefaultIfak)
 	protected ref set<string> m_IfakFromFile;
+	//! whitelist.json "everyone" allow and deny: for players without a profile too (roles off, BON items)
+	protected ref set<string> m_EveryoneAllow = new set<string>();
+	protected ref set<string> m_EveryoneDeny = new set<string>();
+	//! whitelist.json names "unclassified" itself
+	protected bool m_bUnclassifiedSet;
 	protected ref QM_RuleContext m_Context;
 
 	//------------------------------------------------------------------------------------------------
@@ -254,6 +259,15 @@ class QM_RuleStore
 		m_Context.m_bMedicalKitsAllow = config.m_bArsenalMedicalKits;
 		m_Context.m_bBlockEnemyWeapons = config.m_sArsenalEnemyWeapons == QM_Config.ENEMY_BLOCK;
 		m_Context.m_bBlockEnemyClothing = config.m_sArsenalEnemyClothing == QM_Config.ENEMY_BLOCK;
+		// Roles off: nobody has a profile, and items no arsenal lists (helper items of mods such as BON Action
+		// Animations) come from scripts, not from a crate; only a whitelist "unclassified": "deny" refuses them then
+		m_Context.m_bNoProfileUnclassifiedAllow = m_Context.m_bUnclassifiedAllow || (!config.m_bRolesEnabled && !m_bUnclassifiedSet);
+		foreach (string everyoneAllowed : m_EveryoneAllow)
+			m_Context.m_NoProfileAllow.Insert(everyoneAllowed);
+
+		foreach (string everyoneDenied : m_EveryoneDeny)
+			m_Context.m_NoProfileDeny.Insert(everyoneDenied);
+
 		QM_ArsenalBrowser.Get().GetEveryoneDeny(m_Context.m_NoProfileDeny);
 		QM_ArsenalBrowser.Get().GetEveryoneAllow(m_Context.m_NoProfileAllow);
 		if (m_IfakFromFile)
@@ -354,12 +368,16 @@ class QM_RuleStore
 			return false;
 		}
 
+		m_bUnclassifiedSet = false;
 		string unclassified;
 		if (context.ReadValue("unclassified", unclassified) && !unclassified.IsEmpty())
 		{
 			unclassified.ToLower();
 			if (unclassified == UNCLASSIFIED_DENY || unclassified == UNCLASSIFIED_ALLOW)
+			{
 				m_sUnclassified = unclassified;
+				m_bUnclassifiedSet = true;
+			}
 			else
 				QM_Log.Warn("Arsenal", "QM_Whitelist_Invalid", string.Format("unclassified '%1' is unknown, using '%2'", unclassified, m_sUnclassified));
 		}
@@ -383,6 +401,17 @@ class QM_RuleStore
 			everyone = ReadGroup(context, "everyone", "everyone", everyoneDeny);
 			context.EndObject();
 		}
+
+		m_EveryoneAllow.Clear();
+		m_EveryoneDeny.Clear();
+		if (everyone)
+		{
+			foreach (string everyoneAllowed : everyone.m_Allow)
+				m_EveryoneAllow.Insert(everyoneAllowed);
+		}
+
+		foreach (string everyoneDenied : everyoneDeny)
+			m_EveryoneDeny.Insert(everyoneDenied);
 
 		set<string> wanted = new set<string>();
 		ReadFactionDefaults(context, wanted);
