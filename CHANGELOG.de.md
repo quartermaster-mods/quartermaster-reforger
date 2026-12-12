@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unreleased]
 
+[Geändert] QM-Einstellungsseite: Einstellungen, die nur mit eingeschalteten QM-Rollen wirken (Geltungsbereich der Rollenlimits, Rolle auf der Karte, Rollensperre, Nehmen weist die Rolle zu, welche Loadouts der Locker zeigt), sind ausgegraut, solange „QM-Rollen“ aus ist, und „Aufgehobene Items prüfen“, solange „Inventar-Wächter“ auf „Aus“ steht, so wie Vanilla die Respawn-Zeit ausgraut, wenn Respawn aus ist.
+
 [Hinzugefügt] Loadouts für mehrere Fraktionen: „faction“ in loadouts.json nimmt eine Liste mit Kommas („BWAR, US“) oder „*“ für jede Fraktion. Der Locker bietet das Loadout jeder genannten Fraktion an und legt es für die Fraktion des Nehmenden an; die Verwaltungsansicht zeigt die Fraktionen hinter dem Namen. Gefunden auf dem Fsch-Server: Die Einheit spielt in einem Szenario als BWAR und in einem anderen als US, umbenannt in „Bundeswehr“, und ihre 15 BWAR-Loadouts wurden US-Spielern nicht angeboten.
 
 [Hinzugefügt] Arsenal-Itemauswahl: Jedes Item nennt die Fraktionen, deren Kataloge es führen („· US, USSR“), und die Items einer Kategorie sind nach Herkunft sortiert: zuerst die eigenen Items der gewählten Fraktion, dann jede andere Fraktion, dann Items ohne Fraktion. Fraktionen, denen Spieler nicht beitreten können, sind als „nicht spielbar“ markiert, damit niemand die Items der falschen Fraktion schaltet.

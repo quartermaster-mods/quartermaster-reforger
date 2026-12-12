@@ -24,6 +24,39 @@ class QM_SettingsEditorAttributes
 	//------------------------------------------------------------------------------------------------
 	//! Server: may the editor's player see and change the settings (gm.settingsAccess)? Clients show what the server
 	//! sends. gm.settingsAccess itself is shown to admins only, so a Game Master cannot widen their own access.
+	//! Settings that only act with QM roles on (Ben, 11 December 2026: settings clean-up, dependent settings)
+	static const string ROLE_SETTINGS = "roles.limitScope deploy.roleOnMap roles.lockAfterFirstChoice locker.takeAssignsRole locker.showLoadouts";
+	//! Settings that only act with the inventory guard on
+	static const string GUARD_SETTINGS = "arsenal.guardPickups";
+
+	//------------------------------------------------------------------------------------------------
+	//! Greys out (or enables) the open page's settings named in keys (space-separated). Vanilla's SetAttributeEnabled
+	//! finds an attribute by its exact class (SCR_AttributesManagerEditorComponent.c SetAttributeEnabled), while QM's
+	//! settings share three classes and name their key; so QM walks the edited attributes (GetEditedAttributes) and
+	//! calls the same SCR_BaseEditorAttribute.Enable (SCR_BaseEditorAttribute.c:172). A greyed setting is not saved (ConfirmEditing skips !IsEnabled).
+	static void EnableKeys(notnull SCR_AttributesManagerEditorComponent manager, string keys, bool enabled)
+	{
+		array<SCR_BaseEditorAttribute> attributes = {};
+		manager.GetEditedAttributes(attributes);
+		foreach (SCR_BaseEditorAttribute attribute : attributes)
+		{
+			string key;
+			QM_SettingToggleEditorAttribute toggle = QM_SettingToggleEditorAttribute.Cast(attribute);
+			QM_SettingChoiceEditorAttribute choice = QM_SettingChoiceEditorAttribute.Cast(attribute);
+			QM_SettingNumberEditorAttribute number = QM_SettingNumberEditorAttribute.Cast(attribute);
+			if (toggle)
+				key = toggle.QM_GetKey();
+			else if (choice)
+				key = choice.QM_GetKey();
+			else if (number)
+				key = number.QM_GetKey();
+
+			if (!key.IsEmpty() && (" " + keys + " ").Contains(" " + key + " "))
+				attribute.Enable(enabled);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static bool MayEdit(SCR_AttributesManagerEditorComponent manager, string key)
 	{
 		if (!QM_Authority.IsAuthority())
@@ -126,6 +159,26 @@ class QM_SettingChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 	[Attribute(desc: "quartermaster.json key, for example cost.mode")]
 	protected string m_sQM_Key;
 
+	//------------------------------------------------------------------------------------------------
+	string QM_GetKey()
+	{
+		return m_sQM_Key;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! arsenal.guard "off" greys out the pickup check, which only acts with the guard on
+	override void UpdateInterlinkedVariables(SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, bool isInit = false)
+	{
+		super.UpdateInterlinkedVariables(var, manager, isInit);
+		if (!manager || !var || m_sQM_Key != "arsenal.guard")
+			return;
+
+		array<string> values = {};
+		QM_SettingsEditorAttributes.GetChoices(m_sQM_Key, values);
+		bool guardOn = values.IsIndexValid(var.GetInt()) && values[var.GetInt()] != QM_Config.GUARD_OFF;
+		QM_SettingsEditorAttributes.EnableKeys(manager, QM_SettingsEditorAttributes.GUARD_SETTINGS, guardOn);
+	}
+
 
 	//------------------------------------------------------------------------------------------------
 	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107); every QM
@@ -216,6 +269,12 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 	[Attribute(desc: "quartermaster.json key, for example locker.menu")]
 	protected string m_sQM_Key;
 
+	//------------------------------------------------------------------------------------------------
+	string QM_GetKey()
+	{
+		return m_sQM_Key;
+	}
+
 
 	//------------------------------------------------------------------------------------------------
 	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107); every QM
@@ -281,6 +340,7 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 		{
 			s_bQM_PageRolesOn = var && var.GetBool();
 			manager.SetAttributeEnabled(QM_KitsWithoutRolesEditorAttribute, !s_bQM_PageRolesOn);
+			QM_SettingsEditorAttributes.EnableKeys(manager, QM_SettingsEditorAttributes.ROLE_SETTINGS, s_bQM_PageRolesOn);
 		}
 		else if (m_sQM_Key == "kits.withoutRoles")
 			s_bQM_PageKitsWithoutRoles = var && var.GetBool();
@@ -389,6 +449,12 @@ class QM_SettingNumberEditorAttribute : SCR_BaseValueListEditorAttribute
 {
 	[Attribute(desc: "quartermaster.json key, for example locker.defaultCooldownSec")]
 	protected string m_sQM_Key;
+
+	//------------------------------------------------------------------------------------------------
+	string QM_GetKey()
+	{
+		return m_sQM_Key;
+	}
 
 
 	//------------------------------------------------------------------------------------------------
