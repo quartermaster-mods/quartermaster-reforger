@@ -1,6 +1,6 @@
 # Quartermaster: admin guide (1.9.9)
 
-This guide covers what a server admin needs to run QM Core 1.9.6: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
+This guide covers what a server admin needs to run QM Core 1.9.9: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
 
 ## Install
 
