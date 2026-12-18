@@ -776,16 +776,7 @@ class QM_Config
 	//------------------------------------------------------------------------------------------------
 	protected string JoinRights()
 	{
-		string joined;
-		foreach (int i, string right : m_aGmRights)
-		{
-			if (i > 0)
-				joined += ",";
-
-			joined += right;
-		}
-
-		return joined;
+		return QM_Str.Join(m_aGmRights, ",");
 	}
 
 	//------------------------------------------------------------------------------------------------

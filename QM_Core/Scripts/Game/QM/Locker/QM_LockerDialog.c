@@ -112,7 +112,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			preset.m_aButtons.Insert(NewButton(BUTTON_DOWN, "MenuDown", EConfigurableDialogUiButtonAlign.LEFT));
 			preset.m_aButtons.Insert(NewButton(BUTTON_ACTIVE, "MenuRefresh", EConfigurableDialogUiButtonAlign.LEFT));
 			preset.m_aButtons.Insert(NewButton(BUTTON_DELETE, "MenuDelete", EConfigurableDialogUiButtonAlign.LEFT));
-			preset.m_aButtons.Insert(NewButton(BUTTON_EDIT, "MenuFilter", EConfigurableDialogUiButtonAlign.LEFT));
+			preset.m_aButtons.Insert(NewButton(BUTTON_EDIT, "MenuFavourite", EConfigurableDialogUiButtonAlign.LEFT));
 		}
 
 		QM_LockerDialog dialog = new QM_LockerDialog();
@@ -387,17 +387,11 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	protected static string TranslateList(string keys)
 	{
 		array<string> parts = {};
-		keys.Split(",", parts, true);
-		string text;
-		foreach (string part : parts)
-		{
-			if (!text.IsEmpty())
-				text += ", ";
+		QM_Str.SplitList(keys, parts);
+		foreach (int i, string part : parts)
+			parts[i] = WidgetManager.Translate(part);
 
-			text += WidgetManager.Translate(part.Trim());
-		}
-
-		return text;
+		return QM_Str.Join(parts);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -353,65 +353,6 @@ class QM_SetupEditorAttributes
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The camouflage set the faction's roles use now (a value of GetCamoChoices): the set folder that holds the
-	//! soldiers of most of its roles, if that is at least half of them; empty if the roles are mixed or use no set
-	//! (the page then shows Keep)
-	static string CurrentCamo(SCR_Faction faction)
-	{
-		if (!faction)
-			return string.Empty;
-
-		array<string> values = {};
-		array<string> names = {};
-		if (GetCamoChoices(faction, values, names) == 0)
-			return string.Empty;
-
-		// Folder -> value; the own faction's set wins if two factions share a folder
-		string factionKey = faction.GetFactionKey();
-		map<string, string> valueOfFolder = new map<string, string>();
-		foreach (string value : values)
-		{
-			string sourceKey, folder;
-			ParseSet(value, factionKey, sourceKey, folder);
-			if (!valueOfFolder.Contains(folder))
-				valueOfFolder.Set(folder, value);
-		}
-
-		map<string, int> counts = new map<string, int>();
-		int roles;
-		foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
-		{
-			if (role.m_sFaction != factionKey && role.m_sFaction != QM_RoleStore.ANY_FACTION)
-				continue;
-
-			ResourceName prefab = role.GetCharacterPrefab(factionKey);
-			if (prefab.IsEmpty())
-				continue;
-
-			roles++;
-			string roleFolder = FolderOf(prefab);
-			if (valueOfFolder.Contains(roleFolder))
-				counts.Set(roleFolder, counts.Get(roleFolder) + 1);
-		}
-
-		string best;
-		int bestCount;
-		foreach (string countedFolder, int count : counts)
-		{
-			if (count > bestCount)
-			{
-				best = countedFolder;
-				bestCount = count;
-			}
-		}
-
-		if (bestCount == 0 || bestCount * 2 < roles)
-			return string.Empty;
-
-		return valueOfFolder.Get(best);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! The radio every role gets now: the base kit radio, RADIO_OWN if there is none
 	static string CurrentRadio()
 	{

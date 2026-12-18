@@ -147,15 +147,6 @@ class QM_SpawnService
 		if (names.IsEmpty())
 			return whenEmpty;
 
-		string text;
-		foreach (int i, string name : names)
-		{
-			if (i > 0)
-				text += ", ";
-
-			text += name;
-		}
-
-		return text;
+		return QM_Str.Join(names);
 	}
 }

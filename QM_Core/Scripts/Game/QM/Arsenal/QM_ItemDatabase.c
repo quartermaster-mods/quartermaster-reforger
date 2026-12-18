@@ -63,12 +63,6 @@ class QM_ItemInfo
 	bool m_bCatalogued;
 	//! Hidden from the inventory and not draggable (QM_ItemDatabase.IsHiddenPart): -1 not read yet, 0 no, 1 yes
 	int m_iHidden = -1;
-
-	//------------------------------------------------------------------------------------------------
-	bool IsListedBy(string factionKey)
-	{
-		return m_aFactions.Contains(factionKey);
-	}
 }
 
 //------------------------------------------------------------------------------------------------

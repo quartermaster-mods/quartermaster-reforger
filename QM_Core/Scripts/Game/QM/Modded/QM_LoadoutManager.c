@@ -396,13 +396,6 @@ modded class SCR_LoadoutManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \return the QM role slot, or null for a vanilla loadout
-	QM_RoleSlotLoadout QM_GetRoleSlot(SCR_BasePlayerLoadout loadout)
-	{
-		return QM_RoleSlotLoadout.Cast(loadout);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! true if QM offers at least one role for the faction; then the vanilla loadouts of that faction are hidden
 	bool QM_HasRolesForFaction(Faction faction)
 	{

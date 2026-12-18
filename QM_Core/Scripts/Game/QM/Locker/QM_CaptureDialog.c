@@ -92,9 +92,7 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		dialog.m_sRenameId = id;
 		dialog.m_User = SCR_PlayerController.GetLocalControlledEntity();
 		dialog.m_sPresetFactions = factions;
-		roleIds.Split(",", dialog.m_aPresetRoles, true);
-		foreach (int r, string roleId : dialog.m_aPresetRoles)
-			dialog.m_aPresetRoles[r] = roleId.Trim();
+		QM_Str.SplitList(roleIds, dialog.m_aPresetRoles);
 
 		s_Current = dialog;
 		if (!CreateByPreset(preset, dialog))
@@ -267,9 +265,7 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 
 		// Capture: the own faction; edit: the loadout's factions (the own one always, the server keeps it)
 		array<string> keys = {};
-		m_sPresetFactions.Split(",", keys, true);
-		foreach (int k, string key : keys)
-			keys[k] = key.Trim();
+		QM_Str.SplitList(m_sPresetFactions, keys);
 
 		foreach (int f, SCR_Faction faction : m_aFactions)
 		{
@@ -486,27 +482,16 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 			factionText = QM_Text.Get("QM_CaptureDialog_EveryFaction");
 		else
 		{
+			array<string> names = {};
 			foreach (SCR_Faction faction : factions)
-			{
-				if (!factionText.IsEmpty())
-					factionText += ", ";
+				names.Insert(WidgetManager.Translate(faction.GetFactionName()));
 
-				factionText += WidgetManager.Translate(faction.GetFactionName());
-			}
+			factionText = QM_Str.Join(names);
 		}
 
-		string roleText;
-		foreach (int i, string roleName : m_aRoleNames)
-		{
-			if (m_bEveryRole || !m_RoleChoice || !m_RoleChoice.IsItemSelected(i))
-				continue;
-
-			if (!roleText.IsEmpty())
-				roleText += ", ";
-
-			roleText += roleName;
-		}
-
+		array<string> roleNames = {};
+		ChosenRoles(m_aRoleNames, roleNames);
+		string roleText = QM_Str.Join(roleNames);
 		if (roleText.IsEmpty())
 			roleText = QM_Text.Get("QM_CaptureDialog_EveryRole");
 
@@ -526,32 +511,37 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 				factionChoice = QM_RoleStore.ANY_FACTION;
 			else
 			{
+				array<string> keys = {};
 				foreach (SCR_Faction faction : factions)
-				{
-					if (!factionChoice.IsEmpty())
-						factionChoice += ", ";
+					keys.Insert(faction.GetFactionKey());
 
-					factionChoice += faction.GetFactionKey();
-				}
+				factionChoice = QM_Str.Join(keys);
 			}
 		}
 
 		if (!m_RoleChoice)
 			return;
 
-		foreach (int i, string roleId : m_aRoleIds)
-		{
-			if (m_bEveryRole || !m_RoleChoice.IsItemSelected(i))
-				continue;
-
-			if (!roleChoice.IsEmpty())
-				roleChoice += ", ";
-
-			roleChoice += roleId;
-		}
-
+		array<string> roleIds = {};
+		ChosenRoles(m_aRoleIds, roleIds);
+		roleChoice = QM_Str.Join(roleIds);
 		if (roleChoice.IsEmpty())
 			roleChoice = QM_RoleStore.ANY_FACTION;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The entries of values (role IDs or names, same order as the buttons) whose button is on; none with "Every role"
+	protected void ChosenRoles(notnull array<string> values, notnull array<string> outChosen)
+	{
+		outChosen.Clear();
+		if (m_bEveryRole || !m_RoleChoice)
+			return;
+
+		foreach (int i, string value : values)
+		{
+			if (m_RoleChoice.IsItemSelected(i))
+				outChosen.Insert(value);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

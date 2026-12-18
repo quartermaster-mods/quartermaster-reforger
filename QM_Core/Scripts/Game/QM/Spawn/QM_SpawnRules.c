@@ -120,7 +120,7 @@ class QM_SpawnRules
 		if (m_bHasSpawned)
 			spawned = 1;
 
-		return string.Format("%1\n%2\n%3\n%4", m_iRadioBackpack, spawned, JoinNames(m_aRespawnPoints), JoinNames(m_aJoinPoints));
+		return string.Format("%1\n%2\n%3\n%4", m_iRadioBackpack, spawned, QM_Str.Join(m_aRespawnPoints, ","), QM_Str.Join(m_aJoinPoints, ","));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -137,21 +137,6 @@ class QM_SpawnRules
 		lines[2].Split(",", rules.m_aRespawnPoints, true);
 		lines[3].Split(",", rules.m_aJoinPoints, true);
 		return rules;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static string JoinNames(notnull array<string> names)
-	{
-		string text;
-		foreach (int i, string name : names)
-		{
-			if (i > 0)
-				text += ",";
-
-			text += name;
-		}
-
-		return text;
 	}
 
 	//------------------------------------------------------------------------------------------------

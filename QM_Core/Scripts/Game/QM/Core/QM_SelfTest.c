@@ -355,7 +355,7 @@ class QM_SelfTest
 		QM_Log.Info("Test", "QM_SelfTest_Cost", string.Format("vanilla supply cost of the loadout: %1", QM_CostService.ComputeCost(reloaded.m_sData, us)));
 
 		string report;
-		bool applied = QM_LoadoutApplier.ApplyModel(target, reloaded.GetGear(), reloaded.m_sFaction, report);
+		bool applied = QM_LoadoutApplier.ApplyModel(target, reloaded.GetGear(), reloaded.m_sFactions, report);
 		QM_Log.Info("Test", "QM_SelfTest_Apply", string.Format("applied to the MG gunner: %1 (%2); the target/actual check follows", applied, report));
 
 		RunCrossPrefabCase(CAMPAIGN_GRENADIER, CAMPAIGN_ANTI_TANK, Vector(1175, 2, 3280));
@@ -1244,7 +1244,7 @@ class QM_SelfTest
 
 		t = System.GetTickCount();
 		string report;
-		bool applied = QM_LoadoutApplier.ApplyModel(character, biggest.GetGear(), biggest.m_sFaction, report, 0, true);
+		bool applied = QM_LoadoutApplier.ApplyModel(character, biggest.GetGear(), biggest.m_sFactions, report, 0, true);
 		int apply = System.GetTickCount() - t;
 
 		t = System.GetTickCount();
@@ -1257,7 +1257,7 @@ class QM_SelfTest
 		if (second)
 		{
 			t = System.GetTickCount();
-			QM_LoadoutApplier.ApplyModel(second, biggest.GetGear(), biggest.m_sFaction, report, 0, true);
+			QM_LoadoutApplier.ApplyModel(second, biggest.GetGear(), biggest.m_sFactions, report, 0, true);
 			again = System.GetTickCount() - t;
 		}
 
@@ -1980,11 +1980,11 @@ class QM_SelfTest
 	protected static void RunLoadoutFactionsCase()
 	{
 		QM_Loadout single = new QM_Loadout();
-		single.m_sFaction = "BWAR";
+		single.m_sFactions = "BWAR";
 		QM_Loadout list = new QM_Loadout();
-		list.m_sFaction = "BWAR, US";
+		list.m_sFactions = "BWAR, US";
 		QM_Loadout all = new QM_Loadout();
-		all.m_sFaction = "*";
+		all.m_sFactions = "*";
 		bool singleOk = single.IsForFaction("BWAR") && !single.IsForFaction("US") && single.FactionFor("US") == "BWAR";
 		bool listOk = list.IsForFaction("US") && list.IsForFaction("BWAR") && !list.IsForFaction("USSR") && !list.IsForFaction("") && list.FactionFor("US") == "US" && list.FactionFor("USSR") == "BWAR, US";
 		bool allOk = all.IsForFaction("USSR") && all.FactionFor("USSR") == "USSR";
@@ -2863,7 +2863,8 @@ class QM_SelfTest
 	{
 		QM_LoadoutStore store = QM_LoadoutStore.Get();
 		QM_Loadout first = store.Add("SelfTest Manage A", "US", RIFLEMAN, MINIMAL_LOADOUT);
-		QM_Loadout second = store.Add("SelfTest Manage B", "US", RIFLEMAN, MINIMAL_LOADOUT);
+		// B is for two factions: moving it in the US list must pass A (the old Move compared the whole faction text)
+		QM_Loadout second = store.Add("SelfTest Manage B", "US, BWAR", RIFLEMAN, MINIMAL_LOADOUT);
 		if (!first || !second)
 		{
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout management case: could not add the test loadouts");
@@ -2872,11 +2873,11 @@ class QM_SelfTest
 
 		string idA = first.m_sId;
 		string idB = second.m_sId;
-		bool moved = store.Move(idB, -1);
+		bool moved = store.Move(idB, -1, "US");
 		array<QM_Loadout> all = {};
 		store.GetForFaction("US", int.MAX, all, true);
 		bool order = all.Find(store.Find(idB)) == all.Find(store.Find(idA)) - 1;
-		bool lastDown = !store.Move(all[all.Count() - 1].m_sId, 1);
+		bool lastDown = !store.Move(all[all.Count() - 1].m_sId, 1, "US");
 
 		bool switched = store.SetActive(idB, false);
 		array<QM_Loadout> active = {};

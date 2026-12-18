@@ -664,7 +664,7 @@ class QM_LockerService
 		// role; a list of role IDs (RolesFor).
 		array<string> roles = {};
 		RolesFor(QM_RoleService.GetRoleId(playerId), roleChoice, roles);
-		string roleId = Join(roles);
+		string roleId = QM_Str.Join(roles);
 
 		string factions = FactionsFor(factionKey, factionChoice);
 		QM_Loadout loadout = QM_LoadoutStore.Get().Add(name, factions, SCR_ResourceNameUtils.GetPrefabName(user), data, roles);
@@ -701,31 +701,15 @@ class QM_LockerService
 			return;
 
 		array<string> ids = {};
-		choice.Split(",", ids, true);
+		QM_Str.SplitList(choice, ids);
 		foreach (string id : ids)
 		{
-			id = id.Trim();
-			if (!id.IsEmpty() && !outRoles.Contains(id) && QM_RoleService.FindRole(id))
+			if (!outRoles.Contains(id) && QM_RoleService.FindRole(id))
 				outRoles.Insert(id);
 		}
 
 		if (outRoles.IsEmpty() && !ownRoleId.IsEmpty())
 			outRoles.Insert(ownRoleId);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static string Join(notnull array<string> values)
-	{
-		string text;
-		foreach (string value : values)
-		{
-			if (!text.IsEmpty())
-				text += ", ";
-
-			text += value;
-		}
-
-		return text;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -740,17 +724,17 @@ class QM_LockerService
 		if (choice.IsEmpty() || !factionManager)
 			return ownKey;
 
-		string factions = ownKey;
+		// A list, not a text search: "BWAR2" must not count as "BWAR"
+		array<string> factions = {ownKey};
 		array<string> keys = {};
-		choice.Split(",", keys, true);
+		QM_Str.SplitList(choice, keys);
 		foreach (string key : keys)
 		{
-			key = key.Trim();
-			if (key != ownKey && factionManager.GetFactionByKey(key) && !factions.Contains(", " + key))
-				factions += ", " + key;
+			if (!factions.Contains(key) && factionManager.GetFactionByKey(key))
+				factions.Insert(key);
 		}
 
-		return factions;
+		return QM_Str.Join(factions);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -873,8 +857,8 @@ class QM_LockerService
 			string what;
 			switch (action)
 			{
-				case QM_LockerDialog.MANAGE_UP: done = store.Move(id, -1); what = "moved up"; break;
-				case QM_LockerDialog.MANAGE_DOWN: done = store.Move(id, 1); what = "moved down"; break;
+				case QM_LockerDialog.MANAGE_UP: done = store.Move(id, -1, factionKey); what = "moved up"; break;
+				case QM_LockerDialog.MANAGE_DOWN: done = store.Move(id, 1, factionKey); what = "moved down"; break;
 				case QM_LockerDialog.MANAGE_ACTIVE:
 				{
 					done = store.SetActive(id, !loadout.m_bActive);
@@ -894,7 +878,7 @@ class QM_LockerService
 					if (parts.Count() > 0 && !CleanName(parts[0]).IsEmpty())
 						newName = CleanName(parts[0]);
 
-					string factions = loadout.m_sFaction;
+					string factions = loadout.m_sFactions;
 					if (parts.Count() > 1 && !parts[1].IsEmpty())
 						factions = FactionsFor(factionKey, parts[1]);
 
@@ -904,7 +888,7 @@ class QM_LockerService
 						RolesFor(QM_RoleService.GetRoleId(playerId), parts[2], roles);
 
 					done = store.Edit(id, newName, factions, roles);
-					what = string.Format("edited: name '%1', factions %2, roles '%3'", newName, factions, Join(roles));
+					what = string.Format("edited: name '%1', factions %2, roles '%3'", newName, factions, QM_Str.Join(roles));
 					break;
 				}
 				case QM_LockerDialog.MANAGE_DELETE:
@@ -948,7 +932,7 @@ class QM_LockerService
 			names.Insert(name);
 		}
 
-		return Join(names);
+		return QM_Str.Join(names);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -970,10 +954,10 @@ class QM_LockerService
 
 			// A loadout for several factions shows them, so the admin sees that a change reaches the others too
 			string shownName = loadout.m_sName;
-			if (loadout.m_sFaction != factionKey)
-				shownName += "  (" + loadout.m_sFaction + ")";
+			if (loadout.m_sFactions != factionKey)
+				shownName += "  (" + loadout.m_sFactions + ")";
 
-			encoded += loadout.m_sId + "|" + active + "|" + shownName + "|" + RoleNameOf(loadout) + "|" + loadout.m_sFaction + "|" + Join(loadout.m_aRoles) + "|" + loadout.m_sName;
+			encoded += loadout.m_sId + "|" + active + "|" + shownName + "|" + RoleNameOf(loadout) + "|" + loadout.m_sFactions + "|" + QM_Str.Join(loadout.m_aRoles) + "|" + loadout.m_sName;
 		}
 
 		controller.QM_SendManageList(encoded);

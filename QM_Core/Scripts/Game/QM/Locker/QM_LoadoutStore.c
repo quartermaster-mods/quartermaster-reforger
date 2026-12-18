@@ -3,7 +3,9 @@ class QM_Loadout
 {
 	string m_sId;
 	string m_sName;
-	string m_sFaction;
+	//! "faction" in loadouts.json: one key, a comma list ("US, BWAR") or "*"; read it with IsForFaction, never with ==
+	//! (review 18 December 2026: Move compared the whole text). Roles keep one key in QM_Role.m_sFaction.
+	string m_sFactions;
 	string m_sCharacterPrefab;
 
 	//! Seconds; -1 = use locker.defaultCooldownSec from quartermaster.json
@@ -25,22 +27,13 @@ class QM_Loadout
 	//! the unit plays as BWAR on one scenario and as US renamed "Bundeswehr" on another)
 	bool IsForFaction(string factionKey)
 	{
-		if (m_sFaction == factionKey || m_sFaction == QM_RoleStore.ANY_FACTION)
+		if (m_sFactions == factionKey || m_sFactions == QM_RoleStore.ANY_FACTION)
 			return true;
 
-		if (factionKey.IsEmpty() || !m_sFaction.Contains(","))
+		if (factionKey.IsEmpty() || !m_sFactions.Contains(","))
 			return false;
 
-		array<string> keys = {};
-		m_sFaction.Split(",", keys, true);
-		foreach (string key : keys)
-		{
-			key = key.Trim();
-			if (key == factionKey)
-				return true;
-		}
-
-		return false;
+		return QM_Str.ListContains(m_sFactions, factionKey);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -50,7 +43,7 @@ class QM_Loadout
 		if (IsForFaction(takerFactionKey))
 			return takerFactionKey;
 
-		return m_sFaction;
+		return m_sFactions;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -311,7 +304,7 @@ class QM_LoadoutStore
 		QM_Loadout loadout = new QM_Loadout();
 		loadout.m_sId = MakeUniqueId(name, factionKey);
 		loadout.m_sName = name;
-		loadout.m_sFaction = factionKey;
+		loadout.m_sFactions = factionKey;
 		loadout.m_sCharacterPrefab = characterPrefab;
 		loadout.m_sData = data;
 		loadout.GetGear();
@@ -387,9 +380,11 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Loadout management: moves the loadout before the previous (step -1) or after the next (step 1) loadout of
-	//! its faction; the file order is the offer order. \return false at the end of the list or if the file could not be written
-	bool Move(string id, int step)
+	//! Loadout management: moves the loadout before the previous (step -1) or after the next (step 1) loadout the
+	//! admin sees, every loadout for factionKey (a loadout for "US, BWAR" sits in the US list too; comparing the whole
+	//! faction text skipped it, review 18 December 2026); the file order is the offer order.
+	//! \return false at the end of the list or if the file could not be written
+	bool Move(string id, int step, string factionKey)
 	{
 		QM_Loadout loadout = Find(id);
 		if (!loadout || step == 0)
@@ -397,7 +392,7 @@ class QM_LoadoutStore
 
 		int index = m_aLoadouts.Find(loadout);
 		int other = index + step;
-		while (other >= 0 && other < m_aLoadouts.Count() && m_aLoadouts[other].m_sFaction != loadout.m_sFaction)
+		while (other >= 0 && other < m_aLoadouts.Count() && !m_aLoadouts[other].IsForFaction(factionKey))
 		{
 			other += step;
 		}
@@ -439,17 +434,17 @@ class QM_LoadoutStore
 			return false;
 
 		string oldName = loadout.m_sName;
-		string oldFactions = loadout.m_sFaction;
+		string oldFactions = loadout.m_sFactions;
 		array<string> oldRoles = {};
 		oldRoles.Copy(loadout.m_aRoles);
 		loadout.m_sName = name;
-		loadout.m_sFaction = factions;
+		loadout.m_sFactions = factions;
 		loadout.m_aRoles.Copy(roles);
 		if (Save())
 			return true;
 
 		loadout.m_sName = oldName;
-		loadout.m_sFaction = oldFactions;
+		loadout.m_sFactions = oldFactions;
 		loadout.m_aRoles.Copy(oldRoles);
 		return false;
 	}
@@ -538,7 +533,7 @@ class QM_LoadoutStore
 			QM_Loadout loadout = new QM_Loadout();
 			context.ReadValue("id", loadout.m_sId);
 			context.ReadValue("name", loadout.m_sName);
-			context.ReadValue("faction", loadout.m_sFaction);
+			context.ReadValue("faction", loadout.m_sFactions);
 			context.ReadValue("characterPrefab", loadout.m_sCharacterPrefab);
 			context.ReadValue("data", loadout.m_sData);
 			// "gear" (stage 2): an object, so DoesObjectExist before StartObject (JsonLoadContext skips missing
@@ -621,7 +616,7 @@ class QM_LoadoutStore
 		if (loadout.m_sName.IsEmpty())
 			return string.Format("'%1' has no name", loadout.m_sId);
 
-		if (loadout.m_sFaction.IsEmpty())
+		if (loadout.m_sFactions.IsEmpty())
 			return string.Format("'%1' has no faction", loadout.m_sId);
 
 		if (!loadout.GetGear())
@@ -660,7 +655,7 @@ class QM_LoadoutStore
 			if (removed == 0)
 				continue;
 
-			outLines.Insert(loadout.m_sName + " (" + loadout.m_sFaction + "): " + list);
+			outLines.Insert(loadout.m_sName + " (" + loadout.m_sFactions + "): " + list);
 			if (apply)
 				QM_Log.Info("Locker", "QM_Loadout_Repaired", "loadout " + loadout.m_sId + " (" + loadout.m_sName + "): took out " + removed + " item(s) no loaded mod provides:" + full);
 		}
@@ -703,7 +698,7 @@ class QM_LoadoutStore
 			if (QM_Config.Get().m_bLockerStrictApply)
 				outcome = "cannot be applied (locker.strictApply)";
 
-			QM_Log.Warn("Locker", "QM_Loadout_ItemsMissing", "loadout " + loadout.m_sId + " (" + loadout.m_sName + ", " + loadout.m_sFaction + ") " + outcome + ", " + missing.Count() + " item(s) not loaded on this server:" + list);
+			QM_Log.Warn("Locker", "QM_Loadout_ItemsMissing", "loadout " + loadout.m_sId + " (" + loadout.m_sName + ", " + loadout.m_sFactions + ") " + outcome + ", " + missing.Count() + " item(s) not loaded on this server:" + list);
 		}
 
 		return broken;
@@ -730,7 +725,7 @@ class QM_LoadoutStore
 			context.StartObject();
 			context.WriteValue("id", loadout.m_sId);
 			context.WriteValue("name", loadout.m_sName);
-			context.WriteValue("faction", loadout.m_sFaction);
+			context.WriteValue("faction", loadout.m_sFactions);
 			context.WriteValue("characterPrefab", loadout.m_sCharacterPrefab);
 			context.WriteValue("cooldownSec", loadout.m_iCooldownSec);
 			context.WriteValue("cost", loadout.m_iCost);

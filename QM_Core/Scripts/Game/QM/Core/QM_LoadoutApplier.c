@@ -342,35 +342,4 @@ class QM_LoadoutApplier
 			QM_Log.Warn(AREA, "QM_Locker_ApplyMismatch", "extra " + QM_LoadoutModel.NameOf(QM_LoadoutModel.FullName(prefab)));
 		}
 	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Collects the values of all "prefab" keys in a loadout string, in order, as bare GUIDs. Index 0 is the
-	//! character prefab. The game writes bare GUIDs, Workbench full resource names ("{GUID}Prefabs/..."), so a
-	//! string captured in Workbench compares equal to the same gear captured on a server.
-	static void ExtractPrefabs(string loadout, notnull array<string> prefabs)
-	{
-		const string KEY = "\"prefab\"";
-		int position = 0;
-		while (true)
-		{
-			int keyAt = loadout.IndexOfFrom(position, KEY);
-			if (keyAt < 0)
-				return;
-
-			int colonAt = loadout.IndexOfFrom(keyAt + KEY.Length(), ":");
-			if (colonAt < 0)
-				return;
-
-			int openAt = loadout.IndexOfFrom(colonAt + 1, "\"");
-			if (openAt < 0)
-				return;
-
-			int closeAt = loadout.IndexOfFrom(openAt + 1, "\"");
-			if (closeAt < 0)
-				return;
-
-			prefabs.Insert(ToGuid(loadout.Substring(openAt + 1, closeAt - openAt - 1)));
-			position = closeAt + 1;
-		}
-	}
 }

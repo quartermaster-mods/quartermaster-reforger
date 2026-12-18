@@ -238,16 +238,7 @@ class QM_LockerComponent : ScriptComponent
 		if (factionKey.IsEmpty() && roles.IsEmpty())
 			return string.Empty;
 
-		string joined;
-		foreach (int i, string roleId : roles)
-		{
-			if (i > 0)
-				joined += ",";
-
-			joined += roleId;
-		}
-
-		return factionKey + "|" + joined;
+		return factionKey + "|" + QM_Str.Join(roles, ",");
 	}
 
 	//------------------------------------------------------------------------------------------------

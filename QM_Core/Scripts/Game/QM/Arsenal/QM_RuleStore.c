@@ -64,19 +64,10 @@ class QM_RuleProfile
 			derived = 1;
 
 		// No string.Format for the lists: it cuts its result at about 8000 characters (1361 GUIDs left 482)
-		string text = m_sId + "\n" + derived.ToString() + "\n" + JoinSet(m_Deny);
+		string text = m_sId + "\n" + derived.ToString() + "\n" + QM_Str.JoinSet(m_Deny, ",");
 		foreach (QM_RuleGroup group : m_aGroups)
 		{
-			string categories;
-			foreach (int i, string category : group.m_aCategories)
-			{
-				if (i > 0)
-					categories += ",";
-
-				categories += category;
-			}
-
-			text += "\n" + group.m_sName + "|" + categories + "|" + JoinSet(group.m_Allow);
+			text += "\n" + group.m_sName + "|" + QM_Str.Join(group.m_aCategories, ",") + "|" + QM_Str.JoinSet(group.m_Allow, ",");
 		}
 
 		return text;
@@ -93,7 +84,7 @@ class QM_RuleProfile
 		QM_RuleProfile profile = new QM_RuleProfile();
 		profile.m_sId = lines[0];
 		profile.m_bDerivedAmmo = lines[1].ToInt() == 1;
-		SplitInto(lines[2], profile.m_Deny);
+		QM_Str.SplitSet(lines[2], profile.m_Deny);
 
 		for (int i = 3; i < lines.Count(); i++)
 		{
@@ -105,35 +96,11 @@ class QM_RuleProfile
 			QM_RuleGroup group = new QM_RuleGroup();
 			group.m_sName = parts[0];
 			parts[1].Split(",", group.m_aCategories, true);
-			SplitInto(parts[2], group.m_Allow);
+			QM_Str.SplitSet(parts[2], group.m_Allow);
 			profile.m_aGroups.Insert(group);
 		}
 
 		return profile;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static string JoinSet(notnull set<string> values)
-	{
-		string text;
-		foreach (int i, string value : values)
-		{
-			if (i > 0)
-				text += ",";
-
-			text += value;
-		}
-
-		return text;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void SplitInto(string text, notnull set<string> outValues)
-	{
-		array<string> values = {};
-		text.Split(",", values, true);
-		foreach (string value : values)
-			outValues.Insert(value);
 	}
 }
 

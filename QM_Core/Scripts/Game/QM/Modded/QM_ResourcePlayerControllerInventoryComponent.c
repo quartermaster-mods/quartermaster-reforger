@@ -90,33 +90,4 @@ class QM_TakeCheck
 
 		return FilePath.StripExtension(FilePath.StripPath(item));
 	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Finds the arsenal entry of an item the same way the vanilla RPC does: faction catalog of the arsenal, else the general catalog.
-	protected static SCR_ArsenalItem FindArsenalItem(RplId resourceComponentRplId, ResourceName item)
-	{
-		SCR_EntityCatalogManagerComponent catalogManager = SCR_EntityCatalogManagerComponent.GetInstance();
-		if (!catalogManager || !resourceComponentRplId.IsValid())
-			return null;
-
-		SCR_ResourceComponent resourceComponent = SCR_ResourceComponent.Cast(Replication.FindItem(resourceComponentRplId));
-		if (!resourceComponent || !resourceComponent.GetOwner())
-			return null;
-
-		SCR_Faction faction;
-		SCR_ArsenalComponent arsenal = SCR_ArsenalComponent.FindArsenalComponent(resourceComponent.GetOwner());
-		if (arsenal)
-			faction = arsenal.GetAssignedFaction();
-
-		SCR_EntityCatalogEntry entry;
-		if (faction)
-			entry = catalogManager.GetEntryWithPrefabFromGeneralOrFactionCatalog(EEntityCatalogType.ITEM, item, faction);
-		else
-			entry = catalogManager.GetEntryWithPrefabFromCatalog(EEntityCatalogType.ITEM, item);
-
-		if (!entry)
-			return null;
-
-		return SCR_ArsenalItem.Cast(entry.GetEntityDataOfType(SCR_ArsenalItem));
-	}
 }
