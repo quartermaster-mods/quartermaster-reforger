@@ -273,16 +273,7 @@ class QM_SettingChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	void QM_Setup()
 	{
-		string text = QM_SettingsEditorAttributes.TextKey(m_sQM_Key);
-		if (!m_UIInfo)
-			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
-
-		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_SettingsEditorAttributes.CategoryFor(m_sQM_Key);
-
-		if (m_Layout.IsEmpty())
-			m_Layout = QM_LockerEditorAttributes.LAYOUT_SELECTION;
-
+		QM_InitSetting(m_sQM_Key, QM_LockerEditorAttributes.LAYOUT_SELECTION);
 		m_bUseIcon = false;
 		array<string> values = {};
 		QM_SettingsEditorAttributes.GetChoices(m_sQM_Key, values);
@@ -369,15 +360,7 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	void QM_Setup()
 	{
-		string text = QM_SettingsEditorAttributes.TextKey(m_sQM_Key);
-		if (!m_UIInfo)
-			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
-
-		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_SettingsEditorAttributes.CategoryFor(m_sQM_Key);
-
-		if (m_Layout.IsEmpty())
-			m_Layout = QM_SettingsEditorAttributes.LAYOUT_CHECKBOX;
+		QM_InitSetting(m_sQM_Key, QM_SettingsEditorAttributes.LAYOUT_CHECKBOX);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -492,16 +475,7 @@ class QM_KitItemsEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	void QM_Setup()
 	{
-		string text = QM_SettingsEditorAttributes.TextKey(KEY);
-		if (!m_UIInfo)
-			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
-
-		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_SettingsEditorAttributes.CategoryFor(KEY);
-
-		if (m_Layout.IsEmpty())
-			m_Layout = QM_SettingsEditorAttributes.LAYOUT_MULTI;
-
+		QM_InitSetting(KEY, QM_SettingsEditorAttributes.LAYOUT_MULTI);
 		m_bUseIcon = false;
 		m_iButtonsOnRow = 3;
 	}
@@ -588,16 +562,7 @@ class QM_IfakItemsEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	void QM_Setup()
 	{
-		string text = QM_SettingsEditorAttributes.TextKey(KEY);
-		if (!m_UIInfo)
-			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
-
-		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_SettingsEditorAttributes.CategoryFor(KEY);
-
-		if (m_Layout.IsEmpty())
-			m_Layout = QM_SettingsEditorAttributes.LAYOUT_MULTI;
-
+		QM_InitSetting(KEY, QM_SettingsEditorAttributes.LAYOUT_MULTI);
 		m_bUseIcon = false;
 		// One per row, the full width for "Name (Mod)": two per row cut the labels (Ben, 18 December 2026)
 		m_iButtonsOnRow = 1;
@@ -731,15 +696,7 @@ class QM_SettingNumberEditorAttribute : SCR_BaseValueListEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	void QM_Setup()
 	{
-		string text = QM_SettingsEditorAttributes.TextKey(m_sQM_Key);
-		if (!m_UIInfo)
-			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
-
-		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_SettingsEditorAttributes.CategoryFor(m_sQM_Key);
-
-		if (m_Layout.IsEmpty())
-			m_Layout = QM_SettingsEditorAttributes.LAYOUT_SLIDER;
+		QM_InitSetting(m_sQM_Key, QM_SettingsEditorAttributes.LAYOUT_SLIDER);
 	}
 
 	//------------------------------------------------------------------------------------------------

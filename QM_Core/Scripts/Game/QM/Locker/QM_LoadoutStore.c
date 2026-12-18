@@ -742,7 +742,9 @@ class QM_LoadoutStore
 				context.EndObject();
 			}
 
-			if (!loadout.m_sData.IsEmpty())
+			// The vanilla text only while it could not be read into "gear" (review 18 December 2026: every capture
+			// stored both, the file was twice as long); an old file loses it on the first write after the conversion
+			if (!gear && !loadout.m_sData.IsEmpty())
 				context.WriteValue("data", loadout.m_sData);
 
 			if (QM_QuickSlots.HasEntries(loadout.m_aQuickSlots))

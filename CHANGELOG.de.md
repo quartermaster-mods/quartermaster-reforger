@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Geändert] loadouts.json und roles.json speichern nur noch „gear“: Der Vanilla-Loadout-Text („data“) steht nicht mehr daneben; eine ältere Datei verliert ihn beim nächsten Speichern, sobald er umgewandelt ist.
+
 [Geändert] Spind-Menü, Verwalten: F öffnet den Speicherdialog für das angezeigte Loadout, um Name, Fraktionen und Rollen zu ändern; ersetzt „Umbenennen“ und das Durchschalten der Rolle.
 
 [Geändert] GM-Einstellungen: Eine dritte Seite „QM-Loadouts“ enthält IFAK, Basiskit, Speichern und Spind-Einstellungen; die Hauptseite bleibt mit ACE Medical kurz.

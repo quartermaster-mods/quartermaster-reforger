@@ -134,15 +134,7 @@ class QM_LockerFactionEditorAttribute : SCR_BasePresetsEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	void QM_Setup()
 	{
-		if (!m_UIInfo)
-			m_UIInfo = QM_EditorAttributeUIInfo.Create("#QM_Locker_AttrFaction_Name", "#QM_Locker_AttrFaction_Description");
-
-		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_LockerEditorAttributes.CATEGORY_ENTITY;
-
-		if (m_Layout.IsEmpty())
-			m_Layout = QM_LockerEditorAttributes.LAYOUT_SELECTION;
-
+		QM_InitAttribute("#QM_Locker_AttrFaction_Name", "#QM_Locker_AttrFaction_Description", QM_LockerEditorAttributes.CATEGORY_ENTITY, QM_LockerEditorAttributes.LAYOUT_SELECTION);
 		// Text buttons: "All factions" has no icon
 		m_iButtonsOnRow = 4;
 		m_bUseIcon = false;
@@ -222,15 +214,7 @@ class QM_LockerRolesEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	void QM_Setup()
 	{
-		if (!m_UIInfo)
-			m_UIInfo = QM_EditorAttributeUIInfo.Create("#QM_Locker_AttrRoles_Name", "#QM_Locker_AttrRoles_Description");
-
-		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_LockerEditorAttributes.CATEGORY_ENTITY;
-
-		if (m_Layout.IsEmpty())
-			m_Layout = QM_LockerEditorAttributes.LAYOUT_MULTI_SELECTION;
-
+		QM_InitAttribute("#QM_Locker_AttrRoles_Name", "#QM_Locker_AttrRoles_Description", QM_LockerEditorAttributes.CATEGORY_ENTITY, QM_LockerEditorAttributes.LAYOUT_MULTI_SELECTION);
 		m_iButtonsOnRow = 3;
 		m_bUseIcon = false;
 	}

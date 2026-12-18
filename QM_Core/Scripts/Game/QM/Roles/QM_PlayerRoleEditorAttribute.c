@@ -11,15 +11,7 @@ class QM_PlayerRoleEditorAttribute : SCR_BasePresetsEditorAttribute
 	//------------------------------------------------------------------------------------------------
 	void QM_Setup()
 	{
-		if (!m_UIInfo)
-			m_UIInfo = QM_EditorAttributeUIInfo.Create("#QM_Role_AttrName", "#QM_Role_AttrDescription");
-
-		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_LockerEditorAttributes.CATEGORY_ENTITY;
-
-		if (m_Layout.IsEmpty())
-			m_Layout = QM_LockerEditorAttributes.LAYOUT_SELECTION;
-
+		QM_InitAttribute("#QM_Role_AttrName", "#QM_Role_AttrDescription", QM_LockerEditorAttributes.CATEGORY_ENTITY, QM_LockerEditorAttributes.LAYOUT_SELECTION);
 		m_iButtonsOnRow = 3;
 		m_bUseIcon = false;
 	}

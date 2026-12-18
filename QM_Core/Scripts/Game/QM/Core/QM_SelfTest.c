@@ -330,9 +330,10 @@ class QM_SelfTest
 			return;
 		}
 
-		if (reloaded.m_sData != data)
+		// The file keeps "gear" only; the vanilla text is no longer written next to it (review 18 December 2026)
+		if (!reloaded.m_sData.IsEmpty())
 		{
-			QM_Log.Error("Test", "QM_SelfTest_Failed", string.Format("loadout data changed in the file round trip (%1 -> %2 characters)", data.Length(), reloaded.m_sData.Length()));
+			QM_Log.Error("Test", "QM_SelfTest_Failed", string.Format("loadouts.json still holds the vanilla text next to the gear (%1 characters)", reloaded.m_sData.Length()));
 			return;
 		}
 
@@ -352,7 +353,7 @@ class QM_SelfTest
 		QM_Log.Info("Test", "QM_SelfTest_RoundTrip", string.Format("loadout %1 survived write and read (%2 characters, roles kept)", reloaded.m_sId, data.Length()));
 
 		SCR_Faction us = SCR_Faction.Cast(GetGame().GetFactionManager().GetFactionByKey("US"));
-		QM_Log.Info("Test", "QM_SelfTest_Cost", string.Format("vanilla supply cost of the loadout: %1", QM_CostService.ComputeCost(reloaded.m_sData, us)));
+		QM_Log.Info("Test", "QM_SelfTest_Cost", string.Format("vanilla supply cost of the loadout: %1", QM_CostService.ComputeCost(data, us)));
 
 		string report;
 		bool applied = QM_LoadoutApplier.ApplyModel(target, reloaded.GetGear(), reloaded.m_sFactions, report);
@@ -2338,7 +2339,8 @@ class QM_SelfTest
 		medic = QM_RoleStore.Get().Find("medic");
 
 		QM_BaseKitEntry reloaded = medic.FindBaseKit("US");
-		bool sameData = reloaded && reloaded.m_sData == data;
+		// Only "gear" goes through the file (review 18 December 2026); the gear must come back unchanged
+		bool sameData = reloaded && reloaded.m_sData.IsEmpty() && reloaded.GetGear();
 
 		ResourceName prefab = QM_RoleService.ResolvePrefab(medic, us, GetGame().GetLoadoutManager());
 		IEntity character = Spawn(prefab, Vector(1178, 2, 3295));

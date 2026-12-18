@@ -637,7 +637,8 @@ class QM_RoleStore
 					context.EndObject();
 				}
 
-				if (!entry.m_sData.IsEmpty())
+				// As in loadouts.json: the vanilla text only while it could not be read into "gear"
+				if (!gear && !entry.m_sData.IsEmpty())
 					context.WriteValue("data", entry.m_sData);
 
 				if (QM_QuickSlots.HasEntries(entry.m_aQuickSlots))
