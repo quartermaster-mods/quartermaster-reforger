@@ -18,6 +18,9 @@ class QM_SettingsEditorAttributes
 	static const ResourceName CATEGORY_LOADOUTS = "{F8567D439766A254}Configs/Editor/AttributeCategories/QM_Loadouts.conf";
 	//! Keys on the loadouts page (CategoryFor); every locker.* key too
 	static const string LOADOUT_SETTINGS = "arsenal.ifak kits.withoutRoles kits.items radio capture.allowed";
+	//! Keys on the setup page, at its top (Ben, 19 December 2026: QM roles is what QM is about); the settings list
+	//! goes into the editor before the setup list (QM_LockerEditorAttributes.c, QM_AppendLockerAttributes)
+	static const string SETUP_SETTINGS = "roles.enabled roles.limitScope deploy.roleOnMap roles.lockAfterFirstChoice";
 
 	//! Layouts of the vanilla game settings (Edit.conf: checkbox :252, slider :260) and button boxes
 	static const ResourceName LAYOUT_CHECKBOX = "{D0F3CE0C63A5AEBB}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_Checkbox.layout";
@@ -116,10 +119,15 @@ class QM_SettingsEditorAttributes
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The page a settings key belongs to: the loadouts page for LOADOUT_SETTINGS and locker.*, else the main page
+	//! The page a settings key belongs to: the setup page for SETUP_SETTINGS, the loadouts page for LOADOUT_SETTINGS
+	//! and locker.*, else the main page
 	static ResourceName CategoryFor(string key)
 	{
 		array<string> keys = {};
+		SETUP_SETTINGS.Split(" ", keys, true);
+		if (keys.Contains(key))
+			return QM_SetupEditorAttributes.CATEGORY;
+
 		LOADOUT_SETTINGS.Split(" ", keys, true);
 		if (keys.Contains(key) || key.StartsWith("locker."))
 			return CATEGORY_LOADOUTS;

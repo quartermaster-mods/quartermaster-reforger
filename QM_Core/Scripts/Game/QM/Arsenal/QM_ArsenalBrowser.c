@@ -37,6 +37,8 @@ class QM_ArsenalBrowser
 	static const int ACTION_REVIEW = 6;
 	static const int ACTION_CONFIRM = 7;
 	static const int ACTION_DISCARD = 8;
+	//! Counts per faction of one mod (view Mod > Faction, Ben 19 December 2026); arg: the mod ID, no faction needed
+	static const int ACTION_SUMMARY_MOD = 9;
 	//! Lines of the review text per target; the rest is counted (rule 11)
 	protected static const int REVIEW_MODS = 6;
 
@@ -800,6 +802,12 @@ class QM_ArsenalBrowser
 				return;
 			}
 
+			case ACTION_SUMMARY_MOD:
+			{
+				controller.QM_SendArsenal(ACTION_SUMMARY_MOD, Get().SummaryOfMod(target, arg));
+				return;
+			}
+
 			case ACTION_WHY:
 			{
 				controller.QM_SendArsenal(ACTION_WHY, arg + "\n" + Get().WhyOff(factionKey, target, arg));
@@ -1318,6 +1326,45 @@ class QM_ArsenalBrowser
 		string text = factionKey + "|" + Diff(staged);
 		foreach (string modId, int count : total)
 			text += "\n" + modId + "|" + on.Get(modId) + "|" + count + "|" + switchedOn.Get(modId);
+
+		return text;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Counts per faction of the mission for one mod and target (view Mod > Faction, Ben 19 December 2026):
+	//! "modId|staged", then "faction|on|total|switchedOn" per faction
+	protected string SummaryOfMod(string target, string modId)
+	{
+		array<ResourceName> prefabs = {};
+		GetItems(prefabs);
+		array<ResourceName> ofMod = {};
+		foreach (ResourceName prefab : prefabs)
+		{
+			if (ModOf(prefab) == modId)
+				ofMod.Insert(prefab);
+		}
+
+		string staged;
+		string text = modId + "|" + Diff(staged);
+		array<Faction> factions = {};
+		GetGame().GetFactionManager().GetFactionsList(factions);
+		foreach (Faction faction : factions)
+		{
+			string key = faction.GetFactionKey();
+			int on, switchedOn;
+			foreach (ResourceName item : ofMod)
+			{
+				string state = StateOf(item, key, target);
+				if (state == STATE_ON || state == STATE_ON_DEFAULT)
+					on++;
+
+				if (state == STATE_ON || state == STATE_BLOCKED || state == STATE_MISSING)
+					switchedOn++;
+			}
+
+			// Joined with + (rule 11)
+			text += "\n" + key + "|" + on + "|" + ofMod.Count() + "|" + switchedOn;
+		}
 
 		return text;
 	}

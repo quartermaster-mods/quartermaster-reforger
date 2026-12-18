@@ -8,6 +8,10 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Added] Arsenal browser: on the first list RB (E) switches between Faction > Mod and Mod > Faction.
+
+[Changed] GM settings: "QM roles" and its three settings sit at the top of the "QM setup" page.
+
 [Fixed] Large modsets and groups: the locker offer, preview, admin list, arsenal browser, role manager and quick bar travel in parts like the item rules, so long lists can no longer arrive cut off.
 
 [Changed] loadouts.json and roles.json keep only "gear": the vanilla loadout text ("data") is no longer stored next to it; an older file loses it on the next save once it is converted.

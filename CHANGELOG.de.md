@@ -8,6 +8,10 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Hinzugefügt] Arsenal-Browser: Auf der ersten Liste schaltet RB (E) zwischen Fraktion > Mod und Mod > Fraktion um.
+
+[Geändert] GM-Einstellungen: „QM roles“ mit seinen drei Einstellungen steht oben auf der Seite „QM-Setup“.
+
 [Behoben] Große Modsets und Gruppen: Spind-Angebot, Vorschau, Verwalten-Liste, Arsenal-Browser, Rollenverwaltung und Schnellleiste werden wie die Item-Regeln in Teilen übertragen, lange Listen kommen nicht mehr abgeschnitten an.
 
 [Geändert] loadouts.json und roles.json speichern nur noch „gear“: Der Vanilla-Loadout-Text („data“) steht nicht mehr daneben; eine ältere Datei verliert ihn beim nächsten Speichern, sobald er umgewandelt ist.
