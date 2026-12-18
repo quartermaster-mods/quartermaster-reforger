@@ -278,7 +278,8 @@ class QM_InventoryGuard
 	//------------------------------------------------------------------------------------------------
 	//! A part that comes with the item it sits in, for example the pouches, holster and canteen holder of an ALICE
 	//! vest: it hangs in another item, not on the character, and no arsenal catalog lists it, so nobody can take it
-	//! on its own. Without this, "unclassified: deny" removed them from a vest the role may wear. Catalogued items
+	//! on its own. A catalogued part counts too when its attributes hide it and forbid dragging (QM_ItemDatabase.IsHiddenPart);
+	//! visible parts such as armour plates are checked as before. Without this, "unclassified: deny" removed them from a vest the role may wear. Catalogued items
 	//! inside clothing (a rifle in a backpack) are still checked. During play OnItemAdded also asks ArrivedWithParent,
 	//! so an uncatalogued item put into a backpack later is checked as before; the spawn sweep sees parts and
 	//! container together anyway.
@@ -292,7 +293,12 @@ class QM_InventoryGuard
 			return false;
 
 		QM_ItemInfo info = QM_ItemDatabase.Get().Find(PrefabOf(item));
-		return !info || !info.m_bCatalogued;
+		if (!info || !info.m_bCatalogued)
+			return true;
+
+		// Catalogued, but hidden from the inventory and not draggable: a built-in part such as the storage of a GRS
+		// backpack, also when an admin switched it off for everyone (Baku's log, 13 December 2026: 45 removed)
+		return QM_ItemDatabase.IsHiddenPart(info);
 	}
 
 	//------------------------------------------------------------------------------------------------

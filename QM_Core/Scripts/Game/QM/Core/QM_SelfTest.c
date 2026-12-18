@@ -259,6 +259,7 @@ class QM_SelfTest
 		RunEditableLockerCase();
 		RunSpawnSweepCase();
 		RunBuiltInPartsCase();
+		RunHiddenPartsCase();
 		RunInheritedAllowCase();
 		RunCaptureNameCase();
 		RunLongStringCase();
@@ -1623,6 +1624,41 @@ class QM_SelfTest
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "spawn sweep case: " + result);
 
 		SCR_EntityHelper.DeleteEntityAndChildren(character);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Hidden built-in parts (QM_ItemDatabase.IsHiddenPart): a STANAG magazine is not hidden; with GRS loaded (Fsch modset)
+	//! the storage of its backpacks is, its level 4 plate is not
+	protected static void RunHiddenPartsCase()
+	{
+		QM_ItemDatabase database = QM_ItemDatabase.Get();
+		QM_ItemInfo stanag = database.FindOrClassify(US_STANAG);
+		bool stanagHidden = true;
+		if (stanag)
+			stanagHidden = QM_ItemDatabase.IsHiddenPart(stanag);
+
+		bool stanagOk = !stanagHidden;
+		string result = string.Format("STANAG hidden %1", stanagHidden);
+
+		bool grs = true;
+		QM_ItemInfo storage = database.FindOrClassify("{1E85BB5661014294}Prefabs/Item/GRS_BackpackStorage.et");
+		QM_ItemInfo plate = database.FindOrClassify("{CCBF0FD1B25F473A}Prefabs/Equipment/Armor_Plates/Front/GRS_Front_Plate_Level_4.et");
+		if (storage && plate)
+		{
+			bool storageHidden = QM_ItemDatabase.IsHiddenPart(storage);
+			bool plateHidden = QM_ItemDatabase.IsHiddenPart(plate);
+			grs = storageHidden && !plateHidden;
+			result += string.Format(", GRS backpack storage hidden %1, level 4 plate hidden %2", storageHidden, plateHidden);
+		}
+		else
+		{
+			result += ", GRS not loaded";
+		}
+
+		if (stanagOk && grs)
+			QM_Log.Info("Test", "QM_SelfTest_HiddenParts", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "hidden parts: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

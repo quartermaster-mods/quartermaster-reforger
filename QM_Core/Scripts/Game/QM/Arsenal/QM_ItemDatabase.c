@@ -61,6 +61,8 @@ class QM_ItemInfo
 	ref array<string> m_aWells = {};
 	//! True if any arsenal catalog lists the prefab (faction or general)
 	bool m_bCatalogued;
+	//! Hidden from the inventory and not draggable (QM_ItemDatabase.IsHiddenPart): -1 not read yet, 0 no, 1 yes
+	int m_iHidden = -1;
 
 	//------------------------------------------------------------------------------------------------
 	bool IsListedBy(string factionKey)
@@ -540,6 +542,40 @@ class QM_ItemDatabase
 	{
 		return category == QM_ItemCategory.RIFLE || category == QM_ItemCategory.MG || category == QM_ItemCategory.PISTOL
 			|| category == QM_ItemCategory.SNIPER || category == QM_ItemCategory.LAUNCHER;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A part nobody can move on its own: its item attributes hide it from the inventory and forbid dragging
+	//! (SCR_ItemAttributeCollection m_bVisible, m_bDraggable, both "1" by default, SCR_ItemAttributeCollection.c:14-17),
+	//! for example the built-in storage of GRS backpacks (GRS_BackpackStorage.et). Read on first use and kept, so the
+	//! start-up does not read 2000 prefabs (storage components inherit InventoryItemComponent,
+	//! BaseInventoryStorageComponent.c:16).
+	static bool IsHiddenPart(notnull QM_ItemInfo info)
+	{
+		if (info.m_iHidden >= 0)
+			return info.m_iHidden == 1;
+
+		info.m_iHidden = 0;
+		Resource resource = Resource.Load(info.m_sPrefab);
+		if (!resource || !resource.IsValid())
+			return false;
+
+		IEntityComponentSource item = SCR_BaseContainerTools.FindComponentSource(resource, InventoryItemComponent);
+		if (!item)
+			return false;
+
+		BaseContainer attributes = item.GetObject("Attributes");
+		if (!attributes)
+			return false;
+
+		bool visible = true;
+		bool draggable = true;
+		attributes.Get("m_bVisible", visible);
+		attributes.Get("m_bDraggable", draggable);
+		if (!visible && !draggable)
+			info.m_iHidden = 1;
+
+		return info.m_iHidden == 1;
 	}
 
 	//------------------------------------------------------------------------------------------------

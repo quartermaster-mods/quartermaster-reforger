@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Behoben] Der Inventar-Wächter entfernt keine Einbauteile mehr, die im Inventar unsichtbar sind und nicht gezogen werden können, etwa das Fach der GRS-Rucksäcke und -Backpanels („GRS: Bags Storage Component“), wenn sie mit ihrem Rucksack, ihrer Weste oder Kleidung ankommen, auch wenn der Arsenal-Browser sie für alle ausgeschaltet hat. Sichtbare Teile wie Schutzplatten prüft er wie bisher.
+
 [Hinzugefügt] „Feindliche Waffen (Kiste und Beute)“ (`arsenal.enemyWeapons`) hat einen dritten Wert, „Nur aufheben“ (`pickup`): Feindwaffen und ihre Munition kommen nie aus der Kiste, aber jeder darf sie vom Boden, von Toten und aus Fahrzeugen aufheben, egal welche Rolle. „Arsenal: feindliche Waffen/Kleidung“ heißen jetzt „Feindliche Waffen/Kleidung (Kiste und Beute)“, weil sie schon immer auch für Beute galten.
 
 [Geändert] Die Einstellungsseite ist nach Bereichen sortiert: Rollen, Grundausstattung, QM-Kiste, Arsenal, Spawn und Funk, Zugriff und GM-Rechte. Einstellungen, die von der darüber abhängen, sind mit dem Vanilla-Pfeil eingerückt: die Rollen-Optionen und „Ohne Rollen: Grundausstattung“ unter „QM-Rollen“, „Grundausstattung: Funkgerät“ unter „Grundausstattung: Items“, die Prüfung von Aufgehobenem unter dem Inventar-Wächter.
