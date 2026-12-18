@@ -7,6 +7,8 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 {
 	protected static const ResourceName BASE_LAYOUT = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
 	protected static const ResourceName EDITBOX_LAYOUT = "{0022F0B45ADBC5AC}UI/layouts/WidgetLibrary/EditBox/WLib_EditBox.layout";
+	//! Role choice (SCR_SpinBoxComponent, SCR_SpinBoxComponent.c:1)
+	protected static const ResourceName SPINBOX_LAYOUT = "{C9DF0E6590F6C388}UI/layouts/WidgetLibrary/SpinBox/WLib_SpinBox.layout";
 	//! Name without a QM role or a readable soldier type
 	protected static const string DEFAULT_NAME = "Loadout";
 
@@ -20,6 +22,10 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	protected bool m_bSent;
 	//! Loadout management: the loadout to rename; empty: capture
 	protected string m_sRenameId;
+	//! Capture: the role the loadout is for, one entry per spin box item (role ID, "*" for every role)
+	protected SCR_SpinBoxComponent m_RoleChoice;
+	protected ref array<string> m_aRoleIds = {};
+	protected IEntity m_User;
 
 	//------------------------------------------------------------------------------------------------
 	//! Opens the dialog for this locker (client, from QM_CaptureLoadoutAction)
@@ -39,6 +45,7 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		QM_CaptureDialog dialog = new QM_CaptureDialog();
 		dialog.m_Locker = locker;
 		dialog.m_sSuggested = SuggestName(locker, user);
+		dialog.m_User = user;
 		s_Current = dialog;
 		if (!CreateByPreset(preset, dialog))
 			s_Current = null;
@@ -152,6 +159,55 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		m_Editbox.m_OnTextChange.Insert(OnTextChange);
 		m_Editbox.m_OnConfirm.Insert(OnEditboxConfirm);
 		GetGame().GetWorkspace().SetFocusedWidget(m_Editbox.GetRootWidget());
+		if (m_sRenameId.IsEmpty())
+			AddRoleChoice(container);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Capture: a spin box with the QM roles of the player's faction (the role slots the deploy menu shows,
+	//! QM_RoleSlotLoadout) and "Every role"; the own role is preselected. Without QM roles there is no choice.
+	protected void AddRoleChoice(Widget container)
+	{
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		SCR_Faction faction = QM_RuleEngine.FactionOf(m_User);
+		if (!loadoutManager || !faction)
+			return;
+
+		array<ref SCR_BasePlayerLoadout> loadouts = {};
+		loadoutManager.GetPlayerLoadoutsByFaction(faction, loadouts);
+		array<string> names = {};
+		foreach (SCR_BasePlayerLoadout loadout : loadouts)
+		{
+			QM_RoleSlotLoadout slot = QM_RoleSlotLoadout.Cast(loadout);
+			if (!slot || !slot.QM_IsActive() || m_aRoleIds.Contains(slot.QM_GetRoleId()))
+				continue;
+
+			m_aRoleIds.Insert(slot.QM_GetRoleId());
+			names.Insert(WidgetManager.Translate(slot.GetLoadoutName()));
+		}
+
+		if (m_aRoleIds.IsEmpty())
+			return;
+
+		Widget spinRoot = GetGame().GetWorkspace().CreateWidgets(SPINBOX_LAYOUT, container);
+		if (spinRoot)
+			m_RoleChoice = SCR_SpinBoxComponent.Cast(spinRoot.FindHandler(SCR_SpinBoxComponent));
+
+		if (!m_RoleChoice)
+			return;
+
+		m_aRoleIds.Insert(QM_RoleStore.ANY_FACTION);
+		names.Insert(QM_Text.Get("QM_CaptureDialog_EveryRole"));
+		string own = WidgetManager.Translate(QM_ClientState.GetRoleName(m_Locker));
+		int selected = names.Count() - 1;
+		foreach (int i, string name : names)
+		{
+			m_RoleChoice.AddItem(QM_Text.Get("QM_CaptureDialog_ForRole", name));
+			if (name == own && selected == names.Count() - 1)
+				selected = i;
+		}
+
+		m_RoleChoice.SetCurrentItem(selected, false, false, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -187,7 +243,13 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		if (controller && !m_sRenameId.IsEmpty())
 			controller.QM_RequestManage(m_Locker, QM_LockerDialog.MANAGE_RENAME, m_sRenameId, name);
 		else if (controller)
-			controller.QM_RequestCapture(m_Locker, name);
+		{
+			string roleChoice;
+			if (m_RoleChoice && m_aRoleIds.IsIndexValid(m_RoleChoice.GetCurrentIndex()))
+				roleChoice = m_aRoleIds[m_RoleChoice.GetCurrentIndex()];
+
+			controller.QM_RequestCapture(m_Locker, name, roleChoice);
+		}
 
 		m_bSent = true;
 

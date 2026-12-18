@@ -175,24 +175,25 @@ modded class SCR_PlayerController
 
 	//------------------------------------------------------------------------------------------------
 	//! Client: saves the player's current gear as a new loadout with the name from the name dialog
-	void QM_RequestCapture(IEntity locker, string name)
+	//! \param roleChoice the roles the loadout is for: empty = the player's own QM role, "*" = every role, else a role ID
+	void QM_RequestCapture(IEntity locker, string name, string roleChoice = string.Empty)
 	{
 		RplId lockerId = SCR_EntityHelper.EntityToRplId(locker);
 		if (QM_Authority.IsAuthority())
-			QM_RpcAsk_Capture(lockerId, name);
+			QM_RpcAsk_Capture(lockerId, name, roleChoice);
 		else
-			Rpc(QM_RpcAsk_Capture, lockerId, name);
+			Rpc(QM_RpcAsk_Capture, lockerId, name, roleChoice);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void QM_RpcAsk_Capture(RplId lockerId, string name)
+	protected void QM_RpcAsk_Capture(RplId lockerId, string name, string roleChoice)
 	{
 		IEntity locker;
 		if (lockerId.IsValid())
 			locker = SCR_EntityHelper.RplIdToEntity(lockerId);
 
-		QM_LockerService.Capture(GetControlledEntity(), locker, name);
+		QM_LockerService.Capture(GetControlledEntity(), locker, name, roleChoice);
 	}
 
 	//------------------------------------------------------------------------------------------------

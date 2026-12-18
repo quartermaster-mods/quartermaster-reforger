@@ -618,7 +618,7 @@ class QM_LockerService
 	//------------------------------------------------------------------------------------------------
 	//! Saves the user's current gear as a new loadout of the user's faction, under the name the player typed
 	//! (QM_CaptureDialog). The name is trimmed to NAME_MAX characters; an empty name saves nothing.
-	static void Capture(IEntity user, IEntity locker, string name)
+	static void Capture(IEntity user, IEntity locker, string name, string roleChoice = string.Empty)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
@@ -659,9 +659,16 @@ class QM_LockerService
 
 		s_mLastCaptureAt.Set(playerId, now);
 
-		// A player with a QM role captures a loadout for that role; without one the loadout stays open to all
+		// The capturing player picks the role the loadout is for (design: Arsenal rights, Loadouts; Ben's captures as SL
+		// on 10 December 2026 made every loadout an SL loadout). Empty: the player's own QM role, as before; "*": every
+		// role; a role ID that is no QM role falls back to the own role.
 		array<string> roles = {};
 		string roleId = QM_RoleService.GetRoleId(playerId);
+		if (roleChoice == QM_RoleStore.ANY_FACTION)
+			roleId = string.Empty;
+		else if (!roleChoice.IsEmpty() && QM_RoleService.FindRole(roleChoice))
+			roleId = roleChoice;
+
 		if (!roleId.IsEmpty())
 			roles.Insert(roleId);
 
