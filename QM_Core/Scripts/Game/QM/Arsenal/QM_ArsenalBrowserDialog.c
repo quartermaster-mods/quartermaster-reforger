@@ -61,6 +61,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected string m_sSummaryFaction;
 	//! Switches staged on the server, not saved yet (review page); sent with every summary
 	protected int m_iStaged;
+	//! QM roles on (sent with the summary); off: the IFAK target has no effect
+	protected bool m_bRolesOn = true;
 	protected ref map<string, int> m_mModOn = new map<string, int>();
 	protected ref map<string, int> m_mModCountTotal = new map<string, int>();
 	protected ref map<string, int> m_mModSwitchedOn = new map<string, int>();
@@ -516,6 +518,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			{
 				m_aTargets.Clear();
 				m_aTargets.Insert(QM_ArsenalBrowser.EVERYONE);
+				m_aTargets.Insert(QM_ArsenalBrowser.IFAK);
 				array<string> ids = {};
 				payload.Split("\n", ids, true);
 				foreach (string id : ids)
@@ -545,6 +548,9 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 				m_sSummaryFaction = head[0];
 				if (head.Count() > 1)
 					m_iStaged = head[1].ToInt();
+
+				if (head.Count() > 2)
+					m_bRolesOn = head[2] == "1" || head[2] == "true";
 
 				for (int l = 1; l < lines.Count(); l++)
 				{
@@ -624,9 +630,14 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected void ItemsOf(string mod, string group, notnull array<ResourceName> outPrefabs)
 	{
 		outPrefabs.Clear();
+		bool ifak = GetTarget() == QM_ArsenalBrowser.IFAK;
 		foreach (ResourceName prefab : m_aItems)
 		{
 			if (QM_ArsenalBrowser.ModOf(prefab) != mod)
+				continue;
+
+			// IFAK: medical items only
+			if (ifak && !QM_ArsenalBrowser.IsMedical(prefab))
 				continue;
 
 			if (!group.IsEmpty() && QM_ArsenalFilter.GroupOf(prefab) != group)
@@ -713,8 +724,13 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 		if (m_iLevel == LEVEL_MODS)
 		{
+			array<ResourceName> ofMod = {};
 			foreach (string mod : m_aMods)
-				m_aRows.Insert(mod);
+			{
+				ItemsOf(mod, string.Empty, ofMod);
+				if (!ofMod.IsEmpty())
+					m_aRows.Insert(mod);
+			}
 
 			return;
 		}
@@ -913,6 +929,10 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		{
 			if (GetTarget() == QM_ArsenalBrowser.EVERYONE)
 				m_wHint.SetText(QM_Text.Get("QM_Browser_EveryoneHint"));
+			else if (GetTarget() == QM_ArsenalBrowser.IFAK && !m_bRolesOn)
+				m_wHint.SetText(QM_Text.Get("QM_Browser_IfakHint") + " " + QM_Text.Get("QM_Browser_IfakRolesOff"));
+			else if (GetTarget() == QM_ArsenalBrowser.IFAK)
+				m_wHint.SetText(QM_Text.Get("QM_Browser_IfakHint"));
 			else
 				m_wHint.SetText(QM_Text.Get("QM_Browser_ProfileHint", GetTarget()));
 		}
@@ -1028,6 +1048,9 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	{
 		if (target == QM_ArsenalBrowser.EVERYONE)
 			return QM_Text.Get("QM_Browser_Everyone");
+
+		if (target == QM_ArsenalBrowser.IFAK)
+			return QM_Text.Get("QM_Browser_Ifak");
 
 		return target;
 	}
@@ -1466,6 +1489,8 @@ class QM_ArsenalReviewDialog : SCR_ConfigurableDialogUi
 			string target = parts[0];
 			if (target == QM_ArsenalBrowser.EVERYONE)
 				target = QM_Text.Get("QM_Browser_Everyone");
+			else if (target == QM_ArsenalBrowser.IFAK)
+				target = QM_Text.Get("QM_Browser_Ifak");
 
 			text += target + ": " + QM_Text.Get("QM_Review_Counts", parts[1], parts[2]) + ", " + QM_Text.Get("QM_Review_Reset", parts[3]);
 			if (!parts[4].IsEmpty())

@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Hinzugefügt] Arsenal-Browser-Ziel „IFAK (normale Rollen)“: Der Game Master wählt, welche Sanitätsitems alle Rollen außer dem Sanitäter nehmen dürfen; der Sanitäter nimmt alle. Listet jedes Sanitätsitem der geladenen Mods, gespeichert als „medicalIfak“ in arsenal.json, vor whitelist.json und dem Standard.
+
 [Hinzugefügt] Arsenal-Browser: eine Prüfseite. Schalter werden vorgemerkt und als „vorgemerkt“ markiert; beim Verlassen des Browsers zeigt die Seite je Ziel (Fraktionsarsenal, jedes Rollenprofil) und Mod, was sich ändert und welche Items neu in die Kisten einer Fraktion kommen. „Übernehmen“ speichert arsenal.json und schickt die Regeln einmal, „Verwerfen“ nimmt die Schalter zurück. Ersetzt die Wartezeit von 1 s.
 
 [Geändert] Der Arsenal-Browser beginnt bei den Fraktionen: Fraktion > Mod > Kategorie > Item, mit an/gesamt je Mod.

@@ -23,6 +23,10 @@
 class QM_ArsenalBrowser
 {
 	static const string EVERYONE = "*";
+	//! Target "IFAK (normal roles)" (Ben, 18 December 2026): the medical items roles with the medical_ifak category may
+	//! take; roles with medical_medic (the medic) take every medical item. Saved as "medicalIfak" in arsenal.json, over
+	//! the list of whitelist.json and QM's default (QM_RuleStore.GetDefaultIfak).
+	static const string IFAK = "#ifak";
 
 	static const int ACTION_TARGETS = 0;
 	static const int ACTION_SUMMARY = 1;
@@ -90,6 +94,8 @@ class QM_ArsenalBrowser
 	//! The saved state (arsenal.json as it is) while switches are staged; null: nothing staged. The live rules stay
 	//! those of the file until the Game Master confirms on the review page.
 	protected ref QM_ArsenalBrowser m_Committed;
+	//! GUIDs of the IFAK set here; null: arsenal.json has none, whitelist.json or the default decides
+	protected ref set<string> m_Ifak;
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: loads arsenal.json on first use
@@ -326,6 +332,17 @@ class QM_ArsenalBrowser
 			context.EndArray();
 		}
 
+		array<string> ifak = {};
+		if (context.ReadValue("medicalIfak", ifak) && ifak)
+		{
+			m_Ifak = new set<string>();
+			foreach (string ifakPrefab : ifak)
+			{
+				if (!ifakPrefab.IsEmpty())
+					m_Ifak.Insert(QM_LoadoutApplier.ToGuid(ifakPrefab));
+			}
+		}
+
 		QM_Log.Info("Arsenal", "QM_Browser_Loaded", string.Format("arsenal.json: %1 rules for everyone, %2 profiles, extra items for %3 factions", m_mEveryone.Count(), m_mProfiles.Count(), m_mExtra.Count()));
 	}
 
@@ -417,6 +434,24 @@ class QM_ArsenalBrowser
 		}
 
 		context.EndArray();
+		if (m_Ifak)
+		{
+			// Full resource names where the item is loaded, so the file stays readable
+			BuildGuidMap();
+			array<string> ifakItems = {};
+			foreach (string guid : m_Ifak)
+			{
+				ResourceName ifakPrefab = s_mByGuid.Get(guid);
+				if (ifakPrefab.IsEmpty())
+					ifakPrefab = "{" + guid + "}";
+
+				ifakItems.Insert(ifakPrefab);
+			}
+
+			ifakItems.Sort();
+			context.WriteValue("medicalIfak", ifakItems);
+		}
+
 		return context.SaveToFile(QM_Paths.ARSENAL);
 	}
 
@@ -581,6 +616,14 @@ class QM_ArsenalBrowser
 	//------------------------------------------------------------------------------------------------
 	protected int RuleOf(string target, string prefab)
 	{
+		if (target == IFAK)
+		{
+			if (IfakOf().Contains(QM_LoadoutApplier.ToGuid(prefab)))
+				return 1;
+
+			return -1;
+		}
+
 		map<string, int> rules = m_mEveryone;
 		if (target != EVERYONE)
 			rules = m_mProfiles.Get(target);
@@ -605,6 +648,15 @@ class QM_ArsenalBrowser
 				return STATE_STAGED_OFF;
 
 			return STATE_STAGED_DEFAULT;
+		}
+
+		// IFAK: in the list or not, for every faction
+		if (target == IFAK)
+		{
+			if (rule > 0)
+				return STATE_ON;
+
+			return STATE_OFF;
 		}
 
 		bool inCrate = IsInCrate(prefab, factionKey);
@@ -642,6 +694,30 @@ class QM_ArsenalBrowser
 	//! Server: sets the rule of the prefabs for the target and keeps faction F's extra items in step (no save)
 	void SetRules(notnull array<ResourceName> prefabs, string factionKey, string target, string state)
 	{
+		if (target == IFAK)
+		{
+			// The first switch copies the list that applies now (whitelist.json or the default)
+			if (!m_Ifak)
+			{
+				m_Ifak = new set<string>();
+				foreach (string current : IfakOf())
+					m_Ifak.Insert(current);
+			}
+
+			foreach (ResourceName medical : prefabs)
+			{
+				if (!IsMedical(medical))
+					continue;
+
+				if (state == SET_ON)
+					m_Ifak.Insert(QM_LoadoutApplier.ToGuid(medical));
+				else
+					m_Ifak.RemoveItem(QM_LoadoutApplier.ToGuid(medical));
+			}
+
+			return;
+		}
+
 		map<string, int> rules = m_mEveryone;
 		if (target != EVERYONE)
 		{
@@ -1048,6 +1124,36 @@ class QM_ArsenalBrowser
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: the IFAK set in arsenal.json. \return false if none is set here
+	bool GetIfak(notnull set<string> outGuids)
+	{
+		if (!m_Ifak)
+			return false;
+
+		foreach (string guid : m_Ifak)
+			outGuids.Insert(guid);
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The IFAK that applies: set here, else the live rules' list (whitelist.json or the default)
+	protected set<string> IfakOf()
+	{
+		if (m_Ifak)
+			return m_Ifak;
+
+		return QM_RuleStore.Get().GetContext().m_Ifak;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool IsMedical(ResourceName prefab)
+	{
+		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+		return info && info.m_sCategory == QM_ItemCategory.MEDICAL;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The staged switches against the saved state, per target: "target|on|off|default|mods" lines, mods as
 	//! "mod:count,mod:count" (the first REVIEW_MODS), and "+faction|count" for items added to a faction's crate.
 	//! \return how many switches differ
@@ -1134,6 +1240,28 @@ class QM_ArsenalBrowser
 			text += target + "|" + on + "|" + off + "|" + reset + "|" + mods + "\n";
 		}
 
+		// IFAK: items that join or leave the list
+		set<string> stagedIfak = IfakOf();
+		set<string> savedIfak = m_Committed.IfakOf();
+		int ifakOn, ifakOff;
+		foreach (string inStaged : stagedIfak)
+		{
+			if (!savedIfak.Contains(inStaged))
+				ifakOn++;
+		}
+
+		foreach (string inSaved : savedIfak)
+		{
+			if (!stagedIfak.Contains(inSaved))
+				ifakOff++;
+		}
+
+		if (ifakOn + ifakOff > 0)
+		{
+			total += ifakOn + ifakOff;
+			text += IFAK + "|" + ifakOn + "|" + ifakOff + "|0|\n";
+		}
+
 		foreach (string factionKey, set<string> extra : m_mExtra)
 		{
 			set<string> savedExtra = m_Committed.m_mExtra.Get(factionKey);
@@ -1176,6 +1304,9 @@ class QM_ArsenalBrowser
 		map<string, int> switchedOn = new map<string, int>();
 		foreach (ResourceName prefab : prefabs)
 		{
+			if (target == IFAK && !IsMedical(prefab))
+				continue;
+
 			string mod = ModOf(prefab);
 			total.Set(mod, total.Get(mod) + 1);
 			string state = StateOf(prefab, factionKey, target);
@@ -1188,7 +1319,8 @@ class QM_ArsenalBrowser
 
 		// Joined with +: one line per mod (rule 11); the first line also says how many switches are staged
 		string staged;
-		string text = factionKey + "|" + Diff(staged);
+		// and whether QM roles are on (without roles every medical item is free, the IFAK target does nothing)
+		string text = factionKey + "|" + Diff(staged) + "|" + QM_Config.Get().m_bRolesEnabled;
 		foreach (string modId, int count : total)
 			text += "\n" + modId + "|" + on.Get(modId) + "|" + count + "|" + switchedOn.Get(modId);
 

@@ -275,7 +275,11 @@ class QM_RuleStore
 
 		QM_ArsenalBrowser.Get().GetEveryoneDeny(m_Context.m_NoProfileDeny);
 		QM_ArsenalBrowser.Get().GetEveryoneAllow(m_Context.m_NoProfileAllow);
-		if (m_IfakFromFile)
+		// The arsenal browser's IFAK (target "IFAK (normal roles)") wins over whitelist.json
+		if (QM_ArsenalBrowser.Get().GetIfak(m_Context.m_Ifak))
+		{
+		}
+		else if (m_IfakFromFile)
 		{
 			foreach (string guid : m_IfakFromFile)
 				m_Context.m_Ifak.Insert(guid);

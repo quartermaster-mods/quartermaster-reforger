@@ -260,6 +260,7 @@ class QM_SelfTest
 		RunSpawnSweepCase();
 		RunBuiltInPartsCase();
 		RunHiddenPartsCase();
+		RunIfakTargetCase();
 		RunInheritedAllowCase();
 		RunCaptureNameCase();
 		RunLongStringCase();
@@ -1624,6 +1625,34 @@ class QM_SelfTest
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "spawn sweep case: " + result);
 
 		SCR_EntityHelper.DeleteEntityAndChildren(character);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Arsenal browser target "IFAK (normal roles)" (Ben, 18 December 2026): a medical item joins and leaves the list,
+	//! the rules then release it for medical_ifak; other items are ignored. The file is read again afterwards.
+	protected static void RunIfakTargetCase()
+	{
+		QM_ArsenalBrowser browser = QM_ArsenalBrowser.Get();
+		array<ResourceName> saline = {SALINE};
+		array<ResourceName> rifle = {US_M16};
+		browser.SetRules(saline, "US", QM_ArsenalBrowser.IFAK, QM_ArsenalBrowser.SET_ON);
+		browser.SetRules(rifle, "US", QM_ArsenalBrowser.IFAK, QM_ArsenalBrowser.SET_ON);
+		set<string> on = new set<string>();
+		bool listed = browser.GetIfak(on) && on.Contains(QM_LoadoutApplier.ToGuid(SALINE)) && !on.Contains(QM_LoadoutApplier.ToGuid(US_M16));
+		QM_RuleStore.ReloadFile();
+		bool released = Allows(ProfileWith(QM_ItemCategory.MEDICAL_IFAK), QM_RuleStore.Get().GetContext(), SALINE);
+		browser.SetRules(saline, "US", QM_ArsenalBrowser.IFAK, QM_ArsenalBrowser.SET_OFF);
+		set<string> off = new set<string>();
+		browser.GetIfak(off);
+		bool removed = !off.Contains(QM_LoadoutApplier.ToGuid(SALINE));
+		QM_ArsenalBrowser.ReloadFile();
+		QM_RuleStore.ReloadFile();
+		bool ok = listed && released && removed;
+		string result = string.Format("saline listed %1 (rifle ignored), released for medical_ifak %2, removed again %3", listed, released, removed);
+		if (ok)
+			QM_Log.Info("Test", "QM_SelfTest_IfakTarget", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "IFAK target case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------
