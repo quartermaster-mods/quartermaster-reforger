@@ -51,6 +51,9 @@ class QM_SelfTest
 		if (System.GetCLIParam("qmWeaponSweep", value))
 			GetGame().GetCallqueue().CallLater(StartWeaponSweep, 20000, false);
 
+		if (System.GetCLIParam("qmAmmoProbe", value))
+			GetGame().GetCallqueue().CallLater(AmmoProbe, 15000, false, value);
+
 		if (!System.GetCLIParam("qmSelfTest", value))
 			return;
 
@@ -162,6 +165,40 @@ class QM_SelfTest
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "faction opened case: " + result);
 
 		RunAll();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Development only (-qmAmmoProbe rifleman): reads the live rules (the server's own arsenal.json, whitelist.json)
+	//! and logs, for that profile as US, which test ammo each arsenal.ammo mode allows. Changes nothing: the mode is
+	//! set back afterwards.
+	protected static void AmmoProbe(string profileId)
+	{
+		QM_RuleStore store = QM_RuleStore.Get();
+		QM_RuleContext context = store.GetContext();
+		QM_RuleProfile profile = store.FindProfile(profileId);
+		if (!profile)
+		{
+			QM_Log.Error("Test", "QM_SelfTest_AmmoProbe", "no profile " + profileId + "; loaded: " + store.GetProfileIdList());
+			return;
+		}
+
+		array<ResourceName> items = {US_STANAG, US_40MM_HE, USSR_MAGAZINE,
+			"{262F0D09C4130826}Prefabs/Weapons/Ammo/Ammo_Grenade_HE_VOG25.et",
+			"{A6737DA00653A39C}Prefabs/Weapons/Magazines/Box_762x54_PK_100rnd_Ball.et"};
+		array<string> modes = {QM_Config.AMMO_ROLE, QM_Config.AMMO_FACTION, QM_Config.AMMO_ALL};
+		string before = context.m_sAmmoMode;
+		foreach (string mode : modes)
+		{
+			context.m_sAmmoMode = mode;
+			foreach (ResourceName item : items)
+			{
+				string reason;
+				bool allowed = QM_RuleEngine.Evaluate(profile, context, item, reason, "US");
+				QM_Log.Info("Test", "QM_SelfTest_AmmoProbe", string.Format("%1 %2: %3 %4 (%5)", profileId, mode, allowed, FilePath.StripPath(item), reason));
+			}
+		}
+
+		context.m_sAmmoMode = before;
 	}
 
 	//------------------------------------------------------------------------------------------------
