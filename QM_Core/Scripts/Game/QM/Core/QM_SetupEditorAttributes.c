@@ -809,6 +809,12 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 	protected ref ScriptInvoker m_QM_OnEntriesChanged;
 
 	//------------------------------------------------------------------------------------------------
+	string QM_GetKey()
+	{
+		return m_sQM_Key;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Global attributes may be listed more than once per class (SCR_BaseEditorAttribute.c:101-107)
 	override bool BoolAllowDuplicate()
 	{
@@ -833,7 +839,11 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			m_UIInfo = QM_EditorAttributeUIInfo.Create(name, text + "_Description");
 		}
 
-		if (m_CategoryConfig.IsEmpty())
+		// The radio sits on the settings page under the base kit items (Ben, 19 December 2026); it is still staged
+		// and applied by QM_SetupBuilder, which writes roles.json
+		if (m_CategoryConfig.IsEmpty() && m_sQM_Key == QM_SetupEditorAttributes.KEY_RADIO)
+			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+		else if (m_CategoryConfig.IsEmpty())
 			m_CategoryConfig = QM_SetupEditorAttributes.CATEGORY;
 
 		// Dropdowns: a long list of sets overflowed as buttons (Ben, 11 December 2026)

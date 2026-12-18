@@ -44,7 +44,10 @@ class QM_SettingsEditorAttributes
 			QM_SettingToggleEditorAttribute toggle = QM_SettingToggleEditorAttribute.Cast(attribute);
 			QM_SettingChoiceEditorAttribute choice = QM_SettingChoiceEditorAttribute.Cast(attribute);
 			QM_SettingNumberEditorAttribute number = QM_SettingNumberEditorAttribute.Cast(attribute);
-			if (toggle)
+			QM_SetupChoiceEditorAttribute setupChoice = QM_SetupChoiceEditorAttribute.Cast(attribute);
+			if (setupChoice)
+				key = "setup." + setupChoice.QM_GetKey();
+			else if (toggle)
 				key = toggle.QM_GetKey();
 			else if (choice)
 				key = choice.QM_GetKey();
@@ -166,6 +169,11 @@ class QM_SettingsEditorAttributes
 			QM_SettingNumberEditorAttribute number = QM_SettingNumberEditorAttribute.Cast(list.GetAttribute(i));
 			if (number)
 				number.QM_Setup();
+
+			// The base kit radio (Ben, 19 December 2026): a setup question shown under the base kit items
+			QM_SetupChoiceEditorAttribute setupChoice = QM_SetupChoiceEditorAttribute.Cast(list.GetAttribute(i));
+			if (setupChoice)
+				setupChoice.QM_Setup();
 
 			QM_KitItemsEditorAttribute kitItems = QM_KitItemsEditorAttribute.Cast(list.GetAttribute(i));
 			if (kitItems)
@@ -377,7 +385,26 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 			return;
 
 		manager.SetAttributeEnabled(QM_KitItemsEditorAttribute, s_bQM_PageRolesOn || s_bQM_PageKitsWithoutRoles);
+		QM_UpdateRadioRow(manager);
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The base kit radio row acts only while base kits act and their radio button is on
+	static void QM_UpdateRadioRow(notnull SCR_AttributesManagerEditorComponent manager)
+	{
+		bool kitsAct = s_bQM_PageRolesOn || s_bQM_PageKitsWithoutRoles;
+		QM_SettingsEditorAttributes.EnableKeys(manager, "setup." + QM_SetupEditorAttributes.KEY_RADIO, kitsAct && s_bQM_PageKitRadio);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The base kit items row reports its radio button (QM_KitItemsEditorAttribute)
+	static void QM_SetPageKitRadio(bool on)
+	{
+		s_bQM_PageKitRadio = on;
+	}
+
+	//! kits.radio as the open settings page shows it
+	protected static bool s_bQM_PageKitRadio = true;
 
 	//! roles.enabled and kits.withoutRoles as the open settings page shows them
 	protected static bool s_bQM_PageRolesOn;
@@ -454,6 +481,18 @@ class QM_KitItemsEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 			QM_BaseKit.AllowKitItems(switchedOn, playerID);
 
 		QM_ConfigReload.ScheduleApply_S();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The radio button greys out the radio choice below (QM_SettingToggleEditorAttribute.QM_UpdateRadioRow)
+	override void UpdateInterlinkedVariables(SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, bool isInit = false)
+	{
+		super.UpdateInterlinkedVariables(var, manager, isInit);
+		if (!manager || !var)
+			return;
+
+		QM_SettingToggleEditorAttribute.QM_SetPageKitRadio((var.GetInt() & QM_Config.KIT_RADIO) != 0);
+		QM_SettingToggleEditorAttribute.QM_UpdateRadioRow(manager);
 	}
 
 	//------------------------------------------------------------------------------------------------

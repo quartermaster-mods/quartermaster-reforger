@@ -8,6 +8,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Changed] The radio choice moved from the setup page to the settings page, under "Base kit: items", as "Base kit: radio"; it is greyed out while the radio button is off. On the setup page, "10 default roles" is now "Reset to 10 default roles".
+
 [Changed] QM settings page: every setting names its area first ("Locker:", "Roles:", "Arsenal:", "Radio:", "Player list:", "Spawn:"), and choices name what they choose. Before, "Loadouts shown" and the new ammo setting both offered "Own role" and "Whole faction", which a tester mixed up. Also "Admins + GMs" instead of "Both", "Admins only", "Every player".
 
 [Added] Setting "Arsenal: ammo allowed for" (arsenal.ammo): which ammo a role may take beyond the categories of its profile. "Role weapons" is the old rule, ammo for the role's own weapons. "+ Carried" also releases ammo for every weapon the player carries, picked-up ones and their attachments included: 40 mm for a picked-up rifle with grenade launcher. "+ Faction" also releases ammo for every weapon any role of the faction may take, so an ammo bearer can carry rockets for the anti-tank gunner. "Any ammo" releases every ammo of every faction, enemy ammo included. A deny on the ammo always wins. With QM roles off the setting also acts: "+ Carried" narrows ammo to the own faction's plus ammo for carried weapons, "Any ammo" lifts the enemy block for ammo; "Role weapons" is greyed out then, and "+ Faction" leaves everything as before. The new default is "+ Faction": servers that want the old rule set it to "Role weapons". Asked for by a player of the Fsch group after a mission (no 40 mm for a picked-up G36 with AG40, Panzerfaust 3 rockets only for the anti-tank role).
