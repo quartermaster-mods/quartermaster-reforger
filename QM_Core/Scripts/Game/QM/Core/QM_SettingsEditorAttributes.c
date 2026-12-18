@@ -29,12 +29,43 @@ class QM_SettingsEditorAttributes
 	//! Settings that only act with the inventory guard on
 	static const string GUARD_SETTINGS = "arsenal.guardPickups";
 
+	//! Settings shown indented with the vanilla arrow under the setting above them that they depend on (Ben,
+	//! 18 December 2026); QM_SettingsAttributes.conf keeps each right under its parent
+	static const string SUB_SETTINGS = "roles.limitScope deploy.roleOnMap roles.lockAfterFirstChoice kits.withoutRoles setup.radio arsenal.guardPickups";
+
 	//------------------------------------------------------------------------------------------------
 	//! Greys out (or enables) the open page's settings named in keys (space-separated). Vanilla's SetAttributeEnabled
 	//! finds an attribute by its exact class (SCR_AttributesManagerEditorComponent.c SetAttributeEnabled), while QM's
 	//! settings share three classes and name their key; so QM walks the edited attributes (GetEditedAttributes) and
 	//! calls the same SCR_BaseEditorAttribute.Enable (SCR_BaseEditorAttribute.c:172). A greyed setting is not saved (ConfirmEditing skips !IsEnabled).
 	static void EnableKeys(notnull SCR_AttributesManagerEditorComponent manager, string keys, bool enabled)
+	{
+		array<SCR_BaseEditorAttribute> attributes = {};
+		FindKeys(manager, keys, attributes);
+		foreach (SCR_BaseEditorAttribute attribute : attributes)
+		{
+			attribute.Enable(enabled);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Marks the open page's SUB_SETTINGS as sub attributes: the vanilla row shows its SubAttributeIndicator
+	//! (SCR_BaseEditorAttribute.c:189, SCR_BaseEditorAttributeUIComponent.c:258, as SCR_WindAutomaticEditorAttribute.c:26).
+	//! Called when the page opens; marking twice changes nothing.
+	static void MarkSubSettings(notnull SCR_AttributesManagerEditorComponent manager)
+	{
+		array<SCR_BaseEditorAttribute> attributes = {};
+		FindKeys(manager, SUB_SETTINGS, attributes);
+		foreach (SCR_BaseEditorAttribute attribute : attributes)
+		{
+			if (!attribute.GetIsSubAttribute())
+				attribute.SetAsSubAttribute();
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The open page's QM settings named in keys (space-separated)
+	protected static void FindKeys(notnull SCR_AttributesManagerEditorComponent manager, string keys, notnull array<SCR_BaseEditorAttribute> outAttributes)
 	{
 		array<SCR_BaseEditorAttribute> attributes = {};
 		manager.GetEditedAttributes(attributes);
@@ -55,7 +86,7 @@ class QM_SettingsEditorAttributes
 				key = number.QM_GetKey();
 
 			if (!key.IsEmpty() && (" " + keys + " ").Contains(" " + key + " "))
-				attribute.Enable(enabled);
+				outAttributes.Insert(attribute);
 		}
 	}
 
@@ -371,6 +402,9 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 		super.UpdateInterlinkedVariables(var, manager, isInit);
 		if (!manager)
 			return;
+
+		if (isInit)
+			QM_SettingsEditorAttributes.MarkSubSettings(manager);
 
 		if (m_sQM_Key == "roles.enabled")
 		{

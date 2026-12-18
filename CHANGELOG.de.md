@@ -8,7 +8,7 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
-[Geändert] Die Einstellungsseite ist nach Bereichen sortiert: Rollen, Grundausstattung, QM-Kiste, Arsenal, Spawn und Funk, Zugriff und GM-Rechte.
+[Geändert] Die Einstellungsseite ist nach Bereichen sortiert: Rollen, Grundausstattung, QM-Kiste, Arsenal, Spawn und Funk, Zugriff und GM-Rechte. Einstellungen, die von der darüber abhängen, sind mit dem Vanilla-Pfeil eingerückt: die Rollen-Optionen und „Ohne Rollen: Grundausstattung“ unter „QM-Rollen“, „Grundausstattung: Funkgerät“ unter „Grundausstattung: Items“, die Prüfung von Aufgehobenem unter dem Inventar-Wächter.
 
 [Geändert] Die Funkgerät-Auswahl ist von der Setup-Seite auf die Einstellungsseite gezogen, unter „Grundausstattung: Items“, als „Grundausstattung: Funkgerät“; sie ist ausgegraut, solange der Knopf „Funkgerät“ aus ist. Auf der Setup-Seite heißt „10 Standard-Rollen“ jetzt „Reset auf 10 Standard-Rollen“.
 

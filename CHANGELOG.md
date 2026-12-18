@@ -8,7 +8,7 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
-[Changed] The settings page is sorted by area: roles, base kit, locker, arsenal, spawn and radio, access and GM rights.
+[Changed] The settings page is sorted by area: roles, base kit, locker, arsenal, spawn and radio, access and GM rights. Settings that depend on the one above them are indented with the vanilla arrow: the role options and "Without roles: base kit" under "QM roles", "Base kit: radio" under "Base kit: items", the pickup check under the inventory guard.
 
 [Changed] The radio choice moved from the setup page to the settings page, under "Base kit: items", as "Base kit: radio"; it is greyed out while the radio button is off. On the setup page, "10 default roles" is now "Reset to 10 default roles".
 
