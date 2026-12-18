@@ -583,8 +583,8 @@ class QM_IfakItemsEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 			m_Layout = QM_SettingsEditorAttributes.LAYOUT_MULTI;
 
 		m_bUseIcon = false;
-		// Two per row: the labels carry the mod (Ben, 18 December 2026)
-		m_iButtonsOnRow = 2;
+		// One per row, the full width for "Name (Mod)": two per row cut the labels (Ben, 18 December 2026)
+		m_iButtonsOnRow = 1;
 	}
 
 	//------------------------------------------------------------------------------------------------

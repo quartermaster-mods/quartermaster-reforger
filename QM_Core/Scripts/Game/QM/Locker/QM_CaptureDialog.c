@@ -27,7 +27,7 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	protected ref array<string> m_aRoleIds = {};
 	protected IEntity m_User;
 	//! Capture: the factions the loadout is for (Ben, 18 December 2026), one entry per spin box item: "" the own
-	//! faction, "OWN, X" the own and one more, "*" every faction. Only with more than one playable faction.
+	//! faction, "OWN, X" the own and one more, "*" every faction. Only with more than one faction in the mission.
 	protected SCR_SpinBoxComponent m_FactionChoice;
 	protected ref array<string> m_aFactionChoices = {};
 
@@ -138,7 +138,12 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		if (confirm)
 			confirm.SetLabel(QM_Text.Get("QM_CaptureDialog_Save"));
 
-		Widget container = root.FindAnyWidget("ContentLayoutContainer");
+		// The vertical layout around the content: "ContentLayoutContainer" is an overlay and stacked the name field
+		// and the spin boxes on top of each other (ConfigurableDialog.layout:181)
+		Widget container = root.FindAnyWidget("ContentVerticalLayout");
+		if (!container)
+			container = root.FindAnyWidget("ContentLayoutContainer");
+
 		if (!container)
 			return;
 
@@ -171,8 +176,9 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Capture: a spin box "For faction": the own faction (preselected), the own plus each other playable faction,
-	//! every faction. Missing with a single playable faction. QM_LoadoutStore reads the comma list (IsForFaction).
+	//! Capture: a spin box "For faction": the own faction (preselected), the own plus each other faction of the
+	//! mission (playable or not), every faction. Missing with a single faction. QM_LoadoutStore reads the comma list
+	//! (IsForFaction).
 	protected void AddFactionChoice(Widget container)
 	{
 		SCR_Faction own = QM_RuleEngine.FactionOf(m_User);
@@ -188,7 +194,9 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		foreach (Faction faction : factions)
 		{
 			SCR_Faction other = SCR_Faction.Cast(faction);
-			if (!other || other == own || !other.IsPlayable())
+			// Every faction of the mission, also one not playable here: the unit may play it in another scenario
+			// (Ben, 18 December 2026)
+			if (!other || other == own)
 				continue;
 
 			m_aFactionChoices.Insert(own.GetFactionKey() + ", " + other.GetFactionKey());
@@ -254,7 +262,7 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		foreach (Faction faction : factions)
 		{
 			SCR_Faction scrFaction = SCR_Faction.Cast(faction);
-			if (!scrFaction || !scrFaction.IsPlayable())
+			if (!scrFaction)
 				continue;
 
 			bool chosen = choice == QM_RoleStore.ANY_FACTION;
