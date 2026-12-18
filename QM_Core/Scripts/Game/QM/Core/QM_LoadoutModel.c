@@ -38,8 +38,10 @@ class QM_LoadoutNode
 	//------------------------------------------------------------------------------------------------
 	//! \return this node and everything inside it
 	//! Takes out every item below this node whose prefab no loaded mod provides, with its content (repair).
+	//! \param outNames the taken out items (not their content) \param outRemoved prefabs of everything taken out,
+	//! content included \param apply false: only count and list, change nothing (the repair preview)
 	//! \return how many items were taken out
-	int RemoveMissing(notnull array<string> outNames)
+	int RemoveMissing(notnull array<string> outNames, array<ResourceName> outRemoved = null, bool apply = true)
 	{
 		int removed;
 		foreach (QM_LoadoutStorage storage : m_aStorages)
@@ -53,11 +55,15 @@ class QM_LoadoutNode
 				{
 					outNames.Insert(child.m_sPrefab);
 					removed += child.CountItems();
-					storage.m_aNodes.Remove(i);
+					if (outRemoved)
+						child.CollectPrefabs(outRemoved);
+
+					if (apply)
+						storage.m_aNodes.Remove(i);
 				}
 				else
 				{
-					removed += child.RemoveMissing(outNames);
+					removed += child.RemoveMissing(outNames, outRemoved, apply);
 				}
 			}
 		}

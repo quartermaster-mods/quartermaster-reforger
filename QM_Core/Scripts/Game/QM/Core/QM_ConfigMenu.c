@@ -10,8 +10,12 @@ class QM_ConfigMenu
 	static const ResourceName TOOLBAR_CONFIG = "{ADBC7D53F03557E0}Configs/Editor/QM_ToolbarActions.conf";
 
 	static const int ACTION_RELOAD = 1;
-	//! Repair loadouts: take items no loaded mod provides out of loadouts.json (QM_LoadoutStore.RepairMissing)
+	//! Repair loadouts: take items no loaded mod provides out of loadouts.json and tidy up (QM_LoadoutStore.Repair)
 	static const int ACTION_REPAIR = 2;
+	//! What ACTION_REPAIR would do, for QM_RepairDialog; changes nothing
+	static const int ACTION_REPAIR_PREVIEW = 3;
+	//! Loadout lines in the repair preview; the server log has all of them
+	static const int REPAIR_PREVIEW_LINES = 15;
 
 	//------------------------------------------------------------------------------------------------
 	//! \return the toolbar action list, null if the config is missing
@@ -43,14 +47,34 @@ class QM_ConfigMenu
 			return;
 		}
 
-		if (action == ACTION_REPAIR)
+		if (action == ACTION_REPAIR || action == ACTION_REPAIR_PREVIEW)
 		{
-			int items;
-			int changed = QM_LoadoutStore.Get().RepairMissing(items);
+			bool apply = action == ACTION_REPAIR;
+			int items, names, data;
+			array<string> lines = {};
+			int changed = QM_LoadoutStore.Get().Repair(apply, items, names, data, lines);
+			if (!apply)
+			{
+				// "changed|items|names|data|lines", then the first lines; short enough for one message (rule 11)
+				string body;
+				foreach (int i, string line : lines)
+				{
+					if (i == REPAIR_PREVIEW_LINES)
+						break;
+
+					body += line + "\n";
+				}
+
+				if (controller)
+					controller.QM_Notify("QM_Repair_Preview", changed.ToString() + "|" + items + "|" + names + "|" + data + "|" + lines.Count(), body);
+
+				return;
+			}
+
 			if (changed > 0)
 				QM_LockerService.PushOffers();
 
-			QM_Log.Info("Locker", "QM_Loadouts_Repaired", string.Format("player %1: %2 loadouts repaired, %3 items taken out (loadouts.json.bak keeps the old file)", playerId, changed, items));
+			QM_Log.Info("Locker", "QM_Loadouts_Repaired", string.Format("player %1: %2 loadouts repaired, %3 items taken out, %4 name entries and %5 old data fields dropped (loadouts.json.bak keeps the old file)", playerId, changed, items, names, data));
 			if (controller)
 				controller.QM_Notify("QM_Loadouts_RepairedNotice", changed.ToString(), items.ToString());
 
@@ -214,8 +238,8 @@ class QM_ConfigDialog : SCR_ConfigurableDialogUi
 
 		if (m_sLastPressedButtonTag == BUTTON_REPAIR)
 		{
-			Request(QM_ConfigMenu.ACTION_REPAIR);
 			Close();
+			GetGame().GetCallqueue().CallLater(QM_RepairDialog.Open, 300);
 			return;
 		}
 
@@ -299,5 +323,83 @@ modded class SCR_ToolbarActionsEditorComponent
 		SCR_ToolbarActionsEditorComponentClass data = SCR_ToolbarActionsEditorComponentClass.Cast(GetEditorComponentData());
 		if (data)
 			data.QM_AppendToolbarAction();
+	}
+}
+
+//! "Repair loadouts" (Ben, 18 December 2026: preview first, then confirm): asks the server what a repair would do
+//! (QM_ConfigMenu.ACTION_REPAIR_PREVIEW), shows it, and repairs on Confirm; the server works it out again then.
+class QM_RepairDialog : SCR_ConfigurableDialogUi
+{
+	//------------------------------------------------------------------------------------------------
+	static void Open()
+	{
+		SCR_ConfigurableDialogUiPreset preset = new SCR_ConfigurableDialogUiPreset();
+		preset.m_sLayout = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
+		preset.m_sTag = "QM_Repair";
+		preset.m_sTitle = QM_Text.Get("QM_ConfigDialog_Repair");
+		preset.m_sMessage = QM_Text.Get("QM_Repair_Loading");
+		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
+		CreateByPreset(preset, new QM_RepairDialog());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnMenuOpen(SCR_ConfigurableDialogUiPreset preset)
+	{
+		array<string> noLabels = {};
+		QM_ConfigDialog.FitToButtons(GetRootWidget(), noLabels, 1100);
+		FindButton(BUTTON_CANCEL).SetLabel(QM_Text.Get("QM_ConfigDialog_Close"));
+		SCR_InputButtonComponent confirm = FindButton(BUTTON_CONFIRM);
+		confirm.SetLabel(QM_Text.Get("QM_Repair_Confirm"));
+		// Shown once the preview says there is something to repair
+		confirm.SetVisible(false, false);
+		// Asked a frame later: the vanilla dialog becomes the current one only after OnMenuOpen
+		// (SCR_ConfigurableDialogUI.c:200-202), and a listen host answers at once
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (controller)
+			GetGame().GetCallqueue().CallLater(controller.QM_RequestConfigAction, 0, false, QM_ConfigMenu.ACTION_REPAIR_PREVIEW);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnConfirm()
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (controller)
+			controller.QM_RequestConfigAction(QM_ConfigMenu.ACTION_REPAIR);
+
+		super.OnConfirm();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: the server's preview (QM_ConfigMenu.HandleAction_S), shown if the dialog is still open
+	//! \param counts "changed|items|names|data|lines" \param body the first loadout lines
+	static void OnPreview(string counts, string body)
+	{
+		QM_RepairDialog dialog = QM_RepairDialog.Cast(GetCurrentDialog());
+		array<string> parts = {};
+		counts.Split("|", parts, false);
+		if (!dialog || parts.Count() < 5)
+			return;
+
+		int lines = parts[4].ToInt();
+		string text;
+		if (parts[0].ToInt() == 0)
+		{
+			dialog.SetMessage(QM_Text.Get("QM_Repair_Nothing"));
+			return;
+		}
+
+		if (lines > 0)
+			text = QM_Text.Get("QM_Repair_Header", lines.ToString(), parts[1]) + "\n" + body;
+
+		if (lines > QM_ConfigMenu.REPAIR_PREVIEW_LINES)
+			text += QM_Text.Get("QM_Repair_More", (lines - QM_ConfigMenu.REPAIR_PREVIEW_LINES).ToString()) + "\n";
+
+		if (parts[2].ToInt() + parts[3].ToInt() > 0)
+			text += "\n" + QM_Text.Get("QM_Repair_Tidy", parts[2], parts[3]) + "\n";
+
+		dialog.SetMessage(text + "\n" + QM_Text.Get("QM_Repair_Backup"));
+		dialog.FindButton(BUTTON_CONFIRM).SetVisible(true, false);
 	}
 }

@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Geändert] „Loadouts reparieren“ zeigt zuerst, was es tun würde (die Loadouts, die Items verlieren, mit ihren Namen, und was es aufräumt), und repariert erst mit „Reparieren“. Es entfernt jetzt auch Namenseinträge von Items, die ein Loadout nicht mehr enthält, und das alte Feld „data“ neben einem lesbaren „gear“; QM vor 1.9.7 kann solche Loadouts dann nicht mehr lesen, loadouts.json.bak behält die alte Datei.
+
 [Behoben] Der Inventar-Wächter entfernt keine Einbauteile mehr, die im Inventar unsichtbar sind und nicht gezogen werden können, etwa das Fach der GRS-Rucksäcke und -Backpanels („GRS: Bags Storage Component“), wenn sie mit ihrem Rucksack, ihrer Weste oder Kleidung ankommen, auch wenn der Arsenal-Browser sie für alle ausgeschaltet hat. Sichtbare Teile wie Schutzplatten prüft er wie bisher.
 
 [Hinzugefügt] „Feindliche Waffen (Kiste und Beute)“ (`arsenal.enemyWeapons`) hat einen dritten Wert, „Nur aufheben“ (`pickup`): Feindwaffen und ihre Munition kommen nie aus der Kiste, aber jeder darf sie vom Boden, von Toten und aus Fahrzeugen aufheben, egal welche Rolle. „Arsenal: feindliche Waffen/Kleidung“ heißen jetzt „Feindliche Waffen/Kleidung (Kiste und Beute)“, weil sie schon immer auch für Beute galten.

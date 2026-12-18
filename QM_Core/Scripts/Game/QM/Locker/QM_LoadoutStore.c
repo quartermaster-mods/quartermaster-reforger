@@ -67,6 +67,76 @@ class QM_Loadout
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Repair of one loadout (QM_LoadoutStore.Repair): takes out items no loaded mod provides, drops "itemNames"
+	//! entries of items it no longer holds and "data" if the gear is readable. apply false: only counts.
+	//! \param[out] list up to four item names and "+N" \param[out] full all of them \return true if it changes
+	bool Repair(bool apply, out int removed, out int staleNames, out string list, out string full)
+	{
+		QM_LoadoutModel gear = GetGear();
+		if (!gear)
+			return false;
+
+		array<string> missing = {};
+		array<ResourceName> removedPrefabs = {};
+		removed = gear.m_Root.RemoveMissing(missing, removedPrefabs, apply);
+
+		// GUIDs the loadout holds afterwards. Applied: what is still in the gear. Preview: all of them minus what would
+		// be taken out (a GUID may be in both)
+		array<string> guids = {};
+		GetGuids(guids);
+		map<string, int> left = new map<string, int>();
+		foreach (string guid : guids)
+			left.Set(guid, left.Get(guid) + 1);
+
+		if (!apply)
+		{
+			foreach (ResourceName removedPrefab : removedPrefabs)
+			{
+				string removedGuid = QM_LoadoutApplier.ToGuid(removedPrefab);
+				left.Set(removedGuid, left.Get(removedGuid) - 1);
+			}
+		}
+
+		// Named before the names are tidied up; joined with +, the list grows with the loadout (rule 11)
+		foreach (int i, string prefab : missing)
+		{
+			string name = NameOf(QM_LoadoutApplier.ToGuid(prefab));
+			if (name.IsEmpty())
+				name = prefab;
+
+			full += " " + name;
+			if (i < 4)
+			{
+				if (i > 0)
+					list += ", ";
+
+				list += name;
+			}
+		}
+
+		if (missing.Count() > 4)
+			list += " +" + (missing.Count() - 4);
+
+		for (int n = m_aItemNames.Count() - 1; n >= 0; n--)
+		{
+			string entry = m_aItemNames[n];
+			int equals = entry.IndexOf("=");
+			if (equals > 0 && left.Get(entry.Substring(0, equals)) > 0)
+				continue;
+
+			staleNames++;
+			if (apply)
+				m_aItemNames.Remove(n);
+		}
+
+		bool oldData = !m_sData.IsEmpty();
+		if (apply)
+			m_sData = string.Empty;
+
+		return removed > 0 || staleNames > 0 || oldData;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! GUIDs of the loadout's items, the character first
 	void GetGuids(notnull array<string> outGuids)
 	{
@@ -573,33 +643,41 @@ class QM_LoadoutStore
 
 	//------------------------------------------------------------------------------------------------
 	//! Server, "Repair loadouts" (design: Repair loadout, the safe choice of "Repair all"): takes every item no loaded
-	//! mod provides out of every loadout, with its content, keeps loadouts.json.bak and writes the file.
-	//! \param[out] items how many items were taken out \return how many loadouts changed
-	int RepairMissing(out int items)
+	//! mod provides out of every loadout, with its content, and tidies up: "itemNames" entries of items the loadout no
+	//! longer holds, and "data" (the vanilla text before stage 2) where the loadout has readable "gear" (Ben,
+	//! 18 December 2026: QM before 1.9.9 cannot read such a loadout any more, loadouts.json.bak keeps it).
+	//! The Game Master sees a preview first (apply false: nothing changes, QM_RepairDialog), and the server works the
+	//! repair out again on confirm instead of trusting the preview.
+	//! \param[out] items items taken out \param[out] names, data name entries and "data" fields dropped
+	//! \param outLines one line per loadout with items taken out: "name (faction): item, item, ... +N"
+	//! \return how many loadouts change
+	int Repair(bool apply, out int items, out int names, out int data, notnull array<string> outLines)
 	{
 		int changed;
 		foreach (QM_Loadout loadout : m_aLoadouts)
 		{
-			QM_LoadoutModel gear = loadout.GetGear();
-			if (!gear)
-				continue;
-
-			array<string> names = {};
-			int removed = gear.m_Root.RemoveMissing(names);
-			if (removed == 0)
+			int removed, staleNames;
+			string list, full;
+			bool oldData = !loadout.m_sData.IsEmpty();
+			if (!loadout.Repair(apply, removed, staleNames, list, full))
 				continue;
 
 			changed++;
 			items += removed;
-			string list;
-			foreach (string name : names)
-				list += " " + name;
+			names += staleNames;
+			if (oldData)
+				data++;
 
-			QM_Log.Info("Locker", "QM_Loadout_Repaired", "loadout " + loadout.m_sId + " (" + loadout.m_sName + "): took out " + removed + " item(s) no loaded mod provides:" + list);
+			if (removed == 0)
+				continue;
+
+			outLines.Insert(loadout.m_sName + " (" + loadout.m_sFaction + "): " + list);
+			if (apply)
+				QM_Log.Info("Locker", "QM_Loadout_Repaired", "loadout " + loadout.m_sId + " (" + loadout.m_sName + "): took out " + removed + " item(s) no loaded mod provides:" + full);
 		}
 
-		if (changed == 0)
-			return 0;
+		if (changed == 0 || !apply)
+			return changed;
 
 		string backup = QM_Paths.LOADOUTS + ".bak";
 		if (FileIO.FileExists(QM_Paths.LOADOUTS))

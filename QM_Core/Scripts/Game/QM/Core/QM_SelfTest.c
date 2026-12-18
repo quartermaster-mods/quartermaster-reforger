@@ -1916,10 +1916,20 @@ class QM_SelfTest
 		content.m_sPrefab = CANTEEN;
 		inner.m_aNodes.Insert(content);
 		storage.m_aNodes.Insert(missing);
-		array<string> names = {};
-		int removed = model.m_Root.RemoveMissing(names);
-		bool ok = removed == 2 && storage.m_aNodes.Count() == 1 && storage.m_aNodes[0] == kept && names.Count() == 1;
-		string result = string.Format("took out %1 items (expected 2: the missing item and its content), kept the grenade %2", removed, ok);
+		// Preview first (Ben, 18 December 2026): counts the same, changes nothing; names of items no longer held, and
+		// "data" next to readable gear, are tidied up
+		QM_Loadout loadout = new QM_Loadout();
+		loadout.m_Gear = model;
+		loadout.m_sData = "old vanilla text";
+		loadout.m_aItemNames = {"0000000000000BAD=Missing", "00000000000000AA=Gone", QM_LoadoutApplier.ToGuid(US_M67) + "=Grenade"};
+		int previewed, previewNames;
+		string list, full;
+		bool previewChanges = loadout.Repair(false, previewed, previewNames, list, full);
+		bool previewOk = previewChanges && previewed == 2 && previewNames == 2 && storage.m_aNodes.Count() == 2 && loadout.m_aItemNames.Count() == 3 && !loadout.m_sData.IsEmpty() && list == "Missing";
+		int removed, staleNames;
+		loadout.Repair(true, removed, staleNames, list, full);
+		bool ok = previewOk && removed == 2 && staleNames == 2 && storage.m_aNodes.Count() == 1 && storage.m_aNodes[0] == kept && loadout.m_aItemNames.Count() == 1 && loadout.m_sData.IsEmpty();
+		string result = string.Format("took out %1 items (expected 2: the missing item and its content), kept the grenade, preview changed nothing %2, %3 names and the data field dropped: %4", removed, previewOk, staleNames, ok);
 		if (ok)
 			QM_Log.Info("Test", "QM_SelfTest_Repair", result);
 		else

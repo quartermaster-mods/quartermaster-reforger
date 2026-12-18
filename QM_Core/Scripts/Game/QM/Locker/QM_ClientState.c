@@ -246,6 +246,12 @@ class QM_ClientState
 	{
 		// Guard and take check messages arrive while a menu is open (inventory, loadout editor mods) and a hint would
 		// go unseen there; they are collected and shown together once every menu is closed
+		if (key == "QM_Repair_Preview")
+		{
+			QM_RepairDialog.OnPreview(p1, p2);
+			return;
+		}
+
 		if (key == "QM_Arsenal_Removed" || key == "QM_Arsenal_Blocked")
 		{
 			QueueItemNotice(key, p1);
