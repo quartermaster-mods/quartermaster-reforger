@@ -59,6 +59,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected ref map<string, int> m_mModTotal = new map<string, int>();
 	//! Counts per faction of the summary's mod
 	protected string m_sSummaryFaction;
+	//! Switches staged on the server, not saved yet (review page); sent with every summary
+	protected int m_iStaged;
 	protected ref map<string, int> m_mModOn = new map<string, int>();
 	protected ref map<string, int> m_mModCountTotal = new map<string, int>();
 	protected ref map<string, int> m_mModSwitchedOn = new map<string, int>();
@@ -135,6 +137,12 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	//! Answer of the server (QM_PlayerController.QM_RpcDo_Arsenal)
 	static void OnAnswer(int action, string payload)
 	{
+		if (action == QM_ArsenalBrowser.ACTION_REVIEW)
+		{
+			QM_ArsenalReviewDialog.OnReview(payload);
+			return;
+		}
+
 		if (s_Current)
 			s_Current.Receive(action, payload);
 	}
@@ -175,6 +183,10 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		input.AddActionListener("MenuRight", EActionTrigger.DOWN, OnPageDown);
 
 		Request(QM_ArsenalBrowser.ACTION_TARGETS, string.Empty, string.Empty);
+		// Switches staged earlier (the browser was closed with "Back" on the review page)
+		if (m_aFactions.IsIndexValid(m_aSelected[LEVEL_FACTIONS]))
+			Request(QM_ArsenalBrowser.ACTION_SUMMARY, m_aFactions[m_aSelected[LEVEL_FACTIONS]], string.Empty);
+
 		Refresh();
 	}
 
@@ -528,7 +540,12 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 				if (lines.IsEmpty())
 					return;
 
-				m_sSummaryFaction = lines[0];
+				array<string> head = {};
+				lines[0].Split("|", head, false);
+				m_sSummaryFaction = head[0];
+				if (head.Count() > 1)
+					m_iStaged = head[1].ToInt();
+
 				for (int l = 1; l < lines.Count(); l++)
 				{
 					array<string> parts = {};
@@ -623,7 +640,14 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected bool HasOwnRule(ResourceName prefab)
 	{
 		string state = StateOf(prefab);
-		return state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_OFF || state == QM_ArsenalBrowser.STATE_BLOCKED || state == QM_ArsenalBrowser.STATE_MISSING;
+		return state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_OFF || state == QM_ArsenalBrowser.STATE_BLOCKED || state == QM_ArsenalBrowser.STATE_MISSING || IsStaged(state);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A switch that is not saved yet (review page)
+	protected static bool IsStaged(string state)
+	{
+		return state == QM_ArsenalBrowser.STATE_STAGED_ON || state == QM_ArsenalBrowser.STATE_STAGED_OFF || state == QM_ArsenalBrowser.STATE_STAGED_DEFAULT;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -638,7 +662,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	//------------------------------------------------------------------------------------------------
 	protected static bool IsOn(string state)
 	{
-		return state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_ON_DEFAULT;
+		return state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_ON_DEFAULT || state == QM_ArsenalBrowser.STATE_STAGED_ON;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -658,7 +682,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 				on++;
 
 			// An on rule whose item is not in the crate yet counts too, else "all" would send "on" again forever
-			if (state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_BLOCKED || state == QM_ArsenalBrowser.STATE_MISSING)
+			if (state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_BLOCKED || state == QM_ArsenalBrowser.STATE_MISSING || state == QM_ArsenalBrowser.STATE_STAGED_ON)
 				switchedOn++;
 		}
 	}
@@ -849,6 +873,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 				box = "[!]";
 			else if (state == QM_ArsenalBrowser.STATE_MISSING)
 				box = "[+]";
+			else if (state == QM_ArsenalBrowser.STATE_STAGED_DEFAULT)
+				box = "[?]";
 		}
 
 		// A rule of the browser (not the whitelist's default) is marked; blocked: on, but a stronger rule wins
@@ -863,6 +889,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			mark = "  * " + QM_Text.Get("QM_Browser_Blocked");
 		else if (state == QM_ArsenalBrowser.STATE_MISSING)
 			mark = "  * " + QM_Text.Get("QM_Browser_Missing", FactionName(m_sFaction));
+		else if (IsStaged(state))
+			mark = "  * " + QM_Text.Get("QM_Browser_Staged");
 
 		return box + "  " + name + OriginText(row) + mark;
 	}
@@ -912,6 +940,8 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 			if (!m_sNotice.IsEmpty())
 				path += "   –   " + m_sNotice;
+			else if (m_iStaged > 0)
+				path += "   –   " + QM_Text.Get("QM_Browser_StagedCount", m_iStaged.ToString());
 
 			m_wPath.SetText(path);
 		}
@@ -971,7 +1001,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		if (m_iLevel == LEVEL_ITEMS)
 		{
 			string selectedState = StateOf(SelectedRow());
-			canReset = selectedState == QM_ArsenalBrowser.STATE_ON || selectedState == QM_ArsenalBrowser.STATE_OFF || selectedState == QM_ArsenalBrowser.STATE_BLOCKED || selectedState == QM_ArsenalBrowser.STATE_MISSING;
+			canReset = HasOwnRule(SelectedRow());
 		}
 
 		SetButtonVisible(BUTTON_DEFAULT, canReset);
@@ -1204,6 +1234,14 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 		if (m_iLevel == LEVEL_FACTIONS)
 		{
+			// Staged switches: closing shows the review page first (design: Arsenal rights, review page)
+			if (m_iStaged > 0)
+			{
+				Close();
+				GetGame().GetCallqueue().CallLater(QM_ArsenalReviewDialog.Open, 300);
+				return;
+			}
+
 			super.OnCancel();
 			return;
 		}
@@ -1364,3 +1402,126 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		SendSet(wanted, prefabs, factionKey);
 	}
 }
+
+//! The review page of the arsenal browser (design: Arsenal rights, review page; 18 December 2026): what the staged
+//! switches change per target (Everyone, each role profile), by mod, and which items join a faction's crate.
+//! "Apply" saves arsenal.json and sends the rules once, "Discard" drops the switches, "Back" returns to the browser.
+class QM_ArsenalReviewDialog : SCR_ConfigurableDialogUi
+{
+	protected static const string BUTTON_DISCARD = "qm_discard";
+
+	//------------------------------------------------------------------------------------------------
+	static void Open()
+	{
+		SCR_ConfigurableDialogUiPreset preset = new SCR_ConfigurableDialogUiPreset();
+		preset.m_sLayout = "{E6B607B27BCC1477}UI/layouts/Menus/Dialogs/ConfigurableDialog.layout";
+		preset.m_sTag = "QM_ArsenalReview";
+		preset.m_sTitle = QM_Text.Get("QM_Review_Title");
+		preset.m_sMessage = QM_Text.Get("QM_Repair_Loading");
+		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_DISCARD, "MenuDelete", EConfigurableDialogUiButtonAlign.RIGHT));
+		preset.m_aButtons.Insert(QM_CaptureDialog.NewButtonPreset(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
+		CreateByPreset(preset, new QM_ArsenalReviewDialog());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnMenuOpen(SCR_ConfigurableDialogUiPreset preset)
+	{
+		array<string> labels = {QM_Text.Get("QM_Browser_Back"), QM_Text.Get("QM_Review_Discard"), QM_Text.Get("QM_Review_Apply")};
+		QM_ConfigDialog.FitToButtons(GetRootWidget(), labels, 1100);
+		FindButton(BUTTON_CANCEL).SetLabel(labels[0]);
+		FindButton(BUTTON_DISCARD).SetLabel(labels[1]);
+		FindButton(BUTTON_CONFIRM).SetLabel(labels[2]);
+		// Asked a frame later: the dialog becomes the current one after OnMenuOpen (SCR_ConfigurableDialogUI.c:200-202)
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (controller)
+			GetGame().GetCallqueue().CallLater(controller.QM_RequestArsenal, 0, false, QM_ArsenalBrowser.ACTION_REVIEW, string.Empty, QM_ArsenalBrowser.EVERYONE, string.Empty);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: the server's review (QM_ArsenalBrowser.Diff)
+	static void OnReview(string payload)
+	{
+		QM_ArsenalReviewDialog dialog = QM_ArsenalReviewDialog.Cast(GetCurrentDialog());
+		if (!dialog)
+			return;
+
+		array<string> lines = {};
+		payload.Split("\n", lines, true);
+		string text;
+		foreach (string line : lines)
+		{
+			array<string> parts = {};
+			line.Split("|", parts, false);
+			if (line.StartsWith("+") && parts.Count() >= 2)
+			{
+				text += QM_Text.Get("QM_Review_Crate", QM_Text.FactionLabel(QM_Str.Tail(parts[0], 1)), parts[1]) + "\n";
+				continue;
+			}
+
+			if (parts.Count() < 5)
+				continue;
+
+			string target = parts[0];
+			if (target == QM_ArsenalBrowser.EVERYONE)
+				target = QM_Text.Get("QM_Browser_Everyone");
+
+			text += target + ": " + QM_Text.Get("QM_Review_Counts", parts[1], parts[2]) + ", " + QM_Text.Get("QM_Review_Reset", parts[3]);
+			if (!parts[4].IsEmpty())
+			{
+				string mods = parts[4];
+				mods.Replace(",", ", ");
+				mods.Replace(":", " ");
+				text += "  (" + mods + ")";
+			}
+
+			text += "\n";
+		}
+
+		if (text.IsEmpty())
+		{
+			dialog.SetMessage(QM_Text.Get("QM_Review_Nothing"));
+			dialog.FindButton(BUTTON_CONFIRM).SetVisible(false, false);
+			dialog.FindButton(BUTTON_DISCARD).SetVisible(false, false);
+			return;
+		}
+
+		dialog.SetMessage(text + "\n" + QM_Text.Get("QM_Review_Hint"));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Send(int action)
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (controller)
+			controller.QM_RequestArsenal(action, string.Empty, QM_ArsenalBrowser.EVERYONE, string.Empty);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnConfirm()
+	{
+		Send(QM_ArsenalBrowser.ACTION_CONFIRM);
+		super.OnConfirm();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Back: to the browser, the switches stay staged
+	override protected void OnCancel()
+	{
+		super.OnCancel();
+		GetGame().GetCallqueue().CallLater(QM_ArsenalBrowserDialog.Open, 300);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnButtonPressed(SCR_InputButtonComponent button)
+	{
+		super.OnButtonPressed(button);
+		if (m_sLastPressedButtonTag != BUTTON_DISCARD)
+			return;
+
+		Send(QM_ArsenalBrowser.ACTION_DISCARD);
+		Close();
+	}
+}
+

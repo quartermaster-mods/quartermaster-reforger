@@ -8,6 +8,14 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Added] Arsenal browser: a review page. Switches are staged and marked "staged"; leaving the browser shows what changes per target (faction arsenal, each role profile) by mod, and which items join a faction's crate. "Apply" saves arsenal.json and sends the rules once, "Discard" drops the switches. Replaces the 1 s quiet time.
+
+[Changed] The arsenal browser opens on the factions: Faction > Mod > Category > Item, with on/total counts per mod.
+
+[Added] "Save loadout in QM" asks which role the loadout is for (the QM roles of the faction or every role; the own role is preselected), instead of always taking the current role.
+
+[Changed] The inventory guard log names the crate item a removed part came with (for example the plates of a vest).
+
 [Changed] "Repair loadouts" first shows what it would do (the loadouts that lose items, with their names, and what it tidies up) and repairs only on "Repair". It now also drops name entries of items a loadout no longer holds and the old "data" field next to a readable "gear"; QM before 1.9.7 cannot read such loadouts any more, loadouts.json.bak keeps the old file.
 
 [Fixed] The inventory guard no longer removes built-in parts that are hidden from the inventory and cannot be dragged, such as the storage of GRS backpacks and backpanels ("GRS: Bags Storage Component"), when they arrive with their backpack, vest or clothing, also if the arsenal browser switched them off for everyone. Visible parts such as armour plates are checked as before.

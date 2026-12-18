@@ -32,6 +32,13 @@ class QM_ArsenalBrowser
 	static const int ACTION_WHY = 4;
 	//! Release the arsenal (Ben, 10 December 2026): arg = RELEASE_*, factionKey = the chosen faction
 	static const int ACTION_RELEASE = 5;
+	//! Review page (design: Arsenal rights, review page; 18 December 2026): switches are staged, not saved. REVIEW lists
+	//! what would change, CONFIRM saves arsenal.json and sends the rules once, DISCARD drops the staged switches.
+	static const int ACTION_REVIEW = 6;
+	static const int ACTION_CONFIRM = 7;
+	static const int ACTION_DISCARD = 8;
+	//! Lines of the review text per target; the rest is counted (rule 11)
+	protected static const int REVIEW_MODS = 6;
 
 	static const string RELEASE_ALL = "all";
 	static const string RELEASE_SIDE = "side";
@@ -53,6 +60,10 @@ class QM_ArsenalBrowser
 	//! Switched on for a profile, but this faction's crates do not have it (profile rules hold for every faction,
 	//! extra items are per faction): switching it on again adds it to this faction's crate
 	static const string STATE_MISSING = "m";
+	//! Staged switches, not saved yet: on, off, back to default (review page)
+	static const string STATE_STAGED_ON = "S";
+	static const string STATE_STAGED_OFF = "s";
+	static const string STATE_STAGED_DEFAULT = "r";
 
 	protected static ref QM_ArsenalBrowser s_Instance;
 	//! prefab -> mod ID, on every machine
@@ -76,6 +87,9 @@ class QM_ArsenalBrowser
 	protected int m_iPendingChanges;
 	//! Profiles whose own rules the last switch for everyone cleared (log and notice)
 	protected ref array<string> m_aLastCleared = {};
+	//! The saved state (arsenal.json as it is) while switches are staged; null: nothing staged. The live rules stay
+	//! those of the file until the Game Master confirms on the review page.
+	protected ref QM_ArsenalBrowser m_Committed;
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: loads arsenal.json on first use
@@ -582,6 +596,17 @@ class QM_ArsenalBrowser
 	string StateOf(ResourceName prefab, string factionKey, string target)
 	{
 		int rule = RuleOf(target, prefab);
+		if (m_Committed && m_Committed.RuleOf(target, prefab) != rule)
+		{
+			if (rule > 0)
+				return STATE_STAGED_ON;
+
+			if (rule < 0)
+				return STATE_STAGED_OFF;
+
+			return STATE_STAGED_DEFAULT;
+		}
+
 		bool inCrate = IsInCrate(prefab, factionKey);
 		bool on;
 		// The rule engine decides for every target, everyone included (a player without a profile), so an off on a
@@ -722,7 +747,7 @@ class QM_ArsenalBrowser
 			target = EVERYONE;
 
 		// Without a faction no crate can be shown or changed (the summary covers every faction)
-		if (action != ACTION_TARGETS && (factionKey.IsEmpty() || !GetGame().GetFactionManager().GetFactionByKey(factionKey)))
+		if (action != ACTION_TARGETS && action < ACTION_REVIEW && (factionKey.IsEmpty() || !GetGame().GetFactionManager().GetFactionByKey(factionKey)))
 		{
 			QM_Log.Warn("Arsenal", "QM_Browser_Changed", string.Format("player %1 sent arsenal browser action %2 without a known faction ('%3'); ignored", playerId, action, factionKey));
 			return;
@@ -757,6 +782,31 @@ class QM_ArsenalBrowser
 			case ACTION_RELEASE:
 			{
 				Get().Release_S(playerId, factionKey, arg);
+				return;
+			}
+
+			case ACTION_REVIEW:
+			{
+				string review;
+				Get().Diff(review);
+				controller.QM_SendArsenal(ACTION_REVIEW, review);
+				return;
+			}
+
+			case ACTION_CONFIRM:
+			{
+				Get().Confirm_S(playerId);
+				return;
+			}
+
+			case ACTION_DISCARD:
+			{
+				string droppedText;
+				int dropped = Get().Diff(droppedText);
+				// The file holds the saved state: reading it again drops the staged switches
+				ReloadFile();
+				QM_Log.Info("Arsenal", "QM_Browser_Discarded", string.Format("player %1 (%2) discarded %3 staged arsenal switches", playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), dropped));
+				controller.QM_Notify("QM_Review_Discarded", dropped.ToString());
 				return;
 			}
 
@@ -881,19 +931,16 @@ class QM_ArsenalBrowser
 			return;
 
 		int start = System.GetTickCount();
+		// Staged (review page): the saved state is kept for the comparison; nothing is saved or sent until the Game
+		// Master confirms. Replaces the 1 s quiet time against change spam.
+		if (!m_Committed)
+		{
+			m_Committed = new QM_ArsenalBrowser();
+			m_Committed.Load();
+		}
+
 		SetRules(prefabs, factionKey, target, state);
-
-		// Now, because the answer's states need them: the server's rules with the browser layer (folded from memory,
-		// QM_RuleStore.Load) and the crates' extra items
-		QM_RuleStore.ReloadFile();
-		SCR_BaseGameMode gameMode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
-		if (gameMode)
-			gameMode.QM_SetExtraItems_S(QM_ExtraItems.LoadSpec());
-
-		// Later, once: the file and every player's rules
 		m_iPendingChanges++;
-		GetGame().GetCallqueue().Remove(Commit_S);
-		GetGame().GetCallqueue().CallLater(Commit_S, COMMIT_DELAY_MS, false);
 
 		if (!m_aLastCleared.IsEmpty())
 		{
@@ -910,8 +957,8 @@ class QM_ArsenalBrowser
 		}
 
 		string first = FilePath.StripPath(prefabs[0]);
-		QM_Log.Info("Arsenal", "QM_Browser_Changed", string.Format("player %1 (%2) set %3 items (%4 ...) to '%5' for %6 in faction %7 (%8 ms); saved after %9 ms without a change",
-			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), prefabs.Count(), first, state, target, factionKey, System.GetTickCount() - start, COMMIT_DELAY_MS));
+		QM_Log.Info("Arsenal", "QM_Browser_Changed", string.Format("player %1 (%2) set %3 items (%4 ...) to '%5' for %6 in faction %7 (%8 ms), staged until the review page confirms",
+			playerId, GetGame().GetPlayerManager().GetPlayerName(playerId), prefabs.Count(), first, state, target, factionKey, System.GetTickCount() - start));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -966,6 +1013,142 @@ class QM_ArsenalBrowser
 		QM_ConfigReload.ScheduleApply_S();
 		QM_Log.Info("Arsenal", "QM_Browser_Saved", string.Format("%1 changes: arsenal.json saved: %2 (%3 ms), rules sent to the players", m_iPendingChanges, saved, System.GetTickCount() - start));
 		m_iPendingChanges = 0;
+		// Saved: whatever was staged is the saved state now (also after a base kit toggle or a release)
+		m_Committed = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server, review page "Confirm": the staged switches become the rules, arsenal.json is saved (.bak first) and
+	//! the rules go to every player once
+	protected void Confirm_S(int playerId)
+	{
+		string text;
+		int changes = Diff(text);
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (changes == 0)
+		{
+			m_Committed = null;
+			if (controller)
+				controller.QM_Notify("QM_Review_Nothing");
+
+			return;
+		}
+
+		QM_RuleStore.ReloadFile();
+		SCR_BaseGameMode gameMode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
+		if (gameMode)
+			gameMode.QM_SetExtraItems_S(QM_ExtraItems.LoadSpec());
+
+		GetGame().GetCallqueue().Remove(Commit_S);
+		Commit_S();
+		// Joined with +: the review text grows with the switches (rule 11)
+		QM_Log.Info("Arsenal", "QM_Browser_Confirmed", "player " + playerId + " (" + GetGame().GetPlayerManager().GetPlayerName(playerId) + ") confirmed " + changes + " arsenal switches:\n" + text);
+		if (controller)
+			controller.QM_Notify("QM_Review_Confirmed", changes.ToString());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The staged switches against the saved state, per target: "target|on|off|default|mods" lines, mods as
+	//! "mod:count,mod:count" (the first REVIEW_MODS), and "+faction|count" for items added to a faction's crate.
+	//! \return how many switches differ
+	int Diff(out string text)
+	{
+		text = string.Empty;
+		if (!m_Committed)
+			return 0;
+
+		array<string> targets = {EVERYONE};
+		foreach (string profileId, map<string, int> unused : m_mProfiles)
+			targets.Insert(profileId);
+
+		foreach (string committedId, map<string, int> committedRules : m_Committed.m_mProfiles)
+		{
+			if (!targets.Contains(committedId))
+				targets.Insert(committedId);
+		}
+
+		int total;
+		foreach (string target : targets)
+		{
+			set<string> keys = new set<string>();
+			map<string, int> staged = m_mEveryone;
+			map<string, int> saved = m_Committed.m_mEveryone;
+			if (target != EVERYONE)
+			{
+				staged = m_mProfiles.Get(target);
+				saved = m_Committed.m_mProfiles.Get(target);
+			}
+
+			if (staged)
+			{
+				foreach (string stagedKey, int stagedRule : staged)
+					keys.Insert(stagedKey);
+			}
+
+			if (saved)
+			{
+				foreach (string savedKey, int savedRule : saved)
+					keys.Insert(savedKey);
+			}
+
+			int on, off, reset;
+			map<string, int> perMod = new map<string, int>();
+			foreach (string prefab : keys)
+			{
+				int now = RuleOf(target, prefab);
+				if (now == m_Committed.RuleOf(target, prefab))
+					continue;
+
+				if (now > 0)
+					on++;
+				else if (now < 0)
+					off++;
+				else
+					reset++;
+
+				string mod = ModOf(prefab);
+				perMod.Set(mod, perMod.Get(mod) + 1);
+			}
+
+			if (on + off + reset == 0)
+				continue;
+
+			total += on + off + reset;
+			string mods;
+			int listed;
+			foreach (string modId, int count : perMod)
+			{
+				if (listed == REVIEW_MODS)
+				{
+					mods += ",+" + (perMod.Count() - REVIEW_MODS);
+					break;
+				}
+
+				if (listed > 0)
+					mods += ",";
+
+				mods += ModTitle(modId) + ":" + count;
+				listed++;
+			}
+
+			text += target + "|" + on + "|" + off + "|" + reset + "|" + mods + "\n";
+		}
+
+		foreach (string factionKey, set<string> extra : m_mExtra)
+		{
+			set<string> savedExtra = m_Committed.m_mExtra.Get(factionKey);
+			int added;
+			foreach (string extraItem : extra)
+			{
+				if (!savedExtra || !savedExtra.Contains(extraItem))
+					added++;
+			}
+
+			if (added > 0)
+				text += "+" + factionKey + "|" + added + "\n";
+		}
+
+		return total;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1003,8 +1186,9 @@ class QM_ArsenalBrowser
 				switchedOn.Set(mod, switchedOn.Get(mod) + 1);
 		}
 
-		// Joined with +: one line per mod (rule 11)
-		string text = factionKey;
+		// Joined with +: one line per mod (rule 11); the first line also says how many switches are staged
+		string staged;
+		string text = factionKey + "|" + Diff(staged);
 		foreach (string modId, int count : total)
 			text += "\n" + modId + "|" + on.Get(modId) + "|" + count + "|" + switchedOn.Get(modId);
 

@@ -8,6 +8,14 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Hinzugefügt] Arsenal-Browser: eine Prüfseite. Schalter werden vorgemerkt und als „vorgemerkt“ markiert; beim Verlassen des Browsers zeigt die Seite je Ziel (Fraktionsarsenal, jedes Rollenprofil) und Mod, was sich ändert und welche Items neu in die Kisten einer Fraktion kommen. „Übernehmen“ speichert arsenal.json und schickt die Regeln einmal, „Verwerfen“ nimmt die Schalter zurück. Ersetzt die Wartezeit von 1 s.
+
+[Geändert] Der Arsenal-Browser beginnt bei den Fraktionen: Fraktion > Mod > Kategorie > Item, mit an/gesamt je Mod.
+
+[Hinzugefügt] „Loadout in QM speichern“ fragt, für welche Rolle das Loadout ist (die QM-Rollen der Fraktion oder alle Rollen; die eigene Rolle ist vorausgewählt), statt immer die aktuelle Rolle zu nehmen.
+
+[Geändert] Das Wächter-Log nennt das Kisten-Item, mit dem ein entferntes Teil kam (etwa die Platten einer Weste).
+
 [Geändert] „Loadouts reparieren“ zeigt zuerst, was es tun würde (die Loadouts, die Items verlieren, mit ihren Namen, und was es aufräumt), und repariert erst mit „Reparieren“. Es entfernt jetzt auch Namenseinträge von Items, die ein Loadout nicht mehr enthält, und das alte Feld „data“ neben einem lesbaren „gear“; QM vor 1.9.7 kann solche Loadouts dann nicht mehr lesen, loadouts.json.bak behält die alte Datei.
 
 [Behoben] Der Inventar-Wächter entfernt keine Einbauteile mehr, die im Inventar unsichtbar sind und nicht gezogen werden können, etwa das Fach der GRS-Rucksäcke und -Backpanels („GRS: Bags Storage Component“), wenn sie mit ihrem Rucksack, ihrer Weste oder Kleidung ankommen, auch wenn der Arsenal-Browser sie für alle ausgeschaltet hat. Sichtbare Teile wie Schutzplatten prüft er wie bisher.
