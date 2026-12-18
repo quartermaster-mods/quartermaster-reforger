@@ -12,8 +12,11 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	protected static const ResourceName TOOLBOX_LAYOUT = "{105B85242BEE5A8D}UI/layouts/WidgetLibrary/ToolBoxes/ToolBoxMultiline.layout";
 	//! A toolbox button with an image ("Image"), as SCR_ButtonBoxAttributeUIComponent.m_sButtonWithIcon, for the flags
 	protected static const ResourceName FLAG_BUTTON_LAYOUT = "{0C6A9655C33FB75D}UI/layouts/Editor/Attributes/Base/ButtonImageUnderlined.layout";
-	protected static const int FLAGS_PER_ROW = 6;
-	protected static const int ROLES_PER_ROW = 3;
+	//! Capture: the dialog is wider than the vanilla 560 px (ConfigurableDialog.layout "SizeBase"), the role names
+	//! did not fit three to a row (Ben, 18 December 2026)
+	protected static const float CAPTURE_WIDTH = 1100;
+	protected static const int FLAGS_PER_ROW = 9;
+	protected static const int ROLES_PER_ROW = 2;
 	//! Name without a QM role or a readable soldier type
 	protected static const string DEFAULT_NAME = "Loadout";
 
@@ -178,6 +181,14 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		GetGame().GetWorkspace().SetFocusedWidget(m_Editbox.GetRootWidget());
 		if (m_sRenameId.IsEmpty())
 		{
+			SizeLayoutWidget sizeBase = SizeLayoutWidget.Cast(root.FindAnyWidget("SizeBase"));
+			if (sizeBase)
+				sizeBase.SetWidthOverride(CAPTURE_WIDTH);
+
+			SizeLayoutWidget titleSize = SizeLayoutWidget.Cast(root.FindAnyWidget("TitleSize"));
+			if (titleSize)
+				titleSize.SetWidthOverride(CAPTURE_WIDTH - 100);
+
 			AddFactionChoice(container);
 			AddRoleChoice(container);
 		}
@@ -222,7 +233,21 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 			ImageWidget image = ImageWidget.Cast(button.GetRootWidget().FindAnyWidget("Image"));
 			ResourceName flag = m_aFactions[i].GetFactionFlag();
 			if (image && !flag.IsEmpty())
+			{
 				image.LoadImageTexture(0, flag);
+				continue;
+			}
+
+			// No flag: the faction key as text, as SCR_ButtonBoxAttributeUIComponent.DelayedInit does without an icon
+			if (image)
+				image.SetVisible(false);
+
+			TextWidget text = TextWidget.Cast(button.GetRootWidget().FindAnyWidget("Text"));
+			if (text)
+			{
+				text.SetText(m_aFactions[i].GetFactionKey());
+				text.SetVisible(true);
+			}
 		}
 
 		m_FactionChoice.SetItemSelected(0, true, false);
