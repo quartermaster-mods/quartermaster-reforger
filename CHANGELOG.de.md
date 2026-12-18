@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Geändert] GM-Einstellungen: Eine dritte Seite „QM-Loadouts“ enthält IFAK, Basiskit, Speichern und Spind-Einstellungen; die Hauptseite bleibt mit ACE Medical kurz.
+
 [Hinzugefügt] Speicherdialog: Fraktionen (eine Flagge je Fraktion der Mission, spielbar oder nicht) und Rollen (ein Knopf je aktiver QM-Rolle der gewählten Fraktionen) des Loadouts, jeweils mehrere; eine Zeile nennt die Auswahl.
 
 [Hinzugefügt] Einstellungsseite „IFAK: Sanitätsitems für alle Rollen“: ein Knopf je Sanitätsitem der geladenen Mods, bei jedem Öffnen neu gelesen. Der Game Master wählt, welche alle Rollen außer dem Sanitäter nehmen dürfen; der Sanitäter nimmt alle. Gespeichert als „medicalIfak“ in arsenal.json, vor whitelist.json; ausgegraut, solange QM-Rollen aus sind.

@@ -8,6 +8,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Changed] GM settings: a third page "QM loadouts" holds the IFAK, base kit, capture and locker settings; the main page stays short with ACE Medical.
+
 [Added] Capture dialog: the factions (one flag per faction of the mission, playable or not) and the roles (one button per active QM role of the chosen factions) the loadout is for, several of each; a line names the choice.
 
 [Added] Settings page "IFAK: medical items for every role": one button per medical item of the loaded mods, read each time the page opens. The Game Master picks which ones every role but the medic may take; the medic takes all of them. Saved as "medicalIfak" in arsenal.json, over whitelist.json; greyed out while QM roles are off.

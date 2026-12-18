@@ -839,10 +839,10 @@ class QM_SetupChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			m_UIInfo = QM_EditorAttributeUIInfo.Create(name, text + "_Description");
 		}
 
-		// The radio sits on the settings page under the base kit items (Ben, 19 December 2026); it is still staged
+		// The radio sits under the base kit items, on the loadouts page (Ben, 19 December 2026; loadouts page since 18 December); it is still staged
 		// and applied by QM_SetupBuilder, which writes roles.json
 		if (m_CategoryConfig.IsEmpty() && m_sQM_Key == QM_SetupEditorAttributes.KEY_RADIO)
-			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+			m_CategoryConfig = QM_SettingsEditorAttributes.CategoryFor("radio");
 		else if (m_CategoryConfig.IsEmpty())
 			m_CategoryConfig = QM_SetupEditorAttributes.CATEGORY;
 

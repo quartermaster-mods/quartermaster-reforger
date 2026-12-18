@@ -14,6 +14,10 @@ class QM_SettingsEditorAttributes
 	static const ResourceName CONFIG = "{62D36E67219B920E}Configs/Editor/QM_SettingsAttributes.conf";
 	//! The global "Quartermaster" category (m_bIsGlobalAttributeCategory, as GameSettings.conf)
 	static const ResourceName CATEGORY = "{3A86DFA08736FA46}Configs/Editor/AttributeCategories/QM_Quartermaster.conf";
+	//! Third page "QM loadouts" (Ben, 18 December 2026): the loadout settings, so the main page stays short with ACE
+	static const ResourceName CATEGORY_LOADOUTS = "{F8567D439766A254}Configs/Editor/AttributeCategories/QM_Loadouts.conf";
+	//! Keys on the loadouts page (CategoryFor); every locker.* key too
+	static const string LOADOUT_SETTINGS = "arsenal.ifak kits.withoutRoles kits.items radio capture.allowed";
 
 	//! Layouts of the vanilla game settings (Edit.conf: checkbox :252, slider :260) and button boxes
 	static const ResourceName LAYOUT_CHECKBOX = "{D0F3CE0C63A5AEBB}UI/layouts/Editor/Attributes/AttributePrefabs/AttributePrefab_Checkbox.layout";
@@ -109,6 +113,18 @@ class QM_SettingsEditorAttributes
 			return QM_RuleEngine.IsServerAdmin(playerId);
 
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The page a settings key belongs to: the loadouts page for LOADOUT_SETTINGS and locker.*, else the main page
+	static ResourceName CategoryFor(string key)
+	{
+		array<string> keys = {};
+		LOADOUT_SETTINGS.Split(" ", keys, true);
+		if (keys.Contains(key) || key.StartsWith("locker."))
+			return CATEGORY_LOADOUTS;
+
+		return CATEGORY;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -262,7 +278,7 @@ class QM_SettingChoiceEditorAttribute : SCR_BasePresetsEditorAttribute
 			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
 
 		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+			m_CategoryConfig = QM_SettingsEditorAttributes.CategoryFor(m_sQM_Key);
 
 		if (m_Layout.IsEmpty())
 			m_Layout = QM_LockerEditorAttributes.LAYOUT_SELECTION;
@@ -358,7 +374,7 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
 
 		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+			m_CategoryConfig = QM_SettingsEditorAttributes.CategoryFor(m_sQM_Key);
 
 		if (m_Layout.IsEmpty())
 			m_Layout = QM_SettingsEditorAttributes.LAYOUT_CHECKBOX;
@@ -481,7 +497,7 @@ class QM_KitItemsEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
 
 		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+			m_CategoryConfig = QM_SettingsEditorAttributes.CategoryFor(KEY);
 
 		if (m_Layout.IsEmpty())
 			m_Layout = QM_SettingsEditorAttributes.LAYOUT_MULTI;
@@ -577,7 +593,7 @@ class QM_IfakItemsEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
 
 		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+			m_CategoryConfig = QM_SettingsEditorAttributes.CategoryFor(KEY);
 
 		if (m_Layout.IsEmpty())
 			m_Layout = QM_SettingsEditorAttributes.LAYOUT_MULTI;
@@ -720,7 +736,7 @@ class QM_SettingNumberEditorAttribute : SCR_BaseValueListEditorAttribute
 			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
 
 		if (m_CategoryConfig.IsEmpty())
-			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+			m_CategoryConfig = QM_SettingsEditorAttributes.CategoryFor(m_sQM_Key);
 
 		if (m_Layout.IsEmpty())
 			m_Layout = QM_SettingsEditorAttributes.LAYOUT_SLIDER;
