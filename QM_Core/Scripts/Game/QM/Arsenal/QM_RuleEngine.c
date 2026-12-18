@@ -173,6 +173,22 @@ class QM_RuleEngine
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: a weapon or ammo of a faction hostile to the character's (arsenal.enemyWeapons "pickup" lets the guard
+	//! pass it when it was picked up)
+	static bool IsEnemyWeaponOrAmmo(notnull IEntity character, ResourceName prefab)
+	{
+		SCR_Faction faction = FactionOf(character);
+		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+		if (!faction || !info)
+			return false;
+
+		if (!QM_ItemDatabase.IsFirearm(info.m_sCategory) && info.m_sCategory != QM_ItemCategory.AMMO)
+			return false;
+
+		return !EnemyFactionOf(info, faction.GetFactionKey()).IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return why the item is blocked as an item of a hostile faction, empty if it is not
 	static string EnemyReason(notnull QM_RuleContext context, QM_ItemInfo info, string factionKey)
 	{
@@ -749,6 +765,8 @@ class QM_RuleContext
 	//! arsenal.enemyWeapons / arsenal.enemyClothing "block" in quartermaster.json
 	bool m_bBlockEnemyWeapons;
 	bool m_bBlockEnemyClothing;
+	//! arsenal.enemyWeapons "pickup": server only (the guard), the owner filters the arsenal with m_bBlockEnemyWeapons
+	bool m_bEnemyWeaponsPickup;
 	//! GUIDs the arsenal browser switched off for everyone; for players without a profile (with a profile they are
 	//! in its deny, QM_ArsenalBrowser.FoldInto)
 	ref set<string> m_NoProfileDeny = new set<string>();

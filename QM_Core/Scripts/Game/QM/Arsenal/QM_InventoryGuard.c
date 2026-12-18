@@ -92,6 +92,11 @@ class QM_InventoryGuard
 
 		IEntity known;
 		bool fresh = !id.IsValid() || !s_mKnown || !s_mKnown.Find(id, known) || known != item;
+		// arsenal.enemyWeapons "pickup": enemy weapons and their ammo from the ground, the dead and vehicles pass,
+		// also with guardPickups on, whatever the role (Ben, 18 December 2026)
+		if (!fresh && QM_RuleStore.Get().GetContext().m_bEnemyWeaponsPickup && QM_RuleEngine.IsEnemyWeaponOrAmmo(character, prefab))
+			return;
+
 		// Without arsenal.guardPickups, picked up items are only checked against arsenal.enemyWeapons/enemyClothing
 		bool enemyOnly = !fresh && !config.m_bArsenalGuardPickups;
 		if (enemyOnly && !QM_RuleStore.Get().GetContext().m_bBlockEnemyWeapons && !QM_RuleStore.Get().GetContext().m_bBlockEnemyClothing)

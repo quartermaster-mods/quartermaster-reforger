@@ -258,7 +258,9 @@ class QM_RuleStore
 		QM_Config config = QM_Config.Get();
 		m_Context.m_bMedicalKitsAllow = config.m_bArsenalMedicalKits;
 		m_Context.m_bBonItemsAllow = config.m_bArsenalCompatBonItems;
-		m_Context.m_bBlockEnemyWeapons = config.m_sArsenalEnemyWeapons == QM_Config.ENEMY_BLOCK;
+		// "pickup" blocks the arsenal like "block"; the guard lets picked-up enemy weapons and ammo through
+		m_Context.m_bBlockEnemyWeapons = config.m_sArsenalEnemyWeapons != QM_Config.ENEMY_ALLOW;
+		m_Context.m_bEnemyWeaponsPickup = config.m_sArsenalEnemyWeapons == QM_Config.ENEMY_PICKUP;
 		m_Context.m_bBlockEnemyClothing = config.m_sArsenalEnemyClothing == QM_Config.ENEMY_BLOCK;
 		m_Context.m_sAmmoMode = config.m_sArsenalAmmo;
 		m_Context.m_bBuildsFactionWells = true;

@@ -137,7 +137,7 @@ class QM_Config
 	bool m_bArsenalGmSeesAll;
 
 	//! Items of a hostile faction (only in a hostile faction's arsenal catalog, not in the player's own):
-	//! weapons and their ammo, and uniforms, vests and helmets. ENEMY_ALLOW or ENEMY_BLOCK.
+	//! weapons and their ammo, and uniforms, vests and helmets. ENEMY_ALLOW or ENEMY_BLOCK; weapons also ENEMY_PICKUP.
 	string m_sArsenalEnemyWeapons = ENEMY_ALLOW;
 	string m_sArsenalEnemyClothing = ENEMY_ALLOW;
 
@@ -155,6 +155,9 @@ class QM_Config
 
 	static const string ENEMY_ALLOW = "allow";
 	static const string ENEMY_BLOCK = "block";
+	//! arsenal.enemyWeapons only: not from the arsenal, but picked up from the ground, the dead and vehicles (Ben,
+	//! 18 December 2026: players may use enemy weapons and their ammo when their own run short)
+	static const string ENEMY_PICKUP = "pickup";
 
 	static const string GUARD_REMOVE = "remove";
 	static const string GUARD_LOG = "log";
@@ -434,8 +437,8 @@ class QM_Config
 			if (context.ReadValue("gmSeesAll", gmSeesAll))
 				m_bArsenalGmSeesAll = gmSeesAll;
 
-			m_sArsenalEnemyWeapons = ReadEnemySwitch(context, "enemyWeapons", m_sArsenalEnemyWeapons);
-			m_sArsenalEnemyClothing = ReadEnemySwitch(context, "enemyClothing", m_sArsenalEnemyClothing);
+			m_sArsenalEnemyWeapons = ReadEnemySwitch(context, "enemyWeapons", m_sArsenalEnemyWeapons, true);
+			m_sArsenalEnemyClothing = ReadEnemySwitch(context, "enemyClothing", m_sArsenalEnemyClothing, false);
 
 			context.EndObject();
 		}
@@ -918,18 +921,22 @@ class QM_Config
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "allow" or "block"; anything else keeps the current value with a warning
-	protected static string ReadEnemySwitch(notnull JsonLoadContext context, string key, string current)
+	//! "allow" or "block", with allowPickup also "pickup"; anything else keeps the current value with a warning
+	protected static string ReadEnemySwitch(notnull JsonLoadContext context, string key, string current, bool allowPickup)
 	{
 		string text;
 		if (!context.ReadValue(key, text) || text.IsEmpty())
 			return current;
 
 		text.ToLower();
-		if (text == ENEMY_ALLOW || text == ENEMY_BLOCK)
+		if (text == ENEMY_ALLOW || text == ENEMY_BLOCK || (allowPickup && text == ENEMY_PICKUP))
 			return text;
 
-		QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("arsenal.%1 '%2' is unknown (allow or block), using '%3'", key, text, current));
+		string known = "allow or block";
+		if (allowPickup)
+			known = "allow, pickup or block";
+
+		QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("arsenal.%1 '%2' is unknown (%3), using '%4'", key, text, known, current));
 		return current;
 	}
 }

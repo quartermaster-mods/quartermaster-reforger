@@ -134,7 +134,7 @@ class QM_SettingsEditorAttributes
 			case "roles.limitScope": outValues.Copy({"none", "group", "faction"}); break;
 			case "arsenal.guard": outValues.Copy({QM_Config.GUARD_REMOVE, QM_Config.GUARD_LOG, QM_Config.GUARD_OFF}); break;
 			case "arsenal.ammo": outValues.Copy({QM_Config.AMMO_ROLE, QM_Config.AMMO_CARRIED, QM_Config.AMMO_FACTION, QM_Config.AMMO_ALL}); break;
-			case "arsenal.enemyWeapons": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_BLOCK}); break;
+			case "arsenal.enemyWeapons": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_PICKUP, QM_Config.ENEMY_BLOCK}); break;
 			case "arsenal.enemyClothing": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_BLOCK}); break;
 			case "ui.playerListRoles": outValues.Copy({QM_Config.PLAYER_LIST_OFF, QM_Config.PLAYER_LIST_FACTION, QM_Config.PLAYER_LIST_ALL}); break;
 			case "spawn.radioBackpack": outValues.Copy({"off", "group", "faction"}); break;

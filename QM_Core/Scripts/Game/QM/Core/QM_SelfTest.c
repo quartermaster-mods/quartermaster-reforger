@@ -546,6 +546,10 @@ class QM_SelfTest
 			grenadierWells += string.Format("; Evaluate refuses %1, grenadier %2, anti-tank %3, deny %4", evaluateRefuses, grenadierAllowed, antiTankAllowed, denyAllowed);
 		}
 
+		// arsenal.enemyWeapons "pickup": the guard lets a US player's picked-up AK74 and its magazines pass, not US ammo
+		bool enemyPickup = grenadier && QM_RuleEngine.IsEnemyWeaponOrAmmo(grenadier, USSR_AK74) && QM_RuleEngine.IsEnemyWeaponOrAmmo(grenadier, USSR_MAGAZINE)
+			&& !QM_RuleEngine.IsEnemyWeaponOrAmmo(grenadier, US_STANAG);
+
 		SCR_EntityHelper.DeleteEntityAndChildren(grenadier);
 		SCR_EntityHelper.DeleteEntityAndChildren(antiTank);
 
@@ -585,7 +589,8 @@ class QM_SelfTest
 		string result = string.Format("role %1, faction %2, carried %3 (grenadier wells: %4), all %5; without profile: role %6, faction %7, carried %8 (%9)",
 			role, faction, carried, grenadierWells, all, noRole, noFaction, noCarried, carriedReason);
 		result += string.Format(", all %1 (faction: open %3 '%4', blocked %5); US faction wells from roles: %2", noAll, factionWells, noFactionOpen, factionReason, noFactionBlocked);
-		if (role && faction && carried && all && noProfile)
+		result += string.Format("; enemyWeapons pickup %1", enemyPickup);
+		if (role && faction && carried && all && noProfile && enemyPickup)
 			QM_Log.Info("Test", "QM_SelfTest_AmmoModes", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "ammo modes: " + result);
