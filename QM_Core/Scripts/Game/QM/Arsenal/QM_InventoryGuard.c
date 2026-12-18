@@ -138,6 +138,22 @@ class QM_InventoryGuard
 			source = "picked up";
 		else if (IsRecentArsenalTake(playerId, prefab))
 			source = "taken from an arsenal crate";
+		else
+		{
+			// A part that came inside a crate item, such as the plates of a vest (Ben's test, 18 December 2026: the
+			// log said "spawned by another mod or system")
+			IEntity holder = item.GetParent();
+			while (holder && holder != character)
+			{
+				if (IsRecentArsenalTake(playerId, PrefabOf(holder)))
+				{
+					source = "came with " + FilePath.StripPath(PrefabOf(holder)) + " from an arsenal crate";
+					break;
+				}
+
+				holder = holder.GetParent();
+			}
+		}
 
 		bool remove = config.m_sArsenalGuard == QM_Config.GUARD_REMOVE;
 		string verb = "would remove (arsenal.guard=log)";
