@@ -78,6 +78,8 @@ QM_LockerMenu_Free,Free,Gratuit,Gratuito,Kostenlos,Gratis,Zdarma,Za darmo,Бес
 QM_LockerMenu_Loading,Loading…,Chargement…,Caricamento…,Wird geladen …,Cargando…,Načítání…,Ładowanie…,Загрузка…,読み込み中…,불러오는 중…,Carregando…,加载中…,Завантаження…
 QM_LockerMenu_Empty,This loadout has no items.,Cet équipement ne contient aucun objet.,Questo equipaggiamento non contiene oggetti.,Diese Ausrüstung enthält keine Gegenstände.,Este equipamiento no tiene objetos.,Tato výstroj neobsahuje žádné předměty.,To wyposażenie nie zawiera przedmiotów.,В этом снаряжении нет предметов.,この装備にはアイテムがありません。,이 장비에는 아이템이 없습니다.,Este equipamento não tem itens.,此装备没有物品。,У цьому спорядженні немає предметів.
 QM_CaptureDialog_Title,Name the loadout,Nommer l'équipement,Dai un nome all'equipaggiamento,Ausrüstung benennen,Nombra el equipamiento,Pojmenuj výstroj,Nazwij wyposażenie,Название снаряжения,装備の名前,장비 이름,Dê um nome ao equipamento,为装备命名,Назва спорядження
+QM_CaptureDialog_ForRole,For: %1,Pour : %1,Per: %1,Für: %1,Para: %1,Pro: %1,Dla: %1,Для: %1,対象: %1,대상: %1,Para: %1,用于：%1,Для: %1
+QM_CaptureDialog_EveryRole,every role,tous les rôles,tutti i ruoli,alle Rollen,todos los roles,všechny role,wszystkie role,всех ролей,全ロール,모든 역할,todas as funções,所有角色,усіх ролей
 QM_CaptureDialog_Save,Save,Enregistrer,Salva,Speichern,Guardar,Uložit,Zapisz,Сохранить,保存,저장,Salvar,保存,Зберегти
 QM_CaptureDialog_Cancel,Cancel,Annuler,Annulla,Abbrechen,Cancelar,Zrušit,Anuluj,Отмена,キャンセル,취소,Cancelar,取消,Скасувати
 QM_Capture_NameEmpty,The loadout needs a name.,L'équipement doit avoir un nom.,L'equipaggiamento deve avere un nome.,Die Ausrüstung braucht einen Namen.,El equipamiento necesita un nombre.,Výstroj potřebuje název.,Wyposażenie musi mieć nazwę.,У снаряжения должно быть название.,装備には名前が必要です。,장비에 이름이 필요합니다.,O equipamento precisa de um nome.,装备需要一个名称。,Спорядження потребує назви.
@@ -211,6 +213,7 @@ QM_Setup_radio_own,Soldier's own radio,Radio du soldat,Radio del soldato,Eigenes
 QM_ConfigDialog_Arsenal,Arsenal item selection,Sélection des objets de l'arsenal,Selezione oggetti dell'arsenale,Arsenal-Itemauswahl,Selección de objetos del arsenal,Výběr předmětů arzenálu,Wybór przedmiotów arsenału,Выбор предметов арсенала,アーセナルのアイテム選択,무기고 아이템 선택,Seleção de itens do arsenal,军械库物品选择,Вибір предметів арсеналу
 QM_Browser_Title,Arsenal item selection,Sélection des objets de l'arsenal,Selezione oggetti dell'arsenale,Arsenal-Itemauswahl,Selección de objetos del arsenal,Výběr předmětů arzenálu,Wybór przedmiotów arsenału,Выбор предметов арсенала,アーセナルのアイテム選択,무기고 아이템 선택,Seleção de itens do arsenal,军械库物品选择,Вибір предметів арсеналу
 QM_Browser_Mods,Mods,Mods,Mod,Mods,Mods,Módy,Mody,Моды,MOD,모드,Mods,模组,Моди
+QM_Browser_Factions,Factions,Factions,Fazioni,Fraktionen,Facciones,Frakce,Frakcje,Фракции,勢力,진영,Facções,阵营,Фракції
 QM_Browser_OtherMods,Other,Autres,Altro,Sonstige,Otros,Ostatní,Inne,Прочее,その他,기타,Outros,其他,Інше
 QM_Browser_Everyone,Faction arsenal,Arsenal de la faction,Arsenale della fazione,Fraktions-Arsenal,Arsenal de la facción,Arzenál frakce,Arsenał frakcji,Арсенал фракции,勢力のアーセナル,세력 무기고,Arsenal da facção,阵营军械库,Арсенал фракції
 QM_Browser_Target,For: %1,Pour : %1,Per: %1,Für: %1,Para: %1,Pro: %1,Dla: %1,Для: %1,対象: %1,대상: %1,Para: %1,适用于：%1,Для: %1

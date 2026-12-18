@@ -1,8 +1,8 @@
 //! The arsenal browser on the Game Master's machine (design: Arsenal browser). A vanilla configurable dialog built in
-//! script like the locker menu, no own layout. Four levels: mods, the factions of the mission for that mod, the crate
-//! categories, the items of a category (Ben, 10 December 2026). The client builds the list from its own item database
-//! (QM_ArsenalBrowser.GetItems, the same on the server); the server answers with the counts per faction of the open
-//! mod, the item states of the open mod and faction, and why a switched-on item is still off.
+//! script like the locker menu, no own layout. Four levels: the factions of the mission, the mods with items for that faction,
+//! the crate categories, the items of a category (Ben, 10 December 2026; faction first since 18 December 2026). The client builds the list from its own item database
+//! (QM_ArsenalBrowser.GetItems, the same on the server); the server answers with the counts per mod of the open
+//! faction, the item states of the open mod and faction, and why a switched-on item is still off.
 //!
 //! Controls (vanilla menu actions, chimeraInputCommon.conf: MenuUp :1446, MenuDown :1472, MenuLeft :1356,
 //! MenuRight :1393, all with repeat): up/down select, left/right a page, A (DialogConfirm) opens a level or switches
@@ -28,8 +28,9 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected static const float PREVIEW_WIDTH = 380;
 	protected static const int ROWS = 16;
 
-	protected static const int LEVEL_MODS = 0;
-	protected static const int LEVEL_FACTIONS = 1;
+	//! Faction > Mod > Category > Item (Ben, 18 December 2026; before: Mod > Faction > Category)
+	protected static const int LEVEL_FACTIONS = 0;
+	protected static const int LEVEL_MODS = 1;
 	protected static const int LEVEL_GROUPS = 2;
 	protected static const int LEVEL_ITEMS = 3;
 
@@ -57,10 +58,10 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected ref array<string> m_aMods = {};
 	protected ref map<string, int> m_mModTotal = new map<string, int>();
 	//! Counts per faction of the summary's mod
-	protected string m_sSummaryMod;
-	protected ref map<string, int> m_mFactionOn = new map<string, int>();
-	protected ref map<string, int> m_mFactionTotal = new map<string, int>();
-	protected ref map<string, int> m_mFactionSwitchedOn = new map<string, int>();
+	protected string m_sSummaryFaction;
+	protected ref map<string, int> m_mModOn = new map<string, int>();
+	protected ref map<string, int> m_mModCountTotal = new map<string, int>();
+	protected ref map<string, int> m_mModSwitchedOn = new map<string, int>();
 	//! GUID -> state character of the open mod and faction (QM_ArsenalBrowser.STATE_*), keyed "mod|faction"
 	protected ref map<string, string> m_mStates = new map<string, string>();
 	protected string m_sStatesKey;
@@ -470,17 +471,17 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the open level needs from the server: the counts per faction of the open mod, the states of the open
+	//! What the open level needs from the server: the counts per mod of the open faction, the states of the open
 	//! mod and faction
 	protected void RequestOpen()
 	{
 		m_mWhy.Clear();
-		if (m_iLevel == LEVEL_MODS)
+		if (m_iLevel == LEVEL_FACTIONS)
 			return;
 
 		m_bWaiting = true;
-		m_sSummaryMod = string.Empty;
-		Request(QM_ArsenalBrowser.ACTION_SUMMARY, string.Empty, m_sMod);
+		m_sSummaryFaction = string.Empty;
+		Request(QM_ArsenalBrowser.ACTION_SUMMARY, m_sFaction, string.Empty);
 		if (m_iLevel >= LEVEL_GROUPS)
 		{
 			m_sStatesKey = string.Empty;
@@ -519,15 +520,15 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 			case QM_ArsenalBrowser.ACTION_SUMMARY:
 			{
-				m_mFactionOn.Clear();
-				m_mFactionTotal.Clear();
-				m_mFactionSwitchedOn.Clear();
+				m_mModOn.Clear();
+				m_mModCountTotal.Clear();
+				m_mModSwitchedOn.Clear();
 				array<string> lines = {};
 				payload.Split("\n", lines, false);
 				if (lines.IsEmpty())
 					return;
 
-				m_sSummaryMod = lines[0];
+				m_sSummaryFaction = lines[0];
 				for (int l = 1; l < lines.Count(); l++)
 				{
 					array<string> parts = {};
@@ -535,9 +536,9 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 					if (parts.Count() < 4)
 						continue;
 
-					m_mFactionOn.Set(parts[0], parts[1].ToInt());
-					m_mFactionTotal.Set(parts[0], parts[2].ToInt());
-					m_mFactionSwitchedOn.Set(parts[0], parts[3].ToInt());
+					m_mModOn.Set(parts[0], parts[1].ToInt());
+					m_mModCountTotal.Set(parts[0], parts[2].ToInt());
+					m_mModSwitchedOn.Set(parts[0], parts[3].ToInt());
 				}
 
 				m_bWaiting = m_iLevel >= LEVEL_GROUPS && !HasOpenStates();
@@ -678,18 +679,18 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	protected void BuildRows()
 	{
 		m_aRows.Clear();
-		if (m_iLevel == LEVEL_MODS)
-		{
-			foreach (string mod : m_aMods)
-				m_aRows.Insert(mod);
-
-			return;
-		}
-
 		if (m_iLevel == LEVEL_FACTIONS)
 		{
 			foreach (string key : m_aFactions)
 				m_aRows.Insert(key);
+
+			return;
+		}
+
+		if (m_iLevel == LEVEL_MODS)
+		{
+			foreach (string mod : m_aMods)
+				m_aRows.Insert(mod);
 
 			return;
 		}
@@ -798,9 +799,6 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	//------------------------------------------------------------------------------------------------
 	protected string RowText(string row)
 	{
-		if (m_iLevel == LEVEL_MODS)
-			return string.Format("%1   %2", QM_ArsenalBrowser.ModTitle(row), QM_Text.Get("QM_Browser_ItemCount", m_mModTotal.Get(row).ToString()));
-
 		if (m_iLevel == LEVEL_FACTIONS)
 		{
 			string factionName = FactionName(row);
@@ -810,12 +808,18 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			if (scrFaction && !scrFaction.IsPlayable())
 				factionName += "  · " + QM_Text.Get("QM_Browser_NotPlayable");
 
-			if (m_sSummaryMod != m_sMod)
-				return "…  " + factionName;
+			return factionName;
+		}
 
-			int factionOn = m_mFactionOn.Get(row);
-			int factionTotal = m_mFactionTotal.Get(row);
-			return string.Format("%1  %2   %3/%4", Box(factionOn, factionTotal), factionName, factionOn, factionTotal);
+		if (m_iLevel == LEVEL_MODS)
+		{
+			string modTitle = QM_ArsenalBrowser.ModTitle(row);
+			if (m_sSummaryFaction != m_sFaction)
+				return string.Format("…  %1   %2", modTitle, QM_Text.Get("QM_Browser_ItemCount", m_mModTotal.Get(row).ToString()));
+
+			int modOn = m_mModOn.Get(row);
+			int modTotal = m_mModCountTotal.Get(row);
+			return string.Format("%1  %2   %3/%4", Box(modOn, modTotal), modTitle, modOn, modTotal);
 		}
 
 		if (m_iLevel == LEVEL_GROUPS)
@@ -887,12 +891,12 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 		if (m_wPath)
 		{
-			string path = QM_Text.Get("QM_Browser_Mods");
-			if (m_iLevel >= LEVEL_FACTIONS)
-				path += "  >  " + QM_ArsenalBrowser.ModTitle(m_sMod);
+			string path = QM_Text.Get("QM_Browser_Factions");
+			if (m_iLevel >= LEVEL_MODS)
+				path += "  >  " + FactionName(m_sFaction);
 
 			if (m_iLevel >= LEVEL_GROUPS)
-				path += "  >  " + FactionName(m_sFaction);
+				path += "  >  " + QM_ArsenalBrowser.ModTitle(m_sMod);
 
 			if (m_iLevel == LEVEL_ITEMS && !m_sGroup.IsEmpty())
 				path += "  >  " + QM_Text.Get("QM_Filter_" + m_sGroup);
@@ -950,20 +954,20 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		else
 			SetLabel(BUTTON_CONFIRM, "QM_Browser_Open");
 
-		if (m_iLevel == LEVEL_MODS)
+		if (m_iLevel == LEVEL_FACTIONS)
 			SetLabel(BUTTON_CANCEL, "QM_LockerMenu_Close");
 		else
 			SetLabel(BUTTON_CANCEL, "QM_Browser_Back");
 
-		// All on/off and default need a faction: not on the mod list
-		SetButtonVisible(BUTTON_ALL, m_iLevel != LEVEL_MODS);
+		// All on/off and default need a faction and a mod: not on the faction list
+		SetButtonVisible(BUTTON_ALL, m_iLevel != LEVEL_FACTIONS);
 		SetButtonVisible(BUTTON_SEARCH, m_iLevel >= LEVEL_GROUPS);
 		SetLabel(BUTTON_SEARCH, "QM_Browser_Search");
 		if (m_wSearch)
 			m_wSearch.SetVisible(m_iLevel >= LEVEL_GROUPS);
 
 		// Default on the item list only for an item with a browser rule: else there is nothing to reset
-		bool canReset = m_iLevel != LEVEL_MODS;
+		bool canReset = m_iLevel != LEVEL_FACTIONS;
 		if (m_iLevel == LEVEL_ITEMS)
 		{
 			string selectedState = StateOf(SelectedRow());
@@ -1138,21 +1142,21 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			return;
 
 		string row = SelectedRow();
-		if (m_iLevel == LEVEL_MODS)
-		{
-			m_sMod = row;
-			m_iLevel = LEVEL_FACTIONS;
-			RequestOpen();
-			Refresh();
-			return;
-		}
-
 		if (m_iLevel == LEVEL_FACTIONS)
 		{
 			if (row.IsEmpty())
 				return;
 
 			m_sFaction = row;
+			m_iLevel = LEVEL_MODS;
+			RequestOpen();
+			Refresh();
+			return;
+		}
+
+		if (m_iLevel == LEVEL_MODS)
+		{
+			m_sMod = row;
 			m_iLevel = LEVEL_GROUPS;
 			m_aSelected[LEVEL_GROUPS] = 0;
 			if (!HasOpenStates())
@@ -1190,7 +1194,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! B (MenuBack): one level back, closes on the mod list
+	//! B (MenuBack): one level back, closes on the faction list
 	override protected void OnCancel()
 	{
 		if (m_bWriting)
@@ -1198,7 +1202,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 
 		m_sNotice = string.Empty;
 
-		if (m_iLevel == LEVEL_MODS)
+		if (m_iLevel == LEVEL_FACTIONS)
 		{
 			super.OnCancel();
 			return;
@@ -1294,19 +1298,21 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		if (tag != BUTTON_ALL && tag != BUTTON_DEFAULT)
 			return;
 
-		if (m_bWaiting || m_iLevel == LEVEL_MODS)
+		if (m_bWaiting || m_iLevel == LEVEL_FACTIONS)
 			return;
 
-		// Scope: the open mod in the selected faction, the selected category, or on the item list the item (default)
+		// Scope: the selected mod in the open faction, the selected category, or on the item list the item (default)
 		// or the category (all)
 		array<ResourceName> prefabs = {};
 		string factionKey = m_sFaction;
-		if (m_iLevel == LEVEL_FACTIONS)
+		if (m_iLevel == LEVEL_MODS)
 		{
-			factionKey = SelectedRow();
-			if (factionKey.IsEmpty() || m_sSummaryMod != m_sMod)
+			string selectedMod = SelectedRow();
+			if (selectedMod.IsEmpty() || m_sSummaryFaction != m_sFaction)
 				return;
 
+			// SendSet names the open mod
+			m_sMod = selectedMod;
 			ItemsOf(m_sMod, string.Empty, prefabs);
 		}
 		else if (m_iLevel == LEVEL_GROUPS)
@@ -1339,11 +1345,11 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		int on;
 		int switchedOn;
 		int total = prefabs.Count();
-		if (m_iLevel == LEVEL_FACTIONS)
+		if (m_iLevel == LEVEL_MODS)
 		{
-			on = m_mFactionOn.Get(factionKey);
-			total = m_mFactionTotal.Get(factionKey);
-			switchedOn = m_mFactionSwitchedOn.Get(factionKey);
+			on = m_mModOn.Get(m_sMod);
+			total = m_mModCountTotal.Get(m_sMod);
+			switchedOn = m_mModSwitchedOn.Get(m_sMod);
 		}
 		else
 		{

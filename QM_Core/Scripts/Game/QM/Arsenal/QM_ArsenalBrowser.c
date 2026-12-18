@@ -704,7 +704,7 @@ class QM_ArsenalBrowser
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: one request of the browser dialog. gm.settingsAccess decides who may (QM_Config.MayUseSettings).
-	//! \param arg ACTION_SUMMARY and ACTION_STATES: the mod ID; ACTION_SET: "mod\nstate\nGUID,GUID,..."; ACTION_WHY: GUID
+	//! \param arg ACTION_STATES: the mod ID; ACTION_SUMMARY: unused (counts per mod of factionKey); ACTION_SET: "mod\nstate\nGUID,GUID,..."; ACTION_WHY: GUID
 	static void Handle_S(int playerId, int action, string factionKey, string target, string arg)
 	{
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
@@ -722,7 +722,7 @@ class QM_ArsenalBrowser
 			target = EVERYONE;
 
 		// Without a faction no crate can be shown or changed (the summary covers every faction)
-		if (action != ACTION_TARGETS && action != ACTION_SUMMARY && (factionKey.IsEmpty() || !GetGame().GetFactionManager().GetFactionByKey(factionKey)))
+		if (action != ACTION_TARGETS && (factionKey.IsEmpty() || !GetGame().GetFactionManager().GetFactionByKey(factionKey)))
 		{
 			QM_Log.Warn("Arsenal", "QM_Browser_Changed", string.Format("player %1 sent arsenal browser action %2 without a known faction ('%3'); ignored", playerId, action, factionKey));
 			return;
@@ -738,7 +738,7 @@ class QM_ArsenalBrowser
 
 			case ACTION_SUMMARY:
 			{
-				controller.QM_SendArsenal(ACTION_SUMMARY, Get().Summary(target, arg));
+				controller.QM_SendArsenal(ACTION_SUMMARY, Get().Summary(target, factionKey));
 				return;
 			}
 
@@ -768,7 +768,7 @@ class QM_ArsenalBrowser
 					return;
 
 				Get().Set_S(playerId, factionKey, target, parts[1], parts[2]);
-				controller.QM_SendArsenal(ACTION_SUMMARY, Get().Summary(target, parts[0]));
+				controller.QM_SendArsenal(ACTION_SUMMARY, Get().Summary(target, factionKey));
 				controller.QM_SendArsenal(ACTION_STATES, Get().States(factionKey, target, parts[0]));
 				return;
 			}
@@ -982,39 +982,31 @@ class QM_ArsenalBrowser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "mod" + "\nfaction|on|total|switched on" per faction of the mission for the items of one mod; switched on
-	//! counts the browser's on rules, blocked and missing ones too
-	protected string Summary(string target, string modId)
+	//! Counts per mod for one faction and target (browser view Faction > Mod > Category, Ben 18 December 2026):
+	//! "factionKey", then "mod|on|total|switchedOn" per mod with items
+	protected string Summary(string target, string factionKey)
 	{
 		array<ResourceName> prefabs = {};
 		GetItems(prefabs);
-		array<ResourceName> ofMod = {};
+		map<string, int> on = new map<string, int>();
+		map<string, int> total = new map<string, int>();
+		map<string, int> switchedOn = new map<string, int>();
 		foreach (ResourceName prefab : prefabs)
 		{
-			if (ModOf(prefab) == modId)
-				ofMod.Insert(prefab);
+			string mod = ModOf(prefab);
+			total.Set(mod, total.Get(mod) + 1);
+			string state = StateOf(prefab, factionKey, target);
+			if (state == STATE_ON || state == STATE_ON_DEFAULT)
+				on.Set(mod, on.Get(mod) + 1);
+
+			if (state == STATE_ON || state == STATE_BLOCKED || state == STATE_MISSING)
+				switchedOn.Set(mod, switchedOn.Get(mod) + 1);
 		}
 
-		string text = modId;
-		array<Faction> factions = {};
-		GetGame().GetFactionManager().GetFactionsList(factions);
-		foreach (Faction faction : factions)
-		{
-			string key = faction.GetFactionKey();
-			int on;
-			int switchedOn;
-			foreach (ResourceName item : ofMod)
-			{
-				string state = StateOf(item, key, target);
-				if (state == STATE_ON || state == STATE_ON_DEFAULT)
-					on++;
-
-				if (state == STATE_ON || state == STATE_BLOCKED || state == STATE_MISSING)
-					switchedOn++;
-			}
-
-			text += string.Format("\n%1|%2|%3|%4", key, on, ofMod.Count(), switchedOn);
-		}
+		// Joined with +: one line per mod (rule 11)
+		string text = factionKey;
+		foreach (string modId, int count : total)
+			text += "\n" + modId + "|" + on.Get(modId) + "|" + count + "|" + switchedOn.Get(modId);
 
 		return text;
 	}
