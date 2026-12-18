@@ -250,6 +250,8 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 			if (text)
 			{
 				text.SetText(m_aFactions[i].GetFactionKey());
+				// "RENEGADE" overflowed the flag button (Ben, 18 December 2026); SetExactFontSize as SCR_SlotLabelsComponent.c:21
+				text.SetExactFontSize(14);
 				text.SetVisible(true);
 			}
 		}
@@ -408,7 +410,7 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 			labels.Insert(label);
 		}
 
-		labels.Insert(QM_Text.Get("QM_CaptureDialog_EveryRole"));
+		labels.Insert(QM_Text.Get("QM_CaptureDialog_EveryRoleButton"));
 		m_bSwitchingRoles = true;
 		m_RoleChoice.ClearAll();
 		foreach (string text : labels)
