@@ -8,7 +8,9 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
-[Hinzugefügt] Einstellungsseite „IFAK: Sanitätsitems für alle Rollen“: ein Knopf je Sanitätsitem der geladenen Mods, bei jedem Öffnen neu gelesen. Der Game Master wählt, welche alle Rollen außer dem Sanitäter nehmen dürfen; der Sanitäter nimmt alle. Gespeichert als „medicalIfak“ in arsenal.json, vor whitelist.json und dem Standard; ausgegraut, solange QM-Rollen aus sind.
+[Hinzugefügt] Einstellungsseite „IFAK: Sanitätsitems für alle Rollen“: ein Knopf je Sanitätsitem der geladenen Mods, bei jedem Öffnen neu gelesen. Der Game Master wählt, welche alle Rollen außer dem Sanitäter nehmen dürfen; der Sanitäter nimmt alle. Gespeichert als „medicalIfak“ in arsenal.json, vor whitelist.json; ausgegraut, solange QM-Rollen aus sind.
+
+[Geändert] QMs eingebaute IFAK-Liste (Verband, Tourniquet, Morphin, ACE-Grundsachen) entfällt: Bis der Game Master auf der Einstellungsseite wählt (oder whitelist.json „medicalIfak“ nennt), dürfen Rollen mit medical_ifak jedes Sanitätsitem nehmen.
 
 [Hinzugefügt] Arsenal-Browser: eine Prüfseite. Schalter werden vorgemerkt und als „vorgemerkt“ markiert; beim Verlassen des Browsers zeigt die Seite je Ziel (Fraktionsarsenal, jedes Rollenprofil) und Mod, was sich ändert und welche Items neu in die Kisten einer Fraktion kommen. „Übernehmen“ speichert arsenal.json und schickt die Regeln einmal, „Verwerfen“ nimmt die Schalter zurück. Ersetzt die Wartezeit von 1 s.
 

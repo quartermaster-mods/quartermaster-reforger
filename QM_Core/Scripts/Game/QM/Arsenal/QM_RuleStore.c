@@ -152,7 +152,7 @@ class QM_RuleStore
 	protected ref map<string, ref QM_RuleProfile> m_mProfiles = new map<string, ref QM_RuleProfile>();
 	protected ref map<string, string> m_mFactionDefaults = new map<string, string>();
 	protected string m_sUnclassified = UNCLASSIFIED_DENY;
-	//! IFAK item GUIDs from "medicalIfak"; null: the list is missing, the default applies (GetDefaultIfak)
+	//! IFAK item GUIDs from "medicalIfak"; null: the list is missing, every medical item counts (m_bIfakAll)
 	protected ref set<string> m_IfakFromFile;
 	//! whitelist.json "everyone" allow and deny: for players without a profile too (roles off, BON items)
 	protected ref set<string> m_EveryoneAllow = new set<string>();
@@ -286,36 +286,11 @@ class QM_RuleStore
 		}
 		else
 		{
-			array<ResourceName> defaults = {};
-			GetDefaultIfak(defaults);
-			foreach (ResourceName prefab : defaults)
-				m_Context.m_Ifak.Insert(QM_LoadoutApplier.ToGuid(prefab));
+			// Nothing chosen: every medical item is in the IFAK, QM sets no list of its own (Ben, 18 December 2026)
+			m_Context.m_bIfakAll = true;
 		}
 
 		return m_Context;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The IFAK when whitelist.json has no "medicalIfak": what every soldier carries to treat himself and a buddy,
-	//! without the medic's drugs and infusions (Ben, 4 December 2026). GUIDs from the arsenal catalogs:
-	//! InventoryItems_EntityCatalog_US.conf:1155/1174/1184, _USSR.conf:857/876, and the ACE Medical catalogs
-	//! (ACE_InventoryItems_EntityCatalog_Medical.conf in ACE Medical Core, Breathing and Circulation). Prefab paths
-	//! only, no ACE classes: without ACE these entries match nothing. A local list, no static table (CLAUDE.md rule 3).
-	static void GetDefaultIfak(notnull array<ResourceName> outPrefabs)
-	{
-		outPrefabs.Copy({
-			"{A81F501D3EF6F38E}Prefabs/Items/Medicine/FieldDressing_01/FieldDressing_US_01.et",
-			"{C3F1FA1E2EC2B345}Prefabs/Items/Medicine/FieldDressing_01/FieldDressing_USSR_01.et",
-			"{D70216B1B2889129}Prefabs/Items/Medicine/Tourniquet_01/Tourniquet_US_01.et",
-			"{80E75A71C29190DB}Prefabs/Items/Medicine/Tourniquet_01/Tourniquet_USSR_01.et",
-			"{0D9A5DCF89AE7AA9}Prefabs/Items/Medicine/MorphineInjection_01/MorphineInjection_01.et",
-			"{5B2FD067D70C1E8F}Prefabs/Items/Medicine/EpinephrineInjection/ACE_Medical_EpinephrineInjection.et",
-			"{79379D4E43B29B88}Prefabs/Items/Medicine/ChestSeal/ACE_Medical_ChestSeal.et",
-			"{661744F5F88B401C}Prefabs/Items/Medicine/NCDKit/ACE_Medical_NCDKit.et",
-			"{498EBFCE4936F47B}Prefabs/Items/Medicine/KingLT/ACE_Medical_KingLT.et",
-			"{FDFA3EAC0D60C65F}Prefabs/Items/Medicine/OxygenMask/ACE_Medical_OxygenMask.et",
-			"{58CF3AB87C441295}Prefabs/Items/Medicine/AmmoniumCarbonatePackage/ACE_Medical_AmmoniumCarbonatePackage.et"
-		});
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -496,8 +471,11 @@ class QM_RuleStore
 		foreach (string factionKey, string id : m_mFactionDefaults)
 			defaults += string.Format(" %1=%2", factionKey, id);
 
-		string ifakSource = "default";
-		if (m_IfakFromFile)
+		string ifakSource = "every medical item (nothing chosen)";
+		set<string> chosen = new set<string>();
+		if (QM_ArsenalBrowser.Get().GetIfak(chosen))
+			ifakSource = string.Format("%1 from the settings page", chosen.Count());
+		else if (m_IfakFromFile)
 			ifakSource = string.Format("%1 from medicalIfak", m_IfakFromFile.Count());
 
 		string everyoneText = "none";

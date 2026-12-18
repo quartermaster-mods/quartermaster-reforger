@@ -92,7 +92,7 @@ class QM_ArsenalBrowser
 	protected ref QM_ArsenalBrowser m_Committed;
 	//! GUIDs of the IFAK, set on the settings page (QM_IfakItemsEditorAttribute, Ben 18 December 2026): the medical
 	//! items roles with medical_ifak (every role but the medic) may take; medical_medic takes all. Saved as
-	//! "medicalIfak" in arsenal.json, over whitelist.json and QM's default. null: arsenal.json has none
+	//! "medicalIfak" in arsenal.json, over whitelist.json. null: arsenal.json has none
 	protected ref set<string> m_Ifak;
 
 	//------------------------------------------------------------------------------------------------
@@ -1094,13 +1094,23 @@ class QM_ArsenalBrowser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The IFAK that applies: set here, else the live rules' list (whitelist.json or the default)
+	//! The IFAK that applies: set here, else the live rules' list (whitelist.json), else every medical item
 	set<string> IfakOf()
 	{
 		if (m_Ifak)
 			return m_Ifak;
 
-		return QM_RuleStore.Get().GetContext().m_Ifak;
+		QM_RuleContext context = QM_RuleStore.Get().GetContext();
+		if (!context.m_bIfakAll)
+			return context.m_Ifak;
+
+		set<string> all = new set<string>();
+		array<ResourceName> medical = {};
+		GetMedicalItems(medical);
+		foreach (ResourceName prefab : medical)
+			all.Insert(QM_LoadoutApplier.ToGuid(prefab));
+
+		return all;
 	}
 
 	//------------------------------------------------------------------------------------------------

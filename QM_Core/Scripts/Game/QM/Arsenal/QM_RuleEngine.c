@@ -509,7 +509,7 @@ class QM_RuleEngine
 	protected static bool AllowsByGroups(notnull QM_RuleProfile profile, QM_RuleContext context, string category, notnull array<string> lineage)
 	{
 		// medical_ifak releases the medical items of the IFAK list (whitelist.json "medicalIfak")
-		bool ifakItem = context && category == QM_ItemCategory.MEDICAL && context.m_Ifak.Contains(lineage[0]);
+		bool ifakItem = context && category == QM_ItemCategory.MEDICAL && (context.m_bIfakAll || context.m_Ifak.Contains(lineage[0]));
 		foreach (QM_RuleGroup group : profile.m_aGroups)
 		{
 			if (group.m_aCategories.Contains(category) || (ifakItem && group.m_aCategories.Contains(QM_ItemCategory.MEDICAL_IFAK)))
@@ -760,8 +760,10 @@ class QM_RuleContext
 	bool m_bMedicalKitsAllow = true;
 	//! arsenal.compatBonItems in quartermaster.json
 	bool m_bBonItemsAllow = true;
-	//! GUIDs of the IFAK items ("medicalIfak" in whitelist.json, else QM_RuleStore.GetDefaultIfak)
+	//! GUIDs of the IFAK items (settings page, else "medicalIfak" in whitelist.json)
 	ref set<string> m_Ifak = new set<string>();
+	//! No IFAK list chosen: every medical item is an IFAK item
+	bool m_bIfakAll;
 	//! arsenal.enemyWeapons / arsenal.enemyClothing "block" in quartermaster.json
 	bool m_bBlockEnemyWeapons;
 	bool m_bBlockEnemyClothing;

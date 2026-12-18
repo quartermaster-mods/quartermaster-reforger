@@ -408,10 +408,9 @@ class QM_SelfTest
 		kitsOff.m_bMedicalKitsAllow = false;
 		bool kitRefused = !Allows(null, kitsOff, MEDICAL_KIT) && Allows(null, kitsOff, BANDAGE);
 
-		// IFAK and medic profiles with the default IFAK list
+		// IFAK and medic profiles with an IFAK list as the settings page sets it
 		QM_RuleContext context = new QM_RuleContext();
-		array<ResourceName> ifakPrefabs = {};
-		QM_RuleStore.GetDefaultIfak(ifakPrefabs);
+		array<ResourceName> ifakPrefabs = {BANDAGE, TOURNIQUET, ACE_EPINEPHRINE};
 		foreach (ResourceName ifakPrefab : ifakPrefabs)
 			context.m_Ifak.Insert(QM_LoadoutApplier.ToGuid(ifakPrefab));
 
@@ -420,6 +419,10 @@ class QM_SelfTest
 		bool ifakRight = Allows(ifakProfile, context, BANDAGE) && Allows(ifakProfile, context, TOURNIQUET)
 			&& !Allows(ifakProfile, context, SALINE) && !Allows(ifakProfile, context, MEDICAL_KIT);
 		bool medicRight = Allows(medicProfile, context, BANDAGE) && Allows(medicProfile, context, SALINE) && Allows(medicProfile, context, MEDICAL_KIT);
+		// Nothing chosen: medical_ifak releases every medical item
+		QM_RuleContext ifakAll = new QM_RuleContext();
+		ifakAll.m_bIfakAll = true;
+		ifakRight = ifakRight && Allows(ifakProfile, ifakAll, SALINE) && Allows(ifakProfile, ifakAll, MEDICAL_KIT);
 
 		string ace = "not loaded";
 		Resource aceResource = Resource.Load(ACE_EPINEPHRINE);

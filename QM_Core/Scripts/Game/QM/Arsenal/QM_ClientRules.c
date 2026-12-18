@@ -41,7 +41,11 @@ class QM_ClientRules
 		if (context.m_bMedicalKitsAllow)
 			medicalKitsAllow = 1;
 
+		// "*": no list chosen, every medical item
 		string ifak;
+		if (context.m_bIfakAll)
+			ifak = "*";
+
 		foreach (int i, string guid : context.m_Ifak)
 		{
 			if (i > 0)
@@ -171,9 +175,13 @@ class QM_ClientRules
 		rules.m_Context.m_bNoProfileUnclassifiedAllow = rules.m_Context.m_bUnclassifiedAllow;
 		rules.m_Context.m_bMedicalKitsAllow = header[2].ToInt() == 1;
 		array<string> ifak = {};
+		rules.m_Context.m_bIfakAll = header[3] == "*";
 		header[3].Split(",", ifak, true);
 		foreach (string guid : ifak)
-			rules.m_Context.m_Ifak.Insert(guid);
+		{
+			if (guid != "*")
+				rules.m_Context.m_Ifak.Insert(guid);
+		}
 
 		rules.m_Context.m_bBlockEnemyWeapons = header[4].ToInt() == 1;
 		rules.m_Context.m_bBlockEnemyClothing = header[5].ToInt() == 1;
