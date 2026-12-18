@@ -75,8 +75,10 @@ class QM_ConfigMenu
 				QM_LockerService.PushOffers();
 
 			QM_Log.Info("Locker", "QM_Loadouts_Repaired", string.Format("player %1: %2 loadouts repaired, %3 items taken out, %4 name entries and %5 old data fields dropped (loadouts.json.bak keeps the old file)", playerId, changed, items, names, data));
+			// The notice counts the loadouts that lost items (Ben's test, 18 December 2026: "18 loadouts repaired" read
+			// as if all of them had been broken, 17 only lost their old "data")
 			if (controller)
-				controller.QM_Notify("QM_Loadouts_RepairedNotice", changed.ToString(), items.ToString());
+				controller.QM_Notify("QM_Loadouts_RepairedNotice", lines.Count().ToString(), items.ToString());
 
 			return;
 		}
