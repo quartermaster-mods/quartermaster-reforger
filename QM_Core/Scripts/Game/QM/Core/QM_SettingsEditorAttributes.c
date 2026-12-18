@@ -583,7 +583,8 @@ class QM_IfakItemsEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 			m_Layout = QM_SettingsEditorAttributes.LAYOUT_MULTI;
 
 		m_bUseIcon = false;
-		m_iButtonsOnRow = 3;
+		// Two per row: the labels carry the mod (Ben, 18 December 2026)
+		m_iButtonsOnRow = 2;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -649,10 +650,42 @@ class QM_IfakItemsEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 		m_aValues.Clear();
 		array<ResourceName> prefabs = {};
 		GetItems(prefabs);
+		// "Name (Mod)"; the same name twice in one mod (US and USSR saline) adds the factions, else the file name
+		array<string> labels = {};
+		map<string, int> seen = new map<string, int>();
 		foreach (ResourceName prefab : prefabs)
 		{
+			string label = QM_ArsenalFilter.DisplayNameOf(prefab) + " (" + QM_ArsenalBrowser.ModTitle(QM_ArsenalBrowser.ModOf(prefab)) + ")";
+			labels.Insert(label);
+			seen.Set(label, seen.Get(label) + 1);
+		}
+
+		foreach (int i, ResourceName item : prefabs)
+		{
+			string name = labels[i];
+			if (seen.Get(name) > 1)
+			{
+				string extra;
+				QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(item);
+				if (info)
+				{
+					foreach (string factionKey : info.m_aFactions)
+					{
+						if (!extra.IsEmpty())
+							extra += "/";
+
+						extra += factionKey;
+					}
+				}
+
+				if (extra.IsEmpty())
+					extra = FilePath.StripExtension(FilePath.StripPath(item));
+
+				name = QM_ArsenalFilter.DisplayNameOf(item) + " (" + QM_ArsenalBrowser.ModTitle(QM_ArsenalBrowser.ModOf(item)) + ", " + extra + ")";
+			}
+
 			SCR_EditorAttributeFloatStringValueHolder holder = new SCR_EditorAttributeFloatStringValueHolder();
-			holder.SetName(QM_ArsenalFilter.DisplayNameOf(prefab));
+			holder.SetName(name);
 			m_aValues.Insert(holder);
 		}
 	}

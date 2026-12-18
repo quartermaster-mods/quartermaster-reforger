@@ -196,13 +196,15 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		if (!m_RoleChoice)
 			return;
 
+		// Label left, role right (the layout's own label reads "SpinBox", SCR_ChangeableComponentBase.SetLabel)
+		m_RoleChoice.SetLabel(QM_Text.Get("QM_CaptureDialog_RoleLabel"));
 		m_aRoleIds.Insert(QM_RoleStore.ANY_FACTION);
 		names.Insert(QM_Text.Get("QM_CaptureDialog_EveryRole"));
 		string own = WidgetManager.Translate(QM_ClientState.GetRoleName(m_Locker));
 		int selected = names.Count() - 1;
 		foreach (int i, string name : names)
 		{
-			m_RoleChoice.AddItem(QM_Text.Get("QM_CaptureDialog_ForRole", name));
+			m_RoleChoice.AddItem(name);
 			if (name == own && selected == names.Count() - 1)
 				selected = i;
 		}
