@@ -6,6 +6,10 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
+## [Unveröffentlicht]
+
+[Hinzugefügt] Einstellung „Munition für“ (arsenal.ammo): welche Munition eine Rolle über die Kategorien ihres Profils hinaus nehmen darf. „Eigene Rolle“ ist die bisherige Regel, Munition für die Waffen der eigenen Rolle. „Getragene Waffen“ gibt zusätzlich Munition für jede Waffe frei, die der Spieler trägt, auch aufgehobene samt ihrer Aufsätze: 40 mm für ein aufgehobenes Gewehr mit Granatwerfer. „Ganze Fraktion“ gibt zusätzlich Munition für jede Waffe frei, die irgendeine Rolle der Fraktion nehmen darf, so kann ein Munitionsträger Raketen für den Panzerabwehrschützen tragen. „Alle Fraktionen“ gibt jede Munition frei, auch feindliche. Ein Verbot auf der Munition gilt immer. Neuer Standard ist „Ganze Fraktion“: Server, die die alte Regel wollen, stellen „Eigene Rolle“ ein. Gewünscht von einem Spieler der Fsch-Gruppe nach einer Mission (keine 40 mm für ein aufgehobenes G36 mit AG40, Panzerfaust-3-Raketen nur für die Panzerabwehr-Rolle).
+
 ## [1.9.9] - 2026-12-12
 
 Feature-Release: Itemauswahl im Arsenal nach Herkunft, Loadouts für mehrere Fraktionen, durchgreifende Schalter, Loadout-Reparatur, ausgegraute abhängige Einstellungen, Unterstützung für BON Action Animations, Waffenaufsätze nach Aufsatztyp.

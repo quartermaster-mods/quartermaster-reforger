@@ -25,6 +25,9 @@ class QM_SelfTest
 	protected static const ResourceName USSR_JACKET = "{9F546CCA2582D16F}Prefabs/Characters/Uniforms/Jacket_M88.et";
 	protected static const ResourceName US_M16 = "{3E413771E1834D2F}Prefabs/Weapons/Rifles/M16/Rifle_M16A2.et";
 	protected static const ResourceName US_M67 = "{E8F00BF730225B00}Prefabs/Weapons/Grenades/Grenade_M67.et";
+	//! MagazineWellUS_UGL (Ammo_Grenade_HE_M406.et:39, as UGL_M203_base.et:101)
+	protected static const ResourceName US_40MM_HE = "{5375FA7CB1F68573}Prefabs/Weapons/Ammo/Ammo_Grenade_HE_M406.et";
+	protected static const ResourceName US_STANAG = "{2EBF60EF24B108FC}Prefabs/Weapons/Magazines/Magazine_556x45_STANAG_30rnd_M855_Ball.et";
 	protected static const ResourceName SALINE = "{00E36F41CA310E2A}Prefabs/Items/Medicine/SalineBag_01/SalineBag_US_01.et";
 	//! ACE Medical (only checked when the mod is loaded)
 	protected static const ResourceName RHS_HARRIS_BIPOD = "{23D34FB66BBC8BEE}Prefabs/Weapons/Attachments/Bipods/harris_bipod/rhs_lt706_harris.et";
@@ -167,6 +170,7 @@ class QM_SelfTest
 		RunMedicalCase();
 		RunMaxCase();
 		RunEnemyCase();
+		RunAmmoModesCase();
 		RunItemRuleSourceCase();
 		RunBipodCase();
 		RunArsenalSearchCase();
@@ -454,6 +458,75 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_Enemy", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "enemy case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! arsenal.ammo (Ben, 18 December 2026) with a pistol-only profile (derived ammo) and enemyWeapons=block, US:
+	//! role: 40 mm and STANAG denied; faction (the faction's wells hold the M203 well): 40 mm allowed, STANAG not, a
+	//! deny on the 40 mm wins, the USSR magazine stays blocked; carried: the grenadier's M16 with M203 releases 40 mm,
+	//! the anti-tank soldier's M16 does not, the deny wins; all: STANAG and the USSR magazine allowed, the deny wins,
+	//! the AK74 itself stays blocked
+	protected static void RunAmmoModesCase()
+	{
+		QM_RuleProfile profile = ProfileWith(QM_ItemCategory.PISTOL);
+		profile.m_bDerivedAmmo = true;
+		QM_RuleProfile denying = ProfileWith(QM_ItemCategory.PISTOL);
+		denying.m_sId = "selftest_ammo_deny";
+		denying.m_bDerivedAmmo = true;
+		denying.m_Deny.Insert(QM_LoadoutApplier.ToGuid(US_40MM_HE));
+
+		QM_RuleContext context = new QM_RuleContext();
+		context.m_bUnclassifiedAllow = true;
+		context.m_bBlockEnemyWeapons = true;
+		set<string> usWells = new set<string>();
+		usWells.Insert("MagazineWellUS_UGL");
+		context.m_FactionWells.Set("US", usWells);
+		string us = "US";
+		string reason;
+
+		context.m_sAmmoMode = QM_Config.AMMO_ROLE;
+		bool role = !QM_RuleEngine.Evaluate(profile, context, US_40MM_HE, reason, us) && !QM_RuleEngine.Evaluate(profile, context, US_STANAG, reason, us);
+
+		context.m_sAmmoMode = QM_Config.AMMO_FACTION;
+		bool faction = QM_RuleEngine.Evaluate(profile, context, US_40MM_HE, reason, us) && !QM_RuleEngine.Evaluate(profile, context, US_STANAG, reason, us)
+			&& !QM_RuleEngine.Evaluate(denying, context, US_40MM_HE, reason, us) && !QM_RuleEngine.Evaluate(profile, context, USSR_MAGAZINE, reason, us);
+
+		IEntity grenadier = Spawn(CAMPAIGN_GRENADIER, Vector(1180, 2, 3290));
+		IEntity antiTank = Spawn(CAMPAIGN_ANTI_TANK, Vector(1182, 2, 3290));
+		context.m_sAmmoMode = QM_Config.AMMO_CARRIED;
+		string grenadierWells;
+		bool carried;
+		if (grenadier && antiTank)
+		{
+			foreach (string well : QM_RuleEngine.CarriedWells(grenadier))
+				grenadierWells += well + " ";
+
+			bool evaluateRefuses = !QM_RuleEngine.Evaluate(profile, context, US_40MM_HE, reason, us);
+			bool grenadierAllowed = QM_RuleEngine.AllowsForCarried(profile, context, US_40MM_HE, us, grenadier);
+			bool antiTankAllowed = QM_RuleEngine.AllowsForCarried(profile, context, US_40MM_HE, us, antiTank);
+			bool denyAllowed = QM_RuleEngine.AllowsForCarried(denying, context, US_40MM_HE, us, grenadier);
+			carried = evaluateRefuses && grenadierAllowed && !antiTankAllowed && !denyAllowed;
+			grenadierWells += string.Format("; Evaluate refuses %1, grenadier %2, anti-tank %3, deny %4", evaluateRefuses, grenadierAllowed, antiTankAllowed, denyAllowed);
+		}
+
+		SCR_EntityHelper.DeleteEntityAndChildren(grenadier);
+		SCR_EntityHelper.DeleteEntityAndChildren(antiTank);
+
+		context.m_sAmmoMode = QM_Config.AMMO_ALL;
+		bool all = QM_RuleEngine.Evaluate(profile, context, US_STANAG, reason, us) && QM_RuleEngine.Evaluate(profile, context, USSR_MAGAZINE, reason, us)
+			&& !QM_RuleEngine.Evaluate(denying, context, US_40MM_HE, reason, us) && !QM_RuleEngine.Evaluate(profile, context, USSR_AK74, reason, us);
+
+		// Information: the wells the server builds for US from the real role catalog
+		string factionWells;
+		foreach (string usWell : QM_RuleEngine.FactionWellsOf(us))
+			factionWells += usWell + " ";
+
+		string result = string.Format("role %1, faction %2, carried %3 (grenadier wells: %4), all %5; US faction wells from roles: %6",
+			role, faction, carried, grenadierWells, all, factionWells);
+		if (role && faction && carried && all)
+			QM_Log.Info("Test", "QM_SelfTest_AmmoModes", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "ammo modes: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------

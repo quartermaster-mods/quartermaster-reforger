@@ -260,6 +260,8 @@ class QM_RuleStore
 		m_Context.m_bBonItemsAllow = config.m_bArsenalCompatBonItems;
 		m_Context.m_bBlockEnemyWeapons = config.m_sArsenalEnemyWeapons == QM_Config.ENEMY_BLOCK;
 		m_Context.m_bBlockEnemyClothing = config.m_sArsenalEnemyClothing == QM_Config.ENEMY_BLOCK;
+		m_Context.m_sAmmoMode = config.m_sArsenalAmmo;
+		m_Context.m_bBuildsFactionWells = true;
 		// Roles off: nobody has a profile, and items no arsenal lists (helper items of mods such as BON Action
 		// Animations) come from scripts, not from a crate; only a whitelist "unclassified": "deny" refuses them then
 		m_Context.m_bNoProfileUnclassifiedAllow = m_Context.m_bUnclassifiedAllow || (!config.m_bRolesEnabled && !m_bUnclassifiedSet);

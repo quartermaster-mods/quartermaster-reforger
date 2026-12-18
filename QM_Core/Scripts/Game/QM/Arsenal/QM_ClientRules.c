@@ -14,6 +14,9 @@ class QM_ClientRules
 	protected bool m_bGmSeesAll;
 	protected ref set<ResourceName> m_Allowed = new set<ResourceName>();
 	protected ref set<ResourceName> m_Denied = new set<ResourceName>();
+	//! Wells of the local character's weapons (AllowsCarried), read again after half a second
+	protected ref set<string> m_CarriedWells;
+	protected int m_iCarriedAt;
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: "guard;unclassifiedAllow;medicalKitsAllow;ifak GUIDs (comma-separated);blockEnemyWeapons;
@@ -90,7 +93,25 @@ class QM_ClientRules
 		// No string.Format: it cuts its result at about 8000 characters, and the GUID lists can be longer
 		string header = QM_Config.Get().m_sArsenalGuard + ";" + unclassifiedAllow.ToString() + ";" + medicalKitsAllow.ToString() + ";" + ifak + ";" + enemyWeapons.ToString() + ";" + enemyClothing.ToString() + ";" + factionKey + ";" + noProfileDeny;
 		// Header field 9: GUIDs on for everyone (stage 2), only without a profile, appended like field 8
-		string encoded = header + ";" + gmSeesAll + ";" + noProfileAllow + "~" + profileText;
+		// Header fields 10 and 11: arsenal.ammo and the wells of the faction's weapons (arsenal.ammo "faction"), class
+		// names joined with ","; empty for other modes
+		string factionWells;
+		if (context.m_sAmmoMode == QM_Config.AMMO_FACTION && ownProfile)
+		{
+			set<string> wells = context.FactionWells(factionKey);
+			if (wells)
+			{
+				foreach (int w, string well : wells)
+				{
+					if (w > 0)
+						factionWells += ",";
+
+					factionWells += well;
+				}
+			}
+		}
+
+		string encoded = header + ";" + gmSeesAll + ";" + noProfileAllow + ";" + context.m_sAmmoMode + ";" + factionWells + "~" + profileText;
 
 		return encoded;
 	}
@@ -172,6 +193,21 @@ class QM_ClientRules
 			header[9].Split(",", allowed, true);
 			foreach (string onGuid : allowed)
 				rules.m_Context.m_NoProfileAllow.Insert(onGuid);
+		}
+
+		// Fields 10 and 11 (arsenal.ammo); an older server sends neither: its rule, ammo of the own role
+		if (header.Count() > 10)
+		{
+			rules.m_Context.m_sAmmoMode = header[10];
+			array<string> wells = {};
+			if (header.Count() > 11)
+				header[11].Split(",", wells, true);
+
+			set<string> factionWells = new set<string>();
+			foreach (string well : wells)
+				factionWells.Insert(well);
+
+			rules.m_Context.m_FactionWells.Set(rules.m_sFactionKey, factionWells);
 		}
 
 		rules.m_Profile = QM_RuleProfile.Decode(halves[1]);
@@ -274,9 +310,31 @@ class QM_ClientRules
 		if (s_Local.m_Allowed.Contains(prefab))
 			return true;
 
-		if (s_Local.m_Denied.Contains(prefab))
+		if (!s_Local.m_Denied.Contains(prefab) && s_Local.Classify(prefab))
+			return true;
+
+		return s_Local.AllowsCarried(prefab);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! arsenal.ammo "carried"/"faction": ammo for a weapon the local character carries; not cached, the weapons change.
+	//! The wells are read at most every half second, a crate asks for many items at once.
+	protected bool AllowsCarried(ResourceName prefab)
+	{
+		if (m_Context.m_sAmmoMode != QM_Config.AMMO_CARRIED && m_Context.m_sAmmoMode != QM_Config.AMMO_FACTION)
 			return false;
 
-		return s_Local.Classify(prefab);
+		IEntity character = SCR_PlayerController.GetLocalControlledEntity();
+		if (!character)
+			return false;
+
+		int now = System.GetTickCount();
+		if (!m_CarriedWells || now - m_iCarriedAt > 500)
+		{
+			m_CarriedWells = QM_RuleEngine.CarriedWells(character);
+			m_iCarriedAt = now;
+		}
+
+		return QM_RuleEngine.AllowsForCarried(m_Profile, m_Context, prefab, m_sFactionKey, character, m_CarriedWells);
 	}
 }

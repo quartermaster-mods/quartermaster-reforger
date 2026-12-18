@@ -8,6 +8,9 @@
 //!   arsenal browser's on and off for everyone are its explicit rules.
 //! - arsenal.enemyWeapons/enemyClothing "block": weapons, ammo and uniforms, vests, helmets of a hostile faction are
 //!   denied for every role, unless the profile names the prefab in an "allow".
+//! - arsenal.ammo (QM_Config.AMMO_*) widens the ammo a profile releases: for carried weapons (AllowsForCarried, on
+//!   the server and on the owner), for the weapons of every role of the faction (QM_RuleContext.FactionWells), or all
+//!   ammo, enemy ammo included. A deny on the ammo still wins.
 //! - Items no arsenal catalog lists follow "unclassified" (default deny), unless a profile allows the prefab.
 //! The Game Master is exempt.
 class QM_RuleEngine
@@ -33,7 +36,113 @@ class QM_RuleEngine
 		if (faction)
 			factionKey = faction.GetFactionKey();
 
-		return Evaluate(ProfileOf(playerId, factionKey), QM_RuleStore.Get().GetContext(), prefab, reason, factionKey);
+		QM_RuleProfile profile = ProfileOf(playerId, factionKey);
+		QM_RuleContext context = QM_RuleStore.Get().GetContext();
+		if (Evaluate(profile, context, prefab, reason, factionKey))
+			return true;
+
+		if (!AllowsForCarried(profile, context, prefab, factionKey, character))
+			return false;
+
+		reason = string.Empty;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! arsenal.ammo "carried" or "faction": ammo the profile does not release passes if it fits a weapon the character
+	//! carries. Not part of Evaluate, which knows no character; the server (IsAllowed) and the owner
+	//! (QM_ClientRules.IsAllowed) both ask it after Evaluate refused. A deny on the ammo and the hostile faction block
+	//! still apply.
+	//! \param carried the character's wells if the caller keeps them (CarriedWells), null: read now
+	static bool AllowsForCarried(QM_RuleProfile profile, notnull QM_RuleContext context, ResourceName prefab, string factionKey, IEntity character, set<string> carried = null)
+	{
+		if (!profile || !character || prefab.IsEmpty())
+			return false;
+
+		if (context.m_sAmmoMode != QM_Config.AMMO_CARRIED && context.m_sAmmoMode != QM_Config.AMMO_FACTION)
+			return false;
+
+		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+		if (!info || info.m_sCategory != QM_ItemCategory.AMMO || info.m_aWells.IsEmpty())
+			return false;
+
+		string decidedBy;
+		if (ResolveLineage(profile, context, QM_ItemDatabase.Get().LineageOf(prefab), decidedBy) == RULE_DENY)
+			return false;
+
+		if (!EnemyReason(context, info, factionKey).IsEmpty())
+			return false;
+
+		// A local, not the parameter: a set only assigned to a parameter was gone again (self-test, 18 December 2026)
+		set<string> wells = carried;
+		if (!wells)
+			wells = CarriedWells(character);
+
+		return FitsWells(info, wells);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Magazine wells of every weapon the character carries and of the weapons' attachments (an underbarrel grenade
+	//! launcher brings its own muzzle): the weapon slots (BaseWeaponManagerComponent.GetWeaponsList,
+	//! generated/Weapon/BaseWeaponManagerComponent.c:62), each weapon's muzzles (BaseWeaponComponent.GetMuzzlesList,
+	//! generated/Weapon/BaseWeaponComponent.c:17; BaseMuzzleComponent.GetMagazineWell, generated/Weapon/BaseMuzzleComponent.c:43,
+	//! its class as SCR_AIGetMagazineWell.c:59 reads it), and the wells the item database read from each prefab.
+	static set<string> CarriedWells(notnull IEntity character)
+	{
+		set<string> wells = new set<string>();
+		BaseWeaponManagerComponent manager = BaseWeaponManagerComponent.Cast(character.FindComponent(BaseWeaponManagerComponent));
+		if (!manager)
+			return wells;
+
+		array<IEntity> weapons = {};
+		manager.GetWeaponsList(weapons);
+		foreach (IEntity weapon : weapons)
+		{
+			if (weapon)
+				AddWellsOf(weapon, wells);
+		}
+
+		return wells;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void AddWellsOf(notnull IEntity entity, notnull set<string> wells)
+	{
+		BaseWeaponComponent weapon = BaseWeaponComponent.Cast(entity.FindComponent(BaseWeaponComponent));
+		if (weapon)
+		{
+			array<BaseMuzzleComponent> muzzles = {};
+			weapon.GetMuzzlesList(muzzles);
+			foreach (BaseMuzzleComponent muzzle : muzzles)
+			{
+				if (muzzle && muzzle.GetMagazineWell())
+					wells.Insert(muzzle.GetMagazineWell().Type().ToString());
+			}
+		}
+		else
+		{
+			BaseMuzzleComponent muzzle = BaseMuzzleComponent.Cast(entity.FindComponent(BaseMuzzleComponent));
+			if (muzzle && muzzle.GetMagazineWell())
+				wells.Insert(muzzle.GetMagazineWell().Type().ToString());
+		}
+
+		EntityPrefabData data = entity.GetPrefabData();
+		if (data)
+		{
+			QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(data.GetPrefabName());
+			if (info)
+			{
+				foreach (string well : info.m_aWells)
+					wells.Insert(well);
+			}
+		}
+
+		IEntity child = entity.GetChildren();
+		while (child)
+		{
+			AddWellsOf(child, wells);
+			child = child.GetSibling();
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -49,13 +158,18 @@ class QM_RuleEngine
 		if (faction)
 			factionKey = faction.GetFactionKey();
 
-		reason = EnemyReason(QM_RuleStore.Get().GetContext(), QM_ItemDatabase.Get().FindOrClassify(prefab), factionKey);
+		QM_RuleContext context = QM_RuleStore.Get().GetContext();
+		QM_ItemInfo info = QM_ItemDatabase.Get().FindOrClassify(prefab);
+		if (context.m_sAmmoMode == QM_Config.AMMO_ALL && info && info.m_sCategory == QM_ItemCategory.AMMO)
+			return false;
+
+		reason = EnemyReason(context, info, factionKey);
 		if (reason.IsEmpty())
 			return false;
 
 		QM_RuleProfile profile = ProfileOf(playerId, factionKey);
 		string decidedBy;
-		return ResolveLineage(profile, QM_RuleStore.Get().GetContext(), QM_ItemDatabase.Get().LineageOf(prefab), decidedBy) != RULE_ALLOW;
+		return ResolveLineage(profile, context, QM_ItemDatabase.Get().LineageOf(prefab), decidedBy) != RULE_ALLOW;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -153,7 +267,13 @@ class QM_RuleEngine
 		}
 
 		// An "allow" that names the prefab is a deliberate release and wins over the hostile faction block
-		string enemy = EnemyReason(context, info, factionKey);
+		// arsenal.ammo "all": every ammo of every faction, enemy ammo included (Ben, 18 December 2026)
+		bool ammo = info && info.m_sCategory == QM_ItemCategory.AMMO;
+		bool allAmmo = ammo && profile && context.m_sAmmoMode == QM_Config.AMMO_ALL;
+		string enemy;
+		if (!allAmmo)
+			enemy = EnemyReason(context, info, factionKey);
+
 		if (!enemy.IsEmpty() && nearest != RULE_ALLOW)
 		{
 			reason = enemy;
@@ -186,8 +306,14 @@ class QM_RuleEngine
 			return false;
 		}
 
-		if (profile.m_bDerivedAmmo && category == QM_ItemCategory.AMMO && FitsAllowedWeapon(profile, info))
-			return true;
+		if (ammo && AllowsAmmo(profile, context, info, factionKey))
+		{
+			if (catalogued || context.m_bUnclassifiedAllow)
+				return true;
+
+			reason = "in no arsenal catalog (unclassified: deny)";
+			return false;
+		}
 
 		reason = string.Format("%1 is not allowed by profile '%2'", category, profile.m_sId);
 		return false;
@@ -453,6 +579,74 @@ class QM_RuleEngine
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Ammo the profile's groups do not release: the profile's derived ammo, and what arsenal.ammo adds without a
+	//! character (faction, all); carried weapons are AllowsForCarried
+	protected static bool AllowsAmmo(notnull QM_RuleProfile profile, notnull QM_RuleContext context, notnull QM_ItemInfo info, string factionKey)
+	{
+		string mode = context.m_sAmmoMode;
+		if (mode == QM_Config.AMMO_ALL)
+			return true;
+
+		// Beyond "role" the own profile's weapons always count, derived ammo or not
+		if ((profile.m_bDerivedAmmo || mode != QM_Config.AMMO_ROLE) && FitsAllowedWeapon(profile, info))
+			return true;
+
+		return mode == QM_Config.AMMO_FACTION && FitsWells(info, context.FactionWells(factionKey));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does a well of the magazine (QM_ItemInfo.m_aWells) lie in the set?
+	static bool FitsWells(notnull QM_ItemInfo magazine, set<string> wells)
+	{
+		if (!wells || wells.IsEmpty())
+			return false;
+
+		foreach (string well : magazine.m_aWells)
+		{
+			if (wells.Contains(well))
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: wells of every weapon that a role of the faction may take, or the faction's own profile
+	//! (QM_RuleContext.FactionWells builds it once per faction)
+	static set<string> FactionWellsOf(string factionKey)
+	{
+		set<string> wells = new set<string>();
+		array<ref QM_Role> roles = {};
+		QM_RoleProvider provider = QM_SourceRegistry.GetRoles();
+		if (provider && QM_Config.Get().m_bRolesEnabled)
+			provider.GetRoles(roles);
+
+		set<QM_RuleProfile> profiles = new set<QM_RuleProfile>();
+		QM_RuleProfile own = ProfileOfRole(null, factionKey);
+		if (own)
+			profiles.Insert(own);
+
+		foreach (QM_Role role : roles)
+		{
+			if (!role.m_bActive || (role.m_sFaction != factionKey && role.m_sFaction != "*"))
+				continue;
+
+			QM_RuleProfile profile = ProfileOfRole(role, factionKey);
+			if (profile)
+				profiles.Insert(profile);
+		}
+
+		foreach (QM_RuleProfile profile : profiles)
+		{
+			foreach (string well : WellsOf(profile))
+				wells.Insert(well);
+		}
+
+		QM_Log.Info("Arsenal", "QM_Arsenal_FactionAmmo", string.Format("arsenal.ammo faction: %1 releases the ammo of %2 magazine wells from %3 profiles", factionKey, wells.Count(), profiles.Count()));
+		return wells;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static bool FitsAllowedWeapon(notnull QM_RuleProfile profile, QM_ItemInfo magazine)
 	{
 		if (!magazine || magazine.m_aWells.IsEmpty())
@@ -523,4 +717,26 @@ class QM_RuleContext
 	//! off on a parent prefab (QM_RuleEngine.ResolveLineage). Profiles do not get it: their categories decide (Ben,
 	//! 10 December 2026)
 	ref set<string> m_NoProfileAllow = new set<string>();
+	//! arsenal.ammo in quartermaster.json (QM_Config.AMMO_*); a context without a config value keeps the old rule
+	string m_sAmmoMode = QM_Config.AMMO_ROLE;
+	//! Faction key -> wells of every weapon a role of the faction may take (arsenal.ammo "faction"). The server
+	//! builds an entry on first use; the owner gets its own faction's entry with the rules (QM_ClientRules).
+	ref map<string, ref set<string>> m_FactionWells = new map<string, ref set<string>>();
+	//! Server: missing entries of m_FactionWells are built (the owner has no role catalog)
+	bool m_bBuildsFactionWells;
+
+	//------------------------------------------------------------------------------------------------
+	set<string> FactionWells(string factionKey)
+	{
+		if (factionKey.IsEmpty())
+			return null;
+
+		set<string> wells = m_FactionWells.Get(factionKey);
+		if (wells || !m_bBuildsFactionWells)
+			return wells;
+
+		wells = QM_RuleEngine.FactionWellsOf(factionKey);
+		m_FactionWells.Set(factionKey, wells);
+		return wells;
+	}
 }

@@ -141,6 +141,18 @@ class QM_Config
 	string m_sArsenalEnemyWeapons = ENEMY_ALLOW;
 	string m_sArsenalEnemyClothing = ENEMY_ALLOW;
 
+	//! arsenal.ammo (Ben, 18 December 2026): which ammo a player with a role profile may take beyond the categories
+	//! the profile releases. AMMO_ROLE: for the weapons of the own profile (the profile's derived ammo);
+	//! AMMO_CARRIED: also for every weapon the player carries, picked up ones and their attachments included;
+	//! AMMO_FACTION: also for every weapon any role of the player's faction may take; AMMO_ALL: every ammo of every
+	//! faction, enemy ammo included. A deny on the ammo always wins.
+	string m_sArsenalAmmo = AMMO_FACTION;
+
+	static const string AMMO_ROLE = "role";
+	static const string AMMO_CARRIED = "carried";
+	static const string AMMO_FACTION = "faction";
+	static const string AMMO_ALL = "all";
+
 	static const string ENEMY_ALLOW = "allow";
 	static const string ENEMY_BLOCK = "block";
 
@@ -389,6 +401,15 @@ class QM_Config
 					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("arsenal.guard '%1' is unknown, using '%2'", text, m_sArsenalGuard));
 			}
 
+			if (context.ReadValue("ammo", text) && !text.IsEmpty())
+			{
+				text.ToLower();
+				if (text == AMMO_ROLE || text == AMMO_CARRIED || text == AMMO_FACTION || text == AMMO_ALL)
+					m_sArsenalAmmo = text;
+				else
+					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("arsenal.ammo '%1' is unknown, using '%2'", text, m_sArsenalAmmo));
+			}
+
 			bool pickups;
 			if (context.ReadValue("guardPickups", pickups))
 				m_bArsenalGuardPickups = pickups;
@@ -480,7 +501,7 @@ class QM_Config
 		}
 
 		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
-		summary += string.Format(", gm.rights=%1, ui.playerListRoles=%2", JoinRights(), m_sUiPlayerListRoles);
+		summary += string.Format(", gm.rights=%1, ui.playerListRoles=%2, arsenal.ammo=%3", JoinRights(), m_sUiPlayerListRoles, m_sArsenalAmmo);
 		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3, locker.menu=%4, locker.faceChoice=%5, locker.strictApply=%6", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole, m_bLockerMenu, m_bLockerFaceChoice, m_bLockerStrictApply);
 		summary += string.Format(", kits.withoutRoles=%1, kits.map=%2, kits.compass=%3, kits.radio=%4", m_bKitsWithoutRoles, m_bKitsMap, m_bKitsCompass, m_bKitsRadio);
 		summary += ", camo.override=" + m_bCamoOverride.ToString() + ", camo.sets=" + m_aCamoSets.Count().ToString();
@@ -547,6 +568,7 @@ class QM_Config
 			case "gm.settingsAccess": return m_sGmSettingsAccess;
 			case "roles.limitScope": return m_sRoleLimitScope;
 			case "arsenal.guard": return m_sArsenalGuard;
+			case "arsenal.ammo": return m_sArsenalAmmo;
 			case "arsenal.enemyWeapons": return m_sArsenalEnemyWeapons;
 			case "arsenal.enemyClothing": return m_sArsenalEnemyClothing;
 			case "ui.playerListRoles": return m_sUiPlayerListRoles;
@@ -568,6 +590,7 @@ class QM_Config
 			case "gm.settingsAccess": m_sGmSettingsAccess = value; return true;
 			case "roles.limitScope": m_sRoleLimitScope = value; return true;
 			case "arsenal.guard": m_sArsenalGuard = value; return true;
+			case "arsenal.ammo": m_sArsenalAmmo = value; return true;
 			case "arsenal.enemyWeapons": m_sArsenalEnemyWeapons = value; return true;
 			case "arsenal.enemyClothing": m_sArsenalEnemyClothing = value; return true;
 			case "ui.playerListRoles": m_sUiPlayerListRoles = value; return true;
@@ -864,6 +887,7 @@ class QM_Config
 
 		context.StartObject("arsenal");
 		context.WriteValue("guard", m_sArsenalGuard);
+		context.WriteValue("ammo", m_sArsenalAmmo);
 		context.WriteValue("guardPickups", m_bArsenalGuardPickups);
 		context.WriteValue("medicalKits", m_bArsenalMedicalKits);
 		context.WriteValue("compatBonItems", m_bArsenalCompatBonItems);

@@ -6,6 +6,10 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## [Unreleased]
+
+[Added] Setting "Ammo for" (arsenal.ammo): which ammo a role may take beyond the categories of its profile. "Own role" is the old rule, ammo for the role's own weapons. "Carried weapons" also releases ammo for every weapon the player carries, picked-up ones and their attachments included: 40 mm for a picked-up rifle with grenade launcher. "Whole faction" also releases ammo for every weapon any role of the faction may take, so an ammo bearer can carry rockets for the anti-tank gunner. "All factions" releases every ammo, enemy ammo included. A deny on the ammo always wins. The new default is "Whole faction": servers that want the old rule set it to "Own role". Asked for by a player of the Fsch group after a mission (no 40 mm for a picked-up G36 with AG40, Panzerfaust 3 rockets only for the anti-tank role).
+
 ## [1.9.9] - 2026-12-12
 
 Feature release: arsenal item selection by origin, loadouts for several factions, cascading switches, loadout repair, settings that grey out, BON Action Animations support, weapon attachments by attachment type.

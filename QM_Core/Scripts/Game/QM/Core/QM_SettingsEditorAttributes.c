@@ -25,7 +25,7 @@ class QM_SettingsEditorAttributes
 	//! Server: may the editor's player see and change the settings (gm.settingsAccess)? Clients show what the server
 	//! sends. gm.settingsAccess itself is shown to admins only, so a Game Master cannot widen their own access.
 	//! Settings that only act with QM roles on (Ben, 11 December 2026: settings clean-up, dependent settings)
-	static const string ROLE_SETTINGS = "roles.limitScope deploy.roleOnMap roles.lockAfterFirstChoice locker.takeAssignsRole locker.showLoadouts";
+	static const string ROLE_SETTINGS = "roles.limitScope deploy.roleOnMap roles.lockAfterFirstChoice locker.takeAssignsRole locker.showLoadouts arsenal.ammo";
 	//! Settings that only act with the inventory guard on
 	static const string GUARD_SETTINGS = "arsenal.guardPickups";
 
@@ -99,6 +99,7 @@ class QM_SettingsEditorAttributes
 			case "gm.settingsAccess": outValues.Copy({QM_Config.SETTINGS_ADMIN, QM_Config.SETTINGS_BOTH, QM_Config.SETTINGS_NONE}); break;
 			case "roles.limitScope": outValues.Copy({"none", "group", "faction"}); break;
 			case "arsenal.guard": outValues.Copy({QM_Config.GUARD_REMOVE, QM_Config.GUARD_LOG, QM_Config.GUARD_OFF}); break;
+			case "arsenal.ammo": outValues.Copy({QM_Config.AMMO_ROLE, QM_Config.AMMO_CARRIED, QM_Config.AMMO_FACTION, QM_Config.AMMO_ALL}); break;
 			case "arsenal.enemyWeapons": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_BLOCK}); break;
 			case "arsenal.enemyClothing": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_BLOCK}); break;
 			case "ui.playerListRoles": outValues.Copy({QM_Config.PLAYER_LIST_OFF, QM_Config.PLAYER_LIST_FACTION, QM_Config.PLAYER_LIST_ALL}); break;
