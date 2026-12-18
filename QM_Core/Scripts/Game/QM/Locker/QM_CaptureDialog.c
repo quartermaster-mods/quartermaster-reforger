@@ -39,6 +39,10 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	protected SCR_ToolboxComponent m_RoleChoice;
 	protected ref array<string> m_aRoleIds = {};
 	protected ref array<string> m_aRoleNames = {};
+	//! The last role button "Every role" is on: the loadout is for every role; it and the single roles exclude each other
+	protected bool m_bEveryRole;
+	//! Switching buttons from OnRoleChanged invokes OnRoleChanged again
+	protected bool m_bSwitchingRoles;
 
 	//------------------------------------------------------------------------------------------------
 	//! Opens the dialog for this locker (client, from QM_CaptureLoadoutAction)
@@ -325,8 +329,34 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void OnRoleChanged()
+	//! "Every role" and the single roles exclude each other; nothing on means "Every role"
+	protected void OnRoleChanged(SCR_ToolboxComponent toolbox, int index, bool state)
 	{
+		if (m_bSwitchingRoles || !m_RoleChoice)
+			return;
+
+		m_bSwitchingRoles = true;
+		int everyIndex = m_aRoleIds.Count();
+		if (index == everyIndex && state)
+		{
+			for (int i = 0; i < everyIndex; i++)
+				m_RoleChoice.SetItemSelected(i, false, false);
+		}
+		else if (index < everyIndex && state)
+			m_RoleChoice.SetItemSelected(everyIndex, false, false);
+
+		bool any;
+		for (int r = 0; r <= everyIndex; r++)
+		{
+			if (m_RoleChoice.IsItemSelected(r))
+				any = true;
+		}
+
+		if (!any)
+			m_RoleChoice.SetItemSelected(everyIndex, true, false);
+
+		m_bEveryRole = m_RoleChoice.IsItemSelected(everyIndex);
+		m_bSwitchingRoles = false;
 		UpdateSummary();
 	}
 
@@ -378,21 +408,33 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 			labels.Insert(label);
 		}
 
+		labels.Insert(QM_Text.Get("QM_CaptureDialog_EveryRole"));
+		m_bSwitchingRoles = true;
 		m_RoleChoice.ClearAll();
 		foreach (string text : labels)
 			m_RoleChoice.AddItem(text);
 
 		string own = WidgetManager.Translate(QM_ClientState.GetRoleName(m_Locker));
+		bool anyOn;
 		foreach (int i, string id : m_aRoleIds)
 		{
-			bool on = wasOn.Contains(id);
+			bool on = !m_bEveryRole && wasOn.Contains(id);
 			if (first)
 				on = m_aRoleNames[i] == own;
 
 			if (on)
+			{
 				m_RoleChoice.SetItemSelected(i, true, false);
+				anyOn = true;
+			}
 		}
 
+		// "Every role" last: chosen before, or no single role on
+		m_bEveryRole = !anyOn;
+		if (m_bEveryRole)
+			m_RoleChoice.SetItemSelected(m_aRoleIds.Count(), true, false);
+
+		m_bSwitchingRoles = false;
 		m_RoleChoice.GetRootWidget().SetVisible(!m_aRoleIds.IsEmpty());
 	}
 
@@ -432,7 +474,7 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		string roleText;
 		foreach (int i, string roleName : m_aRoleNames)
 		{
-			if (!m_RoleChoice || !m_RoleChoice.IsItemSelected(i))
+			if (m_bEveryRole || !m_RoleChoice || !m_RoleChoice.IsItemSelected(i))
 				continue;
 
 			if (!roleText.IsEmpty())
@@ -475,7 +517,7 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 
 		foreach (int i, string roleId : m_aRoleIds)
 		{
-			if (!m_RoleChoice.IsItemSelected(i))
+			if (m_bEveryRole || !m_RoleChoice.IsItemSelected(i))
 				continue;
 
 			if (!roleChoice.IsEmpty())
