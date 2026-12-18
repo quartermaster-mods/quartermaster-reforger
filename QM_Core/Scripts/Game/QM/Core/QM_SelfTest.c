@@ -51,6 +51,9 @@ class QM_SelfTest
 		if (System.GetCLIParam("qmWeaponSweep", value))
 			GetGame().GetCallqueue().CallLater(StartWeaponSweep, 20000, false);
 
+		if (System.GetCLIParam("qmHiddenProbe", value))
+			GetGame().GetCallqueue().CallLater(HiddenProbe, 15000, false);
+
 		if (System.GetCLIParam("qmAmmoProbe", value))
 			GetGame().GetCallqueue().CallLater(AmmoProbe, 15000, false, value);
 
@@ -165,6 +168,47 @@ class QM_SelfTest
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "faction opened case: " + result);
 
 		RunAll();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Development only (-qmHiddenProbe): lists every item QM knows whose item attributes are hidden from the inventory
+	//! (SCR_ItemAttributeCollection m_bVisible 0, SCR_ItemAttributeCollection.c:17), with draggable and catalogued
+	protected static void HiddenProbe()
+	{
+		array<QM_ItemInfo> items = {};
+		QM_ItemDatabase.Get().GetItems(items);
+		int hidden;
+		int catalogued;
+		foreach (QM_ItemInfo info : items)
+		{
+			Resource resource = Resource.Load(info.m_sPrefab);
+			if (!resource || !resource.IsValid())
+				continue;
+
+			IEntityComponentSource item = SCR_BaseContainerTools.FindComponentSource(resource, InventoryItemComponent);
+			if (!item)
+				continue;
+
+			BaseContainer attributes = item.GetObject("Attributes");
+			bool visible = true;
+			bool draggable = true;
+			if (attributes)
+			{
+				attributes.Get("m_bVisible", visible);
+				attributes.Get("m_bDraggable", draggable);
+			}
+
+			if (visible)
+				continue;
+
+			hidden++;
+			if (info.m_bCatalogued)
+				catalogued++;
+
+			QM_Log.Info("Test", "QM_SelfTest_HiddenProbe", string.Format("hidden: %1 (category %2, draggable %3, catalogued %4, factions %5)", info.m_sPrefab, info.m_sCategory, draggable, info.m_bCatalogued, info.m_aFactions.Count()));
+		}
+
+		QM_Log.Info("Test", "QM_SelfTest_HiddenProbe", string.Format("%1 of %2 items hidden from the inventory, %3 of them catalogued", hidden, items.Count(), catalogued));
 	}
 
 	//------------------------------------------------------------------------------------------------
