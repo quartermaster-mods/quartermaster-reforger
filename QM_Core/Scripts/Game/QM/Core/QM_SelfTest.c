@@ -1991,6 +1991,13 @@ class QM_SelfTest
 		// Capture dialog choice (Ben, 18 December 2026): unknown keys are dropped, the own faction stays first
 		bool choiceOk = QM_LockerService.FactionsFor("US", "US, USSR") == "US, USSR" && QM_LockerService.FactionsFor("US", "US, NOPE") == "US"
 			&& QM_LockerService.FactionsFor("US", "*") == "*" && QM_LockerService.FactionsFor("US", "") == "US";
+		array<string> roles = {};
+		QM_LockerService.RolesFor("own", "*", roles);
+		bool rolesAll = roles.IsEmpty();
+		QM_LockerService.RolesFor("own", "", roles);
+		bool rolesOwn = roles.Count() == 1 && roles[0] == "own";
+		QM_LockerService.RolesFor("own", "no_such_role, also_none", roles);
+		choiceOk = choiceOk && rolesAll && rolesOwn && roles.Count() == 1 && roles[0] == "own";
 		string result = string.Format("single %1, list %2, all %3, capture choice %4", singleOk, listOk, allOk, choiceOk);
 		if (singleOk && listOk && allOk && choiceOk)
 			QM_Log.Info("Test", "QM_SelfTest_LoadoutFactions", result);

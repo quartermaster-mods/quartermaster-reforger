@@ -659,18 +659,12 @@ class QM_LockerService
 
 		s_mLastCaptureAt.Set(playerId, now);
 
-		// The capturing player picks the role the loadout is for (design: Arsenal rights, Loadouts; Ben's captures as SL
+		// The capturing player picks the roles the loadout is for (design: Arsenal rights, Loadouts; Ben's captures as SL
 		// on 10 December 2026 made every loadout an SL loadout). Empty: the player's own QM role, as before; "*": every
-		// role; a role ID that is no QM role falls back to the own role.
+		// role; a list of role IDs (RolesFor).
 		array<string> roles = {};
-		string roleId = QM_RoleService.GetRoleId(playerId);
-		if (roleChoice == QM_RoleStore.ANY_FACTION)
-			roleId = string.Empty;
-		else if (!roleChoice.IsEmpty() && QM_RoleService.FindRole(roleChoice))
-			roleId = roleChoice;
-
-		if (!roleId.IsEmpty())
-			roles.Insert(roleId);
+		RolesFor(QM_RoleService.GetRoleId(playerId), roleChoice, roles);
+		string roleId = Join(roles);
 
 		string factions = FactionsFor(factionKey, factionChoice);
 		QM_Loadout loadout = QM_LoadoutStore.Get().Add(name, factions, SCR_ResourceNameUtils.GetPrefabName(user), data, roles);
@@ -695,6 +689,43 @@ class QM_LockerService
 			Notify(playerId, "QM_Capture_NotOffered", maxCount.ToString());
 		}
 		PushOffers();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The roles of a new loadout from the capture dialog's choice (Ben, 18 December 2026): "*" every role (no roles),
+	//! "id1, id2" the QM roles named (unknown IDs dropped; none left: the own role), empty the own role
+	static void RolesFor(string ownRoleId, string choice, notnull array<string> outRoles)
+	{
+		outRoles.Clear();
+		if (choice == QM_RoleStore.ANY_FACTION)
+			return;
+
+		array<string> ids = {};
+		choice.Split(",", ids, true);
+		foreach (string id : ids)
+		{
+			id = id.Trim();
+			if (!id.IsEmpty() && !outRoles.Contains(id) && QM_RoleService.FindRole(id))
+				outRoles.Insert(id);
+		}
+
+		if (outRoles.IsEmpty() && !ownRoleId.IsEmpty())
+			outRoles.Insert(ownRoleId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string Join(notnull array<string> values)
+	{
+		string text;
+		foreach (string value : values)
+		{
+			if (!text.IsEmpty())
+				text += ", ";
+
+			text += value;
+		}
+
+		return text;
 	}
 
 	//------------------------------------------------------------------------------------------------
