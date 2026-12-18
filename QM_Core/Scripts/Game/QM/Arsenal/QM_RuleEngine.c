@@ -56,7 +56,7 @@ class QM_RuleEngine
 	//! \param carried the character's wells if the caller keeps them (CarriedWells), null: read now
 	static bool AllowsForCarried(QM_RuleProfile profile, notnull QM_RuleContext context, ResourceName prefab, string factionKey, IEntity character, set<string> carried = null)
 	{
-		if (!profile || !character || prefab.IsEmpty())
+		if (!character || prefab.IsEmpty())
 			return false;
 
 		if (context.m_sAmmoMode != QM_Config.AMMO_CARRIED && context.m_sAmmoMode != QM_Config.AMMO_FACTION)
@@ -269,7 +269,7 @@ class QM_RuleEngine
 		// An "allow" that names the prefab is a deliberate release and wins over the hostile faction block
 		// arsenal.ammo "all": every ammo of every faction, enemy ammo included (Ben, 18 December 2026)
 		bool ammo = info && info.m_sCategory == QM_ItemCategory.AMMO;
-		bool allAmmo = ammo && profile && context.m_sAmmoMode == QM_Config.AMMO_ALL;
+		bool allAmmo = ammo && context.m_sAmmoMode == QM_Config.AMMO_ALL;
 		string enemy;
 		if (!allAmmo)
 			enemy = EnemyReason(context, info, factionKey);
@@ -286,6 +286,14 @@ class QM_RuleEngine
 		bool catalogued = info && info.m_bCatalogued;
 		if (!profile)
 		{
+			// arsenal.ammo "carried" without QM roles: ammo of the own faction's arsenal only (plus carried weapons,
+			// AllowsForCarried); the other modes leave players without a profile as before (Ben, 18 December 2026)
+			if (ammo && context.m_sAmmoMode == QM_Config.AMMO_CARRIED && !IsOwnFactionAmmo(context, info, factionKey))
+			{
+				reason = string.Format("ammo for no weapon of faction %1 (arsenal.ammo: carried)", factionKey);
+				return false;
+			}
+
 			if (catalogued || context.m_bNoProfileUnclassifiedAllow)
 				return true;
 
@@ -595,6 +603,37 @@ class QM_RuleEngine
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Without a profile (arsenal.ammo "carried"): is the ammo the own faction's, listed by its arsenal catalog or
+	//! fitting a weapon it lists (QM_RuleContext.CatalogWells)? Without a faction nothing is narrowed.
+	protected static bool IsOwnFactionAmmo(notnull QM_RuleContext context, notnull QM_ItemInfo info, string factionKey)
+	{
+		if (factionKey.IsEmpty() || info.m_aFactions.Contains(factionKey))
+			return true;
+
+		return FitsWells(info, context.CatalogWells(factionKey));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Wells of every weapon the faction's arsenal catalog lists (QM_ItemInfo.m_aFactions, extra items included); the
+	//! same on the server and the owner, both have the item database
+	static set<string> CatalogWellsOf(string factionKey)
+	{
+		set<string> wells = new set<string>();
+		array<QM_ItemInfo> items = {};
+		QM_ItemDatabase.Get().GetItems(items);
+		foreach (QM_ItemInfo item : items)
+		{
+			if (!QM_ItemDatabase.IsFirearm(item.m_sCategory) || !item.m_aFactions.Contains(factionKey))
+				continue;
+
+			foreach (string well : item.m_aWells)
+				wells.Insert(well);
+		}
+
+		return wells;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Does a well of the magazine (QM_ItemInfo.m_aWells) lie in the set?
 	static bool FitsWells(notnull QM_ItemInfo magazine, set<string> wells)
 	{
@@ -724,6 +763,22 @@ class QM_RuleContext
 	ref map<string, ref set<string>> m_FactionWells = new map<string, ref set<string>>();
 	//! Server: missing entries of m_FactionWells are built (the owner has no role catalog)
 	bool m_bBuildsFactionWells;
+
+	//! Faction key -> wells of the weapons its arsenal catalog lists (arsenal.ammo "carried" without QM roles), built
+	//! on first use on every machine
+	ref map<string, ref set<string>> m_CatalogWells = new map<string, ref set<string>>();
+
+	//------------------------------------------------------------------------------------------------
+	set<string> CatalogWells(string factionKey)
+	{
+		set<string> wells = m_CatalogWells.Get(factionKey);
+		if (wells)
+			return wells;
+
+		wells = QM_RuleEngine.CatalogWellsOf(factionKey);
+		m_CatalogWells.Set(factionKey, wells);
+		return wells;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	set<string> FactionWells(string factionKey)

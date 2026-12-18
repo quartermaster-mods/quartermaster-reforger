@@ -516,14 +516,39 @@ class QM_SelfTest
 		bool all = QM_RuleEngine.Evaluate(profile, context, US_STANAG, reason, us) && QM_RuleEngine.Evaluate(profile, context, USSR_MAGAZINE, reason, us)
 			&& !QM_RuleEngine.Evaluate(denying, context, US_40MM_HE, reason, us) && !QM_RuleEngine.Evaluate(profile, context, USSR_AK74, reason, us);
 
+		// Without a profile (QM roles off): own role and whole faction change nothing; carried narrows to the own
+		// faction's ammo plus carried weapons (a picked-up AK74, here a USSR rifleman asked as US); all lifts the block
+		QM_RuleContext open = new QM_RuleContext();
+		open.m_bUnclassifiedAllow = true;
+		open.m_bNoProfileUnclassifiedAllow = true;
+		open.m_sAmmoMode = QM_Config.AMMO_ROLE;
+		bool noRole = QM_RuleEngine.Evaluate(null, open, USSR_MAGAZINE, reason, us);
+		open.m_sAmmoMode = QM_Config.AMMO_FACTION;
+		bool noFactionOpen = QM_RuleEngine.Evaluate(null, open, USSR_MAGAZINE, reason, us);
+		string factionReason = reason;
+		context.m_sAmmoMode = QM_Config.AMMO_FACTION;
+		bool noFactionBlocked = !QM_RuleEngine.Evaluate(null, context, USSR_MAGAZINE, reason, us);
+		bool noFaction = noFactionOpen && noFactionBlocked;
+		open.m_sAmmoMode = QM_Config.AMMO_CARRIED;
+		bool noCarried = QM_RuleEngine.Evaluate(null, open, US_STANAG, reason, us) && QM_RuleEngine.Evaluate(null, open, US_40MM_HE, reason, us)
+			&& !QM_RuleEngine.Evaluate(null, open, USSR_MAGAZINE, reason, us);
+		string carriedReason = reason;
+		IEntity ussrRifleman = Spawn(CAMPAIGN_USSR_RIFLEMAN, Vector(1184, 2, 3290));
+		noCarried = noCarried && ussrRifleman && QM_RuleEngine.AllowsForCarried(null, open, USSR_MAGAZINE, us, ussrRifleman);
+		SCR_EntityHelper.DeleteEntityAndChildren(ussrRifleman);
+		context.m_sAmmoMode = QM_Config.AMMO_ALL;
+		bool noAll = QM_RuleEngine.Evaluate(null, context, USSR_MAGAZINE, reason, us) && !QM_RuleEngine.Evaluate(null, context, USSR_AK74, reason, us);
+		bool noProfile = noRole && noFaction && noCarried && noAll;
+
 		// Information: the wells the server builds for US from the real role catalog
 		string factionWells;
 		foreach (string usWell : QM_RuleEngine.FactionWellsOf(us))
 			factionWells += usWell + " ";
 
-		string result = string.Format("role %1, faction %2, carried %3 (grenadier wells: %4), all %5; US faction wells from roles: %6",
-			role, faction, carried, grenadierWells, all, factionWells);
-		if (role && faction && carried && all)
+		string result = string.Format("role %1, faction %2, carried %3 (grenadier wells: %4), all %5; without profile: role %6, faction %7, carried %8 (%9)",
+			role, faction, carried, grenadierWells, all, noRole, noFaction, noCarried, carriedReason);
+		result += string.Format(", all %1 (faction: open %3 '%4', blocked %5); US faction wells from roles: %2", noAll, factionWells, noFactionOpen, factionReason, noFactionBlocked);
+		if (role && faction && carried && all && noProfile)
 			QM_Log.Info("Test", "QM_SelfTest_AmmoModes", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "ammo modes: " + result);

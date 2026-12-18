@@ -25,7 +25,7 @@ class QM_SettingsEditorAttributes
 	//! Server: may the editor's player see and change the settings (gm.settingsAccess)? Clients show what the server
 	//! sends. gm.settingsAccess itself is shown to admins only, so a Game Master cannot widen their own access.
 	//! Settings that only act with QM roles on (Ben, 11 December 2026: settings clean-up, dependent settings)
-	static const string ROLE_SETTINGS = "roles.limitScope deploy.roleOnMap roles.lockAfterFirstChoice locker.takeAssignsRole locker.showLoadouts arsenal.ammo";
+	static const string ROLE_SETTINGS = "roles.limitScope deploy.roleOnMap roles.lockAfterFirstChoice locker.takeAssignsRole locker.showLoadouts";
 	//! Settings that only act with the inventory guard on
 	static const string GUARD_SETTINGS = "arsenal.guardPickups";
 
@@ -105,6 +105,29 @@ class QM_SettingsEditorAttributes
 			case "ui.playerListRoles": outValues.Copy({QM_Config.PLAYER_LIST_OFF, QM_Config.PLAYER_LIST_FACTION, QM_Config.PLAYER_LIST_ALL}); break;
 			case "spawn.radioBackpack": outValues.Copy({"off", "group", "faction"}); break;
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Single values greyed out on the open page (QM_ButtonBoxAttributeUI): arsenal.ammo "Own role" while QM roles are
+	//! off, there is no role then (Ben, 18 December 2026). The other values keep acting without roles.
+	static bool IsChoiceEnabled(string key, string value)
+	{
+		if (key == "arsenal.ammo" && value == QM_Config.AMMO_ROLE)
+			return QM_SettingToggleEditorAttribute.QM_PageRolesOn();
+
+		return true;
+	}
+
+	protected static ref ScriptInvoker s_OnChoicesChanged;
+
+	//------------------------------------------------------------------------------------------------
+	//! Invoked when a switch on the open page changes which single values are greyed out
+	static ScriptInvoker GetOnChoicesChanged()
+	{
+		if (!s_OnChoicesChanged)
+			s_OnChoicesChanged = new ScriptInvoker();
+
+		return s_OnChoicesChanged;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -346,6 +369,7 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 			s_bQM_PageRolesOn = var && var.GetBool();
 			manager.SetAttributeEnabled(QM_KitsWithoutRolesEditorAttribute, !s_bQM_PageRolesOn);
 			QM_SettingsEditorAttributes.EnableKeys(manager, QM_SettingsEditorAttributes.ROLE_SETTINGS, s_bQM_PageRolesOn);
+			QM_SettingsEditorAttributes.GetOnChoicesChanged().Invoke();
 		}
 		else if (m_sQM_Key == "kits.withoutRoles")
 			s_bQM_PageKitsWithoutRoles = var && var.GetBool();
@@ -357,6 +381,12 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 
 	//! roles.enabled and kits.withoutRoles as the open settings page shows them
 	protected static bool s_bQM_PageRolesOn;
+
+	//------------------------------------------------------------------------------------------------
+	static bool QM_PageRolesOn()
+	{
+		return s_bQM_PageRolesOn;
+	}
 	protected static bool s_bQM_PageKitsWithoutRoles;
 }
 
