@@ -8,6 +8,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Changed] The settings page is sorted by area: roles, base kit, locker, arsenal, spawn and radio, access and GM rights.
+
 [Changed] The radio choice moved from the setup page to the settings page, under "Base kit: items", as "Base kit: radio"; it is greyed out while the radio button is off. On the setup page, "10 default roles" is now "Reset to 10 default roles".
 
 [Changed] QM settings page: every setting names its area first ("Locker:", "Roles:", "Arsenal:", "Radio:", "Player list:", "Spawn:"), and choices name what they choose. Before, "Loadouts shown" and the new ammo setting both offered "Own role" and "Whole faction", which a tester mixed up. Also "Admins + GMs" instead of "Both", "Admins only", "Every player".

@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Geändert] Die Einstellungsseite ist nach Bereichen sortiert: Rollen, Grundausstattung, QM-Kiste, Arsenal, Spawn und Funk, Zugriff und GM-Rechte.
+
 [Geändert] Die Funkgerät-Auswahl ist von der Setup-Seite auf die Einstellungsseite gezogen, unter „Grundausstattung: Items“, als „Grundausstattung: Funkgerät“; sie ist ausgegraut, solange der Knopf „Funkgerät“ aus ist. Auf der Setup-Seite heißt „10 Standard-Rollen“ jetzt „Reset auf 10 Standard-Rollen“.
 
 [Geändert] QM-Einstellungsseite: Jede Einstellung nennt zuerst ihren Bereich („QM-Kiste:“, „Rollen:“, „Arsenal:“, „Funk:“, „Spielerliste:“, „Spawn:“), und Auswahlwerte nennen, was sie auswählen. Bisher boten „Angezeigte Ausrüstungen“ und die neue Munitionseinstellung beide „Eigene Rolle“ und „Ganze Fraktion“, was beim Test verwechselt wurde. Außerdem „Admins + GMs“ statt „Beide“, „Nur Admins“, „Alle Spieler“.
