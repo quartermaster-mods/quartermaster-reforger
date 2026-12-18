@@ -674,7 +674,7 @@ class QM_LockerService
 			return;
 		}
 
-		QM_Log.Info("Capture", "QM_Capture_Saved", string.Format("player %1 saved '%2' as %3 (factions: %4, roles: %5)", playerId, loadout.m_sName, loadout.m_sId, factions, roleId));
+		QM_Log.Info("Capture", "QM_Capture_Saved", string.Format("player %1 saved '%2' as %3 (factions: %4, roles: %5, role choice '%6')", playerId, loadout.m_sName, loadout.m_sId, factions, roleId, roleChoice));
 		QM_QuickSlots.Request(playerId, "loadout:" + loadout.m_sId);
 		RememberLoadout(playerId, loadout.m_sId);
 		Notify(playerId, "QM_Capture_Saved", loadout.m_sName);
@@ -885,22 +885,26 @@ class QM_LockerService
 
 					break;
 				}
-				case QM_LockerDialog.MANAGE_ROLE:
+				case QM_LockerDialog.MANAGE_EDIT:
 				{
-					string newRole = NextRole(loadout, factionKey);
-					array<string> roles = {};
-					if (!newRole.IsEmpty())
-						roles.Insert(newRole);
+					// "name\nfactions\nroles"; an empty part keeps the loadout's value
+					array<string> parts = {};
+					text.Split("\n", parts, false);
+					string newName = loadout.m_sName;
+					if (parts.Count() > 0 && !CleanName(parts[0]).IsEmpty())
+						newName = CleanName(parts[0]);
 
-					done = store.SetRoles(id, roles);
-					what = string.Format("now for role '%1'", newRole);
-					break;
-				}
-				case QM_LockerDialog.MANAGE_RENAME:
-				{
-					string newName = CleanName(text);
-					done = store.Rename(id, newName);
-					what = string.Format("renamed to '%1'", newName);
+					string factions = loadout.m_sFaction;
+					if (parts.Count() > 1 && !parts[1].IsEmpty())
+						factions = FactionsFor(factionKey, parts[1]);
+
+					array<string> roles = {};
+					roles.Copy(loadout.m_aRoles);
+					if (parts.Count() > 2 && !parts[2].IsEmpty())
+						RolesFor(QM_RoleService.GetRoleId(playerId), parts[2], roles);
+
+					done = store.Edit(id, newName, factions, roles);
+					what = string.Format("edited: name '%1', factions %2, roles '%3'", newName, factions, Join(roles));
 					break;
 				}
 				case QM_LockerDialog.MANAGE_DELETE:
@@ -925,44 +929,31 @@ class QM_LockerService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The role after the loadout's current one: open (no role), then every role of roles.json for the faction
-	//! (faction "*" or factionKey), in file order, then open again
-	protected static string NextRole(notnull QM_Loadout loadout, string factionKey)
-	{
-		array<string> order = {string.Empty};
-		foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
-		{
-			if ((role.m_sFaction == QM_RoleStore.ANY_FACTION || role.m_sFaction == factionKey) && !order.Contains(role.m_sId))
-				order.Insert(role.m_sId);
-		}
-
-		string current;
-		if (!loadout.m_aRoles.IsEmpty())
-			current = loadout.m_aRoles[0];
-
-		int index = order.Find(current);
-		return order[(index + 1) % order.Count()];
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Display name of a role (string key), empty if the loadout is open or the role is unknown
+	//! Display names of the loadout's roles (string keys, comma separated), empty if the loadout is open
 	protected static string RoleNameOf(notnull QM_Loadout loadout)
 	{
-		if (loadout.m_aRoles.IsEmpty())
-			return string.Empty;
-
-		string id = loadout.m_aRoles[0];
-		foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
+		array<string> names = {};
+		foreach (string id : loadout.m_aRoles)
 		{
-			if (role.m_sId == id)
-				return role.m_sName;
+			string name = id;
+			foreach (QM_Role role : QM_RoleStore.Get().GetRoles())
+			{
+				if (role.m_sId == id)
+				{
+					name = role.m_sName;
+					break;
+				}
+			}
+
+			names.Insert(name);
 		}
 
-		return id;
+		return Join(names);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every loadout of the faction, inactive ones included, one per line: "id|1 or 0|name|role name"
+	//! Every loadout of the faction, inactive ones included, one per line:
+	//! "id|1 or 0|shown name|role names|factions|role IDs|name" (the last three for the edit dialog)
 	protected static void SendManageList(notnull SCR_PlayerController controller, string factionKey)
 	{
 		array<QM_Loadout> list = {};
@@ -982,7 +973,7 @@ class QM_LockerService
 			if (loadout.m_sFaction != factionKey)
 				shownName += "  (" + loadout.m_sFaction + ")";
 
-			encoded += loadout.m_sId + "|" + active + "|" + shownName + "|" + RoleNameOf(loadout);
+			encoded += loadout.m_sId + "|" + active + "|" + shownName + "|" + RoleNameOf(loadout) + "|" + loadout.m_sFaction + "|" + Join(loadout.m_aRoles) + "|" + loadout.m_sName;
 		}
 
 		controller.QM_SendManageList(encoded);

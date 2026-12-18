@@ -8,6 +8,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Changed] Locker menu, Manage: X opens the save dialog for the loadout on screen to change its name, factions and roles; it replaces "Rename" and the role stepping.
+
 [Changed] GM settings: a third page "QM loadouts" holds the IFAK, base kit, capture and locker settings; the main page stays short with ACE Medical.
 
 [Added] Capture dialog: the factions (one flag per faction of the mission, playable or not) and the roles (one button per active QM role of the chosen factions) the loadout is for, several of each; a line names the choice.

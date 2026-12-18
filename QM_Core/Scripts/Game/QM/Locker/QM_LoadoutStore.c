@@ -431,37 +431,26 @@ class QM_LoadoutStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Loadout management: the roles the loadout is for (empty: open to every role). Writes the file.
-	bool SetRoles(string id, notnull array<string> roles)
+	//! Loadout management, edit dialog: name, factions ("US, BWAR" or "*") and roles in one write; the ID stays
+	bool Edit(string id, string name, string factions, notnull array<string> roles)
 	{
 		QM_Loadout loadout = Find(id);
-		if (!loadout)
+		if (!loadout || name.IsEmpty() || factions.IsEmpty())
 			return false;
 
-		array<string> old = {};
-		old.Copy(loadout.m_aRoles);
+		string oldName = loadout.m_sName;
+		string oldFactions = loadout.m_sFaction;
+		array<string> oldRoles = {};
+		oldRoles.Copy(loadout.m_aRoles);
+		loadout.m_sName = name;
+		loadout.m_sFaction = factions;
 		loadout.m_aRoles.Copy(roles);
 		if (Save())
 			return true;
 
-		loadout.m_aRoles.Copy(old);
-		return false;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Loadout management: new display name, the ID stays (players' last loadout and per-locker choices keep working)
-	bool Rename(string id, string name)
-	{
-		QM_Loadout loadout = Find(id);
-		if (!loadout || name.IsEmpty())
-			return false;
-
-		string old = loadout.m_sName;
-		loadout.m_sName = name;
-		if (Save())
-			return true;
-
-		loadout.m_sName = old;
+		loadout.m_sName = oldName;
+		loadout.m_sFaction = oldFactions;
+		loadout.m_aRoles.Copy(oldRoles);
 		return false;
 	}
 

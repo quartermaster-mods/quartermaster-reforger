@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Geändert] Spind-Menü, Verwalten: X öffnet den Speicherdialog für das angezeigte Loadout, um Name, Fraktionen und Rollen zu ändern; ersetzt „Umbenennen“ und das Durchschalten der Rolle.
+
 [Geändert] GM-Einstellungen: Eine dritte Seite „QM-Loadouts“ enthält IFAK, Basiskit, Speichern und Spind-Einstellungen; die Hauptseite bleibt mit ACE Medical kurz.
 
 [Hinzugefügt] Speicherdialog: Fraktionen (eine Flagge je Fraktion der Mission, spielbar oder nicht) und Rollen (ein Knopf je aktiver QM-Rolle der gewählten Fraktionen) des Loadouts, jeweils mehrere; eine Zeile nennt die Auswahl.

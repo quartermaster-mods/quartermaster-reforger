@@ -2884,7 +2884,12 @@ class QM_SelfTest
 		bool hidden = !active.Contains(store.Find(idB));
 		store.Reload();
 		bool keptOff = store.Find(idB) && !store.Find(idB).m_bActive;
-		bool renamed = store.Rename(idB, "SelfTest Renamed") && store.Find(idB).m_sName == "SelfTest Renamed";
+		// The edit dialog writes name, factions and roles in one (MANAGE_EDIT)
+		array<string> editRoles = {"mg", "at"};
+		bool renamed = store.Edit(idB, "SelfTest Renamed", "US, USSR", editRoles);
+		store.Reload();
+		QM_Loadout edited = store.Find(idB);
+		renamed = renamed && edited && edited.m_sName == "SelfTest Renamed" && edited.IsForFaction("USSR") && edited.m_aRoles.Count() == 2 && edited.m_aRoles[1] == "at";
 		bool removed = store.Remove(idA) && store.Remove(idB);
 
 		string result = string.Format("moved %1, order %2, last cannot go down %3, off %4, hidden from offers %5, off after reload %6, renamed %7, removed %8", moved, order, lastDown, switched, hidden, keptOff, renamed, removed);

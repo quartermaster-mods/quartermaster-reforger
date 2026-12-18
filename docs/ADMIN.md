@@ -186,7 +186,7 @@ Whoever may save loadouts at this locker (`capture.allowed`) sees "Manage" in th
 | --- | --- | --- |
 | Move up or down in the offer order (the order of loadouts.json) | D-pad up and down | arrow keys up and down |
 | Turn off or on (`"active": false`: never offered) | X | R |
-| Rename (the name dialog) | Y | F |
+| Edit: name, factions and roles (the save dialog, filled in with the loadout) | Menu | X |
 | Delete (press twice within four seconds) | R3 | V |
 
 "Done" goes back to the player view. The server checks the right, the distance and the faction again, writes loadouts.json and updates every player's locker at once.

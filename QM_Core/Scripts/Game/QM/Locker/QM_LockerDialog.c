@@ -38,11 +38,11 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	static const int MANAGE_UP = 1;
 	static const int MANAGE_DOWN = 2;
 	static const int MANAGE_ACTIVE = 3;
-	static const int MANAGE_RENAME = 4;
 	static const int MANAGE_DELETE = 5;
 	static const int MANAGE_PREVIEW = 6;
 	//! Next role for the loadout: open, then every role of the faction in roles.json order (Ben, 10 December 2026)
-	static const int MANAGE_ROLE = 7;
+	//! Name, factions and roles in one (QM_CaptureDialog.OpenEdit): text "name\nfactions\nroles"
+	static const int MANAGE_EDIT = 8;
 	//! Previews of the admin view come back as slot MANAGE_SLOT_BASE + index
 	static const int MANAGE_SLOT_BASE = 10000;
 
@@ -50,9 +50,8 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	protected static const string BUTTON_UP = "qm_up";
 	protected static const string BUTTON_DOWN = "qm_down";
 	protected static const string BUTTON_ACTIVE = "qm_active";
-	protected static const string BUTTON_RENAME = "qm_rename";
 	protected static const string BUTTON_DELETE = "qm_delete";
-	protected static const string BUTTON_ROLE = "qm_role";
+	protected static const string BUTTON_EDIT = "qm_edit";
 	//! Seconds the first press of Delete stays armed
 	protected static const float DELETE_ARMED_SEC = 4;
 
@@ -63,6 +62,10 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	protected ref array<bool> m_aManageActive = {};
 	//! Role name of each loadout in the admin view (string key such as #AR-Role_Medic), empty: open to every role
 	protected ref array<string> m_aManageRoles = {};
+	//! Name, factions ("US, BWAR" or "*") and role IDs ("mg, at") of each loadout, for the edit dialog
+	protected ref array<string> m_aManageRawNames = {};
+	protected ref array<string> m_aManageFactions = {};
+	protected ref array<string> m_aManageRoleIds = {};
 	//! The loadout to keep selected when the next list arrives (after a move it has a new index)
 	protected string m_sManageSelectId;
 	protected float m_fDeleteArmed;
@@ -108,9 +111,8 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			preset.m_aButtons.Insert(NewButton(BUTTON_UP, "MenuUp", EConfigurableDialogUiButtonAlign.LEFT));
 			preset.m_aButtons.Insert(NewButton(BUTTON_DOWN, "MenuDown", EConfigurableDialogUiButtonAlign.LEFT));
 			preset.m_aButtons.Insert(NewButton(BUTTON_ACTIVE, "MenuRefresh", EConfigurableDialogUiButtonAlign.LEFT));
-			preset.m_aButtons.Insert(NewButton(BUTTON_RENAME, "MenuFavourite", EConfigurableDialogUiButtonAlign.LEFT));
 			preset.m_aButtons.Insert(NewButton(BUTTON_DELETE, "MenuDelete", EConfigurableDialogUiButtonAlign.LEFT));
-			preset.m_aButtons.Insert(NewButton(BUTTON_ROLE, "MenuFilter", EConfigurableDialogUiButtonAlign.LEFT));
+			preset.m_aButtons.Insert(NewButton(BUTTON_EDIT, "MenuFilter", EConfigurableDialogUiButtonAlign.LEFT));
 		}
 
 		QM_LockerDialog dialog = new QM_LockerDialog();
@@ -210,8 +212,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		else
 			SetManageButton(BUTTON_ACTIVE, "QM_LockerMenu_Activate", any);
 
-		SetManageButton(BUTTON_RENAME, "QM_LockerMenu_Rename", any);
-		SetManageButton(BUTTON_ROLE, "QM_LockerMenu_Role", any);
+		SetManageButton(BUTTON_EDIT, "QM_LockerMenu_Edit", any);
 		if (m_fDeleteArmed > 0)
 			SetManageButton(BUTTON_DELETE, "QM_LockerMenu_DeleteConfirm", any);
 		else
@@ -255,8 +256,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 			case BUTTON_UP: RequestManage(MANAGE_UP, id); break;
 			case BUTTON_DOWN: RequestManage(MANAGE_DOWN, id); break;
 			case BUTTON_ACTIVE: RequestManage(MANAGE_ACTIVE, id); break;
-			case BUTTON_ROLE: RequestManage(MANAGE_ROLE, id); break;
-			case BUTTON_RENAME: QM_CaptureDialog.OpenRename(m_Locker, id, m_aManageNames[m_iSelected]); break;
+			case BUTTON_EDIT: QM_CaptureDialog.OpenEdit(m_Locker, id, m_aManageRawNames[m_iSelected], m_aManageFactions[m_iSelected], m_aManageRoleIds[m_iSelected]); break;
 			case BUTTON_DELETE:
 			{
 				if (m_fDeleteArmed > 0)
@@ -383,6 +383,24 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! "#AR-Role_MG, #AR-Role_AT" as "Machine-Gunner, Anti-Tank Specialist"
+	protected static string TranslateList(string keys)
+	{
+		array<string> parts = {};
+		keys.Split(",", parts, true);
+		string text;
+		foreach (string part : parts)
+		{
+			if (!text.IsEmpty())
+				text += ", ";
+
+			text += WidgetManager.Translate(part.Trim());
+		}
+
+		return text;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void ReceiveManageList(string list)
 	{
 		if (!m_bManaging)
@@ -392,6 +410,9 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 		m_aManageNames.Clear();
 		m_aManageActive.Clear();
 		m_aManageRoles.Clear();
+		m_aManageRawNames.Clear();
+		m_aManageFactions.Clear();
+		m_aManageRoleIds.Clear();
 		array<string> lines = {};
 		list.Split("\n", lines, true);
 		foreach (string line : lines)
@@ -409,6 +430,18 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 				roleName = parts[3];
 
 			m_aManageRoles.Insert(roleName);
+			string factions, roleIds;
+			string rawName = parts[2];
+			if (parts.Count() > 6)
+			{
+				factions = parts[4];
+				roleIds = parts[5];
+				rawName = parts[6];
+			}
+
+			m_aManageRawNames.Insert(rawName);
+			m_aManageFactions.Insert(factions);
+			m_aManageRoleIds.Insert(roleIds);
 		}
 
 		int select = m_aManageIds.Find(m_sManageSelectId);
@@ -644,7 +677,7 @@ class QM_LockerDialog : SCR_ConfigurableDialogUi
 				if (m_aManageRoles[slot].IsEmpty())
 					name += "  " + QM_Text.Get("QM_LockerMenu_RoleOpen");
 				else
-					name += "  " + QM_Text.Get("QM_LockerMenu_RoleOf", m_aManageRoles[slot]);
+					name += "  " + QM_Text.Get("QM_LockerMenu_RoleOf", TranslateList(m_aManageRoles[slot]));
 			}
 
 			m_wName.SetText(name);

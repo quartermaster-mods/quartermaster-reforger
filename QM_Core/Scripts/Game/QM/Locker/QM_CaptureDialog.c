@@ -28,8 +28,11 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	//! Enter in the text field confirms twice, through the field (m_OnConfirm) and the dialog's confirm action:
 	//! the first one sends, the second is ignored (one press saved two loadouts in the 1.9.0 retest)
 	protected bool m_bSent;
-	//! Loadout management: the loadout to rename; empty: capture
+	//! Loadout management: the loadout to edit (name, factions, roles; Ben, 18 December 2026); empty: capture
 	protected string m_sRenameId;
+	//! Edit: the loadout's factions ("US, BWAR" or "*") and role IDs (empty: every role) to start with
+	protected string m_sPresetFactions;
+	protected ref array<string> m_aPresetRoles = {};
 	protected IEntity m_User;
 	//! Capture (Ben, 18 December 2026): the factions the loadout is for, one flag per faction of the mission (several
 	//! may be on), and the roles, one button per active QM role of the chosen factions (none on: every role). The
@@ -69,16 +72,16 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Loadout management (locker menu, admin view): the same dialog renames a loadout
-	static void OpenRename(IEntity locker, string id, string name)
+	//! Loadout management (locker menu, X): the same dialog edits name, factions and roles of a saved loadout
+	static void OpenEdit(IEntity locker, string id, string name, string factions, string roleIds)
 	{
 		if (s_Current)
 			return;
 
 		SCR_ConfigurableDialogUiPreset preset = new SCR_ConfigurableDialogUiPreset();
 		preset.m_sLayout = BASE_LAYOUT;
-		preset.m_sTag = "QM_Rename";
-		preset.m_sTitle = QM_Text.Get("QM_LockerMenu_RenameTitle");
+		preset.m_sTag = "QM_Edit";
+		preset.m_sTitle = QM_Text.Get("QM_LockerMenu_EditTitle");
 		preset.m_aButtons = new array<ref SCR_ConfigurableDialogUiButtonPreset>();
 		preset.m_aButtons.Insert(NewButton(BUTTON_CANCEL, "MenuBack", EConfigurableDialogUiButtonAlign.LEFT));
 		preset.m_aButtons.Insert(NewButton(BUTTON_CONFIRM, "DialogConfirm", EConfigurableDialogUiButtonAlign.RIGHT));
@@ -87,6 +90,12 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		dialog.m_Locker = locker;
 		dialog.m_sSuggested = name;
 		dialog.m_sRenameId = id;
+		dialog.m_User = SCR_PlayerController.GetLocalControlledEntity();
+		dialog.m_sPresetFactions = factions;
+		roleIds.Split(",", dialog.m_aPresetRoles, true);
+		foreach (int r, string roleId : dialog.m_aPresetRoles)
+			dialog.m_aPresetRoles[r] = roleId.Trim();
+
 		s_Current = dialog;
 		if (!CreateByPreset(preset, dialog))
 			s_Current = null;
@@ -183,7 +192,7 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		m_Editbox.m_OnTextChange.Insert(OnTextChange);
 		m_Editbox.m_OnConfirm.Insert(OnEditboxConfirm);
 		GetGame().GetWorkspace().SetFocusedWidget(m_Editbox.GetRootWidget());
-		if (m_sRenameId.IsEmpty())
+		if (m_User)
 		{
 			SizeLayoutWidget sizeBase = SizeLayoutWidget.Cast(root.FindAnyWidget("SizeBase"));
 			if (sizeBase)
@@ -256,7 +265,18 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 			}
 		}
 
-		m_FactionChoice.SetItemSelected(0, true, false);
+		// Capture: the own faction; edit: the loadout's factions (the own one always, the server keeps it)
+		array<string> keys = {};
+		m_sPresetFactions.Split(",", keys, true);
+		foreach (int k, string key : keys)
+			keys[k] = key.Trim();
+
+		foreach (int f, SCR_Faction faction : m_aFactions)
+		{
+			if (f == 0 || m_sPresetFactions == QM_RoleStore.ANY_FACTION || keys.Contains(faction.GetFactionKey()))
+				m_FactionChoice.SetItemSelected(f, true, false);
+		}
+
 		m_FactionChoice.m_OnChanged.Insert(OnFactionChanged);
 	}
 
@@ -421,7 +441,9 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		foreach (int i, string id : m_aRoleIds)
 		{
 			bool on = !m_bEveryRole && wasOn.Contains(id);
-			if (first)
+			if (first && !m_sRenameId.IsEmpty())
+				on = m_aPresetRoles.Contains(id);
+			else if (first)
 				on = m_aRoleNames[i] == own;
 
 			if (on)
@@ -562,15 +584,12 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 			return;
 
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		string factionChoice, roleChoice;
+		ReadChoice(factionChoice, roleChoice);
 		if (controller && !m_sRenameId.IsEmpty())
-			controller.QM_RequestManage(m_Locker, QM_LockerDialog.MANAGE_RENAME, m_sRenameId, name);
+			controller.QM_RequestManage(m_Locker, QM_LockerDialog.MANAGE_EDIT, m_sRenameId, name + "\n" + factionChoice + "\n" + roleChoice);
 		else if (controller)
-		{
-			string factionChoice, roleChoice;
-			ReadChoice(factionChoice, roleChoice);
-
 			controller.QM_RequestCapture(m_Locker, name, roleChoice, factionChoice);
-		}
 
 		m_bSent = true;
 
