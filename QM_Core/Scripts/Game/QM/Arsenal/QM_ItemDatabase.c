@@ -379,6 +379,17 @@ class QM_ItemDatabase
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The weapon type from the prefab source, without spawning: BaseWeaponComponent.GetWeaponType
+	//! (generated/Weapon/BaseWeaponComponent.c:16) needs an entity. The attribute "WeaponType" (Rifle_Base.et:102)
+	//! read as int is the EWeaponType value; self-test QM_SelfTest_WeaponTypes checks it on M16A2, M249, M72A3, M9.
+	static int ReadWeaponType(notnull IEntityComponentSource weapon)
+	{
+		int weaponType;
+		weapon.Get("WeaponType", weaponType);
+		return weaponType;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Category from the prefab source alone (items no catalog lists, attachments, equipment)
 	protected static string ClassifySource(notnull Resource resource, notnull array<string> outWells)
 	{
@@ -391,10 +402,7 @@ class QM_ItemDatabase
 		{
 			ReadWeaponWells(source, outWells);
 
-			// TODO(verify-api): reading the EWeaponType attribute "WeaponType" (Rifle_Base.et:102) as int
-			int weaponType;
-			weapon.Get("WeaponType", weaponType);
-			switch (weaponType)
+			switch (ReadWeaponType(weapon))
 			{
 				case EWeaponType.WT_RIFLE: return QM_ItemCategory.RIFLE;
 				case EWeaponType.WT_MACHINEGUN: return QM_ItemCategory.MG;

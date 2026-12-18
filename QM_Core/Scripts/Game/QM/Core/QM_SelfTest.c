@@ -267,6 +267,7 @@ class QM_SelfTest
 		RunRolesOffCase();
 		RunLoadoutFactionsCase();
 		RunMessageCase();
+		RunWeaponTypeCase();
 		RunRepairCase();
 		RunBonItemsCase();
 		QM_Log.Info("Test", "QM_SelfTest_ItemOrigin", QM_ArsenalBrowser.DescribeOrigins());
@@ -1975,6 +1976,41 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_Repair", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "repair case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! QM_ItemDatabase.ReadWeaponType reads the type from the prefab source; it must match EWeaponType for four
+	//! vanilla weapons (review 18 December 2026, the last TODO(verify-api))
+	protected static void RunWeaponTypeCase()
+	{
+		array<ResourceName> prefabs = {US_M16, "{D2B48DEBEF38D7D7}Prefabs/Weapons/MachineGuns/M249/MG_M249.et",
+			"{9C5C20FB0E01E64F}Prefabs/Weapons/Launchers/M72/Launcher_M72A3.et", "{1353C6EAD1DCFE43}Prefabs/Weapons/Handguns/M9/Handgun_M9.et"};
+		array<int> expected = {EWeaponType.WT_RIFLE, EWeaponType.WT_MACHINEGUN, EWeaponType.WT_ROCKETLAUNCHER, EWeaponType.WT_HANDGUN};
+		string result;
+		bool ok = true;
+		foreach (int i, ResourceName prefab : prefabs)
+		{
+			int read = -1;
+			Resource resource = Resource.Load(prefab);
+			IEntitySource source;
+			if (resource && resource.IsValid())
+				source = SCR_BaseContainerTools.FindEntitySource(resource);
+
+			IEntityComponentSource weapon;
+			if (source)
+				weapon = SCR_BaseContainerTools.FindComponentSource(source, BaseWeaponComponent);
+
+			if (weapon)
+				read = QM_ItemDatabase.ReadWeaponType(weapon);
+
+			ok = ok && read == expected[i];
+			result += string.Format(" %1=%2/%3", FilePath.StripExtension(FilePath.StripPath(prefab)), read, expected[i]);
+		}
+
+		if (ok)
+			QM_Log.Info("Test", "QM_SelfTest_WeaponTypes", "read/expected:" + result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "weapon type case, read/expected:" + result);
 	}
 
 	//------------------------------------------------------------------------------------------------
