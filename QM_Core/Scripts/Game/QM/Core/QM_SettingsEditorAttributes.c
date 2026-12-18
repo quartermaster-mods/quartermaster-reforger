@@ -209,6 +209,10 @@ class QM_SettingsEditorAttributes
 			QM_KitItemsEditorAttribute kitItems = QM_KitItemsEditorAttribute.Cast(list.GetAttribute(i));
 			if (kitItems)
 				kitItems.QM_Setup();
+
+			QM_IfakItemsEditorAttribute ifakItems = QM_IfakItemsEditorAttribute.Cast(list.GetAttribute(i));
+			if (ifakItems)
+				ifakItems.QM_Setup();
 		}
 
 		return list;
@@ -411,6 +415,8 @@ class QM_SettingToggleEditorAttribute : SCR_BaseEditorAttribute
 			s_bQM_PageRolesOn = var && var.GetBool();
 			manager.SetAttributeEnabled(QM_KitsWithoutRolesEditorAttribute, !s_bQM_PageRolesOn);
 			QM_SettingsEditorAttributes.EnableKeys(manager, QM_SettingsEditorAttributes.ROLE_SETTINGS, s_bQM_PageRolesOn);
+			// Without QM roles every medical item is free: the IFAK list does nothing then
+			manager.SetAttributeEnabled(QM_IfakItemsEditorAttribute, s_bQM_PageRolesOn);
 			QM_SettingsEditorAttributes.GetOnChoicesChanged().Invoke();
 		}
 		else if (m_sQM_Key == "kits.withoutRoles")
@@ -548,6 +554,107 @@ class QM_KitItemsEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
 		holder.SetName(name);
 		holder.SetFloatValue(flag);
 		m_aValues.Insert(holder);
+	}
+}
+
+//! arsenal.ifak (Ben, 18 December 2026): one button per medical item of the loaded mods, read again each time the page
+//! opens (GetEntries calls CreatePresets, SCR_BaseMultiSelectPresetsEditorAttribute.c); on means roles with
+//! medical_ifak (every role but the medic) may take it, the medic (medical_medic) takes every medical item. The
+//! buttons map by index to QM_ArsenalBrowser.GetMedicalItems, the same list on server and client; the states travel
+//! as the vanilla flag vector, 31 per component, at most 93 items (MAX_ITEMS). Saved in arsenal.json ("medicalIfak").
+[BaseContainerProps(), SCR_BaseEditorAttributeCustomTitle()]
+class QM_IfakItemsEditorAttribute : SCR_BaseMultiSelectPresetsEditorAttribute
+{
+	static const string KEY = "arsenal.ifak";
+	//! The vanilla vector holds 3 x 31 states (SCR_BaseMultiSelectPresetsEditorAttribute.AddOrderedState)
+	static const int MAX_ITEMS = 93;
+
+	//------------------------------------------------------------------------------------------------
+	void QM_Setup()
+	{
+		string text = QM_SettingsEditorAttributes.TextKey(KEY);
+		if (!m_UIInfo)
+			m_UIInfo = QM_EditorAttributeUIInfo.Create(text + "_Name", text + "_Description");
+
+		if (m_CategoryConfig.IsEmpty())
+			m_CategoryConfig = QM_SettingsEditorAttributes.CATEGORY;
+
+		if (m_Layout.IsEmpty())
+			m_Layout = QM_SettingsEditorAttributes.LAYOUT_MULTI;
+
+		m_bUseIcon = false;
+		m_iButtonsOnRow = 3;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void GetItems(notnull array<ResourceName> outPrefabs)
+	{
+		QM_ArsenalBrowser.GetMedicalItems(outPrefabs);
+		if (outPrefabs.Count() > MAX_ITEMS)
+			outPrefabs.Resize(MAX_ITEMS);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override SCR_BaseEditorAttributeVar ReadVariable(Managed item, SCR_AttributesManagerEditorComponent manager)
+	{
+		super.ReadVariable(item, manager);
+		if (!IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, KEY))
+			return null;
+
+		array<ResourceName> prefabs = {};
+		GetItems(prefabs);
+		if (prefabs.IsEmpty())
+			return null;
+
+		set<string> ifak = QM_ArsenalBrowser.Get().IfakOf();
+		foreach (ResourceName prefab : prefabs)
+			AddOrderedState(ifak.Contains(QM_LoadoutApplier.ToGuid(prefab)));
+
+		return SCR_BaseEditorAttributeVar.CreateVector(GetFlagVector());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void WriteVariable(Managed item, SCR_BaseEditorAttributeVar var, SCR_AttributesManagerEditorComponent manager, int playerID)
+	{
+		if (!var || !IsGameMode(item) || !QM_SettingsEditorAttributes.MayEdit(manager, KEY))
+			return;
+
+		super.WriteVariable(item, var, manager, playerID);
+		array<ResourceName> prefabs = {};
+		GetItems(prefabs);
+		// Items past MAX_ITEMS have no button: they keep their state
+		set<string> ifak = new set<string>();
+		foreach (string kept : QM_ArsenalBrowser.Get().IfakOf())
+			ifak.Insert(kept);
+
+		foreach (ResourceName prefab : prefabs)
+		{
+			string guid = QM_LoadoutApplier.ToGuid(prefab);
+			if (GetOrderedState())
+				ifak.Insert(guid);
+			else
+				ifak.RemoveItem(guid);
+		}
+
+		if (QM_ArsenalBrowser.Get().SetIfak_S(ifak, playerID))
+			QM_Log.Info("Config", "QM_Config_Changed", string.Format("player %1 set %2 to %3 medical items", playerID, KEY, ifak.Count()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void CreatePresets()
+	{
+		if (!m_aValues)
+			m_aValues = {};
+
+		m_aValues.Clear();
+		array<ResourceName> prefabs = {};
+		GetItems(prefabs);
+		foreach (ResourceName prefab : prefabs)
+		{
+			SCR_EditorAttributeFloatStringValueHolder holder = new SCR_EditorAttributeFloatStringValueHolder();
+			holder.SetName(QM_ArsenalFilter.DisplayNameOf(prefab));
+			m_aValues.Insert(holder);
+		}
 	}
 }
 

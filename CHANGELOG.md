@@ -8,7 +8,7 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
-[Added] Arsenal browser target "IFAK (normal roles)": the Game Master picks which medical items every role but the medic may take; the medic takes all of them. Lists every medical item of the loaded mods, saved as "medicalIfak" in arsenal.json over whitelist.json and the default.
+[Added] Settings page "IFAK: medical items for every role": one button per medical item of the loaded mods, read each time the page opens. The Game Master picks which ones every role but the medic may take; the medic takes all of them. Saved as "medicalIfak" in arsenal.json, over whitelist.json and the default; greyed out while QM roles are off.
 
 [Added] Arsenal browser: a review page. Switches are staged and marked "staged"; leaving the browser shows what changes per target (faction arsenal, each role profile) by mod, and which items join a faction's crate. "Apply" saves arsenal.json and sends the rules once, "Discard" drops the switches. Replaces the 1 s quiet time.
 
