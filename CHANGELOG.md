@@ -8,6 +8,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Added] Capture dialog: "For faction" picks the factions the loadout is for (own, own plus one other, every faction); the role list keeps the roles all chosen factions have.
+
 [Added] Settings page "IFAK: medical items for every role": one button per medical item of the loaded mods, read each time the page opens. The Game Master picks which ones every role but the medic may take; the medic takes all of them. Saved as "medicalIfak" in arsenal.json, over whitelist.json; greyed out while QM roles are off.
 
 [Changed] QM's built-in IFAK list (bandage, tourniquet, morphine, ACE basics) is gone: until the Game Master chooses on the settings page (or whitelist.json names "medicalIfak"), roles with medical_ifak may take every medical item.

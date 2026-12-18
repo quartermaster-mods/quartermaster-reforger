@@ -1988,8 +1988,11 @@ class QM_SelfTest
 		bool singleOk = single.IsForFaction("BWAR") && !single.IsForFaction("US") && single.FactionFor("US") == "BWAR";
 		bool listOk = list.IsForFaction("US") && list.IsForFaction("BWAR") && !list.IsForFaction("USSR") && !list.IsForFaction("") && list.FactionFor("US") == "US" && list.FactionFor("USSR") == "BWAR, US";
 		bool allOk = all.IsForFaction("USSR") && all.FactionFor("USSR") == "USSR";
-		string result = string.Format("single %1, list %2, all %3", singleOk, listOk, allOk);
-		if (singleOk && listOk && allOk)
+		// Capture dialog choice (Ben, 18 December 2026): unknown keys are dropped, the own faction stays first
+		bool choiceOk = QM_LockerService.FactionsFor("US", "US, USSR") == "US, USSR" && QM_LockerService.FactionsFor("US", "US, NOPE") == "US"
+			&& QM_LockerService.FactionsFor("US", "*") == "*" && QM_LockerService.FactionsFor("US", "") == "US";
+		string result = string.Format("single %1, list %2, all %3, capture choice %4", singleOk, listOk, allOk, choiceOk);
+		if (singleOk && listOk && allOk && choiceOk)
 			QM_Log.Info("Test", "QM_SelfTest_LoadoutFactions", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout factions case: " + result);

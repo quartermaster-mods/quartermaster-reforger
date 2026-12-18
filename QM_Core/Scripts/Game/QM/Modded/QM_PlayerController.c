@@ -176,24 +176,25 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	//! Client: saves the player's current gear as a new loadout with the name from the name dialog
 	//! \param roleChoice the roles the loadout is for: empty = the player's own QM role, "*" = every role, else a role ID
-	void QM_RequestCapture(IEntity locker, string name, string roleChoice = string.Empty)
+	//! \param factionChoice the factions: empty = the player's own, "OWN, X" a list, "*" every faction
+	void QM_RequestCapture(IEntity locker, string name, string roleChoice = string.Empty, string factionChoice = string.Empty)
 	{
 		RplId lockerId = SCR_EntityHelper.EntityToRplId(locker);
 		if (QM_Authority.IsAuthority())
-			QM_RpcAsk_Capture(lockerId, name, roleChoice);
+			QM_RpcAsk_Capture(lockerId, name, roleChoice, factionChoice);
 		else
-			Rpc(QM_RpcAsk_Capture, lockerId, name, roleChoice);
+			Rpc(QM_RpcAsk_Capture, lockerId, name, roleChoice, factionChoice);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void QM_RpcAsk_Capture(RplId lockerId, string name, string roleChoice)
+	protected void QM_RpcAsk_Capture(RplId lockerId, string name, string roleChoice, string factionChoice)
 	{
 		IEntity locker;
 		if (lockerId.IsValid())
 			locker = SCR_EntityHelper.RplIdToEntity(lockerId);
 
-		QM_LockerService.Capture(GetControlledEntity(), locker, name, roleChoice);
+		QM_LockerService.Capture(GetControlledEntity(), locker, name, roleChoice, factionChoice);
 	}
 
 	//------------------------------------------------------------------------------------------------

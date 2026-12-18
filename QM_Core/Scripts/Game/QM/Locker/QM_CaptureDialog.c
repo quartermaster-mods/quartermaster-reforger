@@ -26,6 +26,10 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	protected SCR_SpinBoxComponent m_RoleChoice;
 	protected ref array<string> m_aRoleIds = {};
 	protected IEntity m_User;
+	//! Capture: the factions the loadout is for (Ben, 18 December 2026), one entry per spin box item: "" the own
+	//! faction, "OWN, X" the own and one more, "*" every faction. Only with more than one playable faction.
+	protected SCR_SpinBoxComponent m_FactionChoice;
+	protected ref array<string> m_aFactionChoices = {};
 
 	//------------------------------------------------------------------------------------------------
 	//! Opens the dialog for this locker (client, from QM_CaptureLoadoutAction)
@@ -160,7 +164,109 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		m_Editbox.m_OnConfirm.Insert(OnEditboxConfirm);
 		GetGame().GetWorkspace().SetFocusedWidget(m_Editbox.GetRootWidget());
 		if (m_sRenameId.IsEmpty())
+		{
+			AddFactionChoice(container);
 			AddRoleChoice(container);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Capture: a spin box "For faction": the own faction (preselected), the own plus each other playable faction,
+	//! every faction. Missing with a single playable faction. QM_LoadoutStore reads the comma list (IsForFaction).
+	protected void AddFactionChoice(Widget container)
+	{
+		SCR_Faction own = QM_RuleEngine.FactionOf(m_User);
+		FactionManager factionManager = GetGame().GetFactionManager();
+		if (!own || !factionManager)
+			return;
+
+		array<Faction> factions = {};
+		factionManager.GetFactionsList(factions);
+		array<string> labels = {WidgetManager.Translate(own.GetFactionName())};
+		m_aFactionChoices.Clear();
+		m_aFactionChoices.Insert(string.Empty);
+		foreach (Faction faction : factions)
+		{
+			SCR_Faction other = SCR_Faction.Cast(faction);
+			if (!other || other == own || !other.IsPlayable())
+				continue;
+
+			m_aFactionChoices.Insert(own.GetFactionKey() + ", " + other.GetFactionKey());
+			labels.Insert(WidgetManager.Translate(own.GetFactionName()) + " + " + WidgetManager.Translate(other.GetFactionName()));
+		}
+
+		if (m_aFactionChoices.Count() < 2)
+		{
+			m_aFactionChoices.Clear();
+			return;
+		}
+
+		m_aFactionChoices.Insert(QM_RoleStore.ANY_FACTION);
+		labels.Insert(QM_Text.Get("QM_CaptureDialog_EveryFaction"));
+		Widget spinRoot = GetGame().GetWorkspace().CreateWidgets(SPINBOX_LAYOUT, container);
+		if (spinRoot)
+			m_FactionChoice = SCR_SpinBoxComponent.Cast(spinRoot.FindHandler(SCR_SpinBoxComponent));
+
+		if (!m_FactionChoice)
+		{
+			m_aFactionChoices.Clear();
+			return;
+		}
+
+		m_FactionChoice.SetLabel(QM_Text.Get("QM_CaptureDialog_FactionLabel"));
+		foreach (string label : labels)
+			m_FactionChoice.AddItem(label);
+
+		m_FactionChoice.SetCurrentItem(0, false, false, false);
+		m_FactionChoice.m_OnChanged.Insert(OnFactionChanged);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The faction choice changed: the role list keeps only roles every chosen faction has
+	protected void OnFactionChanged()
+	{
+		FillRoles();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The faction keys of the current faction choice; the own faction alone without a choice
+	protected void ChosenFactions(notnull array<SCR_Faction> outFactions)
+	{
+		outFactions.Clear();
+		SCR_Faction own = QM_RuleEngine.FactionOf(m_User);
+		if (!own)
+			return;
+
+		string choice;
+		if (m_FactionChoice && m_aFactionChoices.IsIndexValid(m_FactionChoice.GetCurrentIndex()))
+			choice = m_aFactionChoices[m_FactionChoice.GetCurrentIndex()];
+
+		if (choice.IsEmpty())
+		{
+			outFactions.Insert(own);
+			return;
+		}
+
+		array<Faction> factions = {};
+		GetGame().GetFactionManager().GetFactionsList(factions);
+		array<string> keys = {};
+		choice.Split(",", keys, true);
+		foreach (Faction faction : factions)
+		{
+			SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+			if (!scrFaction || !scrFaction.IsPlayable())
+				continue;
+
+			bool chosen = choice == QM_RoleStore.ANY_FACTION;
+			foreach (string key : keys)
+			{
+				if (key.Trim() == scrFaction.GetFactionKey())
+					chosen = true;
+			}
+
+			if (chosen)
+				outFactions.Insert(scrFaction);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -168,25 +274,8 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	//! QM_RoleSlotLoadout) and "Every role"; the own role is preselected. Without QM roles there is no choice.
 	protected void AddRoleChoice(Widget container)
 	{
-		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
 		SCR_Faction faction = QM_RuleEngine.FactionOf(m_User);
-		if (!loadoutManager || !faction)
-			return;
-
-		array<ref SCR_BasePlayerLoadout> loadouts = {};
-		loadoutManager.GetPlayerLoadoutsByFaction(faction, loadouts);
-		array<string> names = {};
-		foreach (SCR_BasePlayerLoadout loadout : loadouts)
-		{
-			QM_RoleSlotLoadout slot = QM_RoleSlotLoadout.Cast(loadout);
-			if (!slot || !slot.QM_IsActive() || m_aRoleIds.Contains(slot.QM_GetRoleId()))
-				continue;
-
-			m_aRoleIds.Insert(slot.QM_GetRoleId());
-			names.Insert(WidgetManager.Translate(slot.GetLoadoutName()));
-		}
-
-		if (m_aRoleIds.IsEmpty())
+		if (!GetGame().GetLoadoutManager() || !faction)
 			return;
 
 		Widget spinRoot = GetGame().GetWorkspace().CreateWidgets(SPINBOX_LAYOUT, container);
@@ -198,18 +287,84 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 
 		// Label left, role right (the layout's own label reads "SpinBox", SCR_ChangeableComponentBase.SetLabel)
 		m_RoleChoice.SetLabel(QM_Text.Get("QM_CaptureDialog_RoleLabel"));
+		if (!FillRoles())
+		{
+			spinRoot.RemoveFromHierarchy();
+			m_RoleChoice = null;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Fills the role spin box: the QM roles every chosen faction has (role slots as the deploy menu shows them,
+	//! QM_RoleSlotLoadout), then "Every role"; the own role is preselected while it is in the list.
+	//! \return false without QM roles
+	protected bool FillRoles()
+	{
+		if (!m_RoleChoice)
+			return false;
+
+		string previous;
+		if (m_aRoleIds.IsIndexValid(m_RoleChoice.GetCurrentIndex()))
+			previous = m_aRoleIds[m_RoleChoice.GetCurrentIndex()];
+
+		array<SCR_Faction> factions = {};
+		ChosenFactions(factions);
+		SCR_LoadoutManager loadoutManager = GetGame().GetLoadoutManager();
+		array<string> names = {};
+		m_aRoleIds.Clear();
+		foreach (int f, SCR_Faction faction : factions)
+		{
+			array<ref SCR_BasePlayerLoadout> loadouts = {};
+			loadoutManager.GetPlayerLoadoutsByFaction(faction, loadouts);
+			array<string> ids = {};
+			array<string> idNames = {};
+			foreach (SCR_BasePlayerLoadout loadout : loadouts)
+			{
+				QM_RoleSlotLoadout slot = QM_RoleSlotLoadout.Cast(loadout);
+				if (!slot || !slot.QM_IsActive() || ids.Contains(slot.QM_GetRoleId()))
+					continue;
+
+				ids.Insert(slot.QM_GetRoleId());
+				idNames.Insert(WidgetManager.Translate(slot.GetLoadoutName()));
+			}
+
+			// The first faction gives the order, every further one keeps only the roles it has too
+			if (f == 0)
+			{
+				m_aRoleIds.Copy(ids);
+				names.Copy(idNames);
+				continue;
+			}
+
+			for (int r = m_aRoleIds.Count() - 1; r >= 0; r--)
+			{
+				if (!ids.Contains(m_aRoleIds[r]))
+				{
+					m_aRoleIds.Remove(r);
+					names.Remove(r);
+				}
+			}
+		}
+
+		if (m_aRoleIds.IsEmpty() && factions.Count() < 2)
+			return false;
+
 		m_aRoleIds.Insert(QM_RoleStore.ANY_FACTION);
 		names.Insert(QM_Text.Get("QM_CaptureDialog_EveryRole"));
+		m_RoleChoice.ClearAll();
 		string own = WidgetManager.Translate(QM_ClientState.GetRoleName(m_Locker));
 		int selected = names.Count() - 1;
 		foreach (int i, string name : names)
 		{
 			m_RoleChoice.AddItem(name);
-			if (name == own && selected == names.Count() - 1)
+			if (!previous.IsEmpty() && m_aRoleIds[i] == previous)
+				selected = i;
+			else if (previous.IsEmpty() && name == own && selected == names.Count() - 1)
 				selected = i;
 		}
 
 		m_RoleChoice.SetCurrentItem(selected, false, false, false);
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -250,7 +405,11 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 			if (m_RoleChoice && m_aRoleIds.IsIndexValid(m_RoleChoice.GetCurrentIndex()))
 				roleChoice = m_aRoleIds[m_RoleChoice.GetCurrentIndex()];
 
-			controller.QM_RequestCapture(m_Locker, name, roleChoice);
+			string factionChoice;
+			if (m_FactionChoice && m_aFactionChoices.IsIndexValid(m_FactionChoice.GetCurrentIndex()))
+				factionChoice = m_aFactionChoices[m_FactionChoice.GetCurrentIndex()];
+
+			controller.QM_RequestCapture(m_Locker, name, roleChoice, factionChoice);
 		}
 
 		m_bSent = true;

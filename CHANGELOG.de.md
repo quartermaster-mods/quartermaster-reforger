@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Hinzugefügt] Speicherdialog: „Für Fraktion“ wählt die Fraktionen des Loadouts (eigene, eigene plus eine weitere, alle); die Rollenliste zeigt die Rollen, die alle gewählten Fraktionen haben.
+
 [Hinzugefügt] Einstellungsseite „IFAK: Sanitätsitems für alle Rollen“: ein Knopf je Sanitätsitem der geladenen Mods, bei jedem Öffnen neu gelesen. Der Game Master wählt, welche alle Rollen außer dem Sanitäter nehmen dürfen; der Sanitäter nimmt alle. Gespeichert als „medicalIfak“ in arsenal.json, vor whitelist.json; ausgegraut, solange QM-Rollen aus sind.
 
 [Geändert] QMs eingebaute IFAK-Liste (Verband, Tourniquet, Morphin, ACE-Grundsachen) entfällt: Bis der Game Master auf der Einstellungsseite wählt (oder whitelist.json „medicalIfak“ nennt), dürfen Rollen mit medical_ifak jedes Sanitätsitem nehmen.

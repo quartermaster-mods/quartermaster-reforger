@@ -78,6 +78,8 @@ QM_LockerMenu_Free,Free,Gratuit,Gratuito,Kostenlos,Gratis,Zdarma,Za darmo,Бес
 QM_LockerMenu_Loading,Loading…,Chargement…,Caricamento…,Wird geladen …,Cargando…,Načítání…,Ładowanie…,Загрузка…,読み込み中…,불러오는 중…,Carregando…,加载中…,Завантаження…
 QM_LockerMenu_Empty,This loadout has no items.,Cet équipement ne contient aucun objet.,Questo equipaggiamento non contiene oggetti.,Diese Ausrüstung enthält keine Gegenstände.,Este equipamiento no tiene objetos.,Tato výstroj neobsahuje žádné předměty.,To wyposażenie nie zawiera przedmiotów.,В этом снаряжении нет предметов.,この装備にはアイテムがありません。,이 장비에는 아이템이 없습니다.,Este equipamento não tem itens.,此装备没有物品。,У цьому спорядженні немає предметів.
 QM_CaptureDialog_Title,Name the loadout,Nommer l'équipement,Dai un nome all'equipaggiamento,Ausrüstung benennen,Nombra el equipamiento,Pojmenuj výstroj,Nazwij wyposażenie,Название снаряжения,装備の名前,장비 이름,Dê um nome ao equipamento,为装备命名,Назва спорядження
+QM_CaptureDialog_FactionLabel,For faction,Pour la faction,Per la fazione,Für Fraktion,Para la facción,Pro frakci,Dla frakcji,Для фракции,対象勢力,대상 진영,Para a facção,适用阵营,Для фракції
+QM_CaptureDialog_EveryFaction,Every faction,Toutes les factions,Tutte le fazioni,Alle Fraktionen,Todas las facciones,Všechny frakce,Wszystkie frakcje,Все фракции,全勢力,모든 진영,Todas as facções,所有阵营,Усі фракції
 QM_CaptureDialog_RoleLabel,For role,Pour le rôle,Per il ruolo,Für Rolle,Para el rol,Pro roli,Dla roli,Для роли,対象ロール,대상 역할,Para a função,适用角色,Для ролі
 QM_CaptureDialog_EveryRole,every role,tous les rôles,tutti i ruoli,alle Rollen,todos los roles,všechny role,wszystkie role,всех ролей,全ロール,모든 역할,todas as funções,所有角色,усіх ролей
 QM_CaptureDialog_Save,Save,Enregistrer,Salva,Speichern,Guardar,Uložit,Zapisz,Сохранить,保存,저장,Salvar,保存,Зберегти

@@ -618,7 +618,7 @@ class QM_LockerService
 	//------------------------------------------------------------------------------------------------
 	//! Saves the user's current gear as a new loadout of the user's faction, under the name the player typed
 	//! (QM_CaptureDialog). The name is trimmed to NAME_MAX characters; an empty name saves nothing.
-	static void Capture(IEntity user, IEntity locker, string name, string roleChoice = string.Empty)
+	static void Capture(IEntity user, IEntity locker, string name, string roleChoice = string.Empty, string factionChoice = string.Empty)
 	{
 		int playerId = GetPlayerId(user);
 		if (playerId <= 0)
@@ -672,14 +672,15 @@ class QM_LockerService
 		if (!roleId.IsEmpty())
 			roles.Insert(roleId);
 
-		QM_Loadout loadout = QM_LoadoutStore.Get().Add(name, factionKey, SCR_ResourceNameUtils.GetPrefabName(user), data, roles);
+		string factions = FactionsFor(factionKey, factionChoice);
+		QM_Loadout loadout = QM_LoadoutStore.Get().Add(name, factions, SCR_ResourceNameUtils.GetPrefabName(user), data, roles);
 		if (!loadout)
 		{
 			Notify(playerId, "QM_Capture_Failed");
 			return;
 		}
 
-		QM_Log.Info("Capture", "QM_Capture_Saved", string.Format("player %1 saved '%2' as %3 (%4, roles: %5)", playerId, loadout.m_sName, loadout.m_sId, factionKey, roleId));
+		QM_Log.Info("Capture", "QM_Capture_Saved", string.Format("player %1 saved '%2' as %3 (factions: %4, roles: %5)", playerId, loadout.m_sName, loadout.m_sId, factions, roleId));
 		QM_QuickSlots.Request(playerId, "loadout:" + loadout.m_sId);
 		RememberLoadout(playerId, loadout.m_sId);
 		Notify(playerId, "QM_Capture_Saved", loadout.m_sName);
@@ -694,6 +695,31 @@ class QM_LockerService
 			Notify(playerId, "QM_Capture_NotOffered", maxCount.ToString());
 		}
 		PushOffers();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The "faction" of a new loadout from the capture dialog's choice (Ben, 18 December 2026): "*" every faction, a
+	//! comma list of existing faction keys with the own one first, anything else the own faction
+	static string FactionsFor(string ownKey, string choice)
+	{
+		if (choice == QM_RoleStore.ANY_FACTION)
+			return choice;
+
+		FactionManager factionManager = GetGame().GetFactionManager();
+		if (choice.IsEmpty() || !factionManager)
+			return ownKey;
+
+		string factions = ownKey;
+		array<string> keys = {};
+		choice.Split(",", keys, true);
+		foreach (string key : keys)
+		{
+			key = key.Trim();
+			if (key != ownKey && factionManager.GetFactionByKey(key) && !factions.Contains(", " + key))
+				factions += ", " + key;
+		}
+
+		return factions;
 	}
 
 	//------------------------------------------------------------------------------------------------
