@@ -8,6 +8,8 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Fixed] Large modsets and groups: the locker offer, preview, admin list, arsenal browser, role manager and quick bar travel in parts like the item rules, so long lists can no longer arrive cut off.
+
 [Changed] loadouts.json and roles.json keep only "gear": the vanilla loadout text ("data") is no longer stored next to it; an older file loses it on the next save once it is converted.
 
 [Changed] Locker menu, Manage: F opens the save dialog for the loadout on screen to change its name, factions and roles; it replaces "Rename" and the role stepping.

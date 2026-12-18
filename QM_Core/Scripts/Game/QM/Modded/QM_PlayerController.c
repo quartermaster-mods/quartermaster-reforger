@@ -9,20 +9,11 @@ modded class SCR_PlayerController
 
 	protected ref QM_SpawnRules m_QM_SpawnRules;
 
-	//! Item rules of this player (QM_ClientRules.EncodeFor), last sent by the server. Sent in parts by owner RPC
-	//! (QM_RpcDo_ItemRulesPart): one replicated string of about 9000 characters or more did not arrive whole, the
-	//! owner then read a profile without groups and hid every item (group server, 10 December 2026: 547 GUIDs
-	//! switched off in the arsenal browser).
+	//! Item rules of this player (QM_ClientRules.EncodeFor), last sent by the server
 	protected string m_sQM_ItemRules;
-	//! Server: number of the last rules sent, so the owner drops the parts of an older one
-	protected int m_iQM_ItemRulesSerial;
-	//! Owner: parts of the rules being received
-	protected ref array<string> m_aQM_ItemRulesParts;
-	protected int m_iQM_ItemRulesPartsSerial = -1;
-	protected int m_iQM_ItemRulesPartsMissing;
-
-	//! Characters per part; well below the length that failed
-	static const int QM_ITEM_RULES_PART = 2000;
+	//! Long messages (QM_Message): the last serial sent and the parts arriving, one per direction
+	protected int m_iQM_MessageSerial;
+	protected ref QM_MessageAssembler m_QM_Assembler;
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: replicates new spawn rules to the owner (RplProp, so a late join gets them as well)
@@ -45,75 +36,194 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: sends new item rules to the owner in parts of QM_ITEM_RULES_PART characters. Called with every spawn
-	//! (QM_SpawnService.Publish), so a player who joins late gets them as well.
-	//! Sent again even if unchanged (an RPC is not kept for the owner as a replicated value was); Publish runs only
-	//! after login, audit, spawn and a rule change.
+	//! Server: sends new item rules to the owner. Called with every spawn (QM_SpawnService.Publish), so a player who
+	//! joins late gets them as well; sent again even if unchanged (an RPC is not kept for the owner as a replicated
+	//! value was).
 	void QM_SetItemRules_S(string encoded)
 	{
-		if (QM_IsLocalOnAuthority())
-		{
-			if (encoded == m_sQM_ItemRules)
-				return;
-
-			m_sQM_ItemRules = encoded;
-			QM_ClientRules.OnReceived(m_sQM_ItemRules);
+		if (QM_IsLocalOnAuthority() && encoded == m_sQM_ItemRules)
 			return;
-		}
 
 		m_sQM_ItemRules = encoded;
-
-		m_iQM_ItemRulesSerial++;
-		int length = encoded.Length();
-		int count = Math.Max(1, (length + QM_ITEM_RULES_PART - 1) / QM_ITEM_RULES_PART);
-		for (int i = 0; i < count; i++)
-		{
-			int start = i * QM_ITEM_RULES_PART;
-			int partLength = Math.Min(QM_ITEM_RULES_PART, length - start);
-			string part;
-			if (partLength > 0)
-				part = encoded.Substring(start, partLength);
-
-			Rpc(QM_RpcDo_ItemRulesPart, m_iQM_ItemRulesSerial, i, count, part);
-		}
-
-		QM_Log.Info("Arsenal", "QM_Rules_Sent", string.Format("player %1: item rules sent, %2 characters in %3 parts (rules %4)", GetPlayerId(), length, count, m_iQM_ItemRulesSerial));
+		int parts = QM_SendToOwner(QM_Message.RULES, {encoded});
+		if (!QM_IsLocalOnAuthority())
+			QM_Log.Info("Arsenal", "QM_Rules_Sent", string.Format("player %1: item rules sent, %2 characters in %3 parts", GetPlayerId(), encoded.Length(), parts));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Owner: one part of the item rules; evaluates them once all parts of the same rules are there
-	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_ItemRulesPart(int serial, int index, int count, string part)
+	//! Server: one long message to this player's owner (QM_Message). On a listen host or in single player the
+	//! owner is local and gets the fields directly. \return the number of parts sent
+	protected int QM_SendToOwner(int channel, notnull array<string> fields)
 	{
-		if (count < 1 || index < 0 || index >= count)
-			return;
-
-		if (serial != m_iQM_ItemRulesPartsSerial || !m_aQM_ItemRulesParts || m_aQM_ItemRulesParts.Count() != count)
+		if (QM_IsLocalOnAuthority())
 		{
-			if (m_iQM_ItemRulesPartsMissing > 0 && m_iQM_ItemRulesPartsSerial >= 0)
-				QM_Log.Warn("Arsenal", "QM_Rules_Received", string.Format("item rules %1 dropped with %2 parts missing, newer rules %3 arrive", m_iQM_ItemRulesPartsSerial, m_iQM_ItemRulesPartsMissing, serial));
-
-			m_iQM_ItemRulesPartsSerial = serial;
-			m_aQM_ItemRulesParts = {};
-			m_aQM_ItemRulesParts.Resize(count);
-			m_iQM_ItemRulesPartsMissing = count;
+			QM_OnOwnerMessage(channel, fields);
+			return 0;
 		}
 
-		if (m_aQM_ItemRulesParts[index].IsEmpty())
-			m_iQM_ItemRulesPartsMissing--;
+		array<string> parts = {};
+		QM_Message.Cut(QM_Message.Pack(fields), parts);
+		m_iQM_MessageSerial++;
+		foreach (int i, string part : parts)
+			Rpc(QM_RpcDo_Part, channel, m_iQM_MessageSerial, i, parts.Count(), part);
 
-		m_aQM_ItemRulesParts[index] = part;
-		if (m_iQM_ItemRulesPartsMissing > 0)
+		return parts.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Owner: one long message to the server (QM_Message)
+	protected void QM_SendToServer(int channel, notnull array<string> fields)
+	{
+		if (QM_Authority.IsAuthority())
+		{
+			QM_OnServerMessage(channel, fields);
 			return;
+		}
 
-		string encoded;
-		foreach (string received : m_aQM_ItemRulesParts)
-			encoded += received;
+		array<string> parts = {};
+		QM_Message.Cut(QM_Message.Pack(fields), parts);
+		m_iQM_MessageSerial++;
+		foreach (int i, string part : parts)
+			Rpc(QM_RpcAsk_Part, channel, m_iQM_MessageSerial, i, parts.Count(), part);
+	}
 
-		m_aQM_ItemRulesParts = null;
-		m_iQM_ItemRulesPartsMissing = 0;
-		QM_Log.Info("Arsenal", "QM_Rules_Received", string.Format("item rules %1: %2 characters in %3 parts", serial, encoded.Length(), count));
-		QM_ClientRules.OnReceived(encoded);
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void QM_RpcDo_Part(int channel, int serial, int index, int count, string part)
+	{
+		array<string> fields = {};
+		if (QM_Assemble(channel, serial, index, count, part, fields))
+			QM_OnOwnerMessage(channel, fields);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void QM_RpcAsk_Part(int channel, int serial, int index, int count, string part)
+	{
+		array<string> fields = {};
+		if (QM_Assemble(channel, serial, index, count, part, fields))
+			QM_OnServerMessage(channel, fields);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true when the message is complete and unpacked into outFields
+	protected bool QM_Assemble(int channel, int serial, int index, int count, string part, notnull array<string> outFields)
+	{
+		if (!m_QM_Assembler)
+			m_QM_Assembler = new QM_MessageAssembler();
+
+		string text;
+		if (!m_QM_Assembler.Add(channel, serial, index, count, part, text))
+			return false;
+
+		if (QM_Message.Unpack(text, outFields))
+			return true;
+
+		QM_Log.Warn("Net", "QM_Message_Unreadable", string.Format("message %1 (channel %2, %3 characters) is not readable", serial, channel, text.Length()));
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Owner: a complete message from the server
+	protected void QM_OnOwnerMessage(int channel, notnull array<string> fields)
+	{
+		switch (channel)
+		{
+			case QM_Message.RULES:
+			{
+				if (fields.Count() < 1)
+					return;
+
+				if (!QM_IsLocalOnAuthority())
+					QM_Log.Info("Arsenal", "QM_Rules_Received", string.Format("item rules: %1 characters", fields[0].Length()));
+
+				QM_ClientRules.OnReceived(fields[0]);
+				return;
+			}
+			case QM_Message.OFFER:
+			{
+				if (fields.Count() < 8)
+					return;
+
+				int switches = fields[7].ToInt();
+				QM_ClientState.SetOffer(fields[0], fields[1], fields[2].ToInt(), fields[3] == "1", fields[4], fields[5], fields[6], (switches & 1) != 0, (switches & 2) != 0);
+				return;
+			}
+			case QM_Message.PREVIEW:
+			{
+				if (fields.Count() >= 5)
+					QM_LockerDialog.OnPreview(fields[0].ToInt(), fields[1], fields[2].ToInt(), fields[3], fields[4]);
+
+				return;
+			}
+			case QM_Message.MANAGE_LIST:
+			{
+				if (fields.Count() >= 1)
+					QM_LockerDialog.OnManageList(fields[0]);
+
+				return;
+			}
+			case QM_Message.ARSENAL:
+			{
+				if (fields.Count() >= 2)
+					QM_ArsenalBrowserDialog.OnAnswer(fields[0].ToInt(), fields[1]);
+
+				return;
+			}
+			case QM_Message.ROLES:
+			{
+				if (fields.Count() >= 2)
+					QM_RoleManagerDialog.OnAnswer(fields[0].ToInt(), fields[1]);
+
+				return;
+			}
+			case QM_Message.QUICK_SLOTS:
+			{
+				if (fields.Count() >= 1)
+					QM_QuickSlots.ApplyLocal(fields[0]);
+
+				return;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a complete message from this player; each handler checks the player's rights itself
+	protected void QM_OnServerMessage(int channel, notnull array<string> fields)
+	{
+		switch (channel)
+		{
+			case QM_Message.ASK_ARSENAL:
+			{
+				if (fields.Count() >= 4)
+					QM_ArsenalBrowser.Handle_S(GetPlayerId(), fields[0].ToInt(), fields[1], fields[2], fields[3]);
+
+				return;
+			}
+			case QM_Message.ASK_ROLES:
+			{
+				if (fields.Count() >= 2)
+					QM_RoleManager.Handle_S(GetPlayerId(), fields[0].ToInt(), fields[1]);
+
+				return;
+			}
+			case QM_Message.ASK_QUICK_SLOTS:
+			{
+				if (fields.Count() >= 1)
+					QM_QuickSlots.OnReported(GetPlayerId(), fields[0]);
+
+				return;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string QM_Bit(bool value)
+	{
+		if (value)
+			return "1";
+
+		return "0";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -220,24 +330,13 @@ modded class SCR_PlayerController
 	//! overwrite and delete act on; menu, faceChoice: locker.menu and locker.faceChoice from quartermaster.json
 	void QM_SendOffer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, bool menu, bool faceChoice)
 	{
-		// Rpc takes at most eight arguments: the two switches travel as bits
 		int switches;
 		if (menu)
 			switches |= 1;
 		if (faceChoice)
 			switches |= 2;
 
-		if (QM_IsLocalOnAuthority())
-			QM_RpcDo_Offer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, switches);
-		else
-			Rpc(QM_RpcDo_Offer, lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, switches);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_Offer(string lockerKey, string names, int cooldownLeftSec, bool canCapture, string roleName, string editName, string editId, int switches)
-	{
-		QM_ClientState.SetOffer(lockerKey, names, cooldownLeftSec, canCapture, roleName, editName, editId, (switches & 1) != 0, (switches & 2) != 0);
+		QM_SendToOwner(QM_Message.OFFER, {lockerKey, names, cooldownLeftSec.ToString(), QM_Bit(canCapture), roleName, editName, editId, switches.ToString()});
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -266,17 +365,7 @@ modded class SCR_PlayerController
 	//! Server: the item list and the appearance (QM_LoadoutItems) of one slot; cost -1: loadouts are free here
 	void QM_SendPreview(int slot, string name, int cost, string items, string appearance)
 	{
-		if (QM_IsLocalOnAuthority())
-			QM_RpcDo_Preview(slot, name, cost, items, appearance);
-		else
-			Rpc(QM_RpcDo_Preview, slot, name, cost, items, appearance);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_Preview(int slot, string name, int cost, string items, string appearance)
-	{
-		QM_LockerDialog.OnPreview(slot, name, cost, items, appearance);
+		QM_SendToOwner(QM_Message.PREVIEW, {slot.ToString(), name, cost.ToString(), items, appearance});
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -351,85 +440,35 @@ modded class SCR_PlayerController
 	//! Server: the admin view's list (QM_LockerService.SendManageList)
 	void QM_SendManageList(string list)
 	{
-		if (QM_IsLocalOnAuthority())
-			QM_RpcDo_ManageList(list);
-		else
-			Rpc(QM_RpcDo_ManageList, list);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_ManageList(string list)
-	{
-		QM_LockerDialog.OnManageList(list);
+		QM_SendToOwner(QM_Message.MANAGE_LIST, {list});
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Owner: a request of the arsenal browser (QM_ArsenalBrowser.Handle_S)
 	void QM_RequestArsenal(int action, string factionKey, string target, string arg)
 	{
-		if (QM_Authority.IsAuthority())
-			QM_RpcAsk_Arsenal(action, factionKey, target, arg);
-		else
-			Rpc(QM_RpcAsk_Arsenal, action, factionKey, target, arg);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void QM_RpcAsk_Arsenal(int action, string factionKey, string target, string arg)
-	{
-		QM_ArsenalBrowser.Handle_S(GetPlayerId(), action, factionKey, target, arg);
+		QM_SendToServer(QM_Message.ASK_ARSENAL, {action.ToString(), factionKey, target, arg});
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: an answer for the arsenal browser dialog
 	void QM_SendArsenal(int action, string payload)
 	{
-		if (QM_IsLocalOnAuthority())
-			QM_RpcDo_Arsenal(action, payload);
-		else
-			Rpc(QM_RpcDo_Arsenal, action, payload);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_Arsenal(int action, string payload)
-	{
-		QM_ArsenalBrowserDialog.OnAnswer(action, payload);
+		QM_SendToOwner(QM_Message.ARSENAL, {action.ToString(), payload});
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Owner: a request of the role manager (QM_RoleManager.Handle_S)
 	void QM_RequestRoles(int action, string arg)
 	{
-		if (QM_Authority.IsAuthority())
-			QM_RpcAsk_Roles(action, arg);
-		else
-			Rpc(QM_RpcAsk_Roles, action, arg);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void QM_RpcAsk_Roles(int action, string arg)
-	{
-		QM_RoleManager.Handle_S(GetPlayerId(), action, arg);
+		QM_SendToServer(QM_Message.ASK_ROLES, {action.ToString(), arg});
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: an answer for the role manager dialog
 	void QM_SendRoles(int action, string payload)
 	{
-		if (QM_IsLocalOnAuthority())
-			QM_RpcDo_Roles(action, payload);
-		else
-			Rpc(QM_RpcDo_Roles, action, payload);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_Roles(int action, string payload)
-	{
-		QM_RoleManagerDialog.OnAnswer(action, payload);
+		QM_SendToOwner(QM_Message.ROLES, {action.ToString(), payload});
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -446,34 +485,13 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
 	protected void QM_RpcDo_AskQuickSlots()
 	{
-		string encoded = QM_QuickSlots.ReadLocal();
-		if (QM_Authority.IsAuthority())
-			QM_RpcAsk_ReportQuickSlots(encoded);
-		else
-			Rpc(QM_RpcAsk_ReportQuickSlots, encoded);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void QM_RpcAsk_ReportQuickSlots(string encoded)
-	{
-		QM_QuickSlots.OnReported(GetPlayerId(), encoded);
+		QM_SendToServer(QM_Message.ASK_QUICK_SLOTS, {QM_QuickSlots.ReadLocal()});
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: sends the stored quick bar of an applied loadout to the owner
 	void QM_SendQuickSlots(string encoded)
 	{
-		if (QM_IsLocalOnAuthority())
-			QM_RpcDo_QuickSlots(encoded);
-		else
-			Rpc(QM_RpcDo_QuickSlots, encoded);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void QM_RpcDo_QuickSlots(string encoded)
-	{
-		QM_QuickSlots.ApplyLocal(encoded);
+		QM_SendToOwner(QM_Message.QUICK_SLOTS, {encoded});
 	}
 }

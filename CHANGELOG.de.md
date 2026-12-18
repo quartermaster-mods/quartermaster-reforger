@@ -8,6 +8,8 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Behoben] Große Modsets und Gruppen: Spind-Angebot, Vorschau, Verwalten-Liste, Arsenal-Browser, Rollenverwaltung und Schnellleiste werden wie die Item-Regeln in Teilen übertragen, lange Listen kommen nicht mehr abgeschnitten an.
+
 [Geändert] loadouts.json und roles.json speichern nur noch „gear“: Der Vanilla-Loadout-Text („data“) steht nicht mehr daneben; eine ältere Datei verliert ihn beim nächsten Speichern, sobald er umgewandelt ist.
 
 [Geändert] Spind-Menü, Verwalten: F öffnet den Speicherdialog für das angezeigte Loadout, um Name, Fraktionen und Rollen zu ändern; ersetzt „Umbenennen“ und das Durchschalten der Rolle.

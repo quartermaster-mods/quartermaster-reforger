@@ -266,6 +266,7 @@ class QM_SelfTest
 		RunLongStringCase();
 		RunRolesOffCase();
 		RunLoadoutFactionsCase();
+		RunMessageCase();
 		RunRepairCase();
 		RunBonItemsCase();
 		QM_Log.Info("Test", "QM_SelfTest_ItemOrigin", QM_ArsenalBrowser.DescribeOrigins());
@@ -1974,6 +1975,49 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_Repair", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "repair case: " + result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Long network messages (QM_Message, review 18 December 2026): a field longer than Substring and Format can
+	//! handle, empty fields and fields with ":" and digits survive Pack and Unpack; parts arriving backwards and two
+	//! messages crossing are put together; a message with too many parts is refused
+	protected static void RunMessageCase()
+	{
+		string longField;
+		for (int i = 0; i < 3000; i++)
+			longField += "0123456789";
+
+		array<string> fields = {"12:34", string.Empty, longField, "end"};
+		string packed = QM_Message.Pack(fields);
+		array<string> unpacked = {};
+		bool packOk = QM_Message.Unpack(packed, unpacked) && unpacked.Count() == 4 && unpacked[0] == "12:34" && unpacked[1].IsEmpty() && unpacked[2] == longField && unpacked[3] == "end";
+
+		array<string> parts = {};
+		QM_Message.Cut(packed, parts);
+		array<string> otherParts = {};
+		array<string> otherFields = {"short"};
+		QM_Message.Cut(QM_Message.Pack(otherFields), otherParts);
+		QM_MessageAssembler assembler = new QM_MessageAssembler();
+		string whole, other;
+		bool early;
+		for (int p = parts.Count() - 1; p >= 0; p--)
+		{
+			if (assembler.Add(QM_Message.ARSENAL, 7, p, parts.Count(), parts[p], whole) && p > 0)
+				early = true;
+
+			if (p == parts.Count() / 2)
+				assembler.Add(QM_Message.ROLES, 8, 0, otherParts.Count(), otherParts[0], other);
+		}
+
+		bool assembleOk = !early && whole == packed && other == QM_Message.Pack(otherFields) && parts.Count() > 10;
+		string ignored;
+		bool refused = !assembler.Add(QM_Message.ROLES, 9, 0, QM_Message.MAX_PARTS + 1, "x", ignored);
+
+		string result = string.Format("pack %1, assemble %2 (%3 parts), too many parts refused %4", packOk, assembleOk, parts.Count(), refused);
+		if (packOk && assembleOk && refused)
+			QM_Log.Info("Test", "QM_SelfTest_Messages", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "message case: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------
