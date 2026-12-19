@@ -901,6 +901,16 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! "1 item" or "N items" (Ben, 19 December 2026)
+	protected static string ItemCount(int count)
+	{
+		if (count == 1)
+			return QM_Text.Get("QM_Browser_ItemCountOne");
+
+		return QM_Text.Get("QM_Browser_ItemCount", count.ToString());
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected string RowText(string row)
 	{
 		if (IsFactionList())
@@ -929,10 +939,10 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 			string modTitle = QM_ArsenalBrowser.ModTitle(row);
 			// View Mod > Faction: no faction chosen yet, the mod's item count
 			if (s_bModFirst)
-				return string.Format("%1   %2", modTitle, QM_Text.Get("QM_Browser_ItemCount", m_mModTotal.Get(row).ToString()));
+				return string.Format("%1   %2", modTitle, ItemCount(m_mModTotal.Get(row)));
 
 			if (m_sSummaryFaction != m_sFaction)
-				return string.Format("…  %1   %2", modTitle, QM_Text.Get("QM_Browser_ItemCount", m_mModTotal.Get(row).ToString()));
+				return string.Format("…  %1   %2", modTitle, ItemCount(m_mModTotal.Get(row)));
 
 			int modOn = m_mModOn.Get(row);
 			int modTotal = m_mModCountTotal.Get(row);
@@ -1385,6 +1395,11 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 		// The search belongs to the mod and faction
 		if (m_iLevel < LEVEL_GROUPS)
 			ClearSearch();
+
+		// View Mod > Faction: a switch further in answered with the counts per mod; ask for the counts per faction
+		// of the open mod again (review 19 December 2026)
+		if (m_iLevel == LEVEL_SECOND && s_bModFirst)
+			RequestOpen();
 
 		Refresh();
 	}

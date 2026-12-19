@@ -9,7 +9,7 @@ modded class SCR_PlayerController
 
 	protected ref QM_SpawnRules m_QM_SpawnRules;
 
-	//! Item rules of this player (QM_ClientRules.EncodeFor), last sent by the server
+	//! Item rules of the local player on a listen host (QM_ClientRules.EncodeFor), to skip sending them unchanged
 	protected string m_sQM_ItemRules;
 	//! Long messages (QM_Message): the last serial sent and the parts arriving, one per direction
 	protected int m_iQM_MessageSerial;
@@ -41,10 +41,15 @@ modded class SCR_PlayerController
 	//! value was).
 	void QM_SetItemRules_S(string encoded)
 	{
-		if (QM_IsLocalOnAuthority() && encoded == m_sQM_ItemRules)
-			return;
+		if (QM_IsLocalOnAuthority())
+		{
+			if (encoded == m_sQM_ItemRules)
+				return;
 
-		m_sQM_ItemRules = encoded;
+			// Only the local player's rules are kept: a remote player gets them again with each spawn anyway
+			m_sQM_ItemRules = encoded;
+		}
+
 		int parts = QM_SendToOwner(QM_Message.RULES, {encoded});
 		if (!QM_IsLocalOnAuthority())
 			QM_Log.Info("Arsenal", "QM_Rules_Sent", string.Format("player %1: item rules sent, %2 characters in %3 parts", GetPlayerId(), encoded.Length(), parts));
