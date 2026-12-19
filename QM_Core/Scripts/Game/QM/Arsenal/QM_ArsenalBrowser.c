@@ -628,6 +628,22 @@ class QM_ArsenalBrowser
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: the state the browser shows for one item (STATE_*)
+	//! The item is on for the counts: on, on by default, or switched on and staged (review 19 December 2026: the
+	//! counts left staged switches out, so "all" on a mod sent "on" again and again)
+	static bool CountsOn(string state)
+	{
+		return state == STATE_ON || state == STATE_ON_DEFAULT || state == STATE_STAGED_ON;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The item carries an on switch, also when it is blocked, not in the crate yet or only staged; "all" switches off
+	//! once every item counts here
+	static bool CountsSwitchedOn(string state)
+	{
+		return state == STATE_ON || state == STATE_BLOCKED || state == STATE_MISSING || state == STATE_STAGED_ON;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	string StateOf(ResourceName prefab, string factionKey, string target)
 	{
 		int rule = RuleOf(target, prefab);
@@ -1315,10 +1331,10 @@ class QM_ArsenalBrowser
 			string mod = ModOf(prefab);
 			total.Set(mod, total.Get(mod) + 1);
 			string state = StateOf(prefab, factionKey, target);
-			if (state == STATE_ON || state == STATE_ON_DEFAULT)
+			if (CountsOn(state))
 				on.Set(mod, on.Get(mod) + 1);
 
-			if (state == STATE_ON || state == STATE_BLOCKED || state == STATE_MISSING)
+			if (CountsSwitchedOn(state))
 				switchedOn.Set(mod, switchedOn.Get(mod) + 1);
 		}
 
@@ -1356,10 +1372,10 @@ class QM_ArsenalBrowser
 			foreach (ResourceName item : ofMod)
 			{
 				string state = StateOf(item, key, target);
-				if (state == STATE_ON || state == STATE_ON_DEFAULT)
+				if (CountsOn(state))
 					on++;
 
-				if (state == STATE_ON || state == STATE_BLOCKED || state == STATE_MISSING)
+				if (CountsSwitchedOn(state))
 					switchedOn++;
 			}
 

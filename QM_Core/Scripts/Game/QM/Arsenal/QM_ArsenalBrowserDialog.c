@@ -742,7 +742,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 	//------------------------------------------------------------------------------------------------
 	protected static bool IsOn(string state)
 	{
-		return state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_ON_DEFAULT || state == QM_ArsenalBrowser.STATE_STAGED_ON;
+		return QM_ArsenalBrowser.CountsOn(state);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -762,7 +762,7 @@ class QM_ArsenalBrowserDialog : SCR_ConfigurableDialogUi
 				on++;
 
 			// An on rule whose item is not in the crate yet counts too, else "all" would send "on" again forever
-			if (state == QM_ArsenalBrowser.STATE_ON || state == QM_ArsenalBrowser.STATE_BLOCKED || state == QM_ArsenalBrowser.STATE_MISSING || state == QM_ArsenalBrowser.STATE_STAGED_ON)
+			if (QM_ArsenalBrowser.CountsSwitchedOn(state))
 				switchedOn++;
 		}
 	}

@@ -8,6 +8,10 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Fixed] Arsenal browser: "all on/off" counted switches waiting for the review page as off, so it switched a mod on again and again instead of off.
+
+[Fixed] Save and edit dialog: reaching the name's character limit no longer saves and closes the dialog.
+
 [Changed] Lockers offer up to 50 loadouts (`locker.slots`, now 20 by default). The action menu still shows at most 12; the locker menu (`locker.menu`) shows all.
 
 [Fixed] Editing a loadout keeps roles that have no button in the dialog (inactive roles, roles of factions not shown); before, an edit could open such a loadout to every role.

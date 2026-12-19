@@ -8,6 +8,10 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unveröffentlicht]
 
+[Behoben] Arsenal-Browser: „Alle an/aus“ zählte Schaltungen, die noch auf die Prüfseite warten, als aus und schaltete eine Mod deshalb immer wieder an statt aus.
+
+[Behoben] Speicher- und Bearbeiten-Dialog: Erreicht der Name die Zeichengrenze, speichert und schließt der Dialog nicht mehr.
+
 [Geändert] Spinde bieten bis zu 50 Loadouts an (`locker.slots`, jetzt standardmäßig 20). Das Aktionsmenü zeigt weiterhin höchstens 12, das Spind-Menü (`locker.menu`) alle.
 
 [Behoben] Beim Bearbeiten eines Loadouts bleiben Rollen erhalten, für die der Dialog keinen Knopf zeigt (inaktive Rollen, Rollen nicht gezeigter Fraktionen); vorher konnte eine Bearbeitung so ein Loadout für jede Rolle öffnen.

@@ -28,6 +28,9 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	//! Enter in the text field confirms twice, through the field (m_OnConfirm) and the dialog's confirm action:
 	//! the first one sends, the second is ignored (one press saved two loadouts in the 1.9.0 retest)
 	protected bool m_bSent;
+	//! The name reached its limit: the filter cut the text (EditBoxFilterComponent.c:118-123, SetText and then
+	//! m_OnTextTooLong), and the field's change event confirmed it as if Enter had been pressed (Ben, 19 December 2026)
+	protected bool m_bTooLong;
 	//! Loadout management: the loadout to edit (name, factions, roles; Ben, 18 December 2026); empty: capture
 	protected string m_sRenameId;
 	//! Edit: the loadout's factions ("US, BWAR" or "*") and role IDs (empty: every role) to start with
@@ -185,7 +188,10 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		{
 			EditBoxFilterComponent filter = EditBoxFilterComponent.Cast(editbox.FindHandler(EditBoxFilterComponent));
 			if (filter)
+			{
 				filter.SetCharacterLimit(QM_LockerService.NAME_MAX);
+				filter.m_OnTextTooLong.Insert(OnTextTooLong);
+			}
 		}
 
 		// The layout's own label reads "Editbox" (SCR_ChangeableComponentBase.SetLabel)
@@ -590,6 +596,29 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	//! Enter in the text field saves as well (SCR_EditBoxComponent.m_OnConfirm, SCR_EditBoxComponent.c:318)
 	protected void OnEditboxConfirm(SCR_EditBoxComponent component, string text)
 	{
+		// One frame later: the too-long notice comes after the field's confirm (EditBoxFilterComponent.c:121-122)
+		GetGame().GetCallqueue().CallLater(ConfirmFromField, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnTextTooLong()
+	{
+		m_bTooLong = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Enter saves; a cut at the limit keeps the dialog open and the field in write mode
+	protected void ConfirmFromField()
+	{
+		if (m_bTooLong)
+		{
+			m_bTooLong = false;
+			if (m_Editbox)
+				m_Editbox.ActivateWriteMode(true);
+
+			return;
+		}
+
 		OnConfirm();
 	}
 
@@ -622,6 +651,7 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	//------------------------------------------------------------------------------------------------
 	override void OnMenuClose()
 	{
+		GetGame().GetCallqueue().Remove(ConfirmFromField);
 		super.OnMenuClose();
 		if (s_Current == this)
 			s_Current = null;
