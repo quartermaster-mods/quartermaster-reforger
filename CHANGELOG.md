@@ -8,6 +8,10 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+[Changed] Lockers offer up to 50 loadouts (`locker.slots`, now 20 by default). The action menu still shows at most 12; the locker menu (`locker.menu`) shows all.
+
+[Fixed] Editing a loadout keeps roles that have no button in the dialog (inactive roles, roles of factions not shown); before, an edit could open such a loadout to every role.
+
 [Added] Arsenal browser: on the first list RB (E) switches between Faction > Mod and Mod > Faction.
 
 [Changed] GM settings: "QM roles" and its three settings sit at the top of the "QM setup" page.

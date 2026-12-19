@@ -33,6 +33,10 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 	//! Edit: the loadout's factions ("US, BWAR" or "*") and role IDs (empty: every role) to start with
 	protected string m_sPresetFactions;
 	protected ref array<string> m_aPresetRoles = {};
+	//! Edit: roles of the loadout without a button (inactive now, or of a faction not shown). They stay on the loadout
+	//! unless the admin picks "Every role" (review 19 December 2026: an edit of the name opened such a loadout to
+	//! every role)
+	protected ref array<string> m_aHiddenRoles = {};
 	protected IEntity m_User;
 	//! Capture (Ben, 18 December 2026): the factions the loadout is for, one flag per faction of the mission (several
 	//! may be on), and the roles, one button per active QM role of the chosen factions (none on: every role). The
@@ -359,6 +363,8 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		{
 			for (int i = 0; i < everyIndex; i++)
 				m_RoleChoice.SetItemSelected(i, false, false);
+
+			m_aHiddenRoles.Clear();
 		}
 		else if (index < everyIndex && state)
 			m_RoleChoice.SetItemSelected(everyIndex, false, false);
@@ -370,7 +376,8 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 				any = true;
 		}
 
-		if (!any)
+		// No button on: every role, unless hidden roles of the loadout are left
+		if (!any && m_aHiddenRoles.IsEmpty())
 			m_RoleChoice.SetItemSelected(everyIndex, true, false);
 
 		m_bEveryRole = m_RoleChoice.IsItemSelected(everyIndex);
@@ -432,6 +439,17 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		foreach (string text : labels)
 			m_RoleChoice.AddItem(text);
 
+		// Edit, first fill: the loadout's roles without a button stay hidden on it
+		if (first && !m_sRenameId.IsEmpty())
+		{
+			m_aHiddenRoles.Clear();
+			foreach (string preset : m_aPresetRoles)
+			{
+				if (!m_aRoleIds.Contains(preset))
+					m_aHiddenRoles.Insert(preset);
+			}
+		}
+
 		string own = WidgetManager.Translate(QM_ClientState.GetRoleName(m_Locker));
 		bool anyOn;
 		foreach (int i, string id : m_aRoleIds)
@@ -442,6 +460,14 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 			else if (first)
 				on = m_aRoleNames[i] == own;
 
+			// A hidden role that has a button now (its faction was chosen): on, and no longer hidden
+			int hiddenIndex = m_aHiddenRoles.Find(id);
+			if (hiddenIndex >= 0)
+			{
+				on = true;
+				m_aHiddenRoles.Remove(hiddenIndex);
+			}
+
 			if (on)
 			{
 				m_RoleChoice.SetItemSelected(i, true, false);
@@ -449,8 +475,8 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 			}
 		}
 
-		// "Every role" last: chosen before, or no single role on
-		m_bEveryRole = !anyOn;
+		// "Every role" last: chosen before, or no single role on and no hidden role left
+		m_bEveryRole = !anyOn && m_aHiddenRoles.IsEmpty();
 		if (m_bEveryRole)
 			m_RoleChoice.SetItemSelected(m_aRoleIds.Count(), true, false);
 
@@ -541,6 +567,13 @@ class QM_CaptureDialog : SCR_ConfigurableDialogUi
 		{
 			if (m_RoleChoice.IsItemSelected(i))
 				outChosen.Insert(value);
+		}
+
+		// Shown by their ID: they have no button and no name here
+		foreach (string hidden : m_aHiddenRoles)
+		{
+			if (!outChosen.Contains(hidden))
+				outChosen.Insert(hidden);
 		}
 	}
 

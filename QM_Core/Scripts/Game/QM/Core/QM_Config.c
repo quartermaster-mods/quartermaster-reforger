@@ -13,8 +13,11 @@ class QM_Config
 	//! Wait time between two loadouts per player, in seconds
 	int m_iLockerCooldownSec = 60;
 
-	//! Slot actions per locker, at most 12
-	int m_iLockerSlots = 12;
+	//! Loadouts offered per locker (Ben, 19 December 2026: 20 by default, at most LOCKER_SLOTS_MAX); the action menu
+	//! shows at most LOCKER_ACTIONS of them (the slot actions of QM_Locker.et), the locker menu (locker.menu) all
+	int m_iLockerSlots = 20;
+	static const int LOCKER_SLOTS_MAX = 50;
+	static const int LOCKER_ACTIONS = 12;
 
 	//! Which locker loadouts a player sees: "role" (own role and open loadouts) or "all" (every loadout of the faction)
 	string m_sLockerShowLoadouts = "role";
@@ -175,6 +178,16 @@ class QM_Config
 	string m_sItemRuleFallback = ITEM_RULE_FALLBACK_LOCK_ALL;
 
 	//------------------------------------------------------------------------------------------------
+	//! Loadouts a locker offers: locker.slots, with the action menu (locker.menu off) at most LOCKER_ACTIONS
+	int GetOfferMax()
+	{
+		if (m_bLockerMenu)
+			return m_iLockerSlots;
+
+		return Math.Min(m_iLockerSlots, LOCKER_ACTIONS);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server only. Loads the file on first use.
 	static QM_Config Get()
 	{
@@ -260,7 +273,7 @@ class QM_Config
 				m_iLockerCooldownSec = Math.Max(0, number);
 
 			if (context.ReadValue("slots", number))
-				m_iLockerSlots = Math.ClampInt(number, 1, 12);
+				m_iLockerSlots = Math.ClampInt(number, 1, LOCKER_SLOTS_MAX);
 
 			if (context.ReadValue("showLoadouts", text))
 			{

@@ -46,7 +46,7 @@ class QM_LockerService
 		outLoadouts.Clear();
 		int playerId = GetPlayerId(user);
 		string factionKey = GetFactionKey(user);
-		int maxCount = QM_Config.Get().m_iLockerSlots;
+		int maxCount = QM_Config.Get().GetOfferMax();
 
 		QM_LockerComponent settings = QM_LockerComponent.Find(locker);
 		if (settings && !settings.ServesFaction(factionKey))
@@ -684,8 +684,8 @@ class QM_LockerService
 		GetOffer(user, offer, locker);
 		if (!offer.Contains(loadout))
 		{
-			int maxCount = QM_Config.Get().m_iLockerSlots;
-			QM_Log.Warn("Capture", "QM_Capture_NotOffered", string.Format("player %1: '%2' (%3) is saved but not offered at this locker: it shows %4 loadouts (locker.slots), remove older ones from loadouts.json or set locker.showLoadouts to role", playerId, loadout.m_sName, loadout.m_sId, maxCount));
+			int maxCount = QM_Config.Get().GetOfferMax();
+			QM_Log.Warn("Capture", "QM_Capture_NotOffered", string.Format("player %1: '%2' (%3) is saved but not offered at this locker: it shows %4 loadouts (locker.slots; at most 12 without locker.menu), remove older ones from loadouts.json or set locker.showLoadouts to role", playerId, loadout.m_sName, loadout.m_sId, maxCount));
 			Notify(playerId, "QM_Capture_NotOffered", maxCount.ToString());
 		}
 		PushOffers();
