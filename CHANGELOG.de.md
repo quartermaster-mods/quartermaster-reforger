@@ -6,55 +6,47 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
-## [Unveröffentlicht]
+## [1.9.10] - 2026-12-19
 
-[Behoben] Arsenal-Browser: „Alle an/aus“ zählte Schaltungen, die noch auf die Prüfseite warten, als aus und schaltete eine Mod deshalb immer wieder an statt aus.
+Feature-Release: Munition für die ganze Fraktion und für getragene Waffen, eine Prüfseite und zwei Ansichten im Arsenal-Browser, Fraktionen und Rollen beim Speichern eines Loadouts, ein Bearbeiten-Dialog für gespeicherte Loadouts, die IFAK-Auswahl auf der Einstellungsseite, bis zu 50 Loadouts je Spind.
 
-[Behoben] Speicher- und Bearbeiten-Dialog: Erreicht der Name die Zeichengrenze, speichert und schließt der Dialog nicht mehr.
-
-[Geändert] Spinde bieten bis zu 50 Loadouts an (`locker.slots`, jetzt standardmäßig 20). Das Aktionsmenü zeigt weiterhin höchstens 12, das Spind-Menü (`locker.menu`) alle.
-
-[Behoben] Beim Bearbeiten eines Loadouts bleiben Rollen erhalten, für die der Dialog keinen Knopf zeigt (inaktive Rollen, Rollen nicht gezeigter Fraktionen); vorher konnte eine Bearbeitung so ein Loadout für jede Rolle öffnen.
-
-[Hinzugefügt] Arsenal-Browser: Auf der ersten Liste schaltet RB (E) zwischen Fraktion > Mod und Mod > Fraktion um.
-
-[Geändert] GM-Einstellungen: „QM roles“ mit seinen drei Einstellungen steht oben auf der Seite „QM-Setup“.
-
-[Behoben] Große Modsets und Gruppen: Spind-Angebot, Vorschau, Verwalten-Liste, Arsenal-Browser, Rollenverwaltung und Schnellleiste werden wie die Item-Regeln in Teilen übertragen, lange Listen kommen nicht mehr abgeschnitten an.
-
-[Geändert] loadouts.json und roles.json speichern nur noch „gear“: Der Vanilla-Loadout-Text („data“) steht nicht mehr daneben; eine ältere Datei verliert ihn beim nächsten Speichern, sobald er umgewandelt ist.
-
-[Geändert] Spind-Menü, Verwalten: F öffnet den Speicherdialog für das angezeigte Loadout, um Name, Fraktionen und Rollen zu ändern; ersetzt „Umbenennen“ und das Durchschalten der Rolle.
-
-[Geändert] GM-Einstellungen: Eine dritte Seite „QM-Loadouts“ enthält IFAK, Basiskit, Speichern und Spind-Einstellungen; die Hauptseite bleibt mit ACE Medical kurz.
-
-[Hinzugefügt] Speicherdialog: Fraktionen (eine Flagge je Fraktion der Mission, spielbar oder nicht) und Rollen (ein Knopf je aktiver QM-Rolle der gewählten Fraktionen) des Loadouts, jeweils mehrere; eine Zeile nennt die Auswahl.
-
-[Hinzugefügt] Einstellungsseite „IFAK: Sanitätsitems für alle Rollen“: ein Knopf je Sanitätsitem der geladenen Mods, bei jedem Öffnen neu gelesen. Der Game Master wählt, welche alle Rollen außer dem Sanitäter nehmen dürfen; der Sanitäter nimmt alle. Gespeichert als „medicalIfak“ in arsenal.json, vor whitelist.json; ausgegraut, solange QM-Rollen aus sind.
-
-[Geändert] QMs eingebaute IFAK-Liste (Verband, Tourniquet, Morphin, ACE-Grundsachen) entfällt: Bis der Game Master auf der Einstellungsseite wählt (oder whitelist.json „medicalIfak“ nennt), dürfen Rollen mit medical_ifak jedes Sanitätsitem nehmen.
-
-[Hinzugefügt] Arsenal-Browser: eine Prüfseite. Schalter werden vorgemerkt und als „vorgemerkt“ markiert; beim Verlassen des Browsers zeigt die Seite je Ziel (Fraktionsarsenal, jedes Rollenprofil) und Mod, was sich ändert und welche Items neu in die Kisten einer Fraktion kommen. „Übernehmen“ speichert arsenal.json und schickt die Regeln einmal, „Verwerfen“ nimmt die Schalter zurück. Ersetzt die Wartezeit von 1 s.
-
-[Geändert] Der Arsenal-Browser beginnt bei den Fraktionen: Fraktion > Mod > Kategorie > Item, mit an/gesamt je Mod.
-
-[Hinzugefügt] „Loadout in QM speichern“ fragt, für welche Rolle das Loadout ist (die QM-Rollen der Fraktion oder alle Rollen; die eigene Rolle ist vorausgewählt), statt immer die aktuelle Rolle zu nehmen.
-
-[Geändert] Das Wächter-Log nennt das Kisten-Item, mit dem ein entferntes Teil kam (etwa die Platten einer Weste).
-
-[Geändert] „Loadouts reparieren“ zeigt zuerst, was es tun würde (die Loadouts, die Items verlieren, mit ihren Namen, und was es aufräumt), und repariert erst mit „Reparieren“. Es entfernt jetzt auch Namenseinträge von Items, die ein Loadout nicht mehr enthält, und das alte Feld „data“ neben einem lesbaren „gear“; QM vor 1.9.7 kann solche Loadouts dann nicht mehr lesen, loadouts.json.bak behält die alte Datei.
-
-[Behoben] Der Inventar-Wächter entfernt keine Einbauteile mehr, die im Inventar unsichtbar sind und nicht gezogen werden können, etwa das Fach der GRS-Rucksäcke und -Backpanels („GRS: Bags Storage Component“), wenn sie mit ihrem Rucksack, ihrer Weste oder Kleidung ankommen, auch wenn der Arsenal-Browser sie für alle ausgeschaltet hat. Sichtbare Teile wie Schutzplatten prüft er wie bisher.
+[Hinzugefügt] Einstellung „Arsenal: Munition erlaubt für“ (arsenal.ammo): welche Munition eine Rolle über die Kategorien ihres Profils hinaus nehmen darf. „Rollenwaffen“ ist die bisherige Regel, Munition für die Waffen der eigenen Rolle. „+ Getragene“ gibt zusätzlich Munition für jede Waffe frei, die der Spieler trägt, auch aufgehobene samt ihrer Aufsätze: 40 mm für ein aufgehobenes Gewehr mit Granatwerfer. „+ Fraktion“ gibt zusätzlich Munition für jede Waffe frei, die irgendeine Rolle der Fraktion nehmen darf, so kann ein Munitionsträger Raketen für den Panzerabwehrschützen tragen. „Alles“ gibt jede Munition jeder Fraktion frei, auch feindliche. Ein Verbot auf der Munition gilt immer. Auch mit QM-Rollen aus wirkt die Einstellung: „+ Getragene“ begrenzt Munition auf die der eigenen Fraktion plus Munition für getragene Waffen, „Alles“ hebt die Sperre für feindliche Munition auf; „Rollenwaffen“ ist dann ausgegraut, und „+ Fraktion“ lässt alles wie bisher. Neuer Standard ist „+ Fraktion“: Server, die die alte Regel wollen, stellen „Rollenwaffen“ ein. Gewünscht von einem Spieler der Fsch-Gruppe nach einer Mission (keine 40 mm für ein aufgehobenes G36 mit AG40, Panzerfaust-3-Raketen nur für die Panzerabwehr-Rolle).
 
 [Hinzugefügt] „Feindliche Waffen (Kiste und Beute)“ (`arsenal.enemyWeapons`) hat einen dritten Wert, „Nur aufheben“ (`pickup`): Feindwaffen und ihre Munition kommen nie aus der Kiste, aber jeder darf sie vom Boden, von Toten und aus Fahrzeugen aufheben, egal welche Rolle. „Arsenal: feindliche Waffen/Kleidung“ heißen jetzt „Feindliche Waffen/Kleidung (Kiste und Beute)“, weil sie schon immer auch für Beute galten.
 
-[Geändert] Die Einstellungsseite ist nach Bereichen sortiert: Rollen, Grundausstattung, QM-Kiste, Arsenal, Spawn und Funk, Zugriff und GM-Rechte. Einstellungen, die von der darüber abhängen, sind mit dem Vanilla-Pfeil eingerückt: die Rollen-Optionen und „Ohne Rollen: Grundausstattung“ unter „QM-Rollen“, „Grundausstattung: Funkgerät“ unter „Grundausstattung: Items“, die Prüfung von Aufgehobenem unter dem Inventar-Wächter.
+[Hinzugefügt] Einstellungsseite „IFAK: Sanitätsitems für alle Rollen“: ein Knopf je Sanitätsitem der geladenen Mods, bei jedem Öffnen neu gelesen. Der Game Master wählt, welche alle Rollen außer dem Sanitäter nehmen dürfen; der Sanitäter nimmt alle. Gespeichert als „medicalIfak“ in arsenal.json, vor whitelist.json; ausgegraut, solange QM-Rollen aus sind.
+
+[Hinzugefügt] „Loadout in QM speichern“ fragt, für welche Fraktionen das Loadout ist (eine Flagge je Fraktion der Mission, spielbar oder nicht) und für welche Rollen (ein Knopf je aktiver QM-Rolle der gewählten Fraktionen oder „Alle Rollen“; die eigene Rolle ist vorausgewählt), jeweils mehrere; eine Zeile nennt die Auswahl. Bisher galt ein Loadout immer für die eigene Fraktion und die aktuelle Rolle.
+
+[Hinzugefügt] Arsenal-Browser: eine Prüfseite. Schalter werden vorgemerkt und als „vorgemerkt“ markiert; beim Verlassen des Browsers zeigt die Seite je Ziel (Fraktionsarsenal, jedes Rollenprofil) und Mod, was sich ändert und welche Items neu in die Kisten einer Fraktion kommen. „Übernehmen“ speichert arsenal.json und schickt die Regeln einmal, „Verwerfen“ nimmt die Schalter zurück. Ersetzt die Wartezeit von 1 s.
+
+[Geändert] Der Arsenal-Browser beginnt bei den Fraktionen: Fraktion > Mod > Kategorie > Item, mit an/gesamt je Mod. Auf der ersten Liste schaltet RB (E) auf Mod > Fraktion um; diese Ansicht zeigt an/gesamt je Fraktion für eine Mod.
+
+[Geändert] Spind-Menü, Verwalten: F (Y am Controller) öffnet den Speicherdialog für das angezeigte Loadout, um Name, Fraktionen und Rollen in einem Schritt zu ändern; ersetzt „Umbenennen“ und das Durchschalten der Rolle. Rollen ohne Knopf im Dialog (inaktiv oder einer nicht gezeigten Fraktion) bleiben am Loadout, außer man wählt „Alle Rollen“.
+
+[Geändert] Spinde bieten bis zu 50 Loadouts an (`locker.slots`, jetzt standardmäßig 20). Das Aktionsmenü zeigt weiterhin höchstens 12, das Spind-Menü (`locker.menu`) alle. Eine quartermaster.json, in der schon `"slots": 12` steht, behält 12.
+
+[Geändert] QMs eingebaute IFAK-Liste (Verband, Tourniquet, Morphin, ACE-Grundsachen) entfällt: Bis der Game Master auf der Einstellungsseite wählt (oder whitelist.json „medicalIfak“ nennt), dürfen Rollen mit medical_ifak jedes Sanitätsitem nehmen.
+
+[Geändert] GM-Einstellungen: Eine dritte Seite „QM-Loadouts“ enthält IFAK, Grundausstattung, Speichern und Spind-Einstellungen, so bleibt die Hauptseite mit ACE Medical kurz. „QM-Rollen“ mit seinen drei Einstellungen steht oben auf der Seite „QM-Setup“.
+
+[Geändert] Die Einstellungsseiten sind nach Bereichen sortiert: Rollen, Grundausstattung, QM-Kiste, Arsenal, Spawn und Funk, Zugriff und GM-Rechte. Einstellungen, die von der darüber abhängen, sind mit dem Vanilla-Pfeil eingerückt und ausgegraut, solange diese aus ist, etwa „Grundausstattung: Funkgerät“ unter „Grundausstattung: Items“ und die Prüfung von Aufgehobenem unter dem Inventar-Wächter.
 
 [Geändert] Die Funkgerät-Auswahl ist von der Setup-Seite auf die Einstellungsseite gezogen, unter „Grundausstattung: Items“, als „Grundausstattung: Funkgerät“; sie ist ausgegraut, solange der Knopf „Funkgerät“ aus ist. Auf der Setup-Seite heißt „10 Standard-Rollen“ jetzt „Reset auf 10 Standard-Rollen“.
 
 [Geändert] QM-Einstellungsseite: Jede Einstellung nennt zuerst ihren Bereich („QM-Kiste:“, „Rollen:“, „Arsenal:“, „Funk:“, „Spielerliste:“, „Spawn:“), und Auswahlwerte nennen, was sie auswählen. Bisher boten „Angezeigte Ausrüstungen“ und die neue Munitionseinstellung beide „Eigene Rolle“ und „Ganze Fraktion“, was beim Test verwechselt wurde. Außerdem „Admins + GMs“ statt „Beide“, „Nur Admins“, „Alle Spieler“.
 
-[Hinzugefügt] Einstellung „Arsenal: Munition erlaubt für“ (arsenal.ammo): welche Munition eine Rolle über die Kategorien ihres Profils hinaus nehmen darf. „Rollenwaffen“ ist die bisherige Regel, Munition für die Waffen der eigenen Rolle. „+ Getragene“ gibt zusätzlich Munition für jede Waffe frei, die der Spieler trägt, auch aufgehobene samt ihrer Aufsätze: 40 mm für ein aufgehobenes Gewehr mit Granatwerfer. „+ Fraktion“ gibt zusätzlich Munition für jede Waffe frei, die irgendeine Rolle der Fraktion nehmen darf, so kann ein Munitionsträger Raketen für den Panzerabwehrschützen tragen. „Alles“ gibt jede Munition jeder Fraktion frei, auch feindliche. Ein Verbot auf der Munition gilt immer. Auch mit QM-Rollen aus wirkt die Einstellung: „+ Getragene“ begrenzt Munition auf die der eigenen Fraktion plus Munition für getragene Waffen, „Alles“ hebt die Sperre für feindliche Munition auf; „Rollenwaffen“ ist dann ausgegraut, und „+ Fraktion“ lässt alles wie bisher. Neuer Standard ist „+ Fraktion“: Server, die die alte Regel wollen, stellen „Rollenwaffen“ ein. Gewünscht von einem Spieler der Fsch-Gruppe nach einer Mission (keine 40 mm für ein aufgehobenes G36 mit AG40, Panzerfaust-3-Raketen nur für die Panzerabwehr-Rolle).
+[Geändert] loadouts.json und roles.json speichern nur noch „gear“: Der Vanilla-Loadout-Text („data“) steht nicht mehr daneben; eine ältere Datei verliert ihn beim nächsten Speichern, sobald er umgewandelt ist.
+
+[Geändert] „Loadouts reparieren“ zeigt zuerst, was es tun würde (die Loadouts, die Items verlieren, mit ihren Namen, und was es aufräumt), und repariert erst mit „Reparieren“. Es entfernt jetzt auch Namenseinträge von Items, die ein Loadout nicht mehr enthält, und das alte Feld „data“ neben einem lesbaren „gear“; QM vor 1.9.7 kann solche Loadouts dann nicht mehr lesen, loadouts.json.bak behält die alte Datei.
+
+[Geändert] Das Wächter-Log nennt das Kisten-Item, mit dem ein entferntes Teil kam (etwa die Platten einer Weste).
+
+[Behoben] Große Modsets und Gruppen: Spind-Angebot, Vorschau, Verwalten-Liste, Arsenal-Browser, Rollenverwaltung und Schnellleiste werden wie die Item-Regeln in Teilen übertragen, lange Listen kommen nicht mehr abgeschnitten an.
+
+[Behoben] Speicherdialog: Erreicht der Name die Zeichengrenze, speichert und schließt der Dialog nicht mehr.
+
+[Behoben] Der Inventar-Wächter entfernt keine Einbauteile mehr, die im Inventar unsichtbar sind und nicht gezogen werden können, etwa das Fach der GRS-Rucksäcke und -Backpanels („GRS: Bags Storage Component“), wenn sie mit ihrem Rucksack, ihrer Weste oder Kleidung ankommen, auch wenn der Arsenal-Browser sie für alle ausgeschaltet hat. Sichtbare Teile wie Schutzplatten prüft er wie bisher.
 
 ## [1.9.9] - 2026-12-12
 

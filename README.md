@@ -2,7 +2,7 @@
 
 Role-based loadouts and arsenal control for Arma Reforger: free, group- and faction-agnostic, with no dependencies on other mods.
 
-> **Status:** 1.9.9 is on the Workshop: [Quartermaster - Core](https://reforger.armaplatform.com/workshop/6B036E23C9D5EFD9-QuartermasterCore) (arsenal item selection by origin faction, loadouts for several factions, cascading arsenal switches, "Repair loadouts", BON Action Animations support, weapon attachments kept across modsets; see the [changelog](CHANGELOG.md)). Next feature releases: arsenal and loadouts (a review page, role choice when saving, a view by faction), then QM Muster with groups and radios, and vehicle limits. The design (version 1.2) lives in [docs/DESIGN.md](docs/DESIGN.md).
+> **Status:** 1.9.10 is on the Workshop: [Quartermaster - Core](https://reforger.armaplatform.com/workshop/6B036E23C9D5EFD9-QuartermasterCore) (ammo for the whole faction and for carried weapons, a review page and two views in the arsenal browser, factions and roles chosen when saving a loadout, an edit dialog for saved loadouts, the IFAK choice on the settings page, up to 50 loadouts per locker; see the [changelog](CHANGELOG.md)). Next feature release: QM Muster with groups and radios, and vehicle limits. The design (version 1.2) lives in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Add-ons
 

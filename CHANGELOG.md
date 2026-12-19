@@ -6,55 +6,47 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
-## [Unreleased]
+## [1.9.10] - 2026-12-19
 
-[Fixed] Arsenal browser: "all on/off" counted switches waiting for the review page as off, so it switched a mod on again and again instead of off.
+Feature release: ammo for the whole faction and for carried weapons, a review page and two views in the arsenal browser, factions and roles chosen when saving a loadout, an edit dialog for saved loadouts, the IFAK choice on the settings page, up to 50 loadouts per locker.
 
-[Fixed] Save and edit dialog: reaching the name's character limit no longer saves and closes the dialog.
-
-[Changed] Lockers offer up to 50 loadouts (`locker.slots`, now 20 by default). The action menu still shows at most 12; the locker menu (`locker.menu`) shows all.
-
-[Fixed] Editing a loadout keeps roles that have no button in the dialog (inactive roles, roles of factions not shown); before, an edit could open such a loadout to every role.
-
-[Added] Arsenal browser: on the first list RB (E) switches between Faction > Mod and Mod > Faction.
-
-[Changed] GM settings: "QM roles" and its three settings sit at the top of the "QM setup" page.
-
-[Fixed] Large modsets and groups: the locker offer, preview, admin list, arsenal browser, role manager and quick bar travel in parts like the item rules, so long lists can no longer arrive cut off.
-
-[Changed] loadouts.json and roles.json keep only "gear": the vanilla loadout text ("data") is no longer stored next to it; an older file loses it on the next save once it is converted.
-
-[Changed] Locker menu, Manage: F opens the save dialog for the loadout on screen to change its name, factions and roles; it replaces "Rename" and the role stepping.
-
-[Changed] GM settings: a third page "QM loadouts" holds the IFAK, base kit, capture and locker settings; the main page stays short with ACE Medical.
-
-[Added] Capture dialog: the factions (one flag per faction of the mission, playable or not) and the roles (one button per active QM role of the chosen factions) the loadout is for, several of each; a line names the choice.
-
-[Added] Settings page "IFAK: medical items for every role": one button per medical item of the loaded mods, read each time the page opens. The Game Master picks which ones every role but the medic may take; the medic takes all of them. Saved as "medicalIfak" in arsenal.json, over whitelist.json; greyed out while QM roles are off.
-
-[Changed] QM's built-in IFAK list (bandage, tourniquet, morphine, ACE basics) is gone: until the Game Master chooses on the settings page (or whitelist.json names "medicalIfak"), roles with medical_ifak may take every medical item.
-
-[Added] Arsenal browser: a review page. Switches are staged and marked "staged"; leaving the browser shows what changes per target (faction arsenal, each role profile) by mod, and which items join a faction's crate. "Apply" saves arsenal.json and sends the rules once, "Discard" drops the switches. Replaces the 1 s quiet time.
-
-[Changed] The arsenal browser opens on the factions: Faction > Mod > Category > Item, with on/total counts per mod.
-
-[Added] "Save loadout in QM" asks which role the loadout is for (the QM roles of the faction or every role; the own role is preselected), instead of always taking the current role.
-
-[Changed] The inventory guard log names the crate item a removed part came with (for example the plates of a vest).
-
-[Changed] "Repair loadouts" first shows what it would do (the loadouts that lose items, with their names, and what it tidies up) and repairs only on "Repair". It now also drops name entries of items a loadout no longer holds and the old "data" field next to a readable "gear"; QM before 1.9.7 cannot read such loadouts any more, loadouts.json.bak keeps the old file.
-
-[Fixed] The inventory guard no longer removes built-in parts that are hidden from the inventory and cannot be dragged, such as the storage of GRS backpacks and backpanels ("GRS: Bags Storage Component"), when they arrive with their backpack, vest or clothing, also if the arsenal browser switched them off for everyone. Visible parts such as armour plates are checked as before.
+[Added] Setting "Arsenal: ammo allowed for" (arsenal.ammo): which ammo a role may take beyond the categories of its profile. "Role weapons" is the old rule, ammo for the role's own weapons. "+ Carried" also releases ammo for every weapon the player carries, picked-up ones and their attachments included: 40 mm for a picked-up rifle with grenade launcher. "+ Faction" also releases ammo for every weapon any role of the faction may take, so an ammo bearer can carry rockets for the anti-tank gunner. "Any ammo" releases every ammo of every faction, enemy ammo included. A deny on the ammo always wins. With QM roles off the setting also acts: "+ Carried" narrows ammo to the own faction's plus ammo for carried weapons, "Any ammo" lifts the enemy block for ammo; "Role weapons" is greyed out then, and "+ Faction" leaves everything as before. The new default is "+ Faction": servers that want the old rule set it to "Role weapons". Asked for by a player of the Fsch group after a mission (no 40 mm for a picked-up G36 with AG40, Panzerfaust 3 rockets only for the anti-tank role).
 
 [Added] "Enemy weapons (crate and loot)" (`arsenal.enemyWeapons`) has a third value, "Pick up only" (`pickup`): enemy weapons and their ammo never come from the crate, but anyone may pick them up from the ground, the dead and vehicles, whatever the role. "Arsenal: enemy weapons/clothing" are now named "Enemy weapons/clothing (crate and loot)", because they always covered loot as well.
 
-[Changed] The settings page is sorted by area: roles, base kit, locker, arsenal, spawn and radio, access and GM rights. Settings that depend on the one above them are indented with the vanilla arrow: the role options and "Without roles: base kit" under "QM roles", "Base kit: radio" under "Base kit: items", the pickup check under the inventory guard.
+[Added] Settings page "IFAK: medical items for every role": one button per medical item of the loaded mods, read each time the page opens. The Game Master picks which ones every role but the medic may take; the medic takes all of them. Saved as "medicalIfak" in arsenal.json, over whitelist.json; greyed out while QM roles are off.
+
+[Added] "Save loadout in QM" asks which factions the loadout is for (one flag per faction of the mission, playable or not) and which roles (one button per active QM role of the chosen factions, or "Every role"; the own role is preselected), several of each; a line names the choice. Before, a loadout was always for the own faction and the current role.
+
+[Added] Arsenal browser: a review page. Switches are staged and marked "staged"; leaving the browser shows what changes per target (faction arsenal, each role profile) by mod, and which items join a faction's crate. "Apply" saves arsenal.json and sends the rules once, "Discard" drops the switches. Replaces the 1 s quiet time.
+
+[Changed] The arsenal browser opens on the factions: Faction > Mod > Category > Item, with on/total counts per mod. On the first list RB (E) switches to Mod > Faction, which shows on/total per faction for a mod.
+
+[Changed] Locker menu, Manage: F (Y on a controller) opens the save dialog for the loadout on screen to change its name, factions and roles in one step; it replaces "Rename" and the role stepping. Roles without a button in the dialog (inactive, or of a faction not shown) stay on the loadout unless "Every role" is picked.
+
+[Changed] Lockers offer up to 50 loadouts (`locker.slots`, now 20 by default). The action menu still shows at most 12; the locker menu (`locker.menu`) shows all of them. A quartermaster.json that already names `"slots": 12` keeps 12.
+
+[Changed] QM's built-in IFAK list (bandage, tourniquet, morphine, ACE basics) is gone: until the Game Master chooses on the settings page (or whitelist.json names "medicalIfak"), roles with medical_ifak may take every medical item.
+
+[Changed] GM settings: a third page "QM loadouts" holds the IFAK, base kit, capture and locker settings, so the main page stays short with ACE Medical. "QM roles" and its three settings sit at the top of the "QM setup" page.
+
+[Changed] The settings pages are sorted by area: roles, base kit, locker, arsenal, spawn and radio, access and GM rights. Settings that depend on the one above them are indented with the vanilla arrow and greyed out while it is off, such as "Base kit: radio" under "Base kit: items" and the pickup check under the inventory guard.
 
 [Changed] The radio choice moved from the setup page to the settings page, under "Base kit: items", as "Base kit: radio"; it is greyed out while the radio button is off. On the setup page, "10 default roles" is now "Reset to 10 default roles".
 
 [Changed] QM settings page: every setting names its area first ("Locker:", "Roles:", "Arsenal:", "Radio:", "Player list:", "Spawn:"), and choices name what they choose. Before, "Loadouts shown" and the new ammo setting both offered "Own role" and "Whole faction", which a tester mixed up. Also "Admins + GMs" instead of "Both", "Admins only", "Every player".
 
-[Added] Setting "Arsenal: ammo allowed for" (arsenal.ammo): which ammo a role may take beyond the categories of its profile. "Role weapons" is the old rule, ammo for the role's own weapons. "+ Carried" also releases ammo for every weapon the player carries, picked-up ones and their attachments included: 40 mm for a picked-up rifle with grenade launcher. "+ Faction" also releases ammo for every weapon any role of the faction may take, so an ammo bearer can carry rockets for the anti-tank gunner. "Any ammo" releases every ammo of every faction, enemy ammo included. A deny on the ammo always wins. With QM roles off the setting also acts: "+ Carried" narrows ammo to the own faction's plus ammo for carried weapons, "Any ammo" lifts the enemy block for ammo; "Role weapons" is greyed out then, and "+ Faction" leaves everything as before. The new default is "+ Faction": servers that want the old rule set it to "Role weapons". Asked for by a player of the Fsch group after a mission (no 40 mm for a picked-up G36 with AG40, Panzerfaust 3 rockets only for the anti-tank role).
+[Changed] loadouts.json and roles.json keep only "gear": the vanilla loadout text ("data") is no longer stored next to it; an older file loses it on the next save once it is converted.
+
+[Changed] "Repair loadouts" first shows what it would do (the loadouts that lose items, with their names, and what it tidies up) and repairs only on "Repair". It now also drops name entries of items a loadout no longer holds and the old "data" field next to a readable "gear"; QM before 1.9.7 cannot read such loadouts any more, loadouts.json.bak keeps the old file.
+
+[Changed] The inventory guard log names the crate item a removed part came with (for example the plates of a vest).
+
+[Fixed] Large modsets and groups: the locker offer, preview, admin list, arsenal browser, role manager and quick bar travel in parts like the item rules, so long lists can no longer arrive cut off.
+
+[Fixed] Save dialog: reaching the name's character limit no longer saves and closes the dialog.
+
+[Fixed] The inventory guard no longer removes built-in parts that are hidden from the inventory and cannot be dragged, such as the storage of GRS backpacks and backpanels ("GRS: Bags Storage Component"), when they arrive with their backpack, vest or clothing, also if the arsenal browser switched them off for everyone. Visible parts such as armour plates are checked as before.
 
 ## [1.9.9] - 2026-12-12
 
