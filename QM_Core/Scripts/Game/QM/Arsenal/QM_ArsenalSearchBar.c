@@ -32,6 +32,13 @@ class QM_ArsenalSearchBar
 	protected static SCR_EditBoxSearchComponent s_Writing;
 	//! The arsenal view the column stands next to; cleared when the inventory closes (Reset)
 	protected static Widget s_wView;
+	//! Place: frames tried, frames the view kept its position, and the position seen last
+	protected static const int PLACE_FRAMES = 60;
+	protected static const int STABLE_FRAMES = 3;
+	protected static int s_iPlaceFrames;
+	protected static int s_iStableFrames;
+	protected static float s_fPlacedX = -1;
+	protected static float s_fPlacedY = -1;
 
 	//------------------------------------------------------------------------------------------------
 	//! The inventory menu rebuilds the crate views on this
@@ -93,8 +100,9 @@ class QM_ArsenalSearchBar
 	{
 		if (!show)
 		{
-			// Another storage in the view the column belongs to: hide it until an arsenal view shows again
-			if (viewRoot == s_wView)
+			// Another storage in the view the column belongs to, or that view is gone (an opened crate was closed,
+			// SCR_InventoryMenuUI.c:1677-1684 rebuilds the vicinity panel then): hide it until an arsenal view shows
+			if (viewRoot == s_wView || !s_wView || !s_wView.GetParent())
 			{
 				Widget old = FindBar(viewRoot);
 				if (old)
@@ -184,13 +192,18 @@ class QM_ArsenalSearchBar
 
 		// Only All: nothing to choose
 		size.SetVisible(index > 1);
-		// The view gets its screen position in the next layout pass
+		// The view gets its screen position in a later layout pass: a crate opened as a separate storage is a new
+		// widget, and the vicinity panel above it is rebuilt right after (SCR_InventoryMenuUI.c:1647-1663)
+		s_iPlaceFrames = 0;
+		s_iStableFrames = 0;
 		GetGame().GetCallqueue().Remove(Place);
 		GetGame().GetCallqueue().CallLater(Place, 0, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Left of the view, at the height of its search field
+	//! Left of the view, at the height of its search field. Placed again every frame until the view has a size and
+	//! kept its position for STABLE_FRAMES frames (at most PLACE_FRAMES): a view without a layout pass yet reports
+	//! position 0, 0, which put the column off screen.
 	protected static void Place()
 	{
 		if (!s_wView)
@@ -201,9 +214,21 @@ class QM_ArsenalSearchBar
 			return;
 
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
-		float x, y;
+		float x, y, w, h;
 		s_wView.GetScreenPos(x, y);
+		s_wView.GetScreenSize(w, h);
+		if (w > 0 && x == s_fPlacedX && y == s_fPlacedY)
+			s_iStableFrames++;
+		else
+			s_iStableFrames = 0;
+
+		s_fPlacedX = x;
+		s_fPlacedY = y;
 		FrameSlot.SetPos(size, workspace.DPIUnscale(x) - BAR_GAP, workspace.DPIUnscale(y) + BAR_TOP);
+
+		s_iPlaceFrames++;
+		if (s_iStableFrames < STABLE_FRAMES && s_iPlaceFrames < PLACE_FRAMES)
+			GetGame().GetCallqueue().CallLater(Place, 0, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
