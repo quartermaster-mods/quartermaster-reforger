@@ -10,6 +10,8 @@ modded class SCR_BaseGameMode
 
 		QM_VehicleRules.Get();
 		QM_VehicleStore.Init();
+		QM_ConfigReload.GetOnReload().Remove(QM_VehicleRules.OnReload);
+		QM_ConfigReload.GetOnReload().Insert(QM_VehicleRules.OnReload);
 
 #ifdef QM_SELFTEST
 		QM_VehiclesSelfTest.RunIfRequested();

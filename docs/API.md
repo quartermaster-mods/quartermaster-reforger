@@ -94,5 +94,6 @@ All are `ScriptInvokerBase` instances; insert a method with the matching signatu
 | `QM_Api.GetOnRoleChanged()` | `(int playerId, string roleId)` | A player got a new role without respawning (a locker loadout of another role, `locker.takeAssignsRole`) |
 | `QM_Api.GetOnBaseKitApplied()` | `(int playerId, string roleId, bool success)` | The base kit was applied at spawn |
 | `QM_Api.GetOnLoadoutApplied()` | `(int playerId, string loadoutId, bool success)` | A locker loadout was applied |
+| `QM_ConfigReload.GetOnReload()` | `(QM_ReloadReport report)` | "Reload QM files": read your own files again and add each name to `m_aLoaded`, or to `m_aRefused` if it kept its old state |
 
 Item events (refused, removed) follow with the arsenal whitelist (M4).

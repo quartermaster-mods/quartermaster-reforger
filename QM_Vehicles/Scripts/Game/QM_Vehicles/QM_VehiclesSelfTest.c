@@ -37,6 +37,13 @@ class QM_VehiclesSelfTest
 			tracked = system && !system.GetId(truck).IsNull();
 		}
 
+		// "Reload QM files" keeps the count
+		string refused;
+		QM_ConfigReload.ReloadAll_S(0, refused);
+		rules = QM_VehicleRules.Get();
+		if (rules.m_aRules.IsEmpty() || rules.CountAlive(rules.m_aRules[0], "US") != 1 || refused.Contains("vehicles.json"))
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "vehicle store: the reload lost the count, refused: " + refused);
+
 		QM_Log.Info("Test", "QM_SelfTest_VehicleStore", string.Format("save loaded %1, counted at start %2, counted now %3, new truck has an ID %4", loaded, before, rules.CountAlive(rules.m_aRules[0], "US"), tracked));
 	}
 

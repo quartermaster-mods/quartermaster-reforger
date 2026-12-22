@@ -1,5 +1,5 @@
 //! Keeps the vehicle limits across a restart that continues a save (-loadSessionSave): the save brings the vehicles
-//! back with the same persistence ID, so QM stores which ID counts for which rule and faction in
+//! back with the same persistence ID, so QM stores which ID counts for which faction in
 //! $profile:Quartermaster/vehicles-counted.json, as QM_LockerStore does for lockers. Not a file to edit.
 class QM_VehicleStore
 {
@@ -9,9 +9,9 @@ class QM_VehicleStore
 	//! Vehicles of the save may come a little after the system is active: look once more, then forget the rest
 	protected static const int LATE_PASS_MS = 60000;
 
-	//! Persistence IDs of the last session that are not found yet, and their slots (same index)
+	//! Persistence IDs of the last session that are not found yet, and their factions (same index)
 	protected static ref array<string> s_aIds;
-	protected static ref array<string> s_aSlots;
+	protected static ref array<string> s_aFactions;
 	protected static bool s_bActive;
 
 	//------------------------------------------------------------------------------------------------
@@ -19,7 +19,7 @@ class QM_VehicleStore
 	static void Init()
 	{
 		s_aIds = {};
-		s_aSlots = {};
+		s_aFactions = {};
 		s_bActive = false;
 
 		SCR_PersistenceSystem system = SCR_PersistenceSystem.GetScriptedInstance();
@@ -54,7 +54,7 @@ class QM_VehicleStore
 		if (!system.WasDataLoaded())
 		{
 			s_aIds.Clear();
-			s_aSlots.Clear();
+			s_aFactions.Clear();
 			Save();
 			return;
 		}
@@ -77,12 +77,12 @@ class QM_VehicleStore
 		{
 			UUID id = s_aIds[i];
 			IEntity entity = IEntity.Cast(system.FindById(id));
-			if (!entity)
+			if (!entity || !entity.GetPrefabData())
 				continue;
 
-			QM_VehicleRules.Get().AddTo(s_aSlots[i], entity);
+			QM_VehicleRules.Get().Register(entity, entity.GetPrefabData().GetPrefabName(), s_aFactions[i]);
 			s_aIds.RemoveOrdered(i);
-			s_aSlots.RemoveOrdered(i);
+			s_aFactions.RemoveOrdered(i);
 			restored++;
 		}
 
@@ -91,7 +91,7 @@ class QM_VehicleStore
 			return;
 
 		s_aIds.Clear();
-		s_aSlots.Clear();
+		s_aFactions.Clear();
 		Save();
 	}
 
@@ -129,15 +129,15 @@ class QM_VehicleStore
 				break;
 
 			string id;
-			string slot;
+			string factionKey;
 			context.ReadValue("id", id);
-			context.ReadValue("slot", slot);
+			context.ReadValue("faction", factionKey);
 			context.EndObject();
-			if (slot.IsEmpty() || !UUID.IsUUID(id))
+			if (factionKey.IsEmpty() || !UUID.IsUUID(id))
 				continue;
 
 			s_aIds.Insert(id);
-			s_aSlots.Insert(slot);
+			s_aFactions.Insert(factionKey);
 		}
 
 		context.EndArray();
@@ -152,21 +152,21 @@ class QM_VehicleStore
 
 		// The ones still awaited stay in the file
 		array<string> ids = {};
-		array<string> slots = {};
+		array<string> factions = {};
 		ids.Copy(s_aIds);
-		slots.Copy(s_aSlots);
+		factions.Copy(s_aFactions);
 
-		array<string> countedSlots = {};
-		array<IEntity> entities = {};
-		QM_VehicleRules.Get().GetCounted(countedSlots, entities);
-		foreach (int i, IEntity entity : entities)
+		foreach (QM_CountedVehicle counted : QM_VehicleRules.Get().m_aCounted)
 		{
-			UUID uuid = system.GetId(entity);
+			if (!counted.m_Entity)
+				continue;
+
+			UUID uuid = system.GetId(counted.m_Entity);
 			if (uuid.IsNull())
 				continue;
 
 			ids.Insert(uuid);
-			slots.Insert(countedSlots[i]);
+			factions.Insert(counted.m_sFaction);
 		}
 
 		PrettyJsonSaveContext context = new PrettyJsonSaveContext();
@@ -178,7 +178,7 @@ class QM_VehicleStore
 		{
 			context.StartObject();
 			context.WriteValue("id", id);
-			context.WriteValue("slot", slots[n]);
+			context.WriteValue("faction", factions[n]);
 			context.EndObject();
 		}
 

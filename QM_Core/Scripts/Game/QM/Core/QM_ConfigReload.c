@@ -1,3 +1,15 @@
+//! What add-ons read again in a reload (QM_ConfigReload.GetOnReload)
+class QM_ReloadReport : Managed
+{
+	ref array<string> m_aLoaded = {};
+	//! Files that kept their old state
+	ref array<string> m_aRefused = {};
+}
+
+void QM_ReloadMethod(QM_ReloadReport report);
+typedef func QM_ReloadMethod;
+typedef ScriptInvokerBase<QM_ReloadMethod> QM_ReloadInvoker;
+
 //! Reads the QM files again during the mission (design: Reload the QM files at runtime, planned for 1.9.1).
 //! Called by the Game Master action, the settings page and the setup assistant. Each file is loaded into a new
 //! store first; a file that does not parse or fails its checks keeps the old state and is named in the log.
@@ -7,8 +19,21 @@
 //! - whitelist.json and arsenal.json: rules rebuilt and sent to every player; new extra items are added, removed
 //!   ones taken out of the crates again (QM_ExtraItems.Apply).
 //! - loadouts.json: offers pushed to every player, as after a capture.
+//! - files of add-ons (vehicles.json): GetOnReload.
 class QM_ConfigReload
 {
+	protected static ref QM_ReloadInvoker s_OnReload;
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: an add-on reads its own files here and names each one in the report
+	static QM_ReloadInvoker GetOnReload()
+	{
+		if (!s_OnReload)
+			s_OnReload = new QM_ReloadInvoker();
+
+		return s_OnReload;
+	}
+
 	static const string FILE_CONFIG = "quartermaster.json";
 	static const string FILE_ROLES = "roles.json";
 	static const string FILE_WHITELIST = "whitelist.json";
@@ -67,6 +92,17 @@ class QM_ConfigReload
 			loaded = Add(loaded, FILE_LOADOUTS);
 		else
 			outRefused = Add(outRefused, FILE_LOADOUTS);
+
+		if (s_OnReload)
+		{
+			QM_ReloadReport report = new QM_ReloadReport();
+			s_OnReload.Invoke(report);
+			foreach (string file : report.m_aLoaded)
+				loaded = Add(loaded, file);
+
+			foreach (string file : report.m_aRefused)
+				outRefused = Add(outRefused, file);
+		}
 
 		ApplyAll_S();
 

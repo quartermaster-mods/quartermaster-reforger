@@ -30,6 +30,16 @@ class QM_VehicleRule : Managed
 }
 
 //------------------------------------------------------------------------------------------------
+//! A requested vehicle and the faction it counts for
+class QM_CountedVehicle : Managed
+{
+	//! Weak: reads as null once the entity is deleted
+	IEntity m_Entity;
+	ResourceName m_sPrefab;
+	string m_sFaction;
+}
+
+//------------------------------------------------------------------------------------------------
 //! Vehicles per faction and role with limits (design: next feature release, "vehicle selection and limits per
 //! faction and role"). Reads $profile:Quartermaster/vehicles.json; checked on the server where a player requests
 //! an entity at a vehicle depot or other catalog spawner (QM_VehicleSpawner). Vehicles placed by the Game Master
@@ -42,8 +52,8 @@ class QM_VehicleRules
 	protected static ref QM_VehicleRules s_Instance;
 
 	ref array<ref QM_VehicleRule> m_aRules = {};
-	//! Rule ID + "|" + faction key -> the entities spawned under it (weak: a deleted entity reads as null)
-	protected ref map<string, ref array<IEntity>> m_mSpawned = new map<string, ref array<IEntity>>();
+	//! Everything requested while rules exist; a rule counts what it matches now, so a reload counts right
+	ref array<ref QM_CountedVehicle> m_aCounted = {};
 	//! Prefab GUID -> the ancestors' GUIDs and paths, read once
 	protected ref map<string, ref array<string>> m_mLineage = new map<string, ref array<string>>();
 
@@ -65,7 +75,6 @@ class QM_VehicleRules
 	bool Load(string path)
 	{
 		m_aRules.Clear();
-		m_mSpawned.Clear();
 		if (!FileIO.FileExists(path))
 			return false;
 
@@ -220,28 +229,22 @@ class QM_VehicleRules
 	//! \return how many entities spawned under the rule for the faction still exist and are not destroyed
 	int CountAlive(notnull QM_VehicleRule rule, string factionKey)
 	{
-		array<IEntity> spawned = m_mSpawned.Get(rule.m_sId + "|" + factionKey);
-		if (!spawned)
-			return 0;
-
 		int alive;
-		for (int i = spawned.Count() - 1; i >= 0; i--)
+		for (int i = m_aCounted.Count() - 1; i >= 0; i--)
 		{
-			IEntity entity = spawned[i];
-			if (!entity)
+			QM_CountedVehicle counted = m_aCounted[i];
+			SCR_DamageManagerComponent damage;
+			if (counted.m_Entity)
+				damage = SCR_DamageManagerComponent.GetDamageManager(counted.m_Entity);
+
+			if (!counted.m_Entity || (damage && damage.IsDestroyed()))
 			{
-				spawned.Remove(i);
+				m_aCounted.Remove(i);
 				continue;
 			}
 
-			SCR_DamageManagerComponent damage = SCR_DamageManagerComponent.GetDamageManager(entity);
-			if (damage && damage.IsDestroyed())
-			{
-				spawned.Remove(i);
-				continue;
-			}
-
-			alive++;
+			if (counted.m_sFaction == factionKey && Matches(rule, counted.m_sPrefab))
+				alive++;
 		}
 
 		return alive;
@@ -279,16 +282,20 @@ class QM_VehicleRules
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: counts a spawned entity against every limited rule its prefab matches
+	//! Server: a player of the faction got this entity; from now on it counts for every rule that covers it
 	void Register(notnull IEntity entity, ResourceName prefab, string factionKey)
 	{
-		foreach (QM_VehicleRule rule : m_aRules)
+		foreach (QM_CountedVehicle known : m_aCounted)
 		{
-			if (rule.m_iLimit < 0 || !rule.AppliesToFaction(factionKey) || !Matches(rule, prefab))
-				continue;
-
-			AddTo(rule.m_sId + "|" + factionKey, entity);
+			if (known.m_Entity == entity)
+				return;
 		}
+
+		QM_CountedVehicle counted = new QM_CountedVehicle();
+		counted.m_Entity = entity;
+		counted.m_sPrefab = prefab;
+		counted.m_sFaction = factionKey;
+		m_aCounted.Insert(counted);
 
 		// The self-test counts in rules of its own, which are not stored
 		if (this == s_Instance)
@@ -296,34 +303,22 @@ class QM_VehicleRules
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Counts an entity in a slot (rule ID + "|" + faction key), once
-	void AddTo(string slot, notnull IEntity entity)
+	//! Server: "Reload QM files" (QM_ConfigReload.GetOnReload); a broken file keeps the old rules
+	static void OnReload(QM_ReloadReport report)
 	{
-		array<IEntity> spawned = m_mSpawned.Get(slot);
-		if (!spawned)
+		if (!FileIO.FileExists(FILE) && Get().m_aRules.IsEmpty())
+			return;
+
+		QM_VehicleRules loaded = new QM_VehicleRules();
+		string name = FilePath.StripPath(FILE);
+		if (FileIO.FileExists(FILE) && !loaded.Load(FILE))
 		{
-			spawned = {};
-			m_mSpawned.Set(slot, spawned);
+			report.m_aRefused.Insert(name);
+			return;
 		}
 
-		if (!spawned.Contains(entity))
-			spawned.Insert(entity);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The counted entities that still exist, with their slots (same index)
-	void GetCounted(notnull array<string> outSlots, notnull array<IEntity> outEntities)
-	{
-		foreach (string slot, array<IEntity> spawned : m_mSpawned)
-		{
-			foreach (IEntity entity : spawned)
-			{
-				if (!entity)
-					continue;
-
-				outSlots.Insert(slot);
-				outEntities.Insert(entity);
-			}
-		}
+		loaded.m_aCounted = Get().m_aCounted;
+		s_Instance = loaded;
+		report.m_aLoaded.Insert(name);
 	}
 }
