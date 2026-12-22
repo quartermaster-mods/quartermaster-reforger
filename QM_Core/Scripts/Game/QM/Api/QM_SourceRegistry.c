@@ -105,6 +105,18 @@ class QM_SourceRegistry
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! \return the provider registered under this ID, in charge or not, or null
+	static QM_Provider GetById(string subsystem, string id)
+	{
+		EnsureOwnProviders();
+		map<string, ref QM_Provider> providers = s_mProviders.Get(subsystem);
+		if (!providers)
+			return null;
+
+		return providers.Get(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static QM_RoleProvider GetRoles()
 	{
 		return QM_RoleProvider.Cast(Get(SUBSYSTEM_ROLES));

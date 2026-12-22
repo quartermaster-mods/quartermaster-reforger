@@ -366,10 +366,15 @@ class QM_RoleService
 			return string.Empty;
 
 		QM_RoleSlotLoadout slot = QM_RoleSlotLoadout.Cast(loadoutManager.GetPlayerLoadout(playerId));
-		if (!slot)
-			return string.Empty;
+		if (slot)
+			return slot.QM_GetRoleId();
 
-		return slot.QM_GetRoleId();
+		// Not from a QM slot: the source in charge may still know the role (QM_RoleProvider.GetPlayerRoleId)
+		QM_RoleProvider provider = QM_SourceRegistry.GetRoles();
+		if (provider)
+			return provider.GetPlayerRoleId(playerId);
+
+		return string.Empty;
 	}
 
 	//------------------------------------------------------------------------------------------------

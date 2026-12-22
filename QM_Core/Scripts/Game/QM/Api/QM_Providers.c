@@ -24,6 +24,14 @@ class QM_RoleProvider : QM_Provider
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The role of a player who did not spawn from a QM role slot (for example from another mod's kit), for the
+	//! arsenal profile; empty for none. Every machine asks for its own player, the server for anyone.
+	string GetPlayerRoleId(int playerId)
+	{
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return the role with this ID, or null
 	QM_Role FindRole(string roleId)
 	{
