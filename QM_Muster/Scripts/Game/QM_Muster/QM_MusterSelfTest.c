@@ -29,6 +29,7 @@ class QM_MusterSelfTest
 		file.WriteLine("{\"version\": 1, \"replaceVanillaGroups\": true, \"allowPlayerGroups\": false, \"groups\": [");
 		file.WriteLine("{\"id\": \"hq\", \"faction\": \"US\", \"name\": \"QM Test HQ\", \"description\": \"Command\", \"size\": 3, \"frequenciesMHz\": [48.0, 32.5], \"allowedIdentities\": [\"id-1\", \"Tester\"]},");
 		file.WriteLine("{\"id\": \"alpha\", \"faction\": \"US\", \"name\": \"QM Test Alpha\", \"size\": 12, \"frequenciesMHz\": [40.0]},");
+		file.WriteLine("{\"id\": \"reserve\", \"faction\": \"US\", \"name\": \"QM Test Reserve\"},");
 		file.WriteLine("{\"id\": \"\", \"faction\": \"US\", \"name\": \"no id\"},");
 		file.WriteLine("{\"id\": \"ghost\", \"faction\": \"NOPE\", \"name\": \"unknown faction\"}");
 		file.WriteLine("]}");
@@ -36,7 +37,7 @@ class QM_MusterSelfTest
 
 		QM_MusterGroups provider = new QM_MusterGroups();
 		bool loaded = provider.Load(FILE);
-		bool parsed = loaded && provider.m_aGroups.Count() == 3 && !provider.m_bAllowPlayerGroups;
+		bool parsed = loaded && provider.m_aGroups.Count() == 4 && !provider.m_bAllowPlayerGroups;
 
 		SCR_GroupsManagerComponent manager = SCR_GroupsManagerComponent.GetInstance();
 		Faction us = GetGame().GetFactionManager().GetFactionByKey("US");
@@ -51,7 +52,7 @@ class QM_MusterSelfTest
 		provider.Build();
 		parsed = parsed && scenarioGroup && provider.m_iRemoved >= 1;
 		// DeleteGroupDelayed removes the scenario groups on the next frame (SCR_GroupsManagerComponent.c:727)
-		GetGame().GetCallqueue().CallLater(CheckGroupsCase, 500, false, provider, parsed);
+		GetGame().GetCallqueue().CallLater(CheckGroupsCase, 1500, false, provider, parsed);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -63,6 +64,7 @@ class QM_MusterSelfTest
 
 		SCR_AIGroup hq;
 		SCR_AIGroup alpha;
+		SCR_AIGroup reserve;
 		int others;
 		if (groups)
 		{
@@ -78,6 +80,8 @@ class QM_MusterSelfTest
 					hq = group;
 				else if (entry.m_sId == "alpha")
 					alpha = group;
+				else if (entry.m_sId == "reserve")
+					reserve = group;
 			}
 		}
 
@@ -96,6 +100,14 @@ class QM_MusterSelfTest
 			provider.GetFrequencies(hq, frequencies);
 
 		bool radio = frequencies.Count() == 2 && frequencies[0] == 48000 && frequencies[1] == 32500;
+		int reserveFrequency;
+		if (reserve)
+			reserveFrequency = reserve.GetRadioFrequency();
+
+		bool ownFrequency = reserveFrequency > 0 && reserveFrequency != 48000 && reserveFrequency != 32500 && reserveFrequency != 40000;
+		PersistenceSystem persistence = PersistenceSystem.GetInstance();
+		bool unsaved = hq && alpha && (!persistence || (!persistence.IsTracked(hq) && !persistence.IsTracked(alpha)));
+		bool flagged = hq && hq.QM_IsRestricted() && alpha && !alpha.QM_IsRestricted();
 		bool closed = !manager.GetNewGroupsAllowed();
 
 		// With this provider in charge, vanilla's first group with room skips the HQ (built first, access list)
@@ -106,6 +118,15 @@ class QM_MusterSelfTest
 		QM_SourceRegistry.ClearResolved();
 		SCR_AIGroup first = manager.GetFirstNotFullForFaction(us, null, true);
 		bool skipped = first && first != hq;
+		// What vanilla does on a leader change (SCR_AIGroup.c:1340, 1343)
+		bool keepsName;
+		if (hq)
+		{
+			hq.SetCustomName(string.Empty, 0);
+			hq.SetCustomDescription(string.Empty, 0);
+			keepsName = hq.GetCustomName() == "QM Test HQ" && hq.GetCustomDescription() == "Command";
+		}
+
 		config.SetSettingText("sources.groups", sourceBefore);
 		QM_SourceRegistry.ClearResolved();
 
@@ -116,11 +137,15 @@ class QM_MusterSelfTest
 		if (alpha)
 			manager.DeleteGroupDelayed(alpha);
 
+		if (reserve)
+			manager.DeleteGroupDelayed(reserve);
+
 		manager.SetNewGroupsAllowed(true);
 		FileIO.DeleteFile(FILE);
 
 		string result = string.Format("parsed %1, built %2, scenario groups replaced %3 (left %4), restricted %5, listed %6, two frequencies %7, player groups closed %8, auto join skips the HQ %9", parsed, built, replaced, others, restricted, listed, radio, closed, skipped);
-		if (parsed && built && replaced && restricted && listed && radio && closed && skipped)
+		result += string.Format(", keeps its name %1, reserve on its own frequency %2 (%3 kHz), not saved %4, clients know the list %5", keepsName, ownFrequency, reserveFrequency, unsaved, flagged);
+		if (parsed && built && replaced && restricted && listed && radio && closed && skipped && keepsName && ownFrequency && unsaved && flagged)
 			QM_Log.Info("Test", "QM_SelfTest_MusterGroups", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "muster groups: " + result);

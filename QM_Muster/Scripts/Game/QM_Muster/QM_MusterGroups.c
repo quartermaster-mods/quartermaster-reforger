@@ -174,6 +174,9 @@ class QM_MusterGroups : QM_GroupProvider
 			return;
 		}
 
+		// First, so no group without a frequency of its own gets one that another entry names
+		ClaimFrequencies();
+
 		set<Faction> touched = new set<Faction>();
 		set<SCR_AIGroup> built = new set<SCR_AIGroup>();
 		int restricted;
@@ -193,17 +196,22 @@ class QM_MusterGroups : QM_GroupProvider
 				continue;
 			}
 
+			m_mByGroupId.Set(group.GetGroupID(), entry);
 			group.SetCustomName(entry.m_sName, 0);
 			group.SetCustomDescription(entry.m_sDescription, 0);
+			group.QM_SetRestricted(entry.IsRestricted());
 			if (entry.m_iSize > 0)
 				group.SetMaxGroupMembers(entry.m_iSize);
 
 			if (!entry.m_aFrequencies.IsEmpty())
+			{
+				// The automatic frequency goes back to the pool (SCR_GroupsManagerComponent.c:705-716)
+				manager.ReleaseFrequency(group.GetRadioFrequency(), faction);
 				group.SetRadioFrequency(entry.m_aFrequencies[0]);
+			}
 
 			// Stays when empty, like the vanilla predefined groups (SCR_GroupsManagerComponent.c:256)
 			group.SetCanDeleteIfNoPlayer(false);
-			m_mByGroupId.Set(group.GetGroupID(), entry);
 			touched.Insert(faction);
 			built.Insert(group);
 			if (entry.IsRestricted())
@@ -231,10 +239,59 @@ class QM_MusterGroups : QM_GroupProvider
 		}
 
 		m_iRemoved = removed;
+		// Again a moment later: the removed scenario groups release their frequencies, and tracking may start late
+		KeepOutOfSave();
+		GetGame().GetCallqueue().CallLater(AfterBuild, 1000, false);
 		if (!m_bAllowPlayerGroups)
 			manager.SetNewGroupsAllowed(false);
 
 		QM_Log.Info("Muster", "QM_Muster_GroupsBuilt", string.Format("%1 groups from groups.json (%2 with an access list), %3 scenario groups removed, player groups %4", built.Count(), restricted, removed, m_bAllowPlayerGroups));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AfterBuild()
+	{
+		ClaimFrequencies();
+		KeepOutOfSave();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: reserves every frequency of the file, so vanilla hands none of them to another group
+	//! (SCR_GroupsManagerComponent.ClaimFrequency :1437; claiming twice does no harm)
+	protected void ClaimFrequencies()
+	{
+		SCR_GroupsManagerComponent manager = SCR_GroupsManagerComponent.GetInstance();
+		FactionManager factions = GetGame().GetFactionManager();
+		if (!manager || !factions)
+			return;
+
+		foreach (QM_MusterGroup entry : m_aGroups)
+		{
+			Faction faction = factions.GetFactionByKey(entry.m_sFaction);
+			if (!faction)
+				continue;
+
+			foreach (int frequency : entry.m_aFrequencies)
+				manager.ClaimFrequency(frequency, faction);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: groups.json builds these groups at every start. A saved copy would come back beside the new one,
+	//! without name and access list (SCR_AIGroupSerializer.c:256-333), so they are left out of the save.
+	protected void KeepOutOfSave()
+	{
+		PersistenceSystem system = PersistenceSystem.GetInstance();
+		SCR_GroupsManagerComponent manager = SCR_GroupsManagerComponent.GetInstance();
+		if (!system || !manager)
+			return;
+
+		foreach (int groupId, QM_MusterGroup entry : m_mByGroupId)
+		{
+			SCR_AIGroup group = manager.FindGroup(groupId);
+			if (group && system.IsTracked(group))
+				system.StopTracking(group);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
