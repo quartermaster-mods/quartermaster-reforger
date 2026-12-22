@@ -288,7 +288,7 @@ A vehicle can fall under several rules; each must allow it. The server refuses w
 
 ## QM CSI: role icons in Coalition Squad Interface
 
-**Quartermaster - CSI** connects QM Core with Coalition Squad Interface: CSI's squad display shows the QM role of each player, and the icon does not change when the player picks up other gear. Add it after both mods; nothing to configure.
+**Quartermaster - CSI Compat** connects QM Core with Coalition Squad Interface: CSI's squad display shows the QM role of each player, and the icon does not change when the player picks up other gear. Add it after both mods; nothing to configure.
 
 The icon follows the role's `iconLabel` in roles.json: `ROLE_RADIOOPERATOR` RTO, `ROLE_SAPPER` engineer, `ROLE_ANTITANK` AT, `ROLE_SHARPSHOOTER` sniper, `ROLE_GRENADIER` grenadier, `ROLE_MACHINEGUNNER` MG, `ROLE_MEDIC` medic. Other roles (rifleman, squad leader) keep CSI's own choice from the gear. Squad and team leader icons stay with CSI. QM sets the icon when the role spawns, when a locker loadout changes the role and after a group change; a squad leader can still change it by hand in between. The add-on uses CSI internals and may need an update after a CSI update.
 
