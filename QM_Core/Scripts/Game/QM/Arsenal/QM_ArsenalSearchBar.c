@@ -37,8 +37,9 @@ class QM_ArsenalSearchBar
 	protected static const int STABLE_FRAMES = 3;
 	protected static int s_iPlaceFrames;
 	protected static int s_iStableFrames;
-	protected static float s_fPlacedX = -1;
-	protected static float s_fPlacedY = -1;
+	//! Set to -1 when a placement starts (no static initializer, CLAUDE.md rule 3)
+	protected static float s_fPlacedX;
+	protected static float s_fPlacedY;
 
 	//------------------------------------------------------------------------------------------------
 	//! The inventory menu rebuilds the crate views on this
@@ -196,6 +197,8 @@ class QM_ArsenalSearchBar
 		// widget, and the vicinity panel above it is rebuilt right after (SCR_InventoryMenuUI.c:1647-1663)
 		s_iPlaceFrames = 0;
 		s_iStableFrames = 0;
+		s_fPlacedX = -1;
+		s_fPlacedY = -1;
 		GetGame().GetCallqueue().Remove(Place);
 		GetGame().GetCallqueue().CallLater(Place, 0, false);
 	}
