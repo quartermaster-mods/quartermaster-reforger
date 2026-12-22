@@ -8,6 +8,36 @@ class QM_VehiclesSelfTest
 		string value;
 		if (System.GetCLIParam("qmSelfTest", value))
 			GetGame().GetCallqueue().CallLater(RunRulesCase, 7000, false);
+
+		if (System.GetCLIParam("qmVehicleStoreTest", value))
+			GetGame().GetCallqueue().CallLater(RunStoreCase, 4000, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Two server runs with -qmVehicleStoreTest, the second one also with -loadSessionSave. The first counts a truck,
+	//! the second must find it counted. Needs a vehicles.json rule "trucks" for M998 with a limit.
+	protected static void RunStoreCase()
+	{
+		QM_VehicleRules rules = QM_VehicleRules.Get();
+		if (rules.m_aRules.IsEmpty())
+		{
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "vehicle store: no rule in vehicles.json");
+			return;
+		}
+
+		int before = rules.CountAlive(rules.m_aRules[0], "US");
+		PersistenceSystem system = PersistenceSystem.GetInstance();
+		bool loaded = system && system.WasDataLoaded();
+		bool tracked;
+		if (!loaded)
+		{
+			ResourceName covered = "{B55C6990A6A9411B}Prefabs/Vehicles/Wheeled/M998/M998_covered.et";
+			IEntity truck = GetGame().SpawnEntityPrefab(Resource.Load(covered), GetGame().GetWorld());
+			rules.Register(truck, covered, "US");
+			tracked = system && !system.GetId(truck).IsNull();
+		}
+
+		QM_Log.Info("Test", "QM_SelfTest_VehicleStore", string.Format("save loaded %1, counted at start %2, counted now %3, new truck has an ID %4", loaded, before, rules.CountAlive(rules.m_aRules[0], "US"), tracked));
 	}
 
 	//------------------------------------------------------------------------------------------------

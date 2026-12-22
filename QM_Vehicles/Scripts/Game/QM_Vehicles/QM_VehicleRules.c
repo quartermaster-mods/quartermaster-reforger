@@ -287,15 +287,43 @@ class QM_VehicleRules
 			if (rule.m_iLimit < 0 || !rule.AppliesToFaction(factionKey) || !Matches(rule, prefab))
 				continue;
 
-			string slot = rule.m_sId + "|" + factionKey;
-			array<IEntity> spawned = m_mSpawned.Get(slot);
-			if (!spawned)
-			{
-				spawned = {};
-				m_mSpawned.Set(slot, spawned);
-			}
+			AddTo(rule.m_sId + "|" + factionKey, entity);
+		}
 
+		// The self-test counts in rules of its own, which are not stored
+		if (this == s_Instance)
+			QM_VehicleStore.OnChanged();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Counts an entity in a slot (rule ID + "|" + faction key), once
+	void AddTo(string slot, notnull IEntity entity)
+	{
+		array<IEntity> spawned = m_mSpawned.Get(slot);
+		if (!spawned)
+		{
+			spawned = {};
+			m_mSpawned.Set(slot, spawned);
+		}
+
+		if (!spawned.Contains(entity))
 			spawned.Insert(entity);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The counted entities that still exist, with their slots (same index)
+	void GetCounted(notnull array<string> outSlots, notnull array<IEntity> outEntities)
+	{
+		foreach (string slot, array<IEntity> spawned : m_mSpawned)
+		{
+			foreach (IEntity entity : spawned)
+			{
+				if (!entity)
+					continue;
+
+				outSlots.Insert(slot);
+				outEntities.Insert(entity);
+			}
 		}
 	}
 }

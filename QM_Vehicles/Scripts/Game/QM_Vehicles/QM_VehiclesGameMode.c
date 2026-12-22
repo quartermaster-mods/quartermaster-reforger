@@ -9,6 +9,7 @@ modded class SCR_BaseGameMode
 			return;
 
 		QM_VehicleRules.Get();
+		QM_VehicleStore.Init();
 
 #ifdef QM_SELFTEST
 		QM_VehiclesSelfTest.RunIfRequested();
