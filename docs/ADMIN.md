@@ -297,7 +297,7 @@ Add-on "Quartermaster - CMA Compat" (QMCMA), for QM Core; it works with Congos M
 | `sources.roles` | Deploy menu | Arsenal |
 | --- | --- | --- |
 | `qm` (default) | QM roles; CMA's role kits stay hidden for factions with QM roles | QM rules with the role's profile |
-| `cma` | No QM roles: each faction's own loadouts and CMA's role kits (CMA's lock and role filter apply); the vanilla "Save loadout" comes back, with CMA's "/ role kit" for Game Masters and admins | QM rules without a role profile (the faction's), as with `roles.enabled: false` |
+| `cma` | No QM roles: each faction's own loadouts and CMA's role kits (CMA's lock and role filter apply); the vanilla "Save loadout" comes back, with CMA's "/ role kit" for Game Masters and admins | QM rules with the profile of the QM role that matches the CMA kit (see below); the faction's profile for any other loadout |
 
 Without CMA loaded, `cma` simply means no QM roles. Planned: a third way where the QM role is chosen as usual and CMA's kit for that role is worn.
 
