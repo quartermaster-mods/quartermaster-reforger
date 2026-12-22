@@ -249,15 +249,15 @@ A single locker can serve one faction only, or only some roles. Empty settings (
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `replaceVanillaGroups` | `true` | At game start, the scenario's empty groups of every faction named in the file are removed, so only the file's groups are left |
-| `allowPlayerGroups` | `false` | `false`: players cannot create groups of their own in the group menu |
+| `allowPlayerGroups` | `false` | `false`: players cannot create groups of their own; the server refuses the request too and puts a player without a group into the first open one. Only when every open group of the faction is full does a player still get a new group, because nobody can deploy without one |
 | `groups[].id` | – | Unique ID, for the log |
 | `groups[].faction` | – | Faction key, for example `US`. A faction that is not in the scenario skips the group with a warning |
-| `groups[].name`, `description` | – | Shown in the group menu as the group's name and description |
+| `groups[].name`, `description` | – | Shown in the group menu as the group's name and description. A leader may rename the group; the name of the file comes back when the leader changes or the group empties |
 | `groups[].size` | the group prefab's | Most members |
 | `groups[].frequenciesMHz` | the vanilla frequency | Channel 1, 2, …: after a spawn, a locker loadout and a group change, QM tunes as many channels of the player's radio as the radio has (needs `radio.retuneAfterLoadout`, on by default). The first frequency is also the group's frequency in the vanilla menus |
 | `groups[].allowedIdentities` | `[]` (everyone of the faction) | Only these players may join: Identity IDs, on a server without backend connection player names. Others are refused with a notice, also if the request does not come from the menu, and vanilla never puts anyone into such a group on its own |
 
-The groups stay when empty. Check the log after a start: `QM_Muster_GroupsBuilt` names how many groups were built and how many scenario groups were removed; `QM_Group_Refused` names a player who was not on a list. The slot list (ORBAT: players put into squad and role by Identity ID) is the next part of QM Muster.
+The groups stay when empty. They are built from the file at every start and left out of the vanilla save, so a server that continues a save (`-loadSessionSave`) does not get them twice; players choose their group again. Frequencies named in the file are reserved: vanilla gives them to no other group of the faction. Check the log after a start: `QM_Muster_GroupsBuilt` names how many groups were built and how many scenario groups were removed; `QM_Group_Refused` names a player who was not on a list. The slot list (ORBAT: players put into squad and role by Identity ID) is the next part of QM Muster.
 
 ## QM Vehicles: vehicles per faction and role
 
@@ -282,7 +282,7 @@ The groups stay when empty. Check the log after a start: `QM_Muster_GroupsBuilt`
 | `faction` | `*` | Faction key; `*` is every faction, each counted on its own |
 | `vehicles` | – | A prefab with its GUID (`{…}Prefabs/….et`) covers it and every prefab made from it; text without GUID matches part of the path, case ignored (`Prefabs/Vehicles/Helicopters/` is every vanilla helicopter) |
 | `roles` | `[]` (every role) | QM role IDs that may request these vehicles |
-| `limit` | none | Most vehicles of the rule at once per faction; one rule with several vehicles is a shared limit. A destroyed or deleted vehicle frees its place |
+| `limit` | none | Most vehicles of the rule at once per faction; one rule with several vehicles is a shared limit. A destroyed or deleted vehicle frees its place. When the server continues a save (`-loadSessionSave`), the vehicles the save brings back count again (QM keeps their IDs in `vehicles-counted.json`; do not edit it) |
 
 A vehicle can fall under several rules; each must allow it. The server refuses with a notice ("Your role may not request Helicopters.", "Helicopters: limit reached (4 in use)."). The depot and the build menu still show the vehicle; the refusal comes when it is requested or placed. Every request is logged as `QM_Vehicle_Request` (prefab and result). QM reads vehicles.json at the server start.
 
@@ -300,6 +300,8 @@ Add-on "Quartermaster - CMA Compat" (QMCMA), for QM Core; it works with Congos M
 | `cma` | No QM roles: each faction's own loadouts and CMA's role kits (CMA's lock and role filter apply); the vanilla "Save loadout" comes back, with CMA's "/ role kit" for Game Masters and admins | QM rules without a role profile (the faction's), as with `roles.enabled: false` |
 
 Without CMA loaded, `cma` simply means no QM roles. Planned: a third way where the QM role is chosen as usual and CMA's kit for that role is worn.
+
+A CMA kit takes the arsenal profile of the active QM role with the same icon label: a role of the player's faction before one for every faction (`*`), never a `gmOnly` role. To build CMA kits for every role in the arsenal, a Game Master needs `arsenal.gmSeesAll: true`; otherwise the crate shows only what the Game Master's own role may take.
 
 ## QM CSI: role icons in Coalition Squad Interface
 
