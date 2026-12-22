@@ -11,7 +11,7 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 ### Hinzugefügt
 
 - **Quartermaster - Muster** (neues Add-on auf QM Core), erster Teil: feste Gruppen aus `groups.json` mit Namen, Beschreibungen, Größen und mehreren Funkfrequenzen, angelegt beim Spielstart. Mit `"sources": {"groups": "muster"}` in quartermaster.json. `replaceVanillaGroups` entfernt die leeren Gruppen des Szenarios, `allowPlayerGroups` sperrt neue Spielergruppen, `allowedIdentities` lässt nur gelistete Spieler beitreten (der Server lehnt alle anderen mit einem Hinweis ab, und Vanilla teilt niemanden von sich aus in eine solche Gruppe ein). Das Funkgerät eines Spielers wird auf alle Frequenzen der Gruppe gestellt, so viele Kanäle es hat.
-- QM Muster: Fahrzeuge je Fraktion und Rolle mit Limits, aus `vehicles.json`. Eine Regel nennt Fahrzeuge per Prefab (samt abgeleiteten) oder per Pfadteil, die Rollen, die sie anfordern dürfen, und wie viele je Fraktion gleichzeitig existieren dürfen. Der Server prüft am Fahrzeugdepot; ein abgelehnter Spieler bekommt einen Hinweis. Fahrzeuge des Game Masters und der Mission bleiben unberührt.
+- **Quartermaster - Vehicles** (neues Add-on auf QM Core): Fahrzeuge je Fraktion und Rolle mit Limits, aus `vehicles.json`. Eine Regel nennt Fahrzeuge per Prefab (samt abgeleiteten) oder per Pfadteil, die Rollen, die sie anfordern dürfen, und wie viele je Fraktion gleichzeitig existieren dürfen. Der Server prüft am Fahrzeugdepot; ein abgelehnter Spieler bekommt einen Hinweis. Fahrzeuge des Game Masters und der Mission bleiben unberührt.
 - `sources.groups` in quartermaster.json (Standard `vanilla`: Szenario oder Gruppen-Mod verwalten die Gruppen, wie bisher).
 
 ### Behoben

@@ -79,7 +79,7 @@ class QM_VehicleRules
 		int version;
 		if (context.ReadValue("version", version) && version > VERSION)
 		{
-			QM_Log.Error("Vehicles", "QM_Config_Invalid", string.Format("%1 version %2 is newer than this QM Muster (%3), vehicles are not limited", FilePath.StripPath(path), version, VERSION));
+			QM_Log.Error("Vehicles", "QM_Config_Invalid", string.Format("%1 version %2 is newer than this QM Vehicles (%3), vehicles are not limited", FilePath.StripPath(path), version, VERSION));
 			return false;
 		}
 

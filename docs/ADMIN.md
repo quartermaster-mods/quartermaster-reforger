@@ -226,7 +226,7 @@ A single locker can serve one faction only, or only some roles. Empty settings (
 
 ## QM Muster: groups and radio
 
-**Quartermaster - Muster** is a second add-on on top of QM Core. Its first part builds fixed groups with names, sizes and radio frequencies, and can limit a group to listed players. Players still pick their group in the vanilla group menu. It replaces group mods such as GTG Groups and Radios; do not run both.
+**Quartermaster - Muster** is an add-on on top of QM Core for groups and the ORBAT. Its first part builds fixed groups with names, sizes and radio frequencies, and can limit a group to listed players. Players still pick their group in the vanilla group menu. It replaces group mods such as GTG Groups and Radios; do not run both.
 
 1. Add **Quartermaster - Muster** to the server's mod list (it needs QM Core).
 2. Write `$profile:Quartermaster/groups.json` ([examples/groups.json](examples/groups.json)).
@@ -259,9 +259,9 @@ A single locker can serve one faction only, or only some roles. Empty settings (
 
 The groups stay when empty. Check the log after a start: `QM_Muster_GroupsBuilt` names how many groups were built and how many scenario groups were removed; `QM_Group_Refused` names a player who was not on a list. The slot list (ORBAT: players put into squad and role by Identity ID) is the next part of QM Muster.
 
-### Vehicles per faction and role
+## QM Vehicles: vehicles per faction and role
 
-QM Muster also limits which vehicles players request at vehicle depots (and every other spawner that offers entities from a catalog): `$profile:Quartermaster/vehicles.json` ([examples/vehicles.json](examples/vehicles.json)). Without the file nothing changes. It works with any `sources.groups`. Vehicles placed by the Game Master or the mission are neither limited nor counted.
+**Quartermaster - Vehicles** is an add-on on top of QM Core (QM Muster is not needed). It limits which vehicles players request at vehicle depots (and every other spawner that offers entities from a catalog): `$profile:Quartermaster/vehicles.json` ([examples/vehicles.json](examples/vehicles.json)). Without the file nothing changes. Vehicles placed by the Game Master or the mission are neither limited nor counted.
 
 ```json
 {
@@ -284,7 +284,7 @@ QM Muster also limits which vehicles players request at vehicle depots (and ever
 | `roles` | `[]` (every role) | QM role IDs that may request these vehicles |
 | `limit` | none | Most vehicles of the rule at once per faction; one rule with several vehicles is a shared limit. A destroyed or deleted vehicle frees its place |
 
-A vehicle can fall under several rules; each must allow it. The server refuses with a notice ("Your role may not request Helicopters.", "Helicopters: limit reached (4 in use)."). The depot still shows the vehicle; the refusal comes when it is requested. The log line is `QM_Vehicle_Refused`. QM reads vehicles.json at the first request after the server start.
+A vehicle can fall under several rules; each must allow it. The server refuses with a notice ("Your role may not request Helicopters.", "Helicopters: limit reached (4 in use)."). The depot still shows the vehicle; the refusal comes when it is requested. The log line is `QM_Vehicle_Refused`. QM reads vehicles.json at the server start.
 
 ## Quartermaster in the Game Master
 
