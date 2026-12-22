@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "replaceVanillaGroups": true,
+  "allowPlayerGroups": false,
+  "groups": [
+    {
+      "id": "tf_hq",
+      "faction": "US",
+      "name": "TF-OPZ",
+      "description": "Overall command",
+      "size": 3,
+      "frequenciesMHz": [48.0, 32.0],
+      "allowedIdentities": ["<identity-id>", "<identity-id>"]
+    },
+    {
+      "id": "alpha",
+      "faction": "US",
+      "name": "Alfa",
+      "description": "Rifle squad",
+      "size": 20,
+      "frequenciesMHz": [40.0, 49.0]
+    },
+    {
+      "id": "reserve",
+      "faction": "US",
+      "name": "Rot-Vier-Eins",
+      "description": "Not ready: away or sorting out the loadout",
+      "size": 15
+    }
+  ]
+}

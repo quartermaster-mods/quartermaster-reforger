@@ -8,6 +8,11 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- **Quartermaster - Muster** (neues Add-on auf QM Core), erster Teil: feste Gruppen aus `groups.json` mit Namen, Beschreibungen, Größen und mehreren Funkfrequenzen, angelegt beim Spielstart. Mit `"sources": {"groups": "muster"}` in quartermaster.json. `replaceVanillaGroups` entfernt die leeren Gruppen des Szenarios, `allowPlayerGroups` sperrt neue Spielergruppen, `allowedIdentities` lässt nur gelistete Spieler beitreten (der Server lehnt alle anderen mit einem Hinweis ab, und Vanilla teilt niemanden von sich aus in eine solche Gruppe ein). Das Funkgerät eines Spielers wird auf alle Frequenzen der Gruppe gestellt, so viele Kanäle es hat.
+- `sources.groups` in quartermaster.json (Standard `vanilla`: Szenario oder Gruppen-Mod verwalten die Gruppen, wie bisher).
+
 ### Behoben
 
 - Die Kategorieleiste erscheint auch neben einer Arsenal-Kiste, die im Inventar per Doppelklick geöffnet wurde, und verschwindet, wenn diese Kiste geschlossen wird.

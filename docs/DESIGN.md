@@ -683,6 +683,8 @@ Stage 1 and stage 2 ship together in 1.9.7. The self-test passes all cases; Ben 
 
 ## QM Muster
 
+**Layer 1 as built (22 December 2026):** `QM_MusterGroups` registers as groups provider `muster`; QM Core reaches groups only through `QM_GroupProvider` (sources.groups, default `vanilla`). At game start, after the vanilla predefined groups exist (SCR\_BaseGameMode.c:824-825 invokes OnGameStart, SCR\_GroupsManagerComponent.c:1771 creates them there), it reads `$profile:Quartermaster/groups.json` and builds each group with CreateNewPlayableGroup (:1252), set up as SCR\_GroupPreset.SetupGroup does (SCR\_GroupPreset.c:41-53), kept when empty (SetCanDeleteIfNoPlayer false, as :256). replaceVanillaGroups removes the scenario's empty groups of the same factions (DeleteGroupDelayed :721); allowPlayerGroups false calls SetNewGroupsAllowed(false) (:295). Access: the server's join check CanPlayerJoinGroup (SCR\_PlayerControllerGroupComponent.c:136, called by RPC\_AskJoinGroup :946) asks the provider and refuses with notice QM\_Group\_NotOnList; GetFirstNotFullForFaction (:1328, used for automatic placement at :1112, :1165) skips groups with an access list. Clients keep the vanilla answer, the server decides; the menu does not grey out restricted groups yet. Frequencies: QM\_Radio asks the provider for every channel. Self-test QM\_SelfTest\_MusterGroups (in QM Muster, -qmSelfTest).
+
 QM Muster reads a slot list from an admin-defined HTTPS URL and assigns squad, role and spawn point by Game Identity ID. It registers as provider `muster`; the admin points `sources.roles`, and if wanted `sources.groups` and `sources.spawn`, to it. The list is treated purely as data and is never executed.
 
 **Fetching and security:**

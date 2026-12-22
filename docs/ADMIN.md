@@ -57,6 +57,7 @@ Every server setting. The values below are the defaults; [examples/quartermaster
 | `arsenal.enemyWeapons` | `allow` | "Enemy weapons (crate and loot)". `allow`: from the crate as the role allows, and as loot. `pickup` ("Pick up only"): never from the crate, but anyone may pick them up from the ground, the dead and vehicles, whatever the role and also with `arsenal.guardPickups` on, so players can use enemy weapons and their ammo when their own run short. `block`: weapons of a hostile faction and their ammo may not be taken or carried, loot included |
 | `arsenal.enemyClothing` | `allow` | `block`: the same for uniforms, vests and helmets; backpacks stay free |
 | `sources.roles`, `sources.kits`, `sources.itemRules` | `qm` | Which mod provides roles, base kits and item rules: `qm` or the ID of another mod that registered as provider ([API.md](API.md)) |
+| `sources.groups` | `vanilla` | Who owns the groups and their frequencies: `vanilla` (the scenario or a group mod such as GTG Groups and Radios; QM only tunes radios back to the group frequency) or `muster` (QM Muster builds the groups of groups.json, see [QM Muster: groups and radio](#qm-muster-groups-and-radio)) |
 | `sources.itemRuleFallback` | `lockAll` | If the item rule provider is missing: `lockAll` (crates show nothing), `qm` (whitelist.json) or `unfiltered` |
 
 **Mission header:** `m_sQM_RespawnPoints` (comma-separated entity names) in `game.gameProperties.missionHeader` of the server config overrides `spawn.respawnPoints`, for one scenario without touching quartermaster.json.
@@ -222,6 +223,41 @@ A single locker can serve one faction only, or only some roles. Empty settings (
 - A dedicated server saves on shutdown by itself. Start it with `-loadSessionSave` to continue the last save; without it the server starts a new playthrough, and QM drops the stored settings (`QM_LockerStore_Cleared` in the log).
 - After loading, the log shows `QM_LockerStore_Applied: settings of N lockers restored`. Entries for lockers that no longer exist are removed a minute later (`QM_LockerStore_Pruned`).
 - Without the vanilla persistence system (`QM_LockerStore_Off`), changes last until the restart. Other persistence mods can store the settings themselves with `QM_Api.GetLockerState` and `SetLockerState` ([API.md](API.md)).
+
+## QM Muster: groups and radio
+
+**Quartermaster - Muster** is a second add-on on top of QM Core. Its first part builds fixed groups with names, sizes and radio frequencies, and can limit a group to listed players. Players still pick their group in the vanilla group menu. It replaces group mods such as GTG Groups and Radios; do not run both.
+
+1. Add **Quartermaster - Muster** to the server's mod list (it needs QM Core).
+2. Write `$profile:Quartermaster/groups.json` ([examples/groups.json](examples/groups.json)).
+3. Set `"sources": {"groups": "muster"}` in quartermaster.json. Without it Muster does nothing, so a loaded Muster never takes groups from the scenario or another mod by accident.
+
+```json
+{
+  "version": 1,
+  "replaceVanillaGroups": true,
+  "allowPlayerGroups": false,
+  "groups": [
+    { "id": "hq", "faction": "US", "name": "TF-OPZ", "description": "Overall command", "size": 3,
+      "frequenciesMHz": [48.0, 32.0], "allowedIdentities": ["<identity-id>"] },
+    { "id": "alpha", "faction": "US", "name": "Alfa", "description": "Rifle squad", "size": 20,
+      "frequenciesMHz": [40.0, 49.0] }
+  ]
+}
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `replaceVanillaGroups` | `true` | At game start, the scenario's empty groups of every faction named in the file are removed, so only the file's groups are left |
+| `allowPlayerGroups` | `false` | `false`: players cannot create groups of their own in the group menu |
+| `groups[].id` | – | Unique ID, for the log |
+| `groups[].faction` | – | Faction key, for example `US`. A faction that is not in the scenario skips the group with a warning |
+| `groups[].name`, `description` | – | Shown in the group menu as the group's name and description |
+| `groups[].size` | the group prefab's | Most members |
+| `groups[].frequenciesMHz` | the vanilla frequency | Channel 1, 2, …: after a spawn, a locker loadout and a group change, QM tunes as many channels of the player's radio as the radio has (needs `radio.retuneAfterLoadout`, on by default). The first frequency is also the group's frequency in the vanilla menus |
+| `groups[].allowedIdentities` | `[]` (everyone of the faction) | Only these players may join: Identity IDs, on a server without backend connection player names. Others are refused with a notice, also if the request does not come from the menu, and vanilla never puts anyone into such a group on its own |
+
+The groups stay when empty. Check the log after a start: `QM_Muster_GroupsBuilt` names how many groups were built and how many scenario groups were removed; `QM_Group_Refused` names a player who was not on a list. The slot list (ORBAT: players put into squad and role by Identity ID) is the next part of QM Muster.
 
 ## Quartermaster in the Game Master
 

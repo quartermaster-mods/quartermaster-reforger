@@ -8,6 +8,11 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Quartermaster - Muster** (new add-on on top of QM Core), first part: fixed groups from `groups.json` with names, descriptions, sizes and several radio frequencies, built at game start. With `"sources": {"groups": "muster"}` in quartermaster.json. `replaceVanillaGroups` removes the scenario's empty groups, `allowPlayerGroups` closes new player groups, `allowedIdentities` lets only listed players join (the server refuses everyone else with a notice, and vanilla never puts anyone into such a group on its own). The radio of a player is tuned to every frequency of the group, as many channels as it has.
+- `sources.groups` in quartermaster.json (default `vanilla`: the scenario or a group mod owns the groups, as before).
+
 ### Fixed
 
 - The category bar also shows next to an arsenal crate opened by double click in the inventory, and hides when that crate is closed.
