@@ -6,6 +6,9 @@
 //! Leadership stays with CSI: squad and team leader icons come from the group and rank above the override.
 class QM_CSIIcons
 {
+	//! Players whose icon QM set: only theirs is cleared again, an icon chosen in CSI itself stays
+	protected static ref set<int> s_aIconSet;
+
 	//------------------------------------------------------------------------------------------------
 	//! \return CSI's override icon for a vanilla role label (roles.json iconLabel); AUTO for the rest, which
 	//! CSI then works out from the gear (CSI_ClientSystem.c:207-212)
@@ -53,6 +56,16 @@ class QM_CSIIcons
 		if (role)
 			label = role.m_sIconLabel;
 
+		if (!s_aIconSet)
+			s_aIconSet = new set<int>();
+
+		if (role)
+			s_aIconSet.Insert(playerId);
+		else if (!s_aIconSet.Contains(playerId))
+			return;
+		else
+			s_aIconSet.RemoveItem(playerId);
+
 		broadcast.UpdatePlayerOverrideIcon(playerId, IconFor(label));
 	}
 }
@@ -87,6 +100,15 @@ modded class SCR_BaseGameMode
 		if (System.GetCLIParam("qmSelfTest", value))
 			GetGame().GetCallqueue().CallLater(QM_CSISelfTest, 3000, false);
 #endif
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every spawn: a role that does not come from a QM slot (a CMA kit) raises no QM role event
+	override void OnPlayerSpawnFinalize_S(SCR_SpawnRequestComponent requestComponent, SCR_SpawnHandlerComponent handlerComponent, SCR_SpawnData data, IEntity entity)
+	{
+		super.OnPlayerSpawnFinalize_S(requestComponent, handlerComponent, data, entity);
+		if (IsMaster() && requestComponent)
+			QM_CSIIcons.Apply(requestComponent.GetPlayerId());
 	}
 
 #ifdef QM_SELFTEST
