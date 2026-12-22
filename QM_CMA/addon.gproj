@@ -3,7 +3,7 @@ GameProject {
  GUID "6B2C3A1EC232010E"
  TITLE "Quartermaster - CMA Compat"
  Dependencies {
-  "6B036E8CE0976D25" "58D0FB3206B6F859" "6AD6C63AAC2A63D1"
+  "6B036E23C9D5EFD9" "58D0FB3206B6F859"
  }
  Configurations {
   GameProjectConfig PC {
