@@ -80,17 +80,36 @@ class QM_CMARoleProvider : QM_RoleProvider
 		string factionKey = loadout.GetFactionKey();
 		array<ref QM_Role> roles = {};
 		own.GetRoles(roles);
-		foreach (QM_Role role : roles)
+		QM_Role match = PickRole(roles, label, factionKey);
+		if (match)
 		{
-			if (role.m_bActive && role.m_sIconLabel == label && (role.m_sFaction == factionKey || role.m_sFaction == QM_RoleStore.ANY_FACTION))
-			{
-				Report(playerId, string.Format("CMA kit, role %1 (%2), faction %3: QM role %4", cmaRole, label, factionKey, role.m_sId));
-				return role.m_sId;
-			}
+			Report(playerId, string.Format("CMA kit, role %1 (%2), faction %3: QM role %4", cmaRole, label, factionKey, match.m_sId));
+			return match.m_sId;
 		}
 
 		Report(playerId, string.Format("CMA kit, role %1 (%2), faction %3: no active QM role with that label", cmaRole, label, factionKey));
 		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return the active role with the label: one of the faction before one for every faction ("*"). A role only a
+	//! Game Master may give (gmOnly) never comes from a kit.
+	static QM_Role PickRole(notnull array<ref QM_Role> roles, string label, string factionKey)
+	{
+		QM_Role general;
+		foreach (QM_Role role : roles)
+		{
+			if (!role.m_bActive || role.m_bGmOnly || role.m_sIconLabel != label)
+				continue;
+
+			if (role.m_sFaction == factionKey)
+				return role;
+
+			if (!general && role.m_sFaction == QM_RoleStore.ANY_FACTION)
+				general = role;
+		}
+
+		return general;
 	}
 
 	protected ref map<int, string> m_mReported = new map<int, string>();
@@ -137,5 +156,45 @@ modded class SCR_BaseGameMode
 	{
 		QM_Api.RegisterProvider(QM_SourceRegistry.SUBSYSTEM_ROLES, QM_CMARoleProvider.ID, new QM_CMARoleProvider());
 		super.OnGameStart();
+
+#ifdef QM_SELFTEST
+		string value;
+		if (IsMaster() && System.GetCLIParam("qmSelfTest", value))
+			GetGame().GetCallqueue().CallLater(QM_CMASelfTest, 3000, false);
+#endif
 	}
+
+#ifdef QM_SELFTEST
+	//------------------------------------------------------------------------------------------------
+	//! A kit's role: never gmOnly or inactive, the faction's own before "*"
+	protected void QM_CMASelfTest()
+	{
+		array<ref QM_Role> roles = {};
+		roles.Insert(QM_CMATestRole("commander", "US", true, true));
+		roles.Insert(QM_CMATestRole("off", "US", false, false));
+		roles.Insert(QM_CMATestRole("general", "*", true, false));
+		roles.Insert(QM_CMATestRole("sl", "US", true, false));
+
+		QM_Role own = QM_CMARoleProvider.PickRole(roles, "ROLE_LEADER", "US");
+		QM_Role general = QM_CMARoleProvider.PickRole(roles, "ROLE_LEADER", "USSR");
+		QM_Role none = QM_CMARoleProvider.PickRole(roles, "ROLE_MEDIC", "US");
+		bool ok = own && own.m_sId == "sl" && general && general.m_sId == "general" && !none;
+		if (ok)
+			QM_Log.Info("Test", "QM_SelfTest_CMA", "kit role: own faction, then any, never gmOnly");
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "cma: wrong role for a kit");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected QM_Role QM_CMATestRole(string id, string factionKey, bool active, bool gmOnly)
+	{
+		QM_Role role = new QM_Role();
+		role.m_sId = id;
+		role.m_sFaction = factionKey;
+		role.m_sIconLabel = "ROLE_LEADER";
+		role.m_bActive = active;
+		role.m_bGmOnly = gmOnly;
+		return role;
+	}
+#endif
 }
