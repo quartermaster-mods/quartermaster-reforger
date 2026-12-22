@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "helicopters",
+      "name": "Helicopters",
+      "faction": "*",
+      "vehicles": ["Prefabs/Vehicles/Helicopters/"],
+      "roles": ["pilot"],
+      "limit": 4
+    },
+    {
+      "id": "armed_humvee",
+      "name": "Armed Humvees",
+      "faction": "US",
+      "vehicles": ["{4A71F755A4513227}Prefabs/Vehicles/Wheeled/M998/M1025.et"],
+      "limit": 2
+    }
+  ]
+}

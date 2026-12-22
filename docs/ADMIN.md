@@ -259,6 +259,33 @@ A single locker can serve one faction only, or only some roles. Empty settings (
 
 The groups stay when empty. Check the log after a start: `QM_Muster_GroupsBuilt` names how many groups were built and how many scenario groups were removed; `QM_Group_Refused` names a player who was not on a list. The slot list (ORBAT: players put into squad and role by Identity ID) is the next part of QM Muster.
 
+### Vehicles per faction and role
+
+QM Muster also limits which vehicles players request at vehicle depots (and every other spawner that offers entities from a catalog): `$profile:Quartermaster/vehicles.json` ([examples/vehicles.json](examples/vehicles.json)). Without the file nothing changes. It works with any `sources.groups`. Vehicles placed by the Game Master or the mission are neither limited nor counted.
+
+```json
+{
+  "version": 1,
+  "rules": [
+    { "id": "helicopters", "name": "Helicopters", "faction": "US", "vehicles": ["Prefabs/Vehicles/Helicopters/"],
+      "roles": ["pilot"], "limit": 4 },
+    { "id": "armed_humvee", "faction": "*", "vehicles": ["{4A71F755A4513227}Prefabs/Vehicles/Wheeled/M998/M1025.et"],
+      "limit": 2 }
+  ]
+}
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `id` | – | Unique ID |
+| `name` | the ID | Shown in the notice a refused player gets |
+| `faction` | `*` | Faction key; `*` is every faction, each counted on its own |
+| `vehicles` | – | A prefab with its GUID (`{…}Prefabs/….et`) covers it and every prefab made from it; text without GUID matches part of the path, case ignored (`Prefabs/Vehicles/Helicopters/` is every vanilla helicopter) |
+| `roles` | `[]` (every role) | QM role IDs that may request these vehicles |
+| `limit` | none | Most vehicles of the rule at once per faction; one rule with several vehicles is a shared limit. A destroyed or deleted vehicle frees its place |
+
+A vehicle can fall under several rules; each must allow it. The server refuses with a notice ("Your role may not request Helicopters.", "Helicopters: limit reached (4 in use)."). The depot still shows the vehicle; the refusal comes when it is requested. The log line is `QM_Vehicle_Refused`. QM reads vehicles.json at the first request after the server start.
+
 ## Quartermaster in the Game Master
 
 Admins (and with `gm.settingsAccess` `both` also Game Masters with the right `settings`) find two QM pages in the vanilla game settings of the editor, and a "Quartermaster" button in the editor toolbar.
