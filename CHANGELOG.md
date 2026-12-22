@@ -12,6 +12,7 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
 - **Quartermaster - Muster** (new add-on on top of QM Core), first part: fixed groups from `groups.json` with names, descriptions, sizes and several radio frequencies, built at game start. With `"sources": {"groups": "muster"}` in quartermaster.json. `replaceVanillaGroups` removes the scenario's empty groups, `allowPlayerGroups` closes new player groups, `allowedIdentities` lets only listed players join (the server refuses everyone else with a notice, and vanilla never puts anyone into such a group on its own). The radio of a player is tuned to every frequency of the group, as many channels as it has.
 - **Quartermaster - Vehicles** (new add-on on top of QM Core): vehicles per faction and role with limits, from `vehicles.json`. A rule names vehicles by prefab (its children included) or by part of the path, the roles that may request them and how many may exist at once per faction. Checked on the server at vehicle depots; a refused player gets a notice. Vehicles of the Game Master and the mission are not touched.
+- **Quartermaster - CSI** (new add-on for QM Core and Coalition Squad Interface): CSI's squad display shows the QM role (RTO, engineer, AT, sniper, grenadier, MG, medic, from the role's `iconLabel`) instead of guessing it from the gear. Set again after a group change.
 - `sources.groups` in quartermaster.json (default `vanilla`: the scenario or a group mod owns the groups, as before).
 
 ### Fixed

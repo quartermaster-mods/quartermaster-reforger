@@ -286,6 +286,12 @@ The groups stay when empty. Check the log after a start: `QM_Muster_GroupsBuilt`
 
 A vehicle can fall under several rules; each must allow it. The server refuses with a notice ("Your role may not request Helicopters.", "Helicopters: limit reached (4 in use)."). The depot still shows the vehicle; the refusal comes when it is requested. The log line is `QM_Vehicle_Refused`. QM reads vehicles.json at the server start.
 
+## QM CSI: role icons in Coalition Squad Interface
+
+**Quartermaster - CSI** connects QM Core with Coalition Squad Interface: CSI's squad display shows the QM role of each player, and the icon does not change when the player picks up other gear. Add it after both mods; nothing to configure.
+
+The icon follows the role's `iconLabel` in roles.json: `ROLE_RADIOOPERATOR` RTO, `ROLE_SAPPER` engineer, `ROLE_ANTITANK` AT, `ROLE_SHARPSHOOTER` sniper, `ROLE_GRENADIER` grenadier, `ROLE_MACHINEGUNNER` MG, `ROLE_MEDIC` medic. Other roles (rifleman, squad leader) keep CSI's own choice from the gear. Squad and team leader icons stay with CSI. QM sets the icon when the role spawns, when a locker loadout changes the role and after a group change; a squad leader can still change it by hand in between. The add-on uses CSI internals and may need an update after a CSI update.
+
 ## Quartermaster in the Game Master
 
 Admins (and with `gm.settingsAccess` `both` also Game Masters with the right `settings`) find two QM pages in the vanilla game settings of the editor, and a "Quartermaster" button in the editor toolbar.
