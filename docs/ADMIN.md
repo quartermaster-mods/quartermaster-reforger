@@ -286,6 +286,21 @@ The groups stay when empty. Check the log after a start: `QM_Muster_GroupsBuilt`
 
 A vehicle can fall under several rules; each must allow it. The server refuses with a notice ("Your role may not request Helicopters.", "Helicopters: limit reached (4 in use)."). The depot and the build menu still show the vehicle; the refusal comes when it is requested or placed. Every request is logged as `QM_Vehicle_Request` (prefab and result). QM reads vehicles.json at the server start.
 
+## QM CMA: Congos Mission Architect role kits
+
+Add-on "Quartermaster - CMA Compat" (QMCMA), for QM Core; it works with Congos Mission Architect (CMA) without a hard dependency. Who is in charge of the deploy menu's roles is the admin's choice, in quartermaster.json:
+
+```json
+"sources": { "roles": "cma" }
+```
+
+| `sources.roles` | Deploy menu | Arsenal |
+| --- | --- | --- |
+| `qm` (default) | QM roles; CMA's role kits stay hidden for factions with QM roles | QM rules with the role's profile |
+| `cma` | No QM roles: each faction's own loadouts and CMA's role kits (CMA's lock and role filter apply); the vanilla "Save loadout" comes back, with CMA's "/ role kit" for Game Masters and admins | QM rules without a role profile (the faction's), as with `roles.enabled: false` |
+
+Without CMA loaded, `cma` simply means no QM roles. Planned: a third way where the QM role is chosen as usual and CMA's kit for that role is worn.
+
 ## QM CSI: role icons in Coalition Squad Interface
 
 **Quartermaster - CSI Compat** connects QM Core with Coalition Squad Interface: CSI's squad display shows the QM role of each player, and the icon does not change when the player picks up other gear. Add it after both mods; nothing to configure.
