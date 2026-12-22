@@ -242,10 +242,11 @@ class QM_ArsenalSearchBar
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The topmost widget above the view: the inventory menu's root frame
+	//! The topmost widget above the view below the workspace: the inventory menu's root frame. The workspace is a
+	//! parent too (client log 20 December 2026: the walk ended at 'Game workspace', so no column was built).
 	protected static Widget MenuRootOf(Widget w)
 	{
-		while (w && w.GetParent())
+		while (w && w.GetParent() && !WorkspaceWidget.Cast(w.GetParent()))
 		{
 			w = w.GetParent();
 		}
