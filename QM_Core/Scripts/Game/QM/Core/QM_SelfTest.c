@@ -1551,8 +1551,14 @@ class QM_SelfTest
 		bool bothWithout = QM_ArsenalFilter.Matches(US_M16) && QM_ArsenalFilter.Matches(USSR_AK74);
 		QM_ArsenalFilter.Reset();
 
-		string result = string.Format("names '%1' and '%2'; search m16 keeps the M16: %3, drops the AK-74: %4; empty search keeps both: %5", m16Name, akName, m16Kept, akDropped, bothWithout);
-		if (m16Kept && akDropped && bothWithout && !m16Name.Contains("rifle_m16"))
+		// The numbers in the category bar
+		QM_ArsenalFilter.NoteListed(US_M16);
+		QM_ArsenalFilter.NoteListed(USSR_AK74);
+		bool counted = QM_ArsenalFilter.Count(QM_ArsenalFilter.ALL) == 2 && QM_ArsenalFilter.Count(QM_ItemCategory.RIFLE) == 2 && QM_ArsenalFilter.Count(QM_ItemCategory.MG) == 0;
+		QM_ArsenalFilter.Reset();
+
+		string result = string.Format("names '%1' and '%2'; search m16 keeps the M16: %3, drops the AK-74: %4; empty search keeps both: %5; counts %6", m16Name, akName, m16Kept, akDropped, bothWithout, counted);
+		if (m16Kept && akDropped && bothWithout && counted && !m16Name.Contains("rifle_m16"))
 			QM_Log.Info("Test", "QM_SelfTest_ArsenalSearch", result);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "arsenal search case: " + result);

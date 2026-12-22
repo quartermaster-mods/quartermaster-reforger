@@ -8,7 +8,7 @@
 //! the inventory menu that listens to GetOnSearch().
 //! Left of the crate view stands the category bar: a column of vanilla text buttons (WLib_ButtonText.layout,
 //! SCR_ButtonTextComponent made toggleable, SCR_ButtonBaseComponent.c:226-247), one per group with items in the open
-//! crates. The view clips what lies outside it (tested 9 December 2026), so the column hangs in the inventory menu's
+//! crates, with their number. The view clips what lies outside it (tested 9 December 2026), so the column hangs in the inventory menu's
 //! root and is placed by the view's screen position, as SCR_WidgetHighlightUIComponent.c:64-67 places a highlight.
 //! One column per menu, next to the arsenal view shown last. The active group
 //! is toggled on; a click selects its group; Ctrl+F / L3 steps through the same groups, so the bar follows.
@@ -156,7 +156,8 @@ class QM_ArsenalSearchBar
 		int index;
 		foreach (string group : groups)
 		{
-			if (group != active && !QM_ArsenalFilter.HasAny(group))
+			int count = QM_ArsenalFilter.Count(group);
+			if (group != active && group != QM_ArsenalFilter.ALL && count == 0)
 				continue;
 
 			Widget button = GetGame().GetWorkspace().CreateWidgets(BUTTON_LAYOUT, bar);
@@ -172,7 +173,7 @@ class QM_ArsenalSearchBar
 			if (!comp)
 				continue;
 
-			comp.SetText(QM_Text.Get("QM_Filter_" + group));
+			comp.SetText(QM_Text.Get("QM_Filter_" + group) + "  " + count.ToString());
 			comp.SetToggleable(true);
 			comp.SetToggled(group == active, false, false, true);
 			comp.SetData(new QM_ArsenalGroupData(group));

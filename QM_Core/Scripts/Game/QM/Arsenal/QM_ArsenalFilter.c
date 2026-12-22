@@ -223,26 +223,28 @@ class QM_ArsenalFilter
 	//! Has a group items in the open crates? The search text does not count, so the bar stays the same while typing
 	static bool HasAny(string group)
 	{
-		if (group == ALL)
-			return true;
+		return group == ALL || Count(group) > 0;
+	}
 
+	//------------------------------------------------------------------------------------------------
+	//! How many different items the group shows in the open crates, a weapon group with its magazines; the search
+	//! text does not count
+	static int Count(string group)
+	{
 		if (!s_Listed)
-			return false;
+			return 0;
 
 		string previous = s_sGroup;
 		Select(group);
-		bool found;
+		int count;
 		foreach (ResourceName prefab : s_Listed)
 		{
 			if (MatchesGroup(prefab))
-			{
-				found = true;
-				break;
-			}
+				count++;
 		}
 
 		Select(previous);
-		return found;
+		return count;
 	}
 
 	//------------------------------------------------------------------------------------------------
