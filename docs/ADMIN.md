@@ -261,7 +261,7 @@ The groups stay when empty. Check the log after a start: `QM_Muster_GroupsBuilt`
 
 ## QM Vehicles: vehicles per faction and role
 
-**Quartermaster - Vehicles** is an add-on on top of QM Core (QM Muster is not needed). It limits which vehicles players request at vehicle depots (and every other spawner that offers entities from a catalog): `$profile:Quartermaster/vehicles.json` ([examples/vehicles.json](examples/vehicles.json)). Without the file nothing changes. Vehicles placed by the Game Master or the mission are neither limited nor counted.
+**Quartermaster - Vehicles** is an add-on on top of QM Core (QM Muster is not needed). It limits which vehicles players request at vehicle depots (and every other spawner that offers entities from a catalog) and place in the building mode of service points such as vehicle maintenance: `$profile:Quartermaster/vehicles.json` ([examples/vehicles.json](examples/vehicles.json)). Without the file nothing changes. Vehicles placed by the Game Master or the mission are neither limited nor counted.
 
 ```json
 {
@@ -284,7 +284,7 @@ The groups stay when empty. Check the log after a start: `QM_Muster_GroupsBuilt`
 | `roles` | `[]` (every role) | QM role IDs that may request these vehicles |
 | `limit` | none | Most vehicles of the rule at once per faction; one rule with several vehicles is a shared limit. A destroyed or deleted vehicle frees its place |
 
-A vehicle can fall under several rules; each must allow it. The server refuses with a notice ("Your role may not request Helicopters.", "Helicopters: limit reached (4 in use)."). The depot still shows the vehicle; the refusal comes when it is requested. The log line is `QM_Vehicle_Refused`. QM reads vehicles.json at the server start.
+A vehicle can fall under several rules; each must allow it. The server refuses with a notice ("Your role may not request Helicopters.", "Helicopters: limit reached (4 in use)."). The depot and the build menu still show the vehicle; the refusal comes when it is requested or placed. Every request is logged as `QM_Vehicle_Request` (prefab and result). QM reads vehicles.json at the server start.
 
 ## QM CSI: role icons in Coalition Squad Interface
 

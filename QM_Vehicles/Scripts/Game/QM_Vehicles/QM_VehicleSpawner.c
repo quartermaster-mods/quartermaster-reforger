@@ -21,7 +21,9 @@ modded class SCR_CatalogEntitySpawnerComponent
 
 		ResourceName prefab = entityEntry.GetPrefab();
 		string key, p1, p2;
-		if (!rules.MayRequest(prefab, factionKey, QM_Api.GetRoleId(userId), key, p1, p2))
+		bool allowed = rules.MayRequest(prefab, factionKey, QM_Api.GetRoleId(userId), key, p1, p2);
+		QM_Log.Info("Vehicles", "QM_Vehicle_Request", string.Format("player %1 (%2, role '%3') asks for %4: %5", userId, factionKey, QM_Api.GetRoleId(userId), prefab, allowed));
+		if (!allowed)
 		{
 			QM_Log.Info("Vehicles", "QM_Vehicle_Refused", string.Format("player %1 (%2, role '%3'): %4 %5", userId, factionKey, QM_Api.GetRoleId(userId), key, p1));
 			QM_LockerService.Notify(userId, key, p1, p2);
