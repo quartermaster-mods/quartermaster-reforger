@@ -282,13 +282,13 @@ class QM_RuleStore
 			"  \"help\": [",
 			"    \"This file has no rules yet: every role may take what its faction's arsenal offers. QM does not overwrite it.\",",
 			"    \"profiles: what a role may take from arsenal crates. roles.json names each role's profile in its whitelist field.\",",
+			"    \"unclassified: allow or deny for items no arsenal lists (animation items of mods). Without the key: deny, but allowed while QM roles are off.\",",
 			"    \"factionDefaults: the profile for roles without one of their own, per faction key, or * for all factions.\",",
 			"    \"extraItems: items of other factions or mods per faction key. Example: US: [USSR:rifle] adds the USSR rifles to the US crates.\",",
 			"    \"Keep the file valid JSON (no comma after the last entry), else QM ignores all of it. Restart the server after a change.\",",
 			"    \"Full example and reference: https://github.com/quartermaster-mods/quartermaster-reforger (docs/examples/whitelist.json, docs/ADMIN.md)\"",
 			"  ],",
 			"  \"version\": 1,",
-			"  \"unclassified\": \"deny\",",
 			"  \"profiles\": {},",
 			"  \"factionDefaults\": {},",
 			"  \"extraItems\": {}",
@@ -300,6 +300,25 @@ class QM_RuleStore
 
 		file.Close();
 		QM_Log.Info("Arsenal", "QM_Whitelist_Created", "whitelist.json created without rules; see its help lines");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Up to 1.9.10 QM itself wrote "unclassified": "deny" into the starter file, which then read as the admin's
+	//! choice from the second start on and refused helper items with QM roles off. Such a file is known by its first
+	//! help line and by the missing line about "unclassified".
+	protected static bool IsOldStarterFile(notnull JsonLoadContext context)
+	{
+		array<string> help = {};
+		if (!context.ReadValue("help", help) || !help || help.IsEmpty() || !help[0].StartsWith("This file has no rules yet"))
+			return false;
+
+		foreach (string line : help)
+		{
+			if (line.StartsWith("unclassified"))
+				return false;
+		}
+
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -327,7 +346,7 @@ class QM_RuleStore
 			if (unclassified == UNCLASSIFIED_DENY || unclassified == UNCLASSIFIED_ALLOW)
 			{
 				m_sUnclassified = unclassified;
-				m_bUnclassifiedSet = true;
+				m_bUnclassifiedSet = unclassified == UNCLASSIFIED_ALLOW || !IsOldStarterFile(context);
 			}
 			else
 				QM_Log.Warn("Arsenal", "QM_Whitelist_Invalid", string.Format("unclassified '%1' is unknown, using '%2'", unclassified, m_sUnclassified));
