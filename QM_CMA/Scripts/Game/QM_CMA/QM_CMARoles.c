@@ -43,15 +43,26 @@ class QM_CMARoleProvider : QM_RoleProvider
 		if (!loadoutManager)
 			return string.Empty;
 
-		SCR_FactionPlayerLoadout loadout = SCR_FactionPlayerLoadout.Cast(loadoutManager.GetPlayerLoadout(playerId));
+		SCR_BasePlayerLoadout any = loadoutManager.GetPlayerLoadout(playerId);
+		SCR_FactionPlayerLoadout loadout = SCR_FactionPlayerLoadout.Cast(any);
 		if (!loadout || loadout.ClassName() != "CMA_KitLoadout")
+		{
+			string kind = "none";
+			if (any)
+				kind = any.ClassName();
+
+			Report(playerId, "loadout " + kind + ", not a CMA kit");
 			return string.Empty;
+		}
 
 		int cmaRole;
-		GetGame().GetScriptModule().Call(loadout, "CMA_Role", false, cmaRole);
+		bool called = GetGame().GetScriptModule().Call(loadout, "CMA_Role", false, cmaRole);
 		string label = LabelOf(cmaRole);
 		if (label.IsEmpty())
+		{
+			Report(playerId, string.Format("CMA kit, role %1 (call %2): no matching label", cmaRole, called));
 			return string.Empty;
+		}
 
 		QM_RoleProvider own = QM_RoleProvider.Cast(QM_SourceRegistry.GetById(QM_SourceRegistry.SUBSYSTEM_ROLES, QM_SourceRegistry.OWN));
 		if (!own)
@@ -63,10 +74,27 @@ class QM_CMARoleProvider : QM_RoleProvider
 		foreach (QM_Role role : roles)
 		{
 			if (role.m_bActive && role.m_sIconLabel == label && (role.m_sFaction == factionKey || role.m_sFaction == QM_RoleStore.ANY_FACTION))
+			{
+				Report(playerId, string.Format("CMA kit, role %1 (%2), faction %3: QM role %4", cmaRole, label, factionKey, role.m_sId));
 				return role.m_sId;
+			}
 		}
 
+		Report(playerId, string.Format("CMA kit, role %1 (%2), faction %3: no active QM role with that label", cmaRole, label, factionKey));
 		return string.Empty;
+	}
+
+	protected ref map<int, string> m_mReported = new map<int, string>();
+
+	//------------------------------------------------------------------------------------------------
+	//! Logs the answer for a player when it changes (the arsenal asks often)
+	protected void Report(int playerId, string text)
+	{
+		if (m_mReported.Get(playerId) == text)
+			return;
+
+		m_mReported.Set(playerId, text);
+		QM_Log.Info("CMA", "QM_CMA_Role", string.Format("player %1: %2", playerId, text));
 	}
 
 	//------------------------------------------------------------------------------------------------
