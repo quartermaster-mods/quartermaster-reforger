@@ -24,6 +24,14 @@ class QM_RoleProvider : QM_Provider
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The roles whose arsenal profiles QM loads (QM_RuleStore); by default the deploy menu's roles. A provider that
+	//! offers no slots but names roles through GetPlayerRoleId returns those here.
+	void GetProfileRoles(notnull array<ref QM_Role> outRoles)
+	{
+		GetRoles(outRoles);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The role of a player who did not spawn from a QM role slot (for example from another mod's kit), for the
 	//! arsenal profile; empty for none. Every machine asks for its own player, the server for anyone.
 	string GetPlayerRoleId(int playerId)

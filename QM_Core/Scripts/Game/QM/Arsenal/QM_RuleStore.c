@@ -370,7 +370,7 @@ class QM_RuleStore
 		array<ref QM_Role> roles = {};
 		QM_RoleProvider provider = QM_SourceRegistry.GetRoles();
 		if (provider)
-			provider.GetRoles(roles);
+			provider.GetProfileRoles(roles);
 
 		foreach (QM_Role role : roles)
 		{

@@ -23,6 +23,15 @@ class QM_CMARoleProvider : QM_RoleProvider
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The arsenal profiles of every roles.json role stay loaded: a kit's player gets one (GetPlayerRoleId)
+	override void GetProfileRoles(notnull array<ref QM_Role> outRoles)
+	{
+		QM_RoleProvider own = QM_RoleProvider.Cast(QM_SourceRegistry.GetById(QM_SourceRegistry.SUBSYSTEM_ROLES, QM_SourceRegistry.OWN));
+		if (own)
+			own.GetRoles(outRoles);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Roles of roles.json still name the arsenal profiles a kit's player gets (GetPlayerRoleId)
 	override QM_Role FindRole(string roleId)
 	{
