@@ -24,10 +24,24 @@ modded class SCR_PlayerControllerGroupComponent
 		if (provider.MayJoin(playerID, group, reason))
 			return true;
 
+		// The menus and the invite check call this too, several times per click: tell the player once per few seconds
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (playerID == m_iQM_LastRefusedPlayer && now - m_fQM_LastRefusedAt < QM_REFUSAL_REPEAT_MS)
+			return false;
+
+		m_iQM_LastRefusedPlayer = playerID;
+		m_fQM_LastRefusedAt = now;
 		QM_Log.Info("Groups", "QM_Group_Refused", string.Format("player %1 may not join group %2 (%3): %4", playerID, group.GetGroupID(), group.GetCustomName(), reason));
+		// Hints are hidden behind the deploy menu; the vanilla notification ("request refused") shows there.
+		// SCR_NotificationsComponent.c:240, same call as SCR_PlayerControllerGroupComponent.RPC_CancelJoinPrivateGroup
+		SCR_NotificationsComponent.SendToPlayer(playerID, ENotification.GROUPS_REQUEST_DENIED);
 		QM_LockerService.Notify(playerID, "QM_Group_NotOnList", group.GetCustomName());
 		return false;
 	}
+
+	protected static const float QM_REFUSAL_REPEAT_MS = 3000;
+	protected int m_iQM_LastRefusedPlayer = -1;
+	protected float m_fQM_LastRefusedAt;
 }
 
 //------------------------------------------------------------------------------------------------
