@@ -41,8 +41,8 @@ class QM_Radio
 
 	//------------------------------------------------------------------------------------------------
 	//! Puts channel 1, 2, ... on the group's frequencies, as many as the group lists and the radio has.
-	//! A vanilla group has one frequency (SCR_AIGroup.GetRadioFrequency, line 1594); predefined QM groups (M7)
-	//! will list more through the group provider.
+	//! A vanilla group has one frequency (SCR_AIGroup.GetRadioFrequency, line 1594); a group provider such as QM
+	//! Muster lists more (QM_GroupProvider.GetFrequencies).
 	//! \param group the player's group; null: looked up through the groups manager
 	static void Retune(notnull IEntity character, int playerId, string reason, SCR_AIGroup group = null)
 	{
@@ -57,7 +57,10 @@ class QM_Radio
 			return;
 
 		array<int> frequencies = {};
-		if (group.GetRadioFrequency() > 0)
+		QM_GroupProvider provider = QM_SourceRegistry.GetGroups();
+		if (provider)
+			provider.GetFrequencies(group, frequencies);
+		else if (group.GetRadioFrequency() > 0)
 			frequencies.Insert(group.GetRadioFrequency());
 
 		if (frequencies.IsEmpty())

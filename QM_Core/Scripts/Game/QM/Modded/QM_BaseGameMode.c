@@ -39,6 +39,10 @@ modded class SCR_BaseGameMode
 		QM_RoleService.PublishRoles();
 		QM_SpawnService.Init();
 		QM_Radio.Init();
+		QM_GroupProvider groups = QM_SourceRegistry.GetGroups();
+		if (groups)
+			groups.OnGameStart();
+
 		QM_LoadoutApplier.EnsureStorageTypes();
 		QM_ItemDatabase.Get();
 		QM_RuleStore.WriteStarterFile();

@@ -6,9 +6,22 @@ class QM_SourceRegistry
 	static const string SUBSYSTEM_ROLES = "roles";
 	static const string SUBSYSTEM_KITS = "kits";
 	static const string SUBSYSTEM_ITEM_RULES = "itemRules";
+	static const string SUBSYSTEM_GROUPS = "groups";
 
 	//! ID of QM's own provider in every subsystem
 	static const string OWN = "qm";
+	//! ID of the groups source QM ships: the game mode or a group mod own the groups
+	static const string VANILLA = "vanilla";
+
+	//------------------------------------------------------------------------------------------------
+	//! The source a subsystem falls back to: "vanilla" for groups, "qm" for the rest
+	static string OwnId(string subsystem)
+	{
+		if (subsystem == SUBSYSTEM_GROUPS)
+			return VANILLA;
+
+		return OWN;
+	}
 
 	//! subsystem -> provider ID -> provider
 	protected static ref map<string, ref map<string, ref QM_Provider>> s_mProviders;
@@ -80,9 +93,9 @@ class QM_SourceRegistry
 				instead = string.Format("sources.itemRuleFallback '%1' applies", QM_Config.Get().m_sItemRuleFallback);
 
 			QM_Log.Warn("Api", "QM_Source_Missing", string.Format("sources.%1 is '%2', but no such provider is registered; %3", subsystem, id, instead));
-			id = OWN;
+			id = OwnId(subsystem);
 		}
-		else if (id != OWN)
+		else if (id != OwnId(subsystem))
 		{
 			QM_Log.Info("Api", "QM_Source_Selected", string.Format("sources.%1: %2", subsystem, providers.Get(id).GetDisplayName()));
 		}
@@ -101,6 +114,12 @@ class QM_SourceRegistry
 	static QM_KitProvider GetKits()
 	{
 		return QM_KitProvider.Cast(Get(SUBSYSTEM_KITS));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static QM_GroupProvider GetGroups()
+	{
+		return QM_GroupProvider.Cast(Get(SUBSYSTEM_GROUPS));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -138,5 +157,6 @@ class QM_SourceRegistry
 		Register(SUBSYSTEM_ROLES, OWN, new QM_OwnRoleProvider());
 		Register(SUBSYSTEM_KITS, OWN, new QM_OwnKitProvider());
 		Register(SUBSYSTEM_ITEM_RULES, OWN, new QM_OwnItemRuleProvider());
+		Register(SUBSYSTEM_GROUPS, VANILLA, new QM_GroupProvider());
 	}
 }

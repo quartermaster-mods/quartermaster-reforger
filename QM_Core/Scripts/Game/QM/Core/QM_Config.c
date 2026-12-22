@@ -175,6 +175,8 @@ class QM_Config
 	string m_sSourceRoles = QM_SourceRegistry.OWN;
 	string m_sSourceKits = QM_SourceRegistry.OWN;
 	string m_sSourceItemRules = QM_SourceRegistry.OWN;
+	//! sources.groups: "vanilla" (the game mode or a group mod) or a registered provider such as "muster"
+	string m_sSourceGroups = QM_SourceRegistry.VANILLA;
 
 	//! sources.itemRuleFallback: what applies if the configured item rule source is not registered
 	static const string ITEM_RULE_FALLBACK_LOCK_ALL = "lockAll";
@@ -396,6 +398,7 @@ class QM_Config
 		m_sSourceRoles = Text("sources.roles");
 		m_sSourceKits = Text("sources.kits");
 		m_sSourceItemRules = Text("sources.itemRules");
+		m_sSourceGroups = Text("sources.groups");
 		m_sItemRuleFallback = Text("sources.itemRuleFallback");
 		m_bKitsWithoutRoles = Flag("kits.withoutRoles");
 		m_bKitsMap = Flag("kits.map");
@@ -774,6 +777,9 @@ class QM_Config
 		if (subsystem == QM_SourceRegistry.SUBSYSTEM_ITEM_RULES)
 			return m_sSourceItemRules;
 
-		return QM_SourceRegistry.OWN;
+		if (subsystem == QM_SourceRegistry.SUBSYSTEM_GROUPS)
+			return m_sSourceGroups;
+
+		return QM_SourceRegistry.OwnId(subsystem);
 	}
 }

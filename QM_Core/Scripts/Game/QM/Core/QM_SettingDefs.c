@@ -101,6 +101,7 @@ class QM_SettingDefs
 		Text("sources.roles", QM_SourceRegistry.OWN);
 		Text("sources.kits", QM_SourceRegistry.OWN);
 		Text("sources.itemRules", QM_SourceRegistry.OWN);
+		Text("sources.groups", QM_SourceRegistry.VANILLA);
 		Choice("sources.itemRuleFallback", QM_Config.ITEM_RULE_FALLBACK_LOCK_ALL, "lockAll qm unfiltered");
 
 		Bool("kits.withoutRoles", true);

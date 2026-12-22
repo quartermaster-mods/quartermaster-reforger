@@ -1,0 +1,60 @@
+//! Group access through the group provider (sources.groups, QM_GroupProvider). With the default "vanilla" provider
+//! nothing changes; QM Muster refuses players who are not on a group's list.
+
+//------------------------------------------------------------------------------------------------
+modded class SCR_PlayerControllerGroupComponent
+{
+	//------------------------------------------------------------------------------------------------
+	//! SCR_PlayerControllerGroupComponent.c:136. The server checks every join request here (RPC_AskJoinGroup :946),
+	//! so a refusal also holds against a request that did not come through the menu. Clients keep the vanilla answer:
+	//! they do not know the access lists, the server decides.
+	override bool CanPlayerJoinGroup(int playerID, notnull SCR_AIGroup group)
+	{
+		if (!super.CanPlayerJoinGroup(playerID, group))
+			return false;
+
+		if (!Replication.IsServer())
+			return true;
+
+		QM_GroupProvider provider = QM_SourceRegistry.GetGroups();
+		if (!provider)
+			return true;
+
+		string reason;
+		if (provider.MayJoin(playerID, group, reason))
+			return true;
+
+		QM_Log.Info("Groups", "QM_Group_Refused", string.Format("player %1 may not join group %2 (%3): %4", playerID, group.GetGroupID(), group.GetCustomName(), reason));
+		QM_LockerService.Notify(playerID, "QM_Group_NotOnList", group.GetCustomName());
+		return false;
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+modded class SCR_GroupsManagerComponent
+{
+	//------------------------------------------------------------------------------------------------
+	//! SCR_GroupsManagerComponent.c:1328, same loop: vanilla puts a player into the first group with room (spawn,
+	//! faction change, SCR_GroupsManagerComponent.c:1112, 1165); a group only listed players may join is skipped
+	override SCR_AIGroup GetFirstNotFullForFaction(notnull Faction faction, SCR_AIGroup ownGroup = null, bool respectPrivate = false)
+	{
+		QM_GroupProvider provider = QM_SourceRegistry.GetGroups();
+		if (!provider || !Replication.IsServer())
+			return super.GetFirstNotFullForFaction(faction, ownGroup, respectPrivate);
+
+		array<SCR_AIGroup> factionGroups = GetPlayableGroupsByFaction(faction);
+		if (!factionGroups)
+			return null;
+
+		foreach (SCR_AIGroup group : factionGroups)
+		{
+			if (!group || group.IsFull() || group == ownGroup || (respectPrivate && group.IsPrivate()))
+				continue;
+
+			if (!provider.IsRestricted(group))
+				return group;
+		}
+
+		return null;
+	}
+}

@@ -79,3 +79,48 @@ class QM_ItemRuleProvider : QM_Provider
 		return null;
 	}
 }
+
+//! Source of groups and their radio frequencies (sources.groups). The base class is "vanilla": the game mode or a
+//! group mod (GTG Groups and Radios) owns the groups, QM only reads the group's vanilla frequency to retune radios.
+//! QM Muster registers "muster", which builds the groups of groups.json at game start. QM Core holds no group data.
+class QM_GroupProvider : QM_Provider
+{
+	//------------------------------------------------------------------------------------------------
+	override string GetDisplayName()
+	{
+		return "vanilla groups (game mode or group mod)";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server, at game start after the vanilla predefined groups exist (SCR_BaseGameMode.c:824-825,
+	//! SCR_GroupsManagerComponent.c:1771): build the provider's groups
+	void OnGameStart()
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: may the player join the group? Called from the vanilla join check (CanPlayerJoinGroup), so a refusal
+	//! also stops a request that did not come through the menu.
+	//! \param[out] reason short text for the log
+	bool MayJoin(int playerId, notnull SCR_AIGroup group, out string reason)
+	{
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return true if only listed players may join: such a group is skipped when vanilla puts a player into the
+	//! first group with room (SCR_GroupsManagerComponent.GetFirstNotFullForFaction)
+	bool IsRestricted(notnull SCR_AIGroup group)
+	{
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The group's frequencies in kHz, channel 1 first; QM_Radio tunes as many channels as the radio has
+	void GetFrequencies(notnull SCR_AIGroup group, notnull array<int> outKHz)
+	{
+		outKHz.Clear();
+		if (group.GetRadioFrequency() > 0)
+			outKHz.Insert(group.GetRadioFrequency());
+	}
+}
