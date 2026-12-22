@@ -648,7 +648,7 @@ class QM_SetupBuilder
 		bool camoChanged;
 		if (draft.m_iCamoOverride >= 0)
 		{
-			config.m_bCamoOverride = draft.m_iCamoOverride == 1;
+			config.SetSettingBool("camo.override", draft.m_iCamoOverride == 1);
 			camoSummary += " override=" + config.m_bCamoOverride.ToString();
 			camoChanged = true;
 		}

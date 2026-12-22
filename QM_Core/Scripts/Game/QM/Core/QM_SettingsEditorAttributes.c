@@ -145,24 +145,10 @@ class QM_SettingsEditorAttributes
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The values a choice offers, in button order. A local list, no static table (CLAUDE.md rule 3).
+	//! The values a choice offers, in button order (QM_SettingDefs)
 	static void GetChoices(string key, notnull array<string> outValues)
 	{
-		outValues.Clear();
-		switch (key)
-		{
-			case "cost.mode": outValues.Copy({"auto", "free", "conflict", "supplies", "fixed"}); break;
-			case "locker.showLoadouts": outValues.Copy({"role", "all"}); break;
-			case "capture.allowed": outValues.Copy({"admin", "gm", "both", "everyone"}); break;
-			case "gm.settingsAccess": outValues.Copy({QM_Config.SETTINGS_ADMIN, QM_Config.SETTINGS_BOTH, QM_Config.SETTINGS_NONE}); break;
-			case "roles.limitScope": outValues.Copy({"none", "group", "faction"}); break;
-			case "arsenal.guard": outValues.Copy({QM_Config.GUARD_REMOVE, QM_Config.GUARD_LOG, QM_Config.GUARD_OFF}); break;
-			case "arsenal.ammo": outValues.Copy({QM_Config.AMMO_ROLE, QM_Config.AMMO_CARRIED, QM_Config.AMMO_FACTION, QM_Config.AMMO_ALL}); break;
-			case "arsenal.enemyWeapons": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_PICKUP, QM_Config.ENEMY_BLOCK}); break;
-			case "arsenal.enemyClothing": outValues.Copy({QM_Config.ENEMY_ALLOW, QM_Config.ENEMY_BLOCK}); break;
-			case "ui.playerListRoles": outValues.Copy({QM_Config.PLAYER_LIST_OFF, QM_Config.PLAYER_LIST_FACTION, QM_Config.PLAYER_LIST_ALL}); break;
-			case "spawn.radioBackpack": outValues.Copy({"off", "group", "faction"}); break;
-		}
+		QM_SettingDefs.GetChoices(key, outValues);
 	}
 
 	//------------------------------------------------------------------------------------------------

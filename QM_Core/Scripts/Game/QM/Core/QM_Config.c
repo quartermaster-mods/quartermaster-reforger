@@ -1,11 +1,16 @@
 //! Server settings from $profile:Quartermaster/quartermaster.json (design: Configuration).
 //! A missing file is written with the defaults; a missing key keeps its default; an invalid value is logged and ignored.
-//! M2 reads the locker, cost and capture keys; later milestones add the rest of the table.
+//! The settings are described once in QM_SettingDefs (key, type, default, choices, range); reading, checking,
+//! writing, the log line and the page's choices follow from it. A new setting: one line there, its field and one line
+//! in ApplyFields, plus the page attribute and its strings.
 class QM_Config
 {
 	protected static ref QM_Config s_Instance;
 
 	protected static const int VERSION = 1;
+
+	//! Every table setting (QM_SettingDefs) by key, as text: the source of Save and of the fields below
+	protected ref map<string, string> m_mValues = new map<string, string>();
 
 	//! auto or free in 1.9.0 (conflict, supplies and fixed from M6)
 	string m_sCostMode = "auto";
@@ -217,6 +222,7 @@ class QM_Config
 	//------------------------------------------------------------------------------------------------
 	protected bool Load()
 	{
+		ResetToDefaults();
 		string path = QM_Paths.CONFIG;
 		if (!FileIO.FileExists(path))
 		{
@@ -250,282 +256,202 @@ class QM_Config
 			return false;
 		}
 
-		string text;
-		int number;
-
-		if (context.DoesObjectExist("cost") && context.StartObject("cost"))
+		array<string> sections = {};
+		QM_SettingDefs.GetSections(sections);
+		array<QM_SettingDef> defs = {};
+		foreach (string section : sections)
 		{
-			if (context.ReadValue("mode", text))
+			if (!context.DoesObjectExist(section) || !context.StartObject(section))
+				continue;
+
+			QM_SettingDefs.GetSection(section, defs);
+			foreach (QM_SettingDef def : defs)
 			{
-				text.ToLower();
-				if (QM_CostService.IsKnownMode(text))
-					m_sCostMode = text;
-				else
-					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("cost.mode '%1' is unknown (auto, free, conflict, supplies, fixed), using '%2'", text, m_sCostMode));
+				ReadSetting(context, def);
 			}
 
+			ReadSpecial(context, section);
 			context.EndObject();
 		}
 
-		if (context.DoesObjectExist("locker") && context.StartObject("locker"))
-		{
-			if (context.ReadValue("defaultCooldownSec", number))
-				m_iLockerCooldownSec = Math.Max(0, number);
-
-			if (context.ReadValue("slots", number))
-				m_iLockerSlots = Math.ClampInt(number, 1, LOCKER_SLOTS_MAX);
-
-			if (context.ReadValue("showLoadouts", text))
-			{
-				text.ToLower();
-				if (text == "role" || text == "all")
-					m_sLockerShowLoadouts = text;
-				else
-					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("locker.showLoadouts '%1' must be role or all, using '%2'", text, m_sLockerShowLoadouts));
-			}
-
-			bool lockerFlag;
-			if (context.ReadValue("rolelessSeeAll", lockerFlag))
-				m_bLockerRolelessSeeAll = lockerFlag;
-
-			if (context.ReadValue("takeAssignsRole", lockerFlag))
-				m_bLockerTakeAssignsRole = lockerFlag;
-
-			if (context.ReadValue("menu", lockerFlag))
-				m_bLockerMenu = lockerFlag;
-
-			if (context.ReadValue("faceChoice", lockerFlag))
-				m_bLockerFaceChoice = lockerFlag;
-
-			if (context.ReadValue("strictApply", lockerFlag))
-				m_bLockerStrictApply = lockerFlag;
-
-			context.EndObject();
-		}
-
-		if (context.DoesObjectExist("capture") && context.StartObject("capture"))
-		{
-			if (context.ReadValue("allowed", text))
-			{
-				text.ToLower();
-				if (text == "admin" || text == "gm" || text == "both" || text == "everyone")
-					m_sCaptureAllowed = text;
-				else
-					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("capture.allowed '%1' is unknown, using '%2'", text, m_sCaptureAllowed));
-			}
-
-			context.EndObject();
-		}
-
-		if (context.DoesObjectExist("gm") && context.StartObject("gm"))
-		{
-			// A string ("all", "none", one function) or a list of functions
-			array<string> rights = {};
-			if (context.ReadValue("rights", text) && !text.IsEmpty())
-				rights.Insert(text);
-			else
-				ReadNames(context, "rights", rights);
-
-			if (!rights.IsEmpty())
-				m_aGmRights = rights;
-
-			if (context.ReadValue("settingsAccess", text))
-			{
-				text.ToLower();
-				if (text == SETTINGS_ADMIN || text == SETTINGS_BOTH || text == SETTINGS_NONE)
-					m_sGmSettingsAccess = text;
-				else
-					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("gm.settingsAccess '%1' is unknown, using '%2'", text, m_sGmSettingsAccess));
-			}
-
-			context.EndObject();
-		}
-
-		if (context.DoesObjectExist("roles") && context.StartObject("roles"))
-		{
-			if (context.ReadValue("limitScope", text))
-			{
-				text.ToLower();
-				if (text == "none" || text == "group" || text == "faction")
-					m_sRoleLimitScope = text;
-				else
-					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("roles.limitScope '%1' is unknown, using '%2'", text, m_sRoleLimitScope));
-			}
-
-			bool flag;
-			if (context.ReadValue("lockAfterFirstChoice", flag))
-				m_bRoleLockAfterFirstChoice = flag;
-
-			bool enabled;
-			if (context.ReadValue("enabled", enabled))
-				m_bRolesEnabled = enabled;
-
-			context.EndObject();
-		}
-
-		if (context.DoesObjectExist("spawn") && context.StartObject("spawn"))
-		{
-			ReadNames(context, "respawnPoints", m_aSpawnRespawnPoints);
-			ReadNames(context, "joinPoints", m_aSpawnJoinPoints);
-
-			if (context.ReadValue("radioBackpack", text))
-			{
-				text.ToLower();
-				if (text == "off")
-					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_OFF;
-				else if (text == "group")
-					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_GROUP;
-				else if (text == "faction")
-					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_FACTION;
-				else
-					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("spawn.radioBackpack '%1' is unknown, using '%2'", text, QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack)));
-			}
-
-			context.EndObject();
-		}
-
-		if (context.DoesObjectExist("sources") && context.StartObject("sources"))
-		{
-			if (context.ReadValue("roles", text) && !text.IsEmpty())
-				m_sSourceRoles = text;
-
-			if (context.ReadValue("kits", text) && !text.IsEmpty())
-				m_sSourceKits = text;
-
-			if (context.ReadValue("itemRules", text) && !text.IsEmpty())
-				m_sSourceItemRules = text;
-
-			if (context.ReadValue("itemRuleFallback", text) && !text.IsEmpty())
-			{
-				if (text == ITEM_RULE_FALLBACK_LOCK_ALL || text == ITEM_RULE_FALLBACK_QM || text == ITEM_RULE_FALLBACK_UNFILTERED)
-					m_sItemRuleFallback = text;
-				else
-					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("sources.itemRuleFallback '%1' is unknown, using '%2'", text, m_sItemRuleFallback));
-			}
-
-			context.EndObject();
-		}
-
-		if (context.DoesObjectExist("arsenal") && context.StartObject("arsenal"))
-		{
-			if (context.ReadValue("guard", text) && !text.IsEmpty())
-			{
-				text.ToLower();
-				if (text == GUARD_REMOVE || text == GUARD_LOG || text == GUARD_OFF)
-					m_sArsenalGuard = text;
-				else
-					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("arsenal.guard '%1' is unknown, using '%2'", text, m_sArsenalGuard));
-			}
-
-			if (context.ReadValue("ammo", text) && !text.IsEmpty())
-			{
-				text.ToLower();
-				if (text == AMMO_ROLE || text == AMMO_CARRIED || text == AMMO_FACTION || text == AMMO_ALL)
-					m_sArsenalAmmo = text;
-				else
-					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("arsenal.ammo '%1' is unknown, using '%2'", text, m_sArsenalAmmo));
-			}
-
-			bool pickups;
-			if (context.ReadValue("guardPickups", pickups))
-				m_bArsenalGuardPickups = pickups;
-
-			bool medicalKits;
-			if (context.ReadValue("medicalKits", medicalKits))
-				m_bArsenalMedicalKits = medicalKits;
-
-			bool preserve;
-			if (context.ReadValue("preserveRoleOverrides", preserve))
-				m_bArsenalPreserveRoleOverrides = preserve;
-
-			bool bonItems;
-			if (context.ReadValue("compatBonItems", bonItems))
-				m_bArsenalCompatBonItems = bonItems;
-
-			bool sidearmForAll;
-			if (context.ReadValue("sidearmForAll", sidearmForAll))
-				m_bArsenalSidearmForAll = sidearmForAll;
-
-			bool gmSeesAll;
-			if (context.ReadValue("gmSeesAll", gmSeesAll))
-				m_bArsenalGmSeesAll = gmSeesAll;
-
-			m_sArsenalEnemyWeapons = ReadEnemySwitch(context, "enemyWeapons", m_sArsenalEnemyWeapons, true);
-			m_sArsenalEnemyClothing = ReadEnemySwitch(context, "enemyClothing", m_sArsenalEnemyClothing, false);
-
-			context.EndObject();
-		}
-
-		if (context.DoesObjectExist("kits") && context.StartObject("kits"))
-		{
-			bool kitFlag;
-			if (context.ReadValue("withoutRoles", kitFlag))
-				m_bKitsWithoutRoles = kitFlag;
-
-			if (context.ReadValue("map", kitFlag))
-				m_bKitsMap = kitFlag;
-
-			if (context.ReadValue("compass", kitFlag))
-				m_bKitsCompass = kitFlag;
-
-			if (context.ReadValue("radio", kitFlag))
-				m_bKitsRadio = kitFlag;
-
-			context.EndObject();
-		}
-
-		if (context.DoesObjectExist("camo") && context.StartObject("camo"))
-		{
-			bool camoOverride;
-			if (context.ReadValue("override", camoOverride))
-				m_bCamoOverride = camoOverride;
-
-			ReadNames(context, "sets", m_aCamoSets);
-			context.EndObject();
-		}
-
-		if (context.DoesObjectExist("radio") && context.StartObject("radio"))
-		{
-			bool retune;
-			if (context.ReadValue("retuneAfterLoadout", retune))
-				m_bRadioRetuneAfterLoadout = retune;
-
-			context.EndObject();
-		}
-
-		if (context.DoesObjectExist("deploy") && context.StartObject("deploy"))
-		{
-			bool roleOnMap;
-			if (context.ReadValue("roleOnMap", roleOnMap))
-				m_bDeployRoleOnMap = roleOnMap;
-
-			context.EndObject();
-		}
-
-		if (context.DoesObjectExist("ui") && context.StartObject("ui"))
-		{
-			if (context.ReadValue("playerListRoles", text))
-			{
-				text.ToLower();
-				if (text == PLAYER_LIST_OFF || text == PLAYER_LIST_FACTION || text == PLAYER_LIST_ALL)
-					m_sUiPlayerListRoles = text;
-				else
-					QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("ui.playerListRoles '%1' is unknown, using '%2'", text, m_sUiPlayerListRoles));
-			}
-
-			context.EndObject();
-		}
-
-		string summary = string.Format("cost.mode=%1, locker.defaultCooldownSec=%2, locker.slots=%3, capture.allowed=%4, roles.limitScope=%5, roles.lockAfterFirstChoice=%6, spawn: %7 respawn / %8 join points, radioBackpack=%9", m_sCostMode, m_iLockerCooldownSec, m_iLockerSlots, m_sCaptureAllowed, m_sRoleLimitScope, m_bRoleLockAfterFirstChoice, m_aSpawnRespawnPoints.Count(), m_aSpawnJoinPoints.Count(), QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
-		summary += string.Format(", gm.rights=%1, ui.playerListRoles=%2, arsenal.ammo=%3", JoinRights(), m_sUiPlayerListRoles, m_sArsenalAmmo);
-		summary += string.Format(", locker.showLoadouts=%1, locker.rolelessSeeAll=%2, locker.takeAssignsRole=%3, locker.menu=%4, locker.faceChoice=%5, locker.strictApply=%6", m_sLockerShowLoadouts, m_bLockerRolelessSeeAll, m_bLockerTakeAssignsRole, m_bLockerMenu, m_bLockerFaceChoice, m_bLockerStrictApply);
-		summary += string.Format(", kits.withoutRoles=%1, kits.map=%2, kits.compass=%3, kits.radio=%4", m_bKitsWithoutRoles, m_bKitsMap, m_bKitsCompass, m_bKitsRadio);
-		summary += ", camo.override=" + m_bCamoOverride.ToString() + ", camo.sets=" + m_aCamoSets.Count().ToString();
-		summary += string.Format(", radio.retuneAfterLoadout=%1, sources.roles=%2, sources.kits=%3, sources.itemRules=%4 (fallback %5)", m_bRadioRetuneAfterLoadout, m_sSourceRoles, m_sSourceKits, m_sSourceItemRules, m_sItemRuleFallback);
-		summary += string.Format(", arsenal.guard=%1, arsenal.guardPickups=%2, arsenal.medicalKits=%3, arsenal.enemyWeapons=%4, arsenal.enemyClothing=%5, arsenal.gmSeesAll=%6, arsenal.compatBonItems=%7, arsenal.preserveRoleOverrides=%8",
-			m_sArsenalGuard, m_bArsenalGuardPickups, m_bArsenalMedicalKits, m_sArsenalEnemyWeapons, m_sArsenalEnemyClothing, m_bArsenalGmSeesAll, m_bArsenalCompatBonItems, m_bArsenalPreserveRoleOverrides);
-		QM_Log.Info("Config", "QM_Config_Loaded", summary);
+		ApplyFields();
+		QM_Log.Info("Config", "QM_Config_Loaded", Summary());
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every table setting back to its default, the lists empty
+	protected void ResetToDefaults()
+	{
+		m_mValues.Clear();
+		array<QM_SettingDef> defs = {};
+		QM_SettingDefs.GetAll(defs);
+		foreach (QM_SettingDef def : defs)
+		{
+			m_mValues.Set(def.m_sKey, def.m_sDefault);
+		}
+
+		m_aGmRights = {GM_ALL};
+		m_aSpawnRespawnPoints.Clear();
+		m_aSpawnJoinPoints.Clear();
+		m_aCamoSets.Clear();
+		ApplyFields();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Reads one table setting from the open section; a missing key keeps the default, an invalid value is logged
+	protected void ReadSetting(notnull JsonLoadContext context, notnull QM_SettingDef def)
+	{
+		string current = m_mValues.Get(def.m_sKey);
+		if (def.m_iType == QM_SettingDef.TYPE_BOOL)
+		{
+			bool flag;
+			if (context.ReadValue(def.m_sName, flag))
+				m_mValues.Set(def.m_sKey, QM_SettingDef.BoolText(flag));
+
+			return;
+		}
+
+		if (def.m_iType == QM_SettingDef.TYPE_INT)
+		{
+			int number;
+			if (context.ReadValue(def.m_sName, number))
+				m_mValues.Set(def.m_sKey, def.Clamp(number).ToString());
+
+			return;
+		}
+
+		string text;
+		if (!context.ReadValue(def.m_sName, text) || text.IsEmpty())
+			return;
+
+		if (def.m_iType == QM_SettingDef.TYPE_TEXT)
+		{
+			m_mValues.Set(def.m_sKey, text);
+			return;
+		}
+
+		string choice = def.Canonical(text);
+		if (!choice.IsEmpty())
+			m_mValues.Set(def.m_sKey, choice);
+		else
+			QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("%1 '%2' is unknown (%3), using '%4'", def.m_sKey, text, def.ChoiceList(), current));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The values the table cannot describe: lists
+	protected void ReadSpecial(notnull JsonLoadContext context, string section)
+	{
+		switch (section)
+		{
+			case "gm":
+			{
+				// A string ("all", "none", one function) or a list of functions
+				array<string> rights = {};
+				string text;
+				if (context.ReadValue("rights", text) && !text.IsEmpty())
+					rights.Insert(text);
+				else
+					ReadNames(context, "rights", rights);
+
+				if (!rights.IsEmpty())
+					m_aGmRights = rights;
+
+				break;
+			}
+			case "spawn":
+			{
+				ReadNames(context, "respawnPoints", m_aSpawnRespawnPoints);
+				ReadNames(context, "joinPoints", m_aSpawnJoinPoints);
+				break;
+			}
+			case "camo":
+			{
+				ReadNames(context, "sets", m_aCamoSets);
+				break;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Copies the table values into the fields the rest of QM reads. The fields are a read-only mirror: change a
+	//! setting with SetSettingText/Bool/Int, which keep both in step, or Save writes the old value.
+	protected void ApplyFields()
+	{
+		m_sCostMode = Text("cost.mode");
+		m_iLockerCooldownSec = Number("locker.defaultCooldownSec");
+		m_iLockerSlots = Number("locker.slots");
+		m_sLockerShowLoadouts = Text("locker.showLoadouts");
+		m_bLockerRolelessSeeAll = Flag("locker.rolelessSeeAll");
+		m_bLockerTakeAssignsRole = Flag("locker.takeAssignsRole");
+		m_bLockerMenu = Flag("locker.menu");
+		m_bLockerFaceChoice = Flag("locker.faceChoice");
+		m_bLockerStrictApply = Flag("locker.strictApply");
+		m_sCaptureAllowed = Text("capture.allowed");
+		m_sGmSettingsAccess = Text("gm.settingsAccess");
+		m_bRolesEnabled = Flag("roles.enabled");
+		m_sRoleLimitScope = Text("roles.limitScope");
+		m_bRoleLockAfterFirstChoice = Flag("roles.lockAfterFirstChoice");
+		m_iSpawnRadioBackpack = QM_SpawnRules.RadioModeOf(Text("spawn.radioBackpack"));
+		m_sSourceRoles = Text("sources.roles");
+		m_sSourceKits = Text("sources.kits");
+		m_sSourceItemRules = Text("sources.itemRules");
+		m_sItemRuleFallback = Text("sources.itemRuleFallback");
+		m_bKitsWithoutRoles = Flag("kits.withoutRoles");
+		m_bKitsMap = Flag("kits.map");
+		m_bKitsCompass = Flag("kits.compass");
+		m_bKitsRadio = Flag("kits.radio");
+		m_bCamoOverride = Flag("camo.override");
+		m_bRadioRetuneAfterLoadout = Flag("radio.retuneAfterLoadout");
+		m_sUiPlayerListRoles = Text("ui.playerListRoles");
+		m_bDeployRoleOnMap = Flag("deploy.roleOnMap");
+		m_sArsenalGuard = Text("arsenal.guard");
+		m_sArsenalAmmo = Text("arsenal.ammo");
+		m_bArsenalGuardPickups = Flag("arsenal.guardPickups");
+		m_bArsenalMedicalKits = Flag("arsenal.medicalKits");
+		m_bArsenalCompatBonItems = Flag("arsenal.compatBonItems");
+		m_bArsenalPreserveRoleOverrides = Flag("arsenal.preserveRoleOverrides");
+		m_bArsenalSidearmForAll = Flag("arsenal.sidearmForAll");
+		m_bArsenalGmSeesAll = Flag("arsenal.gmSeesAll");
+		m_sArsenalEnemyWeapons = Text("arsenal.enemyWeapons");
+		m_sArsenalEnemyClothing = Text("arsenal.enemyClothing");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string Text(string key)
+	{
+		return m_mValues.Get(key);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Flag(string key)
+	{
+		return m_mValues.Get(key) == QM_SettingDef.TRUE_TEXT;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int Number(string key)
+	{
+		return m_mValues.Get(key).ToInt();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "key=value" for every table setting, then the lists. Short pieces joined with + (CLAUDE.md rule 11).
+	string Summary()
+	{
+		string summary;
+		array<QM_SettingDef> defs = {};
+		QM_SettingDefs.GetAll(defs);
+		foreach (QM_SettingDef def : defs)
+		{
+			if (!summary.IsEmpty())
+				summary += ", ";
+
+			summary += def.m_sKey + "=" + m_mValues.Get(def.m_sKey);
+		}
+
+		summary += ", gm.rights=" + JoinRights() + ", spawn: " + m_aSpawnRespawnPoints.Count().ToString() + " respawn / " + m_aSpawnJoinPoints.Count().ToString() + " join points, camo.sets=" + m_aCamoSets.Count().ToString();
+		return summary;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -576,54 +502,31 @@ class QM_Config
 	//! The settings the Game Master page shows (QM_SettingsEditorAttributes), read by their JSON key
 	string GetSettingText(string key)
 	{
-		switch (key)
-		{
-			case "cost.mode": return m_sCostMode;
-			case "locker.showLoadouts": return m_sLockerShowLoadouts;
-			case "capture.allowed": return m_sCaptureAllowed;
-			case "gm.settingsAccess": return m_sGmSettingsAccess;
-			case "roles.limitScope": return m_sRoleLimitScope;
-			case "arsenal.guard": return m_sArsenalGuard;
-			case "arsenal.ammo": return m_sArsenalAmmo;
-			case "arsenal.enemyWeapons": return m_sArsenalEnemyWeapons;
-			case "arsenal.enemyClothing": return m_sArsenalEnemyClothing;
-			case "ui.playerListRoles": return m_sUiPlayerListRoles;
-			case "spawn.radioBackpack": return QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack);
-		}
+		QM_SettingDef def = QM_SettingDefs.Find(key);
+		if (!def || def.m_iType == QM_SettingDef.TYPE_BOOL || def.m_iType == QM_SettingDef.TYPE_INT)
+			return string.Empty;
 
-		return string.Empty;
+		return m_mValues.Get(key);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \return false if the key is not a text setting
+	//! \return false if the key is not a text setting or the value is not one of its choices
 	bool SetSettingText(string key, string value)
 	{
-		switch (key)
-		{
-			case "cost.mode": m_sCostMode = value; return true;
-			case "locker.showLoadouts": m_sLockerShowLoadouts = value; return true;
-			case "capture.allowed": m_sCaptureAllowed = value; return true;
-			case "gm.settingsAccess": m_sGmSettingsAccess = value; return true;
-			case "roles.limitScope": m_sRoleLimitScope = value; return true;
-			case "arsenal.guard": m_sArsenalGuard = value; return true;
-			case "arsenal.ammo": m_sArsenalAmmo = value; return true;
-			case "arsenal.enemyWeapons": m_sArsenalEnemyWeapons = value; return true;
-			case "arsenal.enemyClothing": m_sArsenalEnemyClothing = value; return true;
-			case "ui.playerListRoles": m_sUiPlayerListRoles = value; return true;
-			case "spawn.radioBackpack":
-			{
-				if (value == "off")
-					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_OFF;
-				else if (value == "faction")
-					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_FACTION;
-				else
-					m_iSpawnRadioBackpack = QM_SpawnRules.RADIO_GROUP;
+		QM_SettingDef def = QM_SettingDefs.Find(key);
+		if (!def || def.m_iType == QM_SettingDef.TYPE_BOOL || def.m_iType == QM_SettingDef.TYPE_INT)
+			return false;
 
-				return true;
-			}
+		if (def.m_iType == QM_SettingDef.TYPE_CHOICE)
+		{
+			value = def.Canonical(value);
+			if (value.IsEmpty())
+				return false;
 		}
 
-		return false;
+		m_mValues.Set(key, value);
+		ApplyFields();
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -631,31 +534,16 @@ class QM_Config
 	{
 		switch (key)
 		{
-			case "locker.menu": return m_bLockerMenu;
-			case "locker.faceChoice": return m_bLockerFaceChoice;
-			case "locker.strictApply": return m_bLockerStrictApply;
-			case "locker.rolelessSeeAll": return m_bLockerRolelessSeeAll;
-			case "locker.takeAssignsRole": return m_bLockerTakeAssignsRole;
-			case "roles.lockAfterFirstChoice": return m_bRoleLockAfterFirstChoice;
-			case "roles.enabled": return m_bRolesEnabled;
-			case "arsenal.guardPickups": return m_bArsenalGuardPickups;
-			case "arsenal.medicalKits": return m_bArsenalMedicalKits;
-			case "arsenal.compatBonItems": return m_bArsenalCompatBonItems;
-			case "arsenal.preserveRoleOverrides": return m_bArsenalPreserveRoleOverrides;
-			case "arsenal.sidearmForAll": return m_bArsenalSidearmForAll;
-			case "arsenal.gmSeesAll": return m_bArsenalGmSeesAll;
-			case "deploy.roleOnMap": return m_bDeployRoleOnMap;
-			case "radio.retuneAfterLoadout": return m_bRadioRetuneAfterLoadout;
-			case "kits.withoutRoles": return m_bKitsWithoutRoles;
-			case "kits.map": return m_bKitsMap;
-			case "kits.compass": return m_bKitsCompass;
-			case "kits.radio": return m_bKitsRadio;
 			case "gm.rights.editLocker": return HasGmRight(GM_EDIT_LOCKER);
 			case "gm.rights.changeRole": return HasGmRight(GM_CHANGE_ROLE);
 			case "gm.rights.settings": return HasGmRight(GM_SETTINGS);
 		}
 
-		return false;
+		QM_SettingDef def = QM_SettingDefs.Find(key);
+		if (!def || def.m_iType != QM_SettingDef.TYPE_BOOL)
+			return false;
+
+		return Flag(key);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -678,9 +566,9 @@ class QM_Config
 	//------------------------------------------------------------------------------------------------
 	void SetKitItemFlags(int flags)
 	{
-		m_bKitsMap = (flags & KIT_MAP) != 0;
-		m_bKitsCompass = (flags & KIT_COMPASS) != 0;
-		m_bKitsRadio = (flags & KIT_RADIO) != 0;
+		SetSettingBool("kits.map", (flags & KIT_MAP) != 0);
+		SetSettingBool("kits.compass", (flags & KIT_COMPASS) != 0);
+		SetSettingBool("kits.radio", (flags & KIT_RADIO) != 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -689,50 +577,40 @@ class QM_Config
 	{
 		switch (key)
 		{
-			case "locker.menu": m_bLockerMenu = value; return true;
-			case "locker.faceChoice": m_bLockerFaceChoice = value; return true;
-			case "locker.strictApply": m_bLockerStrictApply = value; return true;
-			case "locker.rolelessSeeAll": m_bLockerRolelessSeeAll = value; return true;
-			case "locker.takeAssignsRole": m_bLockerTakeAssignsRole = value; return true;
-			case "roles.lockAfterFirstChoice": m_bRoleLockAfterFirstChoice = value; return true;
-			case "roles.enabled": m_bRolesEnabled = value; return true;
-			case "arsenal.guardPickups": m_bArsenalGuardPickups = value; return true;
-			case "arsenal.medicalKits": m_bArsenalMedicalKits = value; return true;
-			case "arsenal.compatBonItems": m_bArsenalCompatBonItems = value; return true;
-			case "arsenal.preserveRoleOverrides": m_bArsenalPreserveRoleOverrides = value; return true;
-			case "arsenal.sidearmForAll": m_bArsenalSidearmForAll = value; return true;
-			case "arsenal.gmSeesAll": m_bArsenalGmSeesAll = value; return true;
-			case "deploy.roleOnMap": m_bDeployRoleOnMap = value; return true;
-			case "radio.retuneAfterLoadout": m_bRadioRetuneAfterLoadout = value; return true;
-			case "kits.withoutRoles": m_bKitsWithoutRoles = value; return true;
-			case "kits.map": m_bKitsMap = value; return true;
-			case "kits.compass": m_bKitsCompass = value; return true;
-			case "kits.radio": m_bKitsRadio = value; return true;
 			case "gm.rights.editLocker": SetGmRight(GM_EDIT_LOCKER, value); return true;
 			case "gm.rights.changeRole": SetGmRight(GM_CHANGE_ROLE, value); return true;
 			case "gm.rights.settings": SetGmRight(GM_SETTINGS, value); return true;
 		}
 
-		return false;
+		QM_SettingDef def = QM_SettingDefs.Find(key);
+		if (!def || def.m_iType != QM_SettingDef.TYPE_BOOL)
+			return false;
+
+		m_mValues.Set(key, QM_SettingDef.BoolText(value));
+		ApplyFields();
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	int GetSettingInt(string key)
 	{
-		if (key == "locker.defaultCooldownSec")
-			return m_iLockerCooldownSec;
+		QM_SettingDef def = QM_SettingDefs.Find(key);
+		if (!def || def.m_iType != QM_SettingDef.TYPE_INT)
+			return 0;
 
-		return 0;
+		return Number(key);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! \return false if the key is not a number setting
+	//! \return false if the key is not a number setting; the value is clamped to the setting's range
 	bool SetSettingInt(string key, int value)
 	{
-		if (key != "locker.defaultCooldownSec")
+		QM_SettingDef def = QM_SettingDefs.Find(key);
+		if (!def || def.m_iType != QM_SettingDef.TYPE_INT)
 			return false;
 
-		m_iLockerCooldownSec = Math.Max(0, value);
+		m_mValues.Set(key, def.Clamp(value).ToString());
+		ApplyFields();
 		return true;
 	}
 
@@ -822,90 +700,65 @@ class QM_Config
 		context.SetIndent(" ", 2);
 		context.WriteValue("version", VERSION);
 
-		context.StartObject("cost");
-		context.WriteValue("mode", m_sCostMode);
-		context.EndObject();
+		array<string> sections = {};
+		QM_SettingDefs.GetSections(sections);
+		array<QM_SettingDef> defs = {};
+		foreach (string section : sections)
+		{
+			context.StartObject(section);
+			QM_SettingDefs.GetSection(section, defs);
+			foreach (QM_SettingDef def : defs)
+			{
+				string value = m_mValues.Get(def.m_sKey);
+				// Typed locals: an expression passed straight to WriteValue is written as a number (1/0), which
+				// ReadValue into a bool then refuses (self-test 22 December 2026)
+				if (def.m_iType == QM_SettingDef.TYPE_BOOL)
+				{
+					bool flag = value == QM_SettingDef.TRUE_TEXT;
+					context.WriteValue(def.m_sName, flag);
+				}
+				else if (def.m_iType == QM_SettingDef.TYPE_INT)
+				{
+					int number = value.ToInt();
+					context.WriteValue(def.m_sName, number);
+				}
+				else
+					context.WriteValue(def.m_sName, value);
+			}
 
-		context.StartObject("locker");
-		context.WriteValue("defaultCooldownSec", m_iLockerCooldownSec);
-		context.WriteValue("slots", m_iLockerSlots);
-		context.WriteValue("showLoadouts", m_sLockerShowLoadouts);
-		context.WriteValue("rolelessSeeAll", m_bLockerRolelessSeeAll);
-		context.WriteValue("takeAssignsRole", m_bLockerTakeAssignsRole);
-		context.WriteValue("menu", m_bLockerMenu);
-		context.WriteValue("faceChoice", m_bLockerFaceChoice);
-		context.WriteValue("strictApply", m_bLockerStrictApply);
-		context.EndObject();
-
-		context.StartObject("capture");
-		context.WriteValue("allowed", m_sCaptureAllowed);
-		context.EndObject();
-
-		context.StartObject("gm");
-		if (m_aGmRights.Count() == 1)
-			context.WriteValue("rights", m_aGmRights[0]);
-		else
-			context.WriteValue("rights", m_aGmRights);
-		context.WriteValue("settingsAccess", m_sGmSettingsAccess);
-		context.EndObject();
-
-		context.StartObject("roles");
-		context.WriteValue("enabled", m_bRolesEnabled);
-		context.WriteValue("limitScope", m_sRoleLimitScope);
-		context.WriteValue("lockAfterFirstChoice", m_bRoleLockAfterFirstChoice);
-		context.EndObject();
-
-		context.StartObject("spawn");
-		context.WriteValue("respawnPoints", m_aSpawnRespawnPoints);
-		context.WriteValue("joinPoints", m_aSpawnJoinPoints);
-		context.WriteValue("radioBackpack", QM_SpawnRules.RadioModeName(m_iSpawnRadioBackpack));
-		context.EndObject();
-
-		context.StartObject("sources");
-		context.WriteValue("roles", m_sSourceRoles);
-		context.WriteValue("kits", m_sSourceKits);
-		context.WriteValue("itemRules", m_sSourceItemRules);
-		context.WriteValue("itemRuleFallback", m_sItemRuleFallback);
-		context.EndObject();
-
-		context.StartObject("kits");
-		context.WriteValue("withoutRoles", m_bKitsWithoutRoles);
-		context.WriteValue("map", m_bKitsMap);
-		context.WriteValue("compass", m_bKitsCompass);
-		context.WriteValue("radio", m_bKitsRadio);
-		context.EndObject();
-
-		context.StartObject("camo");
-		context.WriteValue("override", m_bCamoOverride);
-		context.WriteValue("sets", m_aCamoSets);
-		context.EndObject();
-
-		context.StartObject("radio");
-		context.WriteValue("retuneAfterLoadout", m_bRadioRetuneAfterLoadout);
-		context.EndObject();
-
-		context.StartObject("ui");
-		context.WriteValue("playerListRoles", m_sUiPlayerListRoles);
-		context.EndObject();
-
-		context.StartObject("deploy");
-		context.WriteValue("roleOnMap", m_bDeployRoleOnMap);
-		context.EndObject();
-
-		context.StartObject("arsenal");
-		context.WriteValue("guard", m_sArsenalGuard);
-		context.WriteValue("ammo", m_sArsenalAmmo);
-		context.WriteValue("guardPickups", m_bArsenalGuardPickups);
-		context.WriteValue("medicalKits", m_bArsenalMedicalKits);
-		context.WriteValue("compatBonItems", m_bArsenalCompatBonItems);
-		context.WriteValue("preserveRoleOverrides", m_bArsenalPreserveRoleOverrides);
-		context.WriteValue("sidearmForAll", m_bArsenalSidearmForAll);
-		context.WriteValue("gmSeesAll", m_bArsenalGmSeesAll);
-		context.WriteValue("enemyWeapons", m_sArsenalEnemyWeapons);
-		context.WriteValue("enemyClothing", m_sArsenalEnemyClothing);
-		context.EndObject();
+			WriteSpecial(context, section);
+			context.EndObject();
+		}
 
 		return context.SaveToFile(QM_Paths.CONFIG);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void WriteSpecial(notnull PrettyJsonSaveContext context, string section)
+	{
+		switch (section)
+		{
+			case "gm":
+			{
+				if (m_aGmRights.Count() == 1)
+					context.WriteValue("rights", m_aGmRights[0]);
+				else
+					context.WriteValue("rights", m_aGmRights);
+
+				break;
+			}
+			case "spawn":
+			{
+				context.WriteValue("respawnPoints", m_aSpawnRespawnPoints);
+				context.WriteValue("joinPoints", m_aSpawnJoinPoints);
+				break;
+			}
+			case "camo":
+			{
+				context.WriteValue("sets", m_aCamoSets);
+				break;
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -922,25 +775,5 @@ class QM_Config
 			return m_sSourceItemRules;
 
 		return QM_SourceRegistry.OWN;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! "allow" or "block", with allowPickup also "pickup"; anything else keeps the current value with a warning
-	protected static string ReadEnemySwitch(notnull JsonLoadContext context, string key, string current, bool allowPickup)
-	{
-		string text;
-		if (!context.ReadValue(key, text) || text.IsEmpty())
-			return current;
-
-		text.ToLower();
-		if (text == ENEMY_ALLOW || text == ENEMY_BLOCK || (allowPickup && text == ENEMY_PICKUP))
-			return text;
-
-		string known = "allow or block";
-		if (allowPickup)
-			known = "allow, pickup or block";
-
-		QM_Log.Warn("Config", "QM_Config_Invalid", string.Format("arsenal.%1 '%2' is unknown (%3), using '%4'", key, text, known, current));
-		return current;
 	}
 }

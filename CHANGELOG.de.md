@@ -6,6 +6,16 @@ Versionen: `<Reforger-Major>.<Minor>.<Release>` (erstes Release `1.9.0` für Ref
 Alle Add-ons (QM Core, QM Muster, QM MCF-Compat) haben dieselbe Versionsnummer und erscheinen gemeinsam.
 Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du sie in der [Admin-Anleitung](docs/ADMIN.md) findest.
 
+## [Unreleased]
+
+### Behoben
+
+- Die Kategorieleiste erscheint auch neben einer Arsenal-Kiste, die im Inventar per Doppelklick geöffnet wurde, und verschwindet, wenn diese Kiste geschlossen wird.
+
+### Geändert
+
+- quartermaster.json: Auswahlwerte werden ohne Rücksicht auf Groß- und Kleinschreibung gelesen (`"LOG"` wirkt wie `"log"`), und die Log-Zeile `QM_Config_Loaded` nennt jede Einstellung. Intern ist jede Einstellung einmal in einer Tabelle beschrieben, aus der sie gelesen, geprüft, geschrieben und geloggt wird.
+
 ## [1.9.10] - 2026-12-19
 
 Feature-Release: Munition für die ganze Fraktion und für getragene Waffen, eine Prüfseite und zwei Ansichten im Arsenal-Browser, Fraktionen und Rollen beim Speichern eines Loadouts, ein Bearbeiten-Dialog für gespeicherte Loadouts, die IFAK-Auswahl auf der Einstellungsseite, bis zu 50 Loadouts je Spind.

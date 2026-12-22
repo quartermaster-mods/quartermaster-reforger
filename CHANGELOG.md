@@ -6,6 +6,16 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## [Unreleased]
+
+### Fixed
+
+- The category bar also shows next to an arsenal crate opened by double click in the inventory, and hides when that crate is closed.
+
+### Changed
+
+- quartermaster.json: choice values are read without regard to case (`"LOG"` works like `"log"`), and the `QM_Config_Loaded` log line lists every setting. Internally every setting is described once in a table, which reads, checks, writes and logs it.
+
 ## [1.9.10] - 2026-12-19
 
 Feature release: ammo for the whole faction and for carried weapons, a review page and two views in the arsenal browser, factions and roles chosen when saving a loadout, an edit dialog for saved loadouts, the IFAK choice on the settings page, up to 50 loadouts per locker.

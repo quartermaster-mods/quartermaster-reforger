@@ -285,6 +285,7 @@ class QM_SelfTest
 		RunCostModeCase();
 		RunConfigReloadCase();
 		RunSettingsSaveCase();
+		RunSettingTableCase();
 		RunLoadoutManageCase();
 		RunArsenalBrowserCase();
 		RunOtherMenuFilterCase();
@@ -666,26 +667,26 @@ class QM_SelfTest
 
 		QM_SelfTestItemRuleProvider test = new QM_SelfTestItemRuleProvider();
 		QM_Api.RegisterProvider(QM_SourceRegistry.SUBSYSTEM_ITEM_RULES, "selftest", test);
-		config.m_sSourceItemRules = "selftest";
+		config.SetSettingText("sources.itemRules", "selftest");
 		QM_SourceRegistry.ClearResolved();
 		QM_RuleProfile provided = QM_RuleEngine.ProfileOf(-1, "US");
 		bool providerUsed = provided == test.m_Profile && !QM_RuleEngine.Evaluate(provided, context, US_M16, reason, "US") && QM_RuleEngine.Evaluate(provided, context, US_M67, reason, "US");
 
-		config.m_sSourceItemRules = "missing";
-		config.m_sItemRuleFallback = QM_Config.ITEM_RULE_FALLBACK_LOCK_ALL;
+		config.SetSettingText("sources.itemRules", "missing");
+		config.SetSettingText("sources.itemRuleFallback", QM_Config.ITEM_RULE_FALLBACK_LOCK_ALL);
 		QM_SourceRegistry.ClearResolved();
 		QM_RuleProfile locked = QM_RuleEngine.ProfileOf(-1, "US");
 		bool lockAll = locked && !QM_RuleEngine.Evaluate(locked, context, US_M16, reason, "US") && !QM_RuleEngine.Evaluate(locked, context, US_M67, reason, "US");
 
-		config.m_sItemRuleFallback = QM_Config.ITEM_RULE_FALLBACK_UNFILTERED;
+		config.SetSettingText("sources.itemRuleFallback", QM_Config.ITEM_RULE_FALLBACK_UNFILTERED);
 		bool unfiltered = QM_RuleEngine.ProfileOf(-1, "US") == null;
 
-		config.m_sItemRuleFallback = QM_Config.ITEM_RULE_FALLBACK_QM;
+		config.SetSettingText("sources.itemRuleFallback", QM_Config.ITEM_RULE_FALLBACK_QM);
 		QM_SourceRegistry.ClearResolved();
 		bool qmFallback = QM_OwnItemRuleProvider.Cast(QM_SourceRegistry.GetItemRules()) != null;
 
-		config.m_sSourceItemRules = source;
-		config.m_sItemRuleFallback = fallback;
+		config.SetSettingText("sources.itemRules", source);
+		config.SetSettingText("sources.itemRuleFallback", fallback);
 		QM_SourceRegistry.ClearResolved();
 
 		bool passed = ownDefault && providerUsed && lockAll && unfiltered && qmFallback;
@@ -743,28 +744,28 @@ class QM_SelfTest
 		string savedShow = config.m_sLockerShowLoadouts;
 		bool savedRoleless = config.m_bLockerRolelessSeeAll;
 		bool savedAssign = config.m_bLockerTakeAssignsRole;
-		config.m_bLockerTakeAssignsRole = false;
+		config.SetSettingBool("locker.takeAssignsRole", false);
 
 		QM_Loadout open = new QM_Loadout();
 		QM_Loadout grenadier = new QM_Loadout();
 		grenadier.m_aRoles.Insert("gl");
 
 		string failures;
-		config.m_sLockerShowLoadouts = "role";
-		config.m_bLockerRolelessSeeAll = true;
+		config.SetSettingText("locker.showLoadouts", "role");
+		config.SetSettingBool("locker.rolelessSeeAll", true);
 		failures += ExpectOffered("open, role/rolelessSeeAll", open, true);
 		failures += ExpectOffered("gl, role/rolelessSeeAll", grenadier, true);
 
-		config.m_bLockerRolelessSeeAll = false;
+		config.SetSettingBool("locker.rolelessSeeAll", false);
 		failures += ExpectOffered("open, role", open, true);
 		failures += ExpectOffered("gl, role", grenadier, false);
 
-		config.m_sLockerShowLoadouts = "all";
+		config.SetSettingText("locker.showLoadouts", "all");
 		failures += ExpectOffered("gl, all", grenadier, true);
 
-		config.m_sLockerShowLoadouts = savedShow;
-		config.m_bLockerRolelessSeeAll = savedRoleless;
-		config.m_bLockerTakeAssignsRole = savedAssign;
+		config.SetSettingText("locker.showLoadouts", savedShow);
+		config.SetSettingBool("locker.rolelessSeeAll", savedRoleless);
+		config.SetSettingBool("locker.takeAssignsRole", savedAssign);
 
 		if (failures.IsEmpty())
 			QM_Log.Info("Test", "QM_SelfTest_LockerRoles", "role filter: 5 of 5 combinations as expected");
@@ -1888,7 +1889,7 @@ class QM_SelfTest
 		}
 
 		bool rolesBefore = loadoutManager.QM_HasRolesForFaction(us);
-		config.m_bRolesEnabled = false;
+		config.SetSettingBool("roles.enabled", false);
 		QM_RoleService.PublishRoles();
 		bool rolesOff = !loadoutManager.QM_HasRolesForFaction(us);
 		bool noProfile = QM_RuleEngine.ProfileOf(0, "US") == null;
@@ -1902,7 +1903,7 @@ class QM_SelfTest
 		QM_RuleStore.Get().ResetContext();
 		bool helperOff = Allows(null, QM_RuleStore.Get().GetContext(), uncatalogued) || QM_RuleStore.Get().AllowsUnclassified();
 
-		config.m_bRolesEnabled = true;
+		config.SetSettingBool("roles.enabled", true);
 		QM_RoleService.PublishRoles();
 		QM_RuleStore.Get().ResetContext();
 		bool helperOn = Allows(null, QM_RuleStore.Get().GetContext(), uncatalogued) == QM_RuleStore.Get().AllowsUnclassified();
@@ -2646,20 +2647,20 @@ class QM_SelfTest
 		}
 
 		int itemsBefore = CountItems(untouched);
-		config.m_bRolesEnabled = true;
-		config.m_bKitsWithoutRoles = true;
+		config.SetSettingBool("roles.enabled", true);
+		config.SetSettingBool("kits.withoutRoles", true);
 		QM_BaseKit.ApplyWithoutRole(untouched, 0, null, null);
 		bool rolesOnKeeps = CountItems(untouched) == itemsBefore;
 
-		config.m_bRolesEnabled = false;
+		config.SetSettingBool("roles.enabled", false);
 		config.SetKitItemFlags(QM_Config.KIT_COMPASS | QM_Config.KIT_RADIO);
 		QM_BaseKit.ApplyWithoutRole(character, 0, null, null);
 		int maps = CountWith(character, SCR_MapGadgetComponent);
 		int compasses = CountWith(character, SCR_CompassComponent);
 		int itemsAfter = CountItems(character);
 
-		config.m_bRolesEnabled = rolesBefore;
-		config.m_bKitsWithoutRoles = withoutBefore;
+		config.SetSettingBool("roles.enabled", rolesBefore);
+		config.SetSettingBool("kits.withoutRoles", withoutBefore);
 		config.SetKitItemFlags(flagsBefore);
 
 		string result = "roles on leaves the gear " + rolesOnKeeps.ToString() + ", items " + itemsBefore.ToString() + " -> " + itemsAfter.ToString() + ", maps " + maps.ToString() + ", compasses " + compasses.ToString();
@@ -2712,7 +2713,7 @@ class QM_SelfTest
 			return;
 		}
 
-		config.m_bCamoOverride = true;
+		config.SetSettingBool("camo.override", true);
 		config.SetCamoSet("US", value);
 		QM_RoleService.PublishRoles();
 		ResourceName mapped = scenario.GetLoadoutResource();
@@ -2728,11 +2729,11 @@ class QM_SelfTest
 				slotsMapped++;
 		}
 
-		config.m_bCamoOverride = false;
+		config.SetSettingBool("camo.override", false);
 		QM_Camo.Publish_S();
 		ResourceName kept = scenario.GetLoadoutResource();
 
-		config.m_bCamoOverride = overrideBefore;
+		config.SetSettingBool("camo.override", overrideBefore);
 		config.m_aCamoSets.Copy(setsBefore);
 		QM_RoleService.PublishRoles();
 
@@ -2939,6 +2940,55 @@ class QM_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Settings table (review item 7, 22 December 2026): choices are read without regard to case and stored as the
+	//! table spells them, unknown values and wrong types are refused, numbers are clamped, every choice on the page
+	//! comes from the table, and quartermaster.json written and read again gives the same settings. Values are put
+	//! back and the file written again at the end.
+	protected static void RunSettingTableCase()
+	{
+		QM_Config config = QM_Config.Get();
+		string before = config.Summary();
+		string guard = config.GetSettingText("arsenal.guard");
+		string fallback = config.m_sItemRuleFallback;
+		int slots = config.GetSettingInt("locker.slots");
+		bool menu = config.GetSettingBool("locker.menu");
+
+		bool caseFolded = config.SetSettingText("arsenal.guard", "LOG") && config.GetSettingText("arsenal.guard") == QM_Config.GUARD_LOG && config.m_sArsenalGuard == QM_Config.GUARD_LOG;
+		bool unknownRefused = !config.SetSettingText("arsenal.guard", "maybe") && config.m_sArsenalGuard == QM_Config.GUARD_LOG;
+		bool spelled = config.SetSettingText("sources.itemRuleFallback", "LOCKALL") && config.m_sItemRuleFallback == QM_Config.ITEM_RULE_FALLBACK_LOCK_ALL;
+		bool wrongType = !config.SetSettingBool("arsenal.guard", true) && !config.SetSettingText("locker.menu", "true") && !config.SetSettingInt("cost.mode", 1);
+		config.SetSettingInt("locker.slots", 999);
+		bool clampHigh = config.m_iLockerSlots == QM_Config.LOCKER_SLOTS_MAX;
+		config.SetSettingInt("locker.slots", 0);
+		bool clampLow = config.m_iLockerSlots == 1;
+
+		array<string> choices = {};
+		QM_SettingsEditorAttributes.GetChoices("arsenal.enemyWeapons", choices);
+		bool pageChoices = choices.Count() == 3 && choices[1] == QM_Config.ENEMY_PICKUP;
+
+		// Written and read again: the same settings
+		config.SetSettingBool("locker.menu", !menu);
+		config.SetSettingInt("locker.slots", 33);
+		string written = config.Summary();
+		bool saved = config.SaveWithBackup() && QM_Config.ReloadFile();
+		string read = QM_Config.Get().Summary();
+		bool roundTrip = saved && read == written;
+
+		config = QM_Config.Get();
+		config.SetSettingText("arsenal.guard", guard);
+		config.SetSettingText("sources.itemRuleFallback", fallback);
+		config.SetSettingInt("locker.slots", slots);
+		config.SetSettingBool("locker.menu", menu);
+		bool restored = config.SaveWithBackup() && config.Summary() == before;
+
+		string result = string.Format("case folded %1, unknown refused %2, spelled as table %3, wrong type refused %4, clamped %5/%6, page choices %7, file round trip %8, restored %9", caseFolded, unknownRefused, spelled, wrongType, clampHigh, clampLow, pageChoices, roundTrip, restored);
+		if (caseFolded && unknownRefused && spelled && wrongType && clampHigh && clampLow && pageChoices && roundTrip && restored)
+			QM_Log.Info("Test", "QM_SelfTest_SettingTable", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "setting table case: " + result + "; written: " + written + "; read: " + read);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Loadout management: two test loadouts, the second moved up, switched off (no longer offered, still listed
 	//! for the admin, still off after a reload), renamed; both removed again
 	protected static void RunLoadoutManageCase()
@@ -3034,21 +3084,21 @@ class QM_SelfTest
 		// Cascade: a role's own off is reset by a switch for everyone, unless arsenal.preserveRoleOverrides
 		QM_Config config = QM_Config.Get();
 		bool preserveBefore = config.m_bArsenalPreserveRoleOverrides;
-		config.m_bArsenalPreserveRoleOverrides = false;
+		config.SetSettingBool("arsenal.preserveRoleOverrides", false);
 		browser.SetRules(m67, "US", id, QM_ArsenalBrowser.SET_OFF);
 		browser.SetRules(m67, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_ON);
 		QM_RuleProfile cascaded = NewGrenadeProfile(id);
 		profiles.Set(id, cascaded);
 		browser.FoldInto(profiles);
 		bool reset = QM_RuleEngine.Evaluate(cascaded, context, US_M67, reason, "US");
-		config.m_bArsenalPreserveRoleOverrides = true;
+		config.SetSettingBool("arsenal.preserveRoleOverrides", true);
 		browser.SetRules(m67, "US", id, QM_ArsenalBrowser.SET_OFF);
 		browser.SetRules(m67, "US", QM_ArsenalBrowser.EVERYONE, QM_ArsenalBrowser.SET_ON);
 		QM_RuleProfile preserved = NewGrenadeProfile(id);
 		profiles.Set(id, preserved);
 		browser.FoldInto(profiles);
 		bool kept = !QM_RuleEngine.Evaluate(preserved, context, US_M67, reason, "US");
-		config.m_bArsenalPreserveRoleOverrides = preserveBefore;
+		config.SetSettingBool("arsenal.preserveRoleOverrides", preserveBefore);
 		bool cascade = reset && kept;
 
 		// Extra item into the US crate and out again when its line is gone

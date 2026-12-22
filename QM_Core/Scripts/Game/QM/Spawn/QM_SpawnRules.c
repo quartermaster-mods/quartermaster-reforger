@@ -161,6 +161,19 @@ class QM_SpawnRules
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! "off", "group" or "faction" (spawn.radioBackpack) as RADIO_*; anything else is group
+	static int RadioModeOf(string name)
+	{
+		if (name == "off")
+			return RADIO_OFF;
+
+		if (name == "faction")
+			return RADIO_FACTION;
+
+		return RADIO_GROUP;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static string RadioModeName(int mode)
 	{
 		if (mode == RADIO_OFF)
