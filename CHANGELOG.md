@@ -11,17 +11,19 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 ### Added
 
 - **Quartermaster - Muster** (new add-on on top of QM Core), first part: fixed groups from `groups.json` with names, descriptions, sizes and several radio frequencies, built at game start. With `"sources": {"groups": "muster"}` in quartermaster.json. `replaceVanillaGroups` removes the scenario's empty groups, `allowPlayerGroups` closes new player groups, `allowedIdentities` lets only listed players join (the server refuses everyone else with a notice, and vanilla never puts anyone into such a group on its own). The radio of a player is tuned to every frequency of the group, as many channels as it has. The names survive a leader change, the frequencies of the file are kept free from other groups, and the groups are not doubled when a save is continued.
-- **Quartermaster - Vehicles** (new add-on on top of QM Core): vehicles per faction and role with limits, from `vehicles.json`. A rule names vehicles by prefab (its children included) or by part of the path, the roles that may request them and how many may exist at once per faction. Checked on the server at vehicle depots; a refused player gets a notice. Vehicles of the Game Master and the mission are not touched. Limits still count after the server continues a save.
+- **Quartermaster - Vehicles** (new add-on on top of QM Core): vehicles per faction and role with limits, from `vehicles.json`. A rule names vehicles by prefab (its children included) or by part of the path, the roles that may request them and how many may exist at once per faction. Checked on the server at vehicle depots; a refused player gets a notice. Vehicles of the Game Master and the mission are not touched. Limits still count after the server continues a save, and "Reload QM files" reads vehicles.json again.
 - **Quartermaster - CSI Compat** (new add-on for QM Core and Coalition Squad Interface): CSI's squad display shows the QM role (RTO, engineer, AT, sniper, grenadier, MG, medic, from the role's `iconLabel`) instead of guessing it from the gear. Set again after a group change and at every spawn.
 - **Quartermaster - CMA Compat** (new add-on for QM Core, works with Congos Mission Architect): with `"sources": { "roles": "cma" }` in quartermaster.json, CMA's role kits take the deploy menu instead of QM roles; the factions' own loadouts and the vanilla "Save loadout" (with CMA's "/ role kit") come back, and the arsenal follows the QM role that matches the kit. The default `qm` keeps QM roles, and CMA's kits stay hidden for factions with QM roles.
 - `sources.groups` in quartermaster.json (default `vanilla`: the scenario or a group mod owns the groups, as before).
 
 ### Fixed
 
+- With QM roles off, items no arsenal lists (such as the animation items of BON Action Animations) stay allowed after the first server start too. QM had written `"unclassified": "deny"` into the new whitelist.json itself and later took it for the admin's choice.
 - The category bar also shows next to an arsenal crate opened by double click in the inventory, and hides when that crate is closed.
 
 ### Changed
 
+- The category bar at arsenal crates shows how many items each category has.
 - quartermaster.json: choice values are read without regard to case (`"LOG"` works like `"log"`), and the `QM_Config_Loaded` log line lists every setting. Internally every setting is described once in a table, which reads, checks, writes and logs it.
 
 ## [1.9.10] - 2026-12-19

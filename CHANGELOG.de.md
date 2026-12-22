@@ -11,17 +11,19 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 ### Hinzugefügt
 
 - **Quartermaster - Muster** (neues Add-on auf QM Core), erster Teil: feste Gruppen aus `groups.json` mit Namen, Beschreibungen, Größen und mehreren Funkfrequenzen, angelegt beim Spielstart. Mit `"sources": {"groups": "muster"}` in quartermaster.json. `replaceVanillaGroups` entfernt die leeren Gruppen des Szenarios, `allowPlayerGroups` sperrt neue Spielergruppen, `allowedIdentities` lässt nur gelistete Spieler beitreten (der Server lehnt alle anderen mit einem Hinweis ab, und Vanilla teilt niemanden von sich aus in eine solche Gruppe ein). Das Funkgerät eines Spielers wird auf alle Frequenzen der Gruppe gestellt, so viele Kanäle es hat. Die Namen überstehen einen Wechsel des Gruppenführers, die Frequenzen der Datei bleiben für andere Gruppen gesperrt, und beim Fortsetzen eines Spielstands entstehen die Gruppen nicht doppelt.
-- **Quartermaster - Vehicles** (neues Add-on auf QM Core): Fahrzeuge je Fraktion und Rolle mit Limits, aus `vehicles.json`. Eine Regel nennt Fahrzeuge per Prefab (samt abgeleiteten) oder per Pfadteil, die Rollen, die sie anfordern dürfen, und wie viele je Fraktion gleichzeitig existieren dürfen. Der Server prüft am Fahrzeugdepot; ein abgelehnter Spieler bekommt einen Hinweis. Fahrzeuge des Game Masters und der Mission bleiben unberührt. Die Limits zählen weiter, wenn der Server einen Spielstand fortsetzt.
+- **Quartermaster - Vehicles** (neues Add-on auf QM Core): Fahrzeuge je Fraktion und Rolle mit Limits, aus `vehicles.json`. Eine Regel nennt Fahrzeuge per Prefab (samt abgeleiteten) oder per Pfadteil, die Rollen, die sie anfordern dürfen, und wie viele je Fraktion gleichzeitig existieren dürfen. Der Server prüft am Fahrzeugdepot; ein abgelehnter Spieler bekommt einen Hinweis. Fahrzeuge des Game Masters und der Mission bleiben unberührt. Die Limits zählen weiter, wenn der Server einen Spielstand fortsetzt, und „Reload QM files“ liest auch vehicles.json neu.
 - **Quartermaster - CSI Compat** (neues Add-on für QM Core und Coalition Squad Interface): Die Trupp-Anzeige von CSI zeigt die QM-Rolle (Funker, Pionier, PzAbw, Scharfschütze, Grenadier, MG, Sanitäter, aus dem `iconLabel` der Rolle), statt sie aus der Ausrüstung zu raten. Nach einem Gruppenwechsel und bei jedem Spawn wird sie wieder gesetzt.
 - **Quartermaster - CMA Compat** (neues Add-on für QM Core, arbeitet mit Congos Mission Architect): Mit `"sources": { "roles": "cma" }` in der quartermaster.json übernehmen CMAs Rollen-Kits das Deploy-Menü statt der QM-Rollen; die eigenen Loadouts der Fraktionen und das Vanilla-„Ausrüstung speichern“ (mit CMAs „/ role kit“) kommen zurück, und das Arsenal folgt der QM-Rolle, die zum Kit passt. Der Standard `qm` behält die QM-Rollen, CMAs Kits bleiben bei Fraktionen mit QM-Rollen ausgeblendet.
 - `sources.groups` in quartermaster.json (Standard `vanilla`: Szenario oder Gruppen-Mod verwalten die Gruppen, wie bisher).
 
 ### Behoben
 
+- Bei ausgeschalteten QM-Rollen bleiben Gegenstände, die kein Arsenal führt (etwa die Animations-Items von BON Action Animations), auch nach dem ersten Serverstart erlaubt. QM hatte `"unclassified": "deny"` selbst in die neue whitelist.json geschrieben und später für eine Vorgabe des Admins gehalten.
 - Die Kategorieleiste erscheint auch neben einer Arsenal-Kiste, die im Inventar per Doppelklick geöffnet wurde, und verschwindet, wenn diese Kiste geschlossen wird.
 
 ### Geändert
 
+- Die Kategorieleiste an Arsenalkisten zeigt, wie viele Gegenstände jede Kategorie hat.
 - quartermaster.json: Auswahlwerte werden ohne Rücksicht auf Groß- und Kleinschreibung gelesen (`"LOG"` wirkt wie `"log"`), und die Log-Zeile `QM_Config_Loaded` nennt jede Einstellung. Intern ist jede Einstellung einmal in einer Tabelle beschrieben, aus der sie gelesen, geprüft, geschrieben und geloggt wird.
 
 ## [1.9.10] - 2026-12-19

@@ -103,7 +103,7 @@ What each role may take from arsenal crates. Crates hide the rest, the server re
 - **Categories:** `rifle`, `mg`, `pistol`, `launcher`, `sniper`, `grenade`, `explosive`, `ammo`, `optic`, `bipod`, `attachment`, `uniform`, `vest`, `helmet`, `backpack`, `radio`, `medical`, `tool`, `misc`, and for medical items in two tiers `medical_ifak` (bandage, tourniquet, morphine and the ACE basics) and `medical_medic` (all medical items).
 - **`everyone`**: one group every profile gets in addition, for example the IFAK for all roles.
 - **`factionDefaults`**: profile for every role of a faction (or `*`) that has no profile of its own.
-- **`unclassified`**: `deny` (default) or `allow` for items QM cannot assign a category.
+- **`unclassified`**: `deny` or `allow` for items QM cannot assign a category. Without the key they are denied, but allowed while QM roles are off (`roles.enabled: false`), because mods hand out helper items such as animation items; write `deny` to refuse them then as well. The starter file of QM up to 1.9.10 contained `deny` by itself; QM does not count that as your choice. To mean it in such a file, remove its `help` lines.
 - **`extraItems`**: adds items of other factions or mods to a faction's crates, per faction key: `"US": ["BWAR"]` adds the whole Bundeswehr arsenal, `"US": ["BWAR:rifle", "BWAR:optic"]` only those categories; a prefab also works. Weapons bring their magazines; `:noammo` after an entry leaves them out. This replaces most arsenal compat mods (README, "Do I still need arsenal compat mods?").
 
 Prefabs are written with their GUID, as the game shows them in the Workbench resource browser: `{E8F00BF730225B00}Prefabs/Weapons/Grenades/Grenade_M67.et`.
@@ -284,7 +284,7 @@ The groups stay when empty. They are built from the file at every start and left
 | `roles` | `[]` (every role) | QM role IDs that may request these vehicles |
 | `limit` | none | Most vehicles of the rule at once per faction; one rule with several vehicles is a shared limit. A destroyed or deleted vehicle frees its place. When the server continues a save (`-loadSessionSave`), the vehicles the save brings back count again (QM keeps their IDs in `vehicles-counted.json`; do not edit it) |
 
-A vehicle can fall under several rules; each must allow it. The server refuses with a notice ("Your role may not request Helicopters.", "Helicopters: limit reached (4 in use)."). The depot and the build menu still show the vehicle; the refusal comes when it is requested or placed. Every request is logged as `QM_Vehicle_Request` (prefab and result). QM reads vehicles.json at the server start.
+A vehicle can fall under several rules; each must allow it. The server refuses with a notice ("Your role may not request Helicopters.", "Helicopters: limit reached (4 in use)."). The depot and the build menu still show the vehicle; the refusal comes when it is requested or placed. Every request is logged as `QM_Vehicle_Request` (prefab and result). QM reads vehicles.json at the server start and again with "Reload QM files"; vehicles requested before keep counting, for the new rules. A file with an error keeps the old rules.
 
 ## QM CMA: Congos Mission Architect role kits
 
