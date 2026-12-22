@@ -49,12 +49,17 @@ modded class SCR_GroupsManagerComponent
 {
 	//------------------------------------------------------------------------------------------------
 	//! SCR_GroupsManagerComponent.c:1328, same loop: vanilla puts a player into the first group with room (spawn,
-	//! faction change, SCR_GroupsManagerComponent.c:1112, 1165); a group only listed players may join is skipped
+	//! faction change, SCR_GroupsManagerComponent.c:1112, 1165); a group only listed players may join is skipped.
+	//! The deploy menu picks on the client (SCR_GroupRequestUIComponent.c:325), which knows the replicated flag only.
 	override SCR_AIGroup GetFirstNotFullForFaction(notnull Faction faction, SCR_AIGroup ownGroup = null, bool respectPrivate = false)
 	{
-		QM_GroupProvider provider = QM_SourceRegistry.GetGroups();
-		if (!provider || !Replication.IsServer())
-			return super.GetFirstNotFullForFaction(faction, ownGroup, respectPrivate);
+		QM_GroupProvider provider;
+		if (Replication.IsServer())
+			provider = QM_SourceRegistry.GetGroups();
+
+		SCR_AIGroup first = super.GetFirstNotFullForFaction(faction, ownGroup, respectPrivate);
+		if (!first || !QM_IsRestricted(provider, first))
+			return first;
 
 		array<SCR_AIGroup> factionGroups = GetPlayableGroupsByFaction(faction);
 		if (!factionGroups)
@@ -65,10 +70,41 @@ modded class SCR_GroupsManagerComponent
 			if (!group || group.IsFull() || group == ownGroup || (respectPrivate && group.IsPrivate()))
 				continue;
 
-			if (!provider.IsRestricted(group))
+			if (!QM_IsRestricted(provider, group))
 				return group;
 		}
 
 		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool QM_IsRestricted(QM_GroupProvider provider, notnull SCR_AIGroup group)
+	{
+		return group.QM_IsRestricted() || (provider && provider.IsRestricted(group));
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! Tells clients which groups have an access list, never who is on it
+modded class SCR_AIGroup
+{
+	[RplProp()]
+	protected bool m_bQM_Restricted;
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: called by a group provider for a group that only listed players may join
+	void QM_SetRestricted(bool restricted)
+	{
+		if (restricted == m_bQM_Restricted)
+			return;
+
+		m_bQM_Restricted = restricted;
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool QM_IsRestricted()
+	{
+		return m_bQM_Restricted;
 	}
 }

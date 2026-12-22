@@ -674,7 +674,7 @@ class QM_RuleEngine
 		array<ref QM_Role> roles = {};
 		QM_RoleProvider provider = QM_SourceRegistry.GetRoles();
 		if (provider && QM_Config.Get().m_bRolesEnabled)
-			provider.GetRoles(roles);
+			provider.GetProfileRoles(roles);
 
 		set<QM_RuleProfile> profiles = new set<QM_RuleProfile>();
 		QM_RuleProfile own = ProfileOfRole(null, factionKey);
