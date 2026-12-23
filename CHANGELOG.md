@@ -16,16 +16,21 @@ German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 - **Quartermaster - CMA Compat** (new add-on for QM Core, works with Congos Mission Architect): with `"sources": { "roles": "cma" }` in quartermaster.json, CMA's role kits take the deploy menu instead of QM roles; the factions' own loadouts and the vanilla "Save loadout" (with CMA's "/ role kit") come back, and the arsenal follows the QM role that matches the kit. The default `qm` keeps QM roles, and CMA's kits stay hidden for factions with QM roles.
 - `sources.groups` in quartermaster.json (default `vanilla`: the scenario or a group mod owns the groups, as before).
 
-### Fixed
-
-- With QM roles off, items no arsenal lists (such as the animation items of BON Action Animations) stay allowed after the first server start too. QM had written `"unclassified": "deny"` into the new whitelist.json itself and later took it for the admin's choice.
-- Crates also list items whose arsenal type only their mod knows, such as the rank, unit and name patches of the Bundeswehr mod. No vanilla crate shows such a type, so the items were released in QM and still missing from the crates. QM now sorts them by what they are: patches appear in every crate that carries clothing, under "Clothing". Medical and weapon crates stay without them, and the role's rules apply as for any other item.
-- The category bar also shows next to an arsenal crate opened by double click in the inventory, and hides when that crate is closed.
-
 ### Changed
 
-- The category bar at arsenal crates shows how many items each category has.
 - quartermaster.json: choice values are read without regard to case (`"LOG"` works like `"log"`), and the `QM_Config_Loaded` log line lists every setting. Internally every setting is described once in a table, which reads, checks, writes and logs it.
+
+## [1.9.11] - 2026-12-23
+
+Hotfix: patches and other items with a mod's own arsenal type show in the crates, the category bar for crates opened by double click, items no arsenal lists with QM roles off.
+
+[Fixed] Crates also list items whose arsenal type only their mod knows, such as the rank, unit and name patches of the Bundeswehr mod. No vanilla crate shows such a type, so the items were released in QM and still missing from the crates. QM now sorts them by what they are: patches appear in every crate that carries clothing, under "Clothing". Medical and weapon crates stay without them, and the role's rules apply as for any other item.
+
+[Fixed] The category bar also shows next to an arsenal crate opened by double click in the inventory, and hides when that crate is closed.
+
+[Fixed] With QM roles off, items no arsenal lists (such as the animation items of BON Action Animations) stay allowed after the first server start too. QM had written "unclassified": "deny" into the new whitelist.json itself and later took it for the admin's choice.
+
+[Changed] The category bar at arsenal crates shows how many items each category has, in brackets.
 
 ## [1.9.10] - 2026-12-19
 

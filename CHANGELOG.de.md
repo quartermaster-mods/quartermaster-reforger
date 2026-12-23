@@ -16,16 +16,21 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 - **Quartermaster - CMA Compat** (neues Add-on für QM Core, arbeitet mit Congos Mission Architect): Mit `"sources": { "roles": "cma" }` in der quartermaster.json übernehmen CMAs Rollen-Kits das Deploy-Menü statt der QM-Rollen; die eigenen Loadouts der Fraktionen und das Vanilla-„Ausrüstung speichern“ (mit CMAs „/ role kit“) kommen zurück, und das Arsenal folgt der QM-Rolle, die zum Kit passt. Der Standard `qm` behält die QM-Rollen, CMAs Kits bleiben bei Fraktionen mit QM-Rollen ausgeblendet.
 - `sources.groups` in quartermaster.json (Standard `vanilla`: Szenario oder Gruppen-Mod verwalten die Gruppen, wie bisher).
 
-### Behoben
-
-- Bei ausgeschalteten QM-Rollen bleiben Gegenstände, die kein Arsenal führt (etwa die Animations-Items von BON Action Animations), auch nach dem ersten Serverstart erlaubt. QM hatte `"unclassified": "deny"` selbst in die neue whitelist.json geschrieben und später für eine Vorgabe des Admins gehalten.
-- Kisten führen auch Gegenstände, deren Arsenal-Typ nur ihr Mod kennt, etwa die Dienstgrad-, Verbands- und Namensabzeichen des Bundeswehr-Mods. Keine Vanilla-Kiste zeigt so einen Typ, deshalb waren die Gegenstände in QM freigegeben und fehlten trotzdem in den Kisten. QM ordnet sie jetzt danach ein, was sie sind: Abzeichen erscheinen in jeder Kiste mit Kleidung, unter „Clothing“. Sanitäts- und Waffenkisten bleiben ohne sie, und die Regeln der Rolle gelten wie für jeden anderen Gegenstand.
-- Die Kategorieleiste erscheint auch neben einer Arsenal-Kiste, die im Inventar per Doppelklick geöffnet wurde, und verschwindet, wenn diese Kiste geschlossen wird.
-
 ### Geändert
 
-- Die Kategorieleiste an Arsenalkisten zeigt, wie viele Gegenstände jede Kategorie hat.
 - quartermaster.json: Auswahlwerte werden ohne Rücksicht auf Groß- und Kleinschreibung gelesen (`"LOG"` wirkt wie `"log"`), und die Log-Zeile `QM_Config_Loaded` nennt jede Einstellung. Intern ist jede Einstellung einmal in einer Tabelle beschrieben, aus der sie gelesen, geprüft, geschrieben und geloggt wird.
+
+## [1.9.11] - 2026-12-23
+
+Hotfix: Abzeichen und andere Gegenstände mit eigenem Arsenal-Typ ihrer Mod erscheinen in den Kisten, die Kategorieleiste bei per Doppelklick geöffneten Kisten, Gegenstände ohne Arsenal bei ausgeschalteten QM-Rollen.
+
+[Behoben] Kisten führen auch Gegenstände, deren Arsenal-Typ nur ihr Mod kennt, etwa die Dienstgrad-, Verbands- und Namensabzeichen des Bundeswehr-Mods. Keine Vanilla-Kiste zeigt so einen Typ, deshalb waren die Gegenstände in QM freigegeben und fehlten trotzdem in den Kisten. QM ordnet sie jetzt danach ein, was sie sind: Abzeichen erscheinen in jeder Kiste mit Kleidung, unter „Clothing“. Sanitäts- und Waffenkisten bleiben ohne sie, und die Regeln der Rolle gelten wie für jeden anderen Gegenstand.
+
+[Behoben] Die Kategorieleiste erscheint auch neben einer Arsenal-Kiste, die im Inventar per Doppelklick geöffnet wurde, und verschwindet, wenn diese Kiste geschlossen wird.
+
+[Behoben] Bei ausgeschalteten QM-Rollen bleiben Gegenstände, die kein Arsenal führt (etwa die Animations-Items von BON Action Animations), auch nach dem ersten Serverstart erlaubt. QM hatte "unclassified": "deny" selbst in die neue whitelist.json geschrieben und später für eine Vorgabe des Admins gehalten.
+
+[Geändert] Die Kategorieleiste an Arsenalkisten zeigt in eckigen Klammern, wie viele Gegenstände jede Kategorie hat.
 
 ## [1.9.10] - 2026-12-19
 
