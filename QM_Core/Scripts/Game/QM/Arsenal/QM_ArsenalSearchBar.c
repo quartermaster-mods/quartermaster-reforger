@@ -173,7 +173,7 @@ class QM_ArsenalSearchBar
 			if (!comp)
 				continue;
 
-			comp.SetText(QM_Text.Get("QM_Filter_" + group) + "  " + count.ToString());
+			comp.SetText(QM_Text.Get("QM_Filter_" + group) + " [" + count.ToString() + "]");
 			comp.SetToggleable(true);
 			comp.SetToggled(group == active, false, false, true);
 			comp.SetData(new QM_ArsenalGroupData(group));
