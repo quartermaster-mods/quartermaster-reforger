@@ -110,6 +110,8 @@ Prefabs are written with their GUID, as the game shows them in the Workbench res
 
 An entry in `allow` or `deny` also covers every prefab that inherits from it. Mods that hand the player helper items no arsenal catalog lists need this with `unclassified: deny`: BON Action Animations, for example, plays its animations through items that all inherit from one prefab, so this one line in `everyone` keeps them working for every role:
 
+A crate lists an item only if it carries the item's arsenal type. Some mods invent types of their own (the Bundeswehr mod: `BWAR_PATCHES` for its patches), which no vanilla crate carries. QM then goes by the item's category: clothing shows in crates with clothing, attachments in crates with attachments, everything it cannot place in crates with equipment. Which role may take it is decided by the rules above.
+
 ```json
 "everyone": { "allow": ["{E3F3760211D64DD7}Prefabs/AnimatorItems/AnimationPlayerItem_Base.et"] }
 ```

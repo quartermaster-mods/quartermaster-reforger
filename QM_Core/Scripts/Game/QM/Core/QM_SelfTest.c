@@ -255,6 +255,7 @@ class QM_SelfTest
 		RunItemRuleSourceCase();
 		RunBipodCase();
 		RunArsenalSearchCase();
+		RunModTypeCase();
 		RunStringTableCase();
 		RunEditableLockerCase();
 		RunSpawnSweepCase();
@@ -1535,6 +1536,83 @@ class QM_SelfTest
 			QM_Log.Info("Test", "QM_SelfTest_LoadoutAppearance", look);
 		else
 			QM_Log.Error("Test", "QM_SelfTest_Failed", "loadout appearance case: " + look);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Arsenal types of mods (QM_ItemDatabase.GetModTypes): a US jacket gets a type vanilla does not know. The equipment
+	//! crate still lists it, the medical crate does not, both keep their own setting and their other items. With the
+	//! Bundeswehr mod loaded its rank patch must be in a vanilla crate of its faction and count as clothing.
+	protected static void RunModTypeCase()
+	{
+		SCR_EntityCatalogManagerComponent catalogs = SCR_EntityCatalogManagerComponent.GetInstance();
+		SCR_FactionManager factions = SCR_FactionManager.Cast(GetGame().GetFactionManager());
+		if (!catalogs || !factions || !factions.GetFactionByKey("US"))
+			return;
+
+		ResourceName crates[2] = {"{B728C4AE0E6EB1E8}Prefabs/Props/Military/Arsenal/AmmoBoxes/USSR/AmmoBoxArsenal_Equipment_USSR.et", "{891EF8A5FB7162F1}Prefabs/Props/Military/Arsenal/AmmoBoxes/US/AmmoBoxArsenal_Medical_US.et"};
+		IEntity equipmentCrate = GetGame().SpawnEntityPrefab(Resource.Load(crates[0]), GetGame().GetWorld());
+		IEntity medicalCrate = GetGame().SpawnEntityPrefab(Resource.Load(crates[1]), GetGame().GetWorld());
+		SCR_ArsenalComponent equipment = SCR_ArsenalComponent.FindArsenalComponent(equipmentCrate);
+		SCR_ArsenalComponent medical = SCR_ArsenalComponent.FindArsenalComponent(medicalCrate);
+
+		array<SCR_ArsenalItem> jackets = {};
+		catalogs.GetFactionArsenalItems(jackets, SCR_Faction.Cast(factions.GetFactionByKey("US")), SCR_EArsenalItemType.TORSO);
+		SCR_FactionAffiliationComponent affiliation;
+		if (equipmentCrate)
+			affiliation = SCR_FactionAffiliationComponent.Cast(equipmentCrate.FindComponent(SCR_FactionAffiliationComponent));
+
+		string result = string.Format("equipment crate %1, its faction component %2, medical crate %3, US jackets %4", equipment, affiliation, medical, jackets.Count());
+		bool ok;
+		if (equipment && medical && affiliation && !jackets.IsEmpty())
+		{
+			// The USSR crate set to US: in the Fsch mod set the US equipment crate has no faction component
+			affiliation.SetAffiliatedFaction(factions.GetFactionByKey("US"));
+			SCR_ArsenalItem jacket = jackets[0];
+			ResourceName prefab = jacket.GetItemResourceName();
+			array<ResourceName> before = {};
+			array<ResourceName> inEquipment = {};
+			array<ResourceName> inMedical = {};
+			equipment.GetAvailablePrefabs(before);
+			int types = equipment.GetSupportedArsenalItemTypes();
+			int ownType = jacket.QM_SetTypeForTest(1 << 28);
+			int modTypes = QM_ItemDatabase.QM_SetModTypeForTest(prefab, 1 << 28);
+			equipment.GetAvailablePrefabs(inEquipment);
+			medical.GetAvailablePrefabs(inMedical);
+			jacket.QM_SetTypeForTest(ownType);
+			QM_ItemDatabase.QM_SetModTypeForTest(prefab, 0, modTypes);
+
+			bool listed = inEquipment.Contains(prefab);
+			bool absent = !inMedical.Contains(prefab) && !inMedical.IsEmpty();
+			bool same = inEquipment.Count() == before.Count() && types == equipment.GetSupportedArsenalItemTypes();
+			ok = listed && absent && same;
+			result = string.Format("%1 with a mod's type: in the equipment crate %2, not in the medical crate %3, crate otherwise unchanged %4 (%5 items, %6 medical)", FilePath.StripPath(prefab), listed, absent, same, inEquipment.Count(), inMedical.Count());
+
+			SCR_Faction bundeswehr = SCR_Faction.Cast(factions.GetFactionByKey("BWAR"));
+			ResourceName patch = "{BAEDD938248FDBB9}Prefabs/Items/Equipment/Patches/NATO/BWAR_Patch_NATO_0.et";
+			if (bundeswehr && catalogs.GetEntryWithPrefabFromFactionCatalog(EEntityCatalogType.ITEM, patch, bundeswehr))
+			{
+				affiliation.SetAffiliatedFaction(bundeswehr);
+				array<ResourceName> offered = {};
+				equipment.GetAvailablePrefabs(offered);
+				int patches;
+				foreach (ResourceName item : offered)
+				{
+					if (item.Contains("/Patches/"))
+						patches++;
+				}
+
+				string group = QM_ArsenalFilter.GroupOf(patch);
+				ok = ok && offered.Contains(patch) && group == QM_ArsenalFilter.CLOTHING;
+				result += string.Format("; Bundeswehr: %1 patches in the vanilla crate, group %2", patches, group);
+			}
+		}
+
+		SCR_EntityHelper.DeleteEntityAndChildren(equipmentCrate);
+		SCR_EntityHelper.DeleteEntityAndChildren(medicalCrate);
+		if (ok)
+			QM_Log.Info("Test", "QM_SelfTest_ModTypes", result);
+		else
+			QM_Log.Error("Test", "QM_SelfTest_Failed", "mod arsenal types: " + result);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3377,6 +3455,36 @@ class QM_SelfTestItemRuleProvider : QM_ItemRuleProvider
 	override QM_RuleProfile GetProfile(int playerId, QM_Role role, string factionKey)
 	{
 		return m_Profile;
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! Self-test only (RunModTypeCase): gives a catalog item another arsenal type. \return the type it had.
+//! The attribute line repeats vanilla SCR_ArsenalItem.c:1; without it no catalog loads its arsenal data.
+[BaseContainerProps(configRoot: true), BaseContainerCustomCheckIntTitleField("m_bEnabled", "Arsenal Data", "DISABLED - Arsenal Data", 1)]
+modded class SCR_ArsenalItem
+{
+	int QM_SetTypeForTest(int type)
+	{
+		int before = m_eItemType;
+		m_eItemType = type;
+		return before;
+	}
+}
+
+modded class QM_ItemDatabase
+{
+	//! \return the mod types before
+	static int QM_SetModTypeForTest(ResourceName prefab, int type, int others = -1)
+	{
+		QM_ItemDatabase database = Get();
+		int before = database.m_iModTypes;
+		if (others < 0)
+			others = before;
+
+		database.m_iModTypes = others | type;
+		database.Find(prefab).m_bModType = type != 0;
+		return before;
 	}
 }
 #endif

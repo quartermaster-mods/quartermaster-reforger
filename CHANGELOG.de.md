@@ -19,6 +19,7 @@ Config-Schlüssel, Dateinamen und Log-Kennungen bleiben im Original, damit du si
 ### Behoben
 
 - Bei ausgeschalteten QM-Rollen bleiben Gegenstände, die kein Arsenal führt (etwa die Animations-Items von BON Action Animations), auch nach dem ersten Serverstart erlaubt. QM hatte `"unclassified": "deny"` selbst in die neue whitelist.json geschrieben und später für eine Vorgabe des Admins gehalten.
+- Kisten führen auch Gegenstände, deren Arsenal-Typ nur ihr Mod kennt, etwa die Dienstgrad-, Verbands- und Namensabzeichen des Bundeswehr-Mods. Keine Vanilla-Kiste zeigt so einen Typ, deshalb waren die Gegenstände in QM freigegeben und fehlten trotzdem in den Kisten. QM ordnet sie jetzt danach ein, was sie sind: Abzeichen erscheinen in jeder Kiste mit Kleidung, unter „Clothing“. Sanitäts- und Waffenkisten bleiben ohne sie, und die Regeln der Rolle gelten wie für jeden anderen Gegenstand.
 - Die Kategorieleiste erscheint auch neben einer Arsenal-Kiste, die im Inventar per Doppelklick geöffnet wurde, und verschwindet, wenn diese Kiste geschlossen wird.
 
 ### Geändert
