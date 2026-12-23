@@ -6,6 +6,18 @@ Versions: `<Reforger major>.<minor>.<release>` (first release `1.9.0` for Reforg
 All add-ons (QM Core, QM Muster, QM MCF-Compat) share one version number and are released together.
 German version: [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## [1.9.11] - 2026-12-23
+
+Hotfix: patches and other items with a mod's own arsenal type show in the crates, the category bar for crates opened by double click, items no arsenal lists with QM roles off.
+
+[Fixed] Crates also list items whose arsenal type only their mod knows, such as the rank, unit and name patches of the Bundeswehr mod. No vanilla crate shows such a type, so the items were released in QM and still missing from the crates. QM now sorts them by what they are: patches appear in every crate that carries clothing, under "Clothing". Medical and weapon crates stay without them, and the role's rules apply as for any other item.
+
+[Fixed] The category bar also shows next to an arsenal crate opened by double click in the inventory, and hides when that crate is closed.
+
+[Fixed] With QM roles off, items no arsenal lists (such as the animation items of BON Action Animations) stay allowed after the first server start too. QM had written "unclassified": "deny" into the new whitelist.json itself and later took it for the admin's choice.
+
+[Changed] The category bar at arsenal crates shows how many items each category has, in brackets.
+
 ## [1.9.10] - 2026-12-19
 
 Feature release: ammo for the whole faction and for carried weapons, a review page and two views in the arsenal browser, factions and roles chosen when saving a loadout, an edit dialog for saved loadouts, the IFAK choice on the settings page, up to 50 loadouts per locker.

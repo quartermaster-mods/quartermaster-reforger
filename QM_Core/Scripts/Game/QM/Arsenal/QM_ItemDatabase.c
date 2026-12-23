@@ -61,6 +61,8 @@ class QM_ItemInfo
 	ref array<string> m_aWells = {};
 	//! True if any arsenal catalog lists the prefab (faction or general)
 	bool m_bCatalogued;
+	//! Listed with an arsenal type only its mod knows (QM_ItemDatabase.GetModTypes)
+	bool m_bModType;
 	//! Hidden from the inventory and not draggable (QM_ItemDatabase.IsHiddenPart): -1 not read yet, 0 no, 1 yes
 	int m_iHidden = -1;
 }
@@ -84,6 +86,9 @@ class QM_ItemDatabase
 {
 	//! Pseudo faction key for the general (non-faction) item catalogs
 	static const string GENERAL = "-";
+	//! All flags of vanilla SCR_EArsenalItemType, 1 << 1 to 1 << 22 (SCR_EArsenalItemType.c:2-26). Check it after every
+	//! Reforger update: a new vanilla type would count as one of a mod.
+	static const int VANILLA_TYPES = 8388606;
 
 	protected static ref QM_ItemDatabase s_Instance;
 
@@ -92,6 +97,8 @@ class QM_ItemDatabase
 	protected ref map<ResourceName, bool> m_mMedicalKits = new map<ResourceName, bool>();
 	//! GUIDs of a prefab and the prefabs it inherits from, filled on demand (LineageOf)
 	protected ref map<string, ref array<string>> m_mLineage = new map<string, ref array<string>>();
+	//! Arsenal types of catalogued items that vanilla does not know (GetModTypes)
+	protected int m_iModTypes;
 
 	//------------------------------------------------------------------------------------------------
 	static QM_ItemDatabase Get()
@@ -103,6 +110,56 @@ class QM_ItemDatabase
 		}
 
 		return s_Instance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Arsenal types mods added to SCR_EArsenalItemType and use in a catalog, for example BWAR_PATCHES = 1 << 23 of the
+	//! Bundeswehr mod (BWAR_EArsenalItemType.c:3). No vanilla crate lists such a type.
+	//! \return the flags, 0 if there are none and before the game started
+	static int GetModTypes()
+	{
+		// Crates ask while the world loads. The catalogs may be incomplete then, and a database built from them would stay
+		// so for good: the server builds it in OnGameStart, a client once the player has a character.
+		if (!s_Instance && !SCR_PlayerController.GetLocalControlledEntity())
+			return 0;
+
+		return Get().m_iModTypes;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The vanilla arsenal types a crate must list one of to offer an item of this category whose own type is a mod's
+	static int CrateTypesOf(string category)
+	{
+		switch (category)
+		{
+			case QM_ItemCategory.UNIFORM: return SCR_EArsenalItemType.TORSO | SCR_EArsenalItemType.LEGS | SCR_EArsenalItemType.FOOTWEAR | SCR_EArsenalItemType.HANDWEAR;
+			case QM_ItemCategory.VEST: return SCR_EArsenalItemType.VEST_AND_WAIST;
+			case QM_ItemCategory.HELMET: return SCR_EArsenalItemType.HEADWEAR;
+			case QM_ItemCategory.BACKPACK: return SCR_EArsenalItemType.BACKPACK;
+			case QM_ItemCategory.RIFLE: return SCR_EArsenalItemType.RIFLE;
+			case QM_ItemCategory.MG: return SCR_EArsenalItemType.MACHINE_GUN;
+			case QM_ItemCategory.PISTOL: return SCR_EArsenalItemType.PISTOL;
+			case QM_ItemCategory.SNIPER: return SCR_EArsenalItemType.SNIPER_RIFLE;
+			case QM_ItemCategory.LAUNCHER: return SCR_EArsenalItemType.ROCKET_LAUNCHER;
+			case QM_ItemCategory.AMMO: return SCR_EArsenalItemType.RIFLE | SCR_EArsenalItemType.MACHINE_GUN | SCR_EArsenalItemType.PISTOL | SCR_EArsenalItemType.SNIPER_RIFLE | SCR_EArsenalItemType.ROCKET_LAUNCHER;
+			case QM_ItemCategory.GRENADE: return SCR_EArsenalItemType.LETHAL_THROWABLE | SCR_EArsenalItemType.NON_LETHAL_THROWABLE;
+			case QM_ItemCategory.EXPLOSIVE: return SCR_EArsenalItemType.EXPLOSIVES;
+			case QM_ItemCategory.MEDICAL: return SCR_EArsenalItemType.HEAL;
+			case QM_ItemCategory.RADIO: return SCR_EArsenalItemType.RADIO_BACKPACK | SCR_EArsenalItemType.EQUIPMENT;
+			case QM_ItemCategory.OPTIC: return SCR_EArsenalItemType.WEAPON_ATTACHMENT;
+			case QM_ItemCategory.BIPOD: return SCR_EArsenalItemType.WEAPON_ATTACHMENT;
+			case QM_ItemCategory.ATTACHMENT: return SCR_EArsenalItemType.WEAPON_ATTACHMENT;
+		}
+
+		return SCR_EArsenalItemType.EQUIPMENT;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does a crate with these arsenal types offer the item, although vanilla does not know the item's own type?
+	static bool FitsCrateByCategory(ResourceName prefab, int crateTypes)
+	{
+		QM_ItemInfo info = Get().Find(prefab);
+		return info && info.m_bModType && (CrateTypesOf(info.m_sCategory) & crateTypes) != 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -232,8 +289,8 @@ class QM_ItemDatabase
 		foreach (string category, int count : perCategory)
 			categories += string.Format(" %1=%2", category, count);
 
-		QM_Log.Info("Arsenal", "QM_Items_Scanned", string.Format("%1 items from the arsenal catalogs in %2 ms; per faction:%3; categories:%4; firearms without a magazine well: %5; misc samples:%6",
-			m_mItems.Count(), System.GetTickCount() - start, perFaction, categories, weaponsWithoutWell, miscSamples));
+		QM_Log.Info("Arsenal", "QM_Items_Scanned", string.Format("%1 items from the arsenal catalogs in %2 ms; per faction:%3; categories:%4; firearms without a magazine well: %5; arsenal types added by mods: %7; misc samples:%6",
+			m_mItems.Count(), System.GetTickCount() - start, perFaction, categories, weaponsWithoutWell, miscSamples, m_iModTypes));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -273,6 +330,13 @@ class QM_ItemDatabase
 				info.m_bCatalogued = true;
 				info.m_sCategory = ClassifyCatalogItem(item, info.m_aWells);
 				m_mItems.Insert(prefab, info);
+			}
+
+			int modTypes = item.GetItemType() & ~VANILLA_TYPES;
+			if (modTypes != 0)
+			{
+				m_iModTypes |= modTypes;
+				info.m_bModType = true;
 			}
 
 			if (factionKey != GENERAL && !info.m_aFactions.Contains(factionKey))

@@ -1,6 +1,6 @@
-# Quartermaster: admin guide (1.9.10)
+# Quartermaster: admin guide (1.9.11)
 
-This guide covers what a server admin needs to run QM Core 1.9.10: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
+This guide covers what a server admin needs to run QM Core 1.9.11: installing, the four server files, and the checks after a start. The full design, including features of later versions, is in [DESIGN.md](DESIGN.md). Example files are in [examples/](examples/).
 
 ## Install
 
@@ -108,6 +108,8 @@ What each role may take from arsenal crates. Crates hide the rest, the server re
 Prefabs are written with their GUID, as the game shows them in the Workbench resource browser: `{E8F00BF730225B00}Prefabs/Weapons/Grenades/Grenade_M67.et`.
 
 An entry in `allow` or `deny` also covers every prefab that inherits from it. Mods that hand the player helper items no arsenal catalog lists need this with `unclassified: deny`: BON Action Animations, for example, plays its animations through items that all inherit from one prefab, so this one line in `everyone` keeps them working for every role:
+
+A crate lists an item only if it carries the item's arsenal type. Some mods invent types of their own (the Bundeswehr mod: `BWAR_PATCHES` for its patches), which no vanilla crate carries. QM then goes by the item's category: clothing shows in crates with clothing, attachments in crates with attachments, everything it cannot place in crates with equipment. Which role may take it is decided by the rules above.
 
 ```json
 "everyone": { "allow": ["{E3F3760211D64DD7}Prefabs/AnimatorItems/AnimationPlayerItem_Base.et"] }
@@ -267,7 +269,7 @@ grep -E "\[QM\]" console.log | grep -E "Loaded|Invalid|Missing|error"
 | `QM_Loadouts_Converted` | Server start: loadouts that had only `data` got their `gear` (first start after the update) |
 | `QM_Rules_Survey` | Server start: how many items the default profile allows and why the rest is hidden. Player log: the same for the player's role; if the two differ, the rules did not arrive whole |
 
-## Known limits of 1.9.10
+## Known limits of 1.9.11
 
 - **Arsenal view mods** such as WCS_LoadoutEditor replace the crate view: the QM search field and category bar are missing there. Menus that ask the vanilla arsenal for its items (the Bacon Loadout Editor, for example) list only the items the player's role may take when `arsenal.guard` is `remove`; a menu that reads the catalogs itself may still list hidden items. Taking them is still refused and removed.
 - **Magazine in the weapon after taking a loadout:** a partly used magazine inside the weapon is filled on the server at once, but the player's ammo display shows the old count until the next shot or reload. Magazines in pouches are replaced and show correctly.

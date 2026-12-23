@@ -339,11 +339,52 @@ modded class SCR_ArsenalComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Arsenal types that mods invent (QM_ItemDatabase.GetModTypes) are set on no crate but the mod's own, so their items
+	//! would show nowhere else. QM asks for them as well while vanilla collects the items, then keeps those whose
+	//! category the crate carries. The crate's own setting, which is replicated and saved, stays as it was.
+	//! \return the crate's own types, for QM_RestoreTypes
+	protected int QM_WidenTypes()
+	{
+		int ownTypes = m_eSupportedArsenalItemTypes;
+		m_eSupportedArsenalItemTypes = ownTypes | QM_ItemDatabase.GetModTypes();
+		return ownTypes;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void QM_RestoreTypes(int ownTypes, notnull array<SCR_ArsenalItem> items)
+	{
+		if (m_eSupportedArsenalItemTypes == ownTypes)
+			return;
+
+		m_eSupportedArsenalItemTypes = ownTypes;
+		for (int i = items.Count() - 1; i >= 0; i--)
+		{
+			SCR_ArsenalItem item = items[i];
+			if (item && !(item.GetItemType() & ownTypes) && !QM_ItemDatabase.FitsCrateByCategory(item.GetItemResourceName(), ownTypes))
+				items.RemoveOrdered(i);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! SCR_ArsenalComponent.c:374; the server also checks takes of items no catalog lists with it
+	//! (SCR_ResourcePlayerControllerInventoryComponent.c:482). Inside GetFilteredArsenalItems the types are wide already.
+	override bool GetFilteredOverwriteArsenalItems(out notnull array<SCR_ArsenalItem> filteredArsenalItems, EArsenalItemDisplayType requiresDisplayType = -1)
+	{
+		int ownTypes = QM_WidenTypes();
+		super.GetFilteredOverwriteArsenalItems(filteredArsenalItems, requiresDisplayType);
+		QM_RestoreTypes(ownTypes, filteredArsenalItems);
+		return !filteredArsenalItems.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! SCR_ArsenalComponent.c:351. Both vanilla sources return a new array (SCR_EntityCatalogManagerComponent
 	//! GetFilteredArsenalItems, SCR_ArsenalItemListConfig.c:49), so removing from it changes no catalog.
 	override bool GetFilteredArsenalItems(out notnull array<SCR_ArsenalItem> filteredArsenalItems, EArsenalItemDisplayType requiresDisplayType = -1)
 	{
+		int ownTypes = QM_WidenTypes();
 		bool result = super.GetFilteredArsenalItems(filteredArsenalItems, requiresDisplayType);
+		QM_RestoreTypes(ownTypes, filteredArsenalItems);
+		result = !filteredArsenalItems.IsEmpty();
 		if (!result || s_iQM_InAvailable > 0)
 			return result;
 
@@ -359,6 +400,30 @@ modded class SCR_ArsenalComponent
 		}
 
 		return !filteredArsenalItems.IsEmpty();
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! The crate's own item list is filled while the world loads, before QM knows the arsenal types of mods. Vanilla asks it
+//! when a loadout is saved at a crate that only takes its own items (SCR_ArsenalManagerComponent.c:1269).
+modded class SCR_ArsenalInventoryStorageManagerComponent
+{
+	//------------------------------------------------------------------------------------------------
+	override bool IsPrefabInArsenalStorage(ResourceName item)
+	{
+		if (super.IsPrefabInArsenalStorage(item))
+			return true;
+
+		if (QM_ItemDatabase.GetModTypes() == 0)
+			return false;
+
+		SCR_ArsenalComponent arsenal = SCR_ArsenalComponent.Cast(GetOwner().FindComponent(SCR_ArsenalComponent));
+		if (!arsenal || !QM_ItemDatabase.FitsCrateByCategory(item, arsenal.GetSupportedArsenalItemTypes()))
+			return false;
+
+		array<ResourceName> offered = {};
+		arsenal.GetAvailablePrefabs(offered);
+		return offered.Contains(item);
 	}
 }
 
